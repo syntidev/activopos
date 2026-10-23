@@ -25,7 +25,7 @@ async function syncDraft(draftId: number, ticket: TicketState): Promise<TicketFi
   const res = await fetch(`/api/pos/drafts/${draftId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items: ticketToApiItems(ticket), notes: ticket.notes || undefined, price_mode: ticket.price_mode }),
+    body: JSON.stringify({ items: ticketToApiItems(ticket), notes: ticket.notes || undefined, price_mode: ticket.price_mode, client_id: ticket.client_id }),
   })
   const data = await res.json().catch(() => null) as DraftPatchResponse | null
   if (!res.ok || !data?.draft) throw new DraftSyncError(data?.error ?? 'No se pudo guardar el ticket.', data?.blocked_products)
@@ -51,7 +51,8 @@ export function useTicketFinancing({ ticket, pendingSaleId, draftId, setFinancin
   const [error, setError] = useState('')
   const [blocked, setBlocked] = useState<BlockedProduct[]>([])
 
-  const itemsKey = JSON.stringify(ticket.items.map(i => [i.product_id, i.variant_id ?? null, i.quantity, i.discount_usd, i.price_per_unit_usd]))
+  // El cliente va en el mismo PATCH del borrador: cambiarlo cuenta como edición sin guardar.
+  const itemsKey = JSON.stringify([ticket.client_id, ticket.items.map(i => [i.product_id, i.variant_id ?? null, i.quantity, i.discount_usd, i.price_per_unit_usd])])
   // Ítems tal como están guardados en el servidor; cualquier diferencia es una edición sin guardar.
   const savedKey = useRef(itemsKey)
   const status = ticket.financing?.status

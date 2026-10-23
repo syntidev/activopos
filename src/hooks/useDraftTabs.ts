@@ -124,6 +124,7 @@ function patchDraft(draftId: string, ticket: TicketState, label?: string): void 
       items: ticketToApiItems(ticket),
       notes: ticket.notes || undefined,
       price_mode: ticket.price_mode,
+      client_id: ticket.client_id,
       ...(label !== undefined ? { label } : {}),
     }),
   }).catch(() => {})

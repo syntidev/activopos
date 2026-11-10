@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Settings,
   Building2,
@@ -17,6 +17,7 @@ import {
   Ticket,
   Truck,
   Wallet,
+  UtensilsCrossed,
 } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { HelpButton } from '@/components/help/HelpButton'
@@ -36,8 +37,9 @@ import { TabColecciones }     from './tabs/TabColecciones'
 import { TabBrands }          from './tabs/TabBrands'
 import { TabKit200k }         from './tabs/TabKit200k'
 import { TabEnvios }          from './tabs/TabEnvios'
+import { TabCarta }           from './tabs/TabCarta'
 
-type TabKey = 'cobroprecios' | 'envios' | 'general' | 'empresa' | 'impresion' | 'cobros' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'kit200k' | 'usuarios' | 'modulos' | 'notificaciones' | 'plan'
+type TabKey = 'cobroprecios' | 'envios' | 'carta' | 'general' | 'empresa' | 'impresion' | 'cobros' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'kit200k' | 'usuarios' | 'modulos' | 'notificaciones' | 'plan'
 
 interface Tab {
   key: TabKey
@@ -80,37 +82,52 @@ interface ConfiguracionViewProps {
   landingSectionsEnabled: boolean
   /** Kit 200K: mismo flag por negocio que /kit-200k (reservas_enabled). */
   kitEnabled: boolean
+  /** catalog_template = 'carta': se ocultan las pestañas que no aplican y aparece "Carta". */
+  isCarta: boolean
 }
 
 const KIT_TAB: Tab = { key: 'kit200k', label: 'Kit 200K', Icon: Ticket }
 
-export function ConfiguracionView({ session, landingSectionsEnabled, kitEnabled }: ConfiguracionViewProps) {
+// Negocio con plantilla Carta: su vitrina se configura en UNA pestaña "Carta"; no aplican Tema/Landing/Colecciones/Marcas (premium) ni Envíos por encomienda.
+const CARTA_TAB: Tab = { key: 'carta', label: 'Carta', Icon: UtensilsCrossed }
+
+export function ConfiguracionView({ session, landingSectionsEnabled, kitEnabled, isCarta }: ConfiguracionViewProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('general')
+  const navRef = useRef<HTMLElement>(null)
+
+  // En móvil la barra de pestañas es una sola fila que se desplaza sola para centrar la activa.
+  useEffect(() => {
+    const el = navRef.current?.querySelector<HTMLElement>('[data-tab="' + activeTab + '"]')
+    el?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', inline: 'center', block: 'nearest' })
+  }, [activeTab])
 
   // Gate de plan resuelto server-side (page.tsx) — sin el flag, el grupo
   // completo de Catálogo Público ni aparece en el sidebar (no solo se
   // bloquea al guardar). Tema Visual queda fuera del gate (siempre visible).
-  const planTabs     = landingSectionsEnabled ? CATALOGO_TABS : CATALOGO_TABS.slice(0, 1)
+  const planTabs     = isCarta ? [CARTA_TAB] : landingSectionsEnabled ? CATALOGO_TABS : CATALOGO_TABS.slice(0, 1)
   const catalogoTabs = kitEnabled ? [...planTabs, KIT_TAB] : planTabs
+  const negocioTabs  = isCarta ? NEGOCIO_TABS.filter(t => t.key !== 'envios') : NEGOCIO_TABS
 
   const GROUPS: { label: string; tabs: Tab[] }[] = [
-    { label: 'Negocio',         tabs: NEGOCIO_TABS },
+    { label: 'Negocio',         tabs: negocioTabs },
     { label: 'Catálogo Público', tabs: catalogoTabs },
     { label: 'Sistema',         tabs: SISTEMA_TABS },
   ]
 
   return (
     <div className={styles.configLayout}>
-      <aside className={styles.configSidebar}>
+      <aside className={styles.configSidebar} ref={navRef} aria-label="Secciones de Configuración">
         <span className={styles.configSidebarTitle}>Configuración</span>
 
         {GROUPS.map(group => (
-          <div key={group.label}>
+          <div key={group.label} className={styles.configGroup}>
             <span className={styles.configGroupLabel}>{group.label}</span>
             {group.tabs.map(({ key, label, Icon }) => (
               <button
                 key={key}
                 type="button"
+                data-tab={key}
+                aria-current={activeTab === key ? 'page' : undefined}
                 className={`${styles.configTab} ${activeTab === key ? styles.configTabActive : ''}`}
                 onClick={() => setActiveTab(key)}
               >
@@ -128,6 +145,8 @@ export function ConfiguracionView({ session, landingSectionsEnabled, kitEnabled 
           <button
             key={key}
             type="button"
+            data-tab={key}
+            aria-current={activeTab === key ? 'page' : undefined}
             className={`${styles.configTab} ${activeTab === key ? styles.configTabActive : ''}`}
             onClick={() => setActiveTab(key)}
           >
@@ -144,7 +163,8 @@ export function ConfiguracionView({ session, landingSectionsEnabled, kitEnabled 
         {activeTab === 'cobros'         && <TabCobros         businessId={session.businessId} />}
         {activeTab === 'cobroprecios'   && <TabCobroPrecios   businessId={session.businessId} />}
         {activeTab === 'envios'         && <TabEnvios         businessId={session.businessId} />}
-        {activeTab === 'tema'           && <TabTema          businessId={session.businessId} />}
+        {activeTab === 'carta'          && isCarta && <TabCarta />}
+        {activeTab === 'tema'           && !isCarta && <TabTema          businessId={session.businessId} />}
         {activeTab === 'landing'     && landingSectionsEnabled && <TabLanding     businessId={session.businessId} />}
         {activeTab === 'colecciones' && landingSectionsEnabled && <TabColecciones businessId={session.businessId} />}
         {activeTab === 'marcas'      && landingSectionsEnabled && <TabBrands      businessId={session.businessId} />}

@@ -230,12 +230,17 @@ test('a crédito (venta "credit" enlazada) y cobrado dejan despachar y entregar 
   expect((await mover(id, 'delivered')).status()).toBe(200)
 })
 
-test('un pedido origin "table" (cuentas de mesa) no pasa por las guardas de pago', async () => {
+test('un pedido origin "table" (cuenta de mesa) no se mueve desde Pedidos: 422 TABLE_ORDER_USE_ACCOUNT', async () => {
   const enums = sql(`SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='orders' AND COLUMN_NAME='origin'`)
   test.skip(!enums.includes("'table'"), `OrderOrigin de esta rama no incluye 'table' (${enums}): el módulo de mesas vive en feat/restaurante; la guarda ya lo excluye por código`)
   const id = await pedido()
   sql(`UPDATE orders SET origin='table' WHERE id=${id}`)
-  for (const e of ['preparing', 'ready', 'dispatched', 'delivered']) expect((await mover(id, e)).status(), e).toBe(200)
+  // rejectIfTableOrder: una cuenta de mesa se gestiona desde Restaurante (recalcula con su propio camino), no por PATCH /api/orders/[id].
+  for (const e of ['preparing', 'ready', 'dispatched', 'delivered']) {
+    const res = await mover(id, e)
+    expect(res.status(), e).toBe(422)
+    expect(((await res.json()) as { code?: string }).code, e).toBe('TABLE_ORDER_USE_ACCOUNT')
+  }
 })
 
 test('otro negocio: no se enlaza un cliente ajeno al crear el pedido ni se muestra su resumen', async () => {

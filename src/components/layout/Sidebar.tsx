@@ -34,6 +34,8 @@ import {
   Shield,
   ArrowRightLeft,
   FileText,
+  LayoutGrid,
+  SlidersHorizontal,
   ChevronDown,
   type LucideIcon,
 } from 'lucide-react'
@@ -45,6 +47,8 @@ const ROLE_LABELS: Record<SessionUser['role'], string> = {
   admin:       'Admin',
   cashier:     'Cajero',
   operador_reservas: 'Operador de reservas',
+  waiter:      'Mesonero',
+  kitchen:     'Cocina',
 }
 
 const ROLE_BADGE_CLASSES: Record<SessionUser['role'], string> = {
@@ -52,6 +56,8 @@ const ROLE_BADGE_CLASSES: Record<SessionUser['role'], string> = {
   cashier:     styles.roleCashier,
   super_admin: styles.roleSuperAdmin,
   operador_reservas: styles.roleCashier,
+  waiter:      styles.roleCashier,
+  kitchen:     styles.roleCashier,
 }
 
 const ICON_COLOR_CLASSES: Record<string, string> = {
@@ -74,7 +80,7 @@ interface NavItem {
   /** Además del toggle en modules_enabled, requiere que el plan del tenant lo incluya */
   requiresCatalogPlan?: boolean
   /** Feature flag por negocio (columna propia en Business): oculto salvo confirmación del servidor */
-  featureFlag?: 'reservas'
+  featureFlag?: 'reservas' | 'restaurante'
 }
 
 interface NavGroup {
@@ -145,11 +151,17 @@ const NAV_GROUPS: NavGroup[] = [
   /* ── Grupos preservados: no listados en la nueva estructura pedida,
      mantenidos para no perder acceso a KDS / Analytics / Tu Día (ninguna
      ruta se elimina — ver nota en el commit) ── */
+  // Grupo del módulo Restaurante. Los ítems con featureFlag 'restaurante' existen solo con Business.restaurante_enabled;
+  // si ninguno es visible, el grupo entero desaparece. Sin el flag queda solo "Cocina (KDS)" (solo admin), como antes.
+  // Preparado para sumar Cuentas (R2), Cocina por estación (R3) y Reportes (R5) como un ítem más de esta lista.
   {
     label: 'RESTAURANTE',
-    adminOnly: true,
+    collapsible: true,
     items: [
-      { href: '/kds', icon: ChefHat, label: 'Cocina (KDS)', moduleKey: 'kds', colorKey: 'inventario' },
+      { href: '/restaurante/mesas',            icon: LayoutGrid,        label: 'Plano',       colorKey: 'ventas', featureFlag: 'restaurante' },
+      { href: '/restaurante/reportes',         icon: TrendingUp,        label: 'Reportes',    colorKey: 'caja',   featureFlag: 'restaurante', adminOnly: true },
+      { href: '/configuracion?tab=restaurante', icon: SlidersHorizontal, label: 'Configurar',  colorKey: 'admin',  featureFlag: 'restaurante', adminOnly: true },
+      { href: '/kds', icon: ChefHat, label: 'Cocina (KDS)', moduleKey: 'kds', colorKey: 'inventario', adminOnly: true },
     ],
   },
   {
@@ -202,6 +214,7 @@ interface NavContentProps {
   enabledModules?: string[] | null
   catalogPlanAllowed?: boolean
   reservasEnabled?: boolean
+  restauranteEnabled?: boolean
   sidebarCounts?: SidebarCounts
   showMobileInfo?: boolean
   session?: SessionUser | null
@@ -224,6 +237,7 @@ function NavContent({
   enabledModules,
   catalogPlanAllowed = true,
   reservasEnabled = false,
+  restauranteEnabled = false,
   sidebarCounts,
   showMobileInfo = false,
   session,
@@ -278,7 +292,8 @@ function NavContent({
             (!item.moduleKey || !enabledModules || enabledModules.includes(item.moduleKey)) &&
             (!item.requiresCatalogPlan || catalogPlanAllowed) &&
             (!item.adminOnly || isAdmin) &&
-            (item.featureFlag !== 'reservas' || reservasEnabled)
+            (item.featureFlag !== 'reservas' || reservasEnabled) &&
+            (item.featureFlag !== 'restaurante' || restauranteEnabled)
           )
           if (visibleItems.length === 0) return null
 
@@ -485,6 +500,7 @@ interface SidebarProps {
   enabledModules?: string[] | null
   catalogPlanAllowed?: boolean
   reservasEnabled?: boolean
+  restauranteEnabled?: boolean
 }
 
 export function Sidebar({
@@ -497,6 +513,7 @@ export function Sidebar({
   enabledModules,
   catalogPlanAllowed,
   reservasEnabled,
+  restauranteEnabled,
 }: SidebarProps) {
   useScrollLock(isMobileOpen)
 
@@ -558,6 +575,7 @@ export function Sidebar({
     enabledModules,
     catalogPlanAllowed,
     reservasEnabled,
+    restauranteEnabled,
     sidebarCounts,
     session,
     isImpersonating,

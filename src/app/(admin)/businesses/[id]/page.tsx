@@ -30,6 +30,7 @@ async function getTenantDetail(id: number) {
       subscription_expires_at: true,
       addons:          true,
       modules_enabled: true,
+      restaurante_enabled: true,
       created_at:   true,
       _count:       { select: { products: true, users: true, orders: true } },
     },

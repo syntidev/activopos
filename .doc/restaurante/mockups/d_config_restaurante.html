@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup D — Configuración Restaurante</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--page:#EEEDF4;--card:#FFF;--ink:#141824;--ink-2:#4B5162;--muted:#8A90A0;--line:#E4E3EC;
+--navy:#0B2A6B;--navy-2:#123A8F;--navy-soft:#E8EDF8;--amber:#C26A00;--green:#127A3E;--red:#C4231B;
+--ui:'Instrument Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;--sh:0 2px 8px rgba(47,43,61,.10),0 0 1px rgba(47,43,61,.06)}
+*{box-sizing:border-box;margin:0}
+body{background:#D6D4E2;font-family:var(--ui);color:var(--ink);padding:24px 16px 48px}
+.note{max-width:1280px;margin:0 auto 18px;color:#5A5F70;font-size:13px;line-height:1.5}
+.cap{max-width:1280px;margin:0 auto 10px;font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:#5A5F70}
+.frame{width:1280px;margin:0 auto 36px;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(20,24,36,.35);background:var(--page)}
+.row{display:flex;justify-content:center;margin-bottom:36px}
+.phone{width:375px;border-radius:22px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(20,24,36,.35);background:var(--page);min-height:720px}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:760px}
+.side{background:#FAFBFC;border-right:1px solid #E5E7EB;padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.logo{font:700 19px var(--ui);color:var(--navy);padding:2px 10px 18px}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-size:14px;color:var(--ink-2)}.nav.on{background:var(--navy-soft);color:var(--navy);font-weight:600}
+.nav i{width:18px;height:18px;border-radius:5px;border:1.6px solid currentColor;opacity:.7}
+.main{padding:22px 24px;display:flex;flex-direction:column;gap:16px}
+.head{display:flex;align-items:center;gap:14px}.head h1{font:700 26px var(--ui);letter-spacing:-.02em}
+.zones{display:flex;gap:2px;background:#E2E1EA;padding:3px;border-radius:11px;width:fit-content}.zones b{font:600 13px var(--ui);padding:10px 16px;border-radius:9px;color:var(--ink-2);white-space:nowrap}.zones b.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.card{background:#fff;border-radius:16px;box-shadow:var(--sh);padding:14px 18px}
+.btn{font:600 13px var(--ui);padding:0 16px;border-radius:10px;background:var(--navy);color:#fff;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;min-height:44px}.btn.o{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.qh{font:600 12px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.sec{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.search{display:flex;align-items:center;gap:8px;background:var(--page);border-radius:11px;padding:0 14px;min-height:44px;color:var(--ink);font-size:14px;width:250px}.kbd{margin-left:auto;font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--muted)}
+.lock{font:600 12px var(--mono);color:var(--navy);background:var(--navy-soft);border-radius:10px;padding:10px 14px;margin-left:auto}
+.st{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.st h3{display:flex;gap:10px;align-items:center;font:700 16px var(--ui)}
+.ini{width:34px;height:34px;border-radius:9px;border:1.5px solid var(--ink);display:grid;place-items:center;font:700 15px var(--mono)}
+.tag{font:700 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:3px 7px;background:var(--navy-soft);color:var(--navy)}
+.tag.g{background:var(--page);color:var(--ink-2)}.tag.ov{background:var(--navy);color:#fff}.tag.dir{background:repeating-linear-gradient(135deg,#fff 0 5px,var(--navy-soft) 5px 10px);color:var(--navy-2);box-shadow:inset 0 0 0 1.5px #8EA1D3}
+.tg{width:44px;height:26px;border-radius:99px;background:var(--navy);position:relative;display:inline-block;flex:none}.tg::after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}.tg.off{background:#CBD0DC}.tg.off::after{right:auto;left:3px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fl{display:flex;flex-direction:column;gap:4px;font:600 11px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.fl div{min-height:44px;background:var(--page);border-radius:10px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;font:600 14px var(--mono);color:var(--ink);text-transform:none;letter-spacing:0}
+.tip{font-size:12.5px;color:var(--muted);line-height:1.45}
+.info{background:var(--navy-soft);color:var(--navy);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+table{width:100%;border-collapse:collapse}th{text-align:left;font:600 11px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 6px;border-bottom:1.5px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}tr:last-child td{border:0}td.m{font:600 14px var(--mono)}
+.sel,.tag{white-space:nowrap}
+.sel{min-height:44px;background:var(--page);border-radius:10px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;font:600 13px var(--mono)}.sel.ov{background:var(--navy-soft);color:var(--navy)}
+.mh{background:#fff;padding:14px 16px;box-shadow:var(--sh)}.mh h1{font:700 21px var(--ui);letter-spacing:-.02em}
+.mb{padding:12px 16px 20px;display:flex;flex-direction:column;gap:12px}
+.mz{display:flex;gap:2px;background:#E2E1EA;padding:3px;border-radius:11px}.mz b{flex:1;text-align:center;font:600 13px var(--ui);padding:10px 4px;border-radius:9px;color:var(--ink-2)}.mz b.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.rm{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:52px;border-bottom:1px solid var(--line)}.rm:last-child{border:0}.rm b{font:600 14px var(--ui)}
+</style></head><body>
+<p class="note"><b>Mockup D — Configuración del módulo Restaurante</b> (solo admin). Áreas y mesas, estaciones, ruteo producto → estación. Resolución: producto → categoría → estación por defecto. El módulo lo enciende el equipo con <code>restaurante_enabled</code>, no el tenant. Muros, entrada, barra y pase de cocina se dibujan en el editor de plano (mockup A).</p>
+
+<div class="cap">1 · Escritorio 1280 — Estaciones y ruteo</div>
+<div class="frame"><div class="app"><aside class="side" data-side></aside><main class="main">
+  <div class="head"><h1>Configuración · Restaurante</h1><span class="lock">MÓDULO ACTIVO PARA ESTE NEGOCIO</span></div>
+  <div class="zones"><b>Áreas y mesas</b><b class="on">Estaciones y ruteo</b><b>Modificadores</b><b>Personal</b></div>
+  <div class="cols">
+    <div><div class="sec"><span class="qh">Estaciones</span><span class="btn">Nueva estación</span></div><div id="stations"></div></div>
+    <div class="card"><div class="sec"><span class="qh">Ruteo de productos</span><div class="search">pasta <span class="kbd">/</span></div></div>
+      <div class="info" style="margin-bottom:8px">Cada categoría manda a una estación. Un producto puede tener la suya (override). Cambiar el ruteo no mueve comandas ya enviadas.</div>
+      <table><thead><tr><th>Producto</th><th>Estación</th><th>Origen</th></tr></thead><tbody id="route"></tbody></table></div>
+  </div>
+</main></div></div>
+
+<div class="cap">2 · Escritorio 1280 — Áreas y mesas</div>
+<div class="frame"><div class="app"><aside class="side" data-side></aside><main class="main">
+  <div class="head"><h1>Configuración · Restaurante</h1><span class="btn o" style="margin-left:auto">Abrir editor de plano</span></div>
+  <div class="zones"><b class="on">Áreas y mesas</b><b>Estaciones y ruteo</b><b>Modificadores</b><b>Personal</b></div>
+  <div class="cols">
+    <div class="card"><div class="sec"><span class="qh">Áreas</span><span class="btn o">Nueva área</span></div>
+      <table><thead><tr><th>Área</th><th>Mesas</th><th>Activa</th></tr></thead><tbody>
+      <tr><td><b>Principal</b></td><td class="m">12</td><td><i class="tg"></i></td></tr><tr><td><b>Terraza</b></td><td class="m">6</td><td><i class="tg"></i></td></tr>
+      <tr><td><b>Barra</b></td><td class="m">5 puestos</td><td><i class="tg"></i></td></tr><tr><td><b>Salón VIP</b></td><td class="m">0</td><td><i class="tg off"></i></td></tr></tbody></table></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px"><span class="qh">Crear mesas en lote</span>
+      <div class="g3"><div class="fl">Área<div>Principal ▾</div></div><div class="fl">Del número<div>13</div></div><div class="fl">Al número<div>16</div></div>
+      <div class="fl">Capacidad<div>4</div></div><div class="fl">Forma<div>Cuadrada ▾</div></div><div class="fl">Estación<div>—</div></div></div>
+      <span class="btn">Crear 4 mesas</span>
+      <div class="info">Las mesas nuevas entran en una fila libre del plano; luego se acomodan arrastrando. La capacidad define cuántas sillas se dibujan. No se elimina una mesa con cuenta abierta.</div></div>
+  </div>
+  <div class="card"><div class="sec"><span class="qh">Mesas de Principal</span><div class="search">Buscar mesa <span class="kbd">/</span></div></div>
+    <table><thead><tr><th>Mesa</th><th>Capacidad</th><th>Forma</th><th>Posición</th><th>Activa</th></tr></thead><tbody>
+    <tr><td class="m">1</td><td class="m">4</td><td>Cuadrada</td><td class="m">x1 · y1</td><td><i class="tg"></i></td></tr>
+    <tr><td class="m">2</td><td class="m">4</td><td>Cuadrada</td><td class="m">x4 · y1</td><td><i class="tg"></i></td></tr>
+    <tr><td class="m">3</td><td class="m">4</td><td>Redonda</td><td class="m">x7 · y1</td><td><i class="tg"></i></td></tr>
+    <tr><td class="m">9</td><td class="m">4</td><td>Cuadrada</td><td class="m">x1 · y9</td><td><i class="tg"></i></td></tr></tbody></table></div>
+</main></div></div>
+
+<div class="cap">3 · Móvil 375 — Estaciones y ruteo</div>
+<div class="row"><div class="phone"><div class="mh"><h1>Restaurante · Config.</h1></div><div class="mb">
+  <div class="mz"><b>Mesas</b><b class="on">Estaciones</b><b>Modif.</b></div>
+  <div id="mst"></div>
+  <div class="card"><span class="qh">Ruteo</span><div class="search" style="width:100%;margin:8px 0">Buscar producto <span class="kbd">/</span></div><div id="mroute"></div></div>
+  <span class="btn">Nueva estación</span>
+</div></div></div>
+
+<script>
+document.querySelectorAll('[data-side]').forEach(s=>{s.innerHTML='<div class="logo">ActivoPOS</div>'+['Escritorio','Punto de venta','Salón','Cocina','Productos','Configuración'].map(n=>`<div class="nav ${n==='Configuración'?'on':''}"><i></i>${n}</div>`).join('')});
+// [nombre, ámbar, rojo, recibe, impresora, defecto, activa]
+const ST=[['Cocina',10,20,'Pasta, Pargo, Hamburguesa, Pizza','Impresora cocina-01 (reservado)',1],['Barra',5,10,'Cerveza, Cócteles, Jugos','Sin impresora',0],['Fría',8,15,'Ensaladas, Postres','Sin impresora',0],['Sándwich',8,15,'Sándwiches, Tostadas','Sin impresora',0]];
+const card=s=>`<div class="card st"><h3><span class="ini">${s[0][0]}</span>${s[0]}${s[5]?'<span class="tag">Por defecto</span>':''}<span style="flex:1"></span><i class="tg"></i></h3>
+ <div class="g2"><div class="fl">Alerta ámbar (min)<div>${s[1]}</div></div><div class="fl">Alerta roja (min)<div>${s[2]}</div></div></div>
+ <div class="tip"><b style="color:var(--ink-2)">Recibe:</b> ${s[3]}</div><div class="tip">${s[4]} · Cocineros: 2</div></div>`;
+document.getElementById('stations').innerHTML=ST.map(card).join('');
+document.getElementById('mst').innerHTML=ST.slice(0,2).map(card).join('');
+const R=[['Entradas','Cocina','cat'],['Fondos','Cocina','cat'],['Pasta carbonara','Cocina','cat'],['Pizza margarita','Cocina','cat'],['Postres','Fría','cat'],['Tiramisú','Cocina','ov'],['Bebidas','—','none']];
+const org=o=>o==='ov'?'<span class="tag ov">Override</span>':o==='none'?'<span class="tag g">Sin cocina</span>':'<span class="tag dir">Hereda categoría</span>';
+document.getElementById('route').innerHTML=R.map(r=>`<tr><td><b>${r[0]}</b></td><td><span class="sel ${r[2]==='ov'?'ov':''}">${r[1]} ▾</span></td><td>${org(r[2])}</td></tr>`).join('');
+document.getElementById('mroute').innerHTML=R.slice(0,6).map(r=>`<div class="rm"><b>${r[0]}</b><span class="sel ${r[2]==='ov'?'ov':''}">${r[1]} ▾</span></div>`).join('');
+</script></body></html>

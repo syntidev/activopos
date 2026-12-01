@@ -107,7 +107,7 @@ export async function GET() {
 
   const business = await prisma.business.findUnique({
     where:  { id: session.businessId },
-    select: { ...ENTITLEMENT_SELECT, reservas_enabled: true },
+    select: { ...ENTITLEMENT_SELECT, reservas_enabled: true, restaurante_enabled: true },
   })
 
   if (!business) return NextResponse.json({ error: 'Negocio no encontrado' }, { status: 404 })
@@ -130,6 +130,8 @@ export async function GET() {
     // Flag por negocio (solo lectura acá). Va aparte de modules_enabled a propósito:
     // el PATCH de arriba reescribe esa lista completa y su enum no incluye "reservas".
     reservas_enabled: business.reservas_enabled,
+    // Ídem para Restaurante: preferencia del negocio (solo lectura aquí; la escribe POST /api/restaurante/activacion).
+    restaurante_enabled: business.restaurante_enabled,
     // Derechos efectivos (plan vigente + add-ons): Sidebar y TabModulos deciden desde ESTA fuente (candado/mejora), no desde modules_enabled.
     entitlements:     entitlementsOf(business),
     addons:           parseAddons(business.addons),

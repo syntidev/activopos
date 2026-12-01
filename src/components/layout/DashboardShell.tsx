@@ -23,15 +23,17 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
   const [catalogPlanAllowed, setCatalogPlanAllowed] = useState(true)
   // Feature flag por negocio: oculto hasta que el servidor confirme que está activo.
   const [reservasEnabled, setReservasEnabled]       = useState(false)
+  const [restauranteEnabled, setRestauranteEnabled] = useState(false)
 
   /* ── Fetch enabled modules once on mount ── */
   useEffect(() => {
     fetch('/api/config/business/modules')
       .then(r => r.ok ? r.json() : null)
-      .then((j: { modules_enabled?: string[]; catalog_plan_allows?: boolean; reservas_enabled?: boolean } | null) => {
+      .then((j: { modules_enabled?: string[]; catalog_plan_allows?: boolean; reservas_enabled?: boolean; restaurante_enabled?: boolean } | null) => {
         if (Array.isArray(j?.modules_enabled)) setEnabledModules(j!.modules_enabled)
         if (typeof j?.catalog_plan_allows === 'boolean') setCatalogPlanAllowed(j.catalog_plan_allows)
         setReservasEnabled(j?.reservas_enabled === true)
+        setRestauranteEnabled(j?.restaurante_enabled === true)
       })
       .catch(() => {})
   }, [])
@@ -44,8 +46,16 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
       const detail = (e as CustomEvent<string[]>).detail
       if (Array.isArray(detail)) setEnabledModules(detail)
     }
+    // Activar/desactivar Restaurante (Configuración › Módulos) vive en otro árbol: avisa por evento, como los módulos.
+    function onRestauranteUpdated(e: Event) {
+      setRestauranteEnabled((e as CustomEvent<boolean>).detail === true)
+    }
     window.addEventListener('activopos:modules-updated', onModulesUpdated)
-    return () => window.removeEventListener('activopos:modules-updated', onModulesUpdated)
+    window.addEventListener('activopos:restaurante-updated', onRestauranteUpdated)
+    return () => {
+      window.removeEventListener('activopos:modules-updated', onModulesUpdated)
+      window.removeEventListener('activopos:restaurante-updated', onRestauranteUpdated)
+    }
   }, [])
 
   /* ── Close mobile drawer on desktop resize ── */
@@ -75,6 +85,7 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
           enabledModules={enabledModules}
           catalogPlanAllowed={catalogPlanAllowed}
           reservasEnabled={reservasEnabled}
+          restauranteEnabled={restauranteEnabled}
         />
 
         {isMobileOpen && (

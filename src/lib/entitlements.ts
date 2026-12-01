@@ -16,7 +16,7 @@ import {
 
 /** Columnas de businesses que necesita esta capa (un solo select para todos los llamadores). */
 export const ENTITLEMENT_SELECT = {
-  catalog_plan: true, subscription_active: true, subscription_expires_at: true, addons: true, modules_enabled: true,
+  catalog_plan: true, subscription_active: true, subscription_expires_at: true, addons: true, modules_enabled: true, restaurante_enabled: true,
 } as const
 
 export interface EntitlementSource {
@@ -25,6 +25,8 @@ export interface EntitlementSource {
   subscription_expires_at: Date | null
   addons:                  string | null
   modules_enabled:         string | null
+  /** Preferencia del tenant para Restaurante (columna propia, no modules_enabled): la escribe POST /api/restaurante/activacion. */
+  restaurante_enabled:     boolean
 }
 
 export type Entitlements = Record<EntitlementKey, boolean>
@@ -68,6 +70,11 @@ export function canUse(b: EntitlementSource, key: PreferenceModuleKey, now: Date
   return hasEntitlement(b, key, now) && csv(b.modules_enabled).includes(key)
 }
 
+/** Restaurante: derecho (PLAN_LIMITS.restaurante, suscripción vigente) Y preferencia (Business.restaurante_enabled). */
+export function canUseRestaurante(b: EntitlementSource, now: Date = new Date()): boolean {
+  return hasEntitlement(b, 'restaurante', now) && b.restaurante_enabled
+}
+
 /** Todos los derechos de un negocio (lo que devuelve GET /api/config/business/modules para que Sidebar y TabModulos decidan desde una fuente). */
 export function entitlementsOf(b: EntitlementSource, now: Date = new Date()): Entitlements {
   return Object.fromEntries(ENTITLEMENT_KEYS.map(k => [k, hasEntitlement(b, k, now)])) as Entitlements
@@ -85,6 +92,17 @@ export function entitlementDeniedReason(b: EntitlementSource, key: EntitlementKe
 /** Lee el negocio de la sesión (fuente: DB, nunca el JWT ni el body). null si no existe. */
 export async function loadEntitlementSource(businessId: number): Promise<EntitlementSource | null> {
   return prisma.business.findUnique({ where: { id: businessId }, select: ENTITLEMENT_SELECT })
+}
+
+/**
+ * Guard de USO del módulo Restaurante. null = puede usar; si no, la respuesta lista para devolver:
+ *   flag apagado → 404 (sin flag el módulo no existe);  encendido pero sin derecho (plan, suscripción vencida o suspendida) → 403 PLAN_LIMIT.
+ */
+export async function guardRestaurante(businessId: number): Promise<NextResponse | null> {
+  const b = await loadEntitlementSource(businessId)
+  if (!b || !b.restaurante_enabled) return NextResponse.json({ error: 'No encontrado' }, { status: 404 })
+  if (!hasEntitlement(b, 'restaurante')) return planDenied(entitlementDeniedReason(b, 'restaurante'))
+  return null
 }
 
 /**

@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
       : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
     const toDate = to ? toBoundExclusive(to) : new Date()
 
-    const [registers, salesInPeriod, returnsInPeriod, cashAbonos] = await Promise.all([
+    const [registers, salesInPeriod, returnsInPeriod, cashAbonos, cashTips] = await Promise.all([
       db.cashRegister.findMany({
         where: {
           // business_id inyectado por el tenant layer
@@ -51,6 +51,11 @@ export async function GET(req: NextRequest) {
       // Abonos EN EFECTIVO del período (crédito o deuda de financiamiento): entran al cajón; no son ingreso nuevo, solo efectivo esperado.
       db.saleAbono.findMany({
         where: { created_at: { gte: fromDate, lt: toDate }, sale: { business_id: session.businessId }, payment_method: { type: 'cash' } },
+        select: { amount_bs: true, created_at: true },
+      }),
+      // Propinas EN EFECTIVO de mesas (restaurante): fuera de las ventas, pero entraron al cajón de su turno (aunque la venta se anule).
+      db.saleTip.findMany({
+        where:  { is_cash: true, created_at: { gte: fromDate, lt: toDate } }, // business_id inyectado
         select: { amount_bs: true, created_at: true },
       }),
     ])
@@ -99,8 +104,11 @@ export async function GET(req: NextRequest) {
         .filter(m => m.type === 'out')
         .reduce((a, m) => a + Number(m.amount_bs), 0)
 
+      // Propinas en efectivo registradas DENTRO de este turno (opened_at..closed_at).
+      const tipsBs = cashTips.filter(t => inThisRegister(t.created_at)).reduce((a, t) => a + Number(t.amount_bs), 0)
+
       const efectivoEsperado =
-        Number(reg.opening_amount_bs) + cashVentasBs + movIn - movOut
+        Number(reg.opening_amount_bs) + cashVentasBs + tipsBs + movIn - movOut
 
       const efectivoContado = reg.closing_amount_bs
         ? Number(reg.closing_amount_bs)

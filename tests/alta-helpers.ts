@@ -18,8 +18,11 @@ export function envValue(key: string): string {
   return line.slice(key.length + 1).trim().replace(/^["']|["']$/g, '')
 }
 
+/** DB de los specs. Por defecto `activopos` (como siempre); TEST_DB=activopos_kds los corre contra la copia local de una rama. */
+const TEST_DB = process.env.TEST_DB ?? 'activopos'
+
 export function sql(query: string): string {
-  return execFileSync('mysql', ['-uroot', '-h127.0.0.1', '--default-character-set=utf8mb4', '-N', '-B', 'activopos', '-e', query], { encoding: 'utf8' }).trim()
+  return execFileSync('mysql', ['-uroot', '-h127.0.0.1', '--default-character-set=utf8mb4', '-N', '-B', TEST_DB, '-e', query], { encoding: 'utf8' }).trim()
 }
 
 /** Sesión admin del tenant propio: JWT firmado con el JWT_SECRET del .env (sin tocar la clave de ningún usuario). */

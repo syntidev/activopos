@@ -6,6 +6,7 @@ import { modifiersExtraUsd } from '@/lib/carta/options'
 import type { PriceMode, PriceSource } from '@/lib/pricing'
 import { FINANCING_BLOCKS_DIVISA_MESSAGE, isFinancingActive } from '@/lib/ticket-financing'
 import { DivisaDisabledError, assertDivisaAllowed } from '@/lib/cobro-precios'
+import { LIVE_ITEMS } from '@/lib/table-order-guard'
 
 /**
  * Cambio del modo de precio (bcv | divisa) de un ticket ABIERTO: venta (draft / pending / quote) o pedido sin cobrar.
@@ -123,6 +124,8 @@ export async function repriceSaleTx(
   if (!sale || (actor.role === 'cashier' && sale.cashier_id !== actor.userId)) {
     throw new PriceModeError(404, 'Venta no encontrada')
   }
+  // Restaurante (R4): la venta de una cuenta de mesa sale de OrderItem (con modificadores). Re-preciarla desde el catálogo la desacoplaría de la cuenta.
+  if (sale.table_order_id !== null) throw new PriceModeError(409, 'La venta de una mesa no cambia de modo de precio: se fija al abrir la cuenta')
   if (!OPEN_SALE_STATUSES.includes(sale.status)) {
     throw new PriceModeError(
       409,
@@ -182,7 +185,7 @@ export async function repriceOrderTx(
   await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} AND business_id = ${actor.businessId} FOR UPDATE`
   const order = await tx.order.findFirst({
     where:   { id: orderId, business_id: actor.businessId },
-    include: { items: true },
+    include: { items: LIVE_ITEMS },
   })
   if (!order) throw new PriceModeError(404, 'Pedido no encontrado')
   if (order.sale_id !== null) throw new PriceModeError(409, 'Este pedido ya fue cobrado; no se puede cambiar el modo de precio.')

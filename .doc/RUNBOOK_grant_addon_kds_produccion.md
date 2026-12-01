@@ -23,10 +23,16 @@ El script necesita que la columna `businesses.addons` exista y que el cliente Pr
 ```
 cd /var/www/activopos
 git pull origin main                     # (cuando feat/planes-v2 esté en main, tras aprobación de Carlos)
+mysqldump --single-transaction --routines activopos > /root/activopos-pre-dbpush-$(date +%Y%m%d-%H%M).sql   # RESPALDO ANTES de db push (a archivo, nunca a tabla)
+ls -lh /root/activopos-pre-dbpush-*.sql  # confirmar que existe y no pesa 0 bytes; si falla, PARAR
 npx prisma generate
-npx prisma db push                       # crea las columnas nuevas desde schema.prisma (businesses.addons, clients.credit_*, ...)
+npx prisma db push                       # crea las columnas nuevas desde schema.prisma (businesses.addons, clients.credit_*, restaurante, ...)
 npx prisma migrate status                # lista lo pendiente (ver nota abajo)
 npx prisma migrate resolve --applied 20261125000001_business_addons
+npx prisma migrate resolve --applied 20261124000001_restaurante_base
+npx prisma migrate resolve --applied 20261125000001_restaurante_cuenta
+npx prisma migrate resolve --applied 20261126000001_restaurante_cobro
+#   (cada una SOLO tras su verificación SQL de la tabla "Migraciones a marcar")
 #   + las demás migraciones NUEVAS de este release cuya columna acaba de crear el db push o ya existía (ver "Migraciones a marcar")
 # ── AQUÍ: dry-run, revisar, y recién entonces la ejecución real (abajo) ──
 touch /var/lock/activopos-deploy.lock    # pausa el healthcheck durante el build
@@ -37,6 +43,8 @@ pm2 restart activopos --update-env
 pm2 save
 rm -f /var/lock/activopos-deploy.lock    # SIEMPRE, también si el build falló
 ```
+
+**Por qué el respaldo:** `db push` de restaurante **ensancha los enums** `users.role` y `orders.origin` (`MODIFY COLUMN`). No pierde valores, pero reescribe la definición de columnas en tablas con datos reales; sin dump no hay vuelta atrás limpia.
 
 **Leer la salida de `db push` antes de seguir.** Si anuncia pérdida de datos o quiere borrar tablas/columnas, **PARAR**: nunca usar
 `--accept-data-loss`. (Lección registrada en `CHECKLIST_ALTA_MARCA_CATALOGO.md`: un respaldo guardado como tabla dentro de la base hace que
@@ -52,11 +60,29 @@ Solo se marcan las migraciones nuevas de este release.
 | `20261124000002_client_credit` | `clients.credit_authorized`, `clients.credit_limit_usd` |
 | `20261125000001_business_addons` | `businesses.addons` |
 | `20261126000001_sale_cargo_pct` | `sales.cargo_pct` (en el VPS ya existe; solo se marca) |
+| `20261124000001_restaurante_base` | `businesses.restaurante_enabled`; tablas `service_areas`, `dining_tables`, `floor_elements`; ensancha enums `users.role` (+`waiter`,`kitchen`) y `orders.origin` (+`table`) |
+| `20261125000001_restaurante_cuenta` | `orders.table_id`/`waiter_id`/`account_status`/…; `order_items.kds_status`/`station_id`/`course`/…; `categories.station_id`, `products.station_id`; tablas `prep_stations`, `user_stations`, `product_modifiers`, `table_events` |
+| `20261126000001_restaurante_cobro` | `sale_items.order_item_id`, `sales.table_order_id`; tablas `sale_tips`, `order_tables` |
 
-Para cada una: confirmar la columna y marcarla.
+Para cada una: **verificar antes de marcar** (si falta el objeto, la migración NO se marca: PARAR y revisar la salida del `db push`).
 
 ```sql
-SHOW COLUMNS FROM businesses LIKE 'addons';        -- y las equivalentes de las otras dos
+SHOW COLUMNS FROM businesses LIKE 'addons';                 -- business_addons
+SHOW COLUMNS FROM clients    LIKE 'credit_authorized';      -- client_credit
+SHOW COLUMNS FROM sales      LIKE 'cargo_pct';              -- sale_cargo_pct
+-- restaurante_base
+SHOW COLUMNS FROM businesses LIKE 'restaurante_enabled';
+SHOW TABLES  LIKE 'dining_tables';                          -- y service_areas, floor_elements
+SHOW COLUMNS FROM orders     LIKE 'origin';                 -- Type debe incluir 'table'
+SHOW COLUMNS FROM users      LIKE 'role';                   -- Type debe incluir 'waiter','kitchen'
+-- restaurante_cuenta
+SHOW COLUMNS FROM orders      LIKE 'table_id';
+SHOW COLUMNS FROM order_items LIKE 'kds_status';
+SHOW TABLES  LIKE 'prep_stations';                          -- y user_stations, product_modifiers, table_events
+-- restaurante_cobro
+SHOW COLUMNS FROM sales       LIKE 'table_order_id';
+SHOW COLUMNS FROM sale_items  LIKE 'order_item_id';
+SHOW TABLES  LIKE 'sale_tips';                              -- y order_tables
 ```
 ```
 npx prisma migrate resolve --applied <nombre_de_la_migracion>

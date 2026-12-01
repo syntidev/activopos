@@ -143,7 +143,7 @@ export const OPEN_ACCOUNT_STATUSES = ['open', 'bill_requested'] as const
 
 interface OpenAccountRow { id: number; table_id: number | null; account_status: string | null; total_usd: Prisma.Decimal; total_bs: Prisma.Decimal; opened_at: Date | null }
 
-export function serializeTable(row: TableRow, account: OpenAccountRow | null = null, readyItems = 0): DiningTableDTO {
+export function serializeTable(row: TableRow, account: OpenAccountRow | null = null, readyItems = 0, unbilledAlert = false): DiningTableDTO {
   const st = account?.account_status
   const ref: OpenAccountRef | null = st === 'open' || st === 'bill_requested' ? { account_status: st } : null
   return {
@@ -158,7 +158,32 @@ export function serializeTable(row: TableRow, account: OpenAccountRow | null = n
     account_total_bs:  account ? Number(account.total_bs) : null,
     account_opened_at: account?.opened_at ? account.opened_at.toISOString() : null,
     ready_items: readyItems,
+    unbilled_alert: unbilledAlert,
   }
+}
+
+/**
+ * Mesas por limpiar cuya última cuenta cerrada tiene ítems vivos sin cobrar (menos de lo pedido cubierto por ventas no canceladas).
+ * Solo informa: no reabre ni cambia ningún estado (decisión de Carlos). Dos consultas, solo para las mesas marcadas por limpiar.
+ */
+async function unbilledClosedTables(db: TenantPrisma, tableIds: readonly number[]): Promise<Set<number>> {
+  const closed = await db.order.findMany({
+    where: { origin: 'table', account_status: 'closed', table_id: { in: [...tableIds] } },
+    orderBy: { closed_at: 'desc' }, select: { id: true, table_id: true }, take: tableIds.length * 5,
+  })
+  const latest = new Map<number, number>()
+  for (const o of closed) if (o.table_id !== null && !latest.has(o.table_id)) latest.set(o.table_id, o.id)
+  if (latest.size === 0) return new Set()
+  const items = await db.orderItem.findMany({
+    where: { order_id: { in: Array.from(latest.values()) }, OR: [{ kds_status: null }, { kds_status: { not: 'void' } }] },
+    select: { id: true, order_id: true, quantity: true },
+  })
+  const billed = items.length === 0 ? [] : await db.saleItem.groupBy({
+    by: ['order_item_id'], where: { order_item_id: { in: items.map(i => i.id) }, sale: { status: { not: 'cancelled' } } }, _sum: { quantity: true },
+  })
+  const byItem = new Map(billed.map(b => [b.order_item_id, Number(b._sum.quantity ?? 0)]))
+  const orderHasGap = new Set(items.filter(i => Number(i.quantity) - (byItem.get(i.id) ?? 0) > 0.0005).map(i => i.order_id))
+  return new Set(Array.from(latest).filter(([, orderId]) => orderHasGap.has(orderId)).map(([tableId]) => tableId))
 }
 
 /** Serializa mesas junto con su cuenta abierta (una sola consulta extra, scope de tenant incluido). */
@@ -176,7 +201,9 @@ export async function serializeTables(db: TenantPrisma, rows: readonly TableRow[
     by: ['order_id'], where: { order_id: { in: accounts.map(a => a.id) }, kds_status: 'ready' }, _count: { _all: true },
   })
   const readyByOrder = new Map(ready.map(g => [g.order_id, g._count._all]))
-  return rows.map(r => { const a = byTable.get(r.id) ?? null; return serializeTable(r, a, a ? readyByOrder.get(a.id) ?? 0 : 0) })
+  const dirty = rows.filter(r => r.cleaning_pending && !byTable.has(r.id)).map(r => r.id)
+  const alerts = dirty.length > 0 ? await unbilledClosedTables(db, dirty) : new Set<number>()
+  return rows.map(r => { const a = byTable.get(r.id) ?? null; return serializeTable(r, a, a ? readyByOrder.get(a.id) ?? 0 : 0, alerts.has(r.id)) })
 }
 
 export function serializeElement(row: Prisma.FloorElementGetPayload<object>): FloorElementDTO {

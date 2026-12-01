@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getAuthenticatedTenant } from '@/lib/tenant'
+import { reconcileBilledAccounts } from '@/lib/restaurante-cobro'
 import { loadSalon } from '@/lib/restaurante-server'
 import { SalonView } from './SalonView'
 
@@ -21,6 +22,8 @@ export default async function MesasPage() {
         select: { id: true, name: true }, orderBy: { name: 'asc' }, take: 100,
       })
     : []
+  // Cierra las cuentas ya pagadas que nadie sincronizó (idempotente) antes de pintar el plano.
+  await reconcileBilledAccounts(db, session.businessId, session.userId)
   return (
     <SalonView
       initial={await loadSalon(db)} isAdmin={isAdmin} waiters={waiters}

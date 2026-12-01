@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { reconcileBilledAccounts } from '@/lib/restaurante-cobro'
 import { listAccounts, loadAccount, openAccount, openAccountSchema } from '@/lib/restaurante-cuenta'
 import { badRequest, handleRestauranteError, parseSearchParam, readJson, requireRestauranteAccess } from '@/lib/restaurante-server'
 import type { AccountStatus } from '@/types/restaurante'
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
     const statuses = STATUS_GROUPS[req.nextUrl.searchParams.get('status') ?? 'abiertas']
     if (!statuses) return NextResponse.json({ error: 'status inválido' }, { status: 400 })
 
+    await reconcileBilledAccounts(access.db, access.session.businessId, access.session.userId)
     return NextResponse.json({ ok: true, cuentas: await listAccounts(access.db, { tokens, statuses }) })
   } catch (err) {
     return handleRestauranteError(err, 'GET /api/restaurante/cuentas')

@@ -5,6 +5,18 @@ import type { DiningTableDTO, OpenAccountRef, TableStatus } from '@/types/restau
  * La puerta de acceso y los esquemas del servidor viven en restaurante-server.ts.
  */
 
+/**
+ * Reparte `total` (USD) en `n` partes en CENTAVOS ENTEROS: división entera y el resto de a 1 centavo a las primeras partes.
+ * La suma es exacta y ninguna parte difiere de otra por más de 1 centavo. Devuelve null si no alcanza para 1 centavo por parte.
+ */
+export function equalParts(total: number, n: number): number[] | null {
+  const cents = Math.round(total * 100)
+  if (!Number.isInteger(n) || n < 1 || cents < n) return null
+  const base = Math.floor(cents / n)
+  const rest = cents % n
+  return Array.from({ length: n }, (_, i) => (base + (i < rest ? 1 : 0)) / 100)
+}
+
 export const SEARCH_MAX_LEN = 60
 export const SEARCH_MAX_TOKENS = 5
 

@@ -39,7 +39,7 @@ export function AccionesCuenta({ account, isAdmin, canCharge, onCharge, onAccoun
     setPick(0); setDialog(kind)
     if (kind === 'transferir') {
       const r = await callApi<{ tables: DiningTableDTO[] }>('/api/restaurante/mesas', 'GET')
-      if (r.ok) setTables(r.data.tables.filter(t => t.active && t.status === 'libre'))
+      if (r.ok) setTables(r.data.tables.filter(t => t.active && (t.status === 'libre' || t.status === 'reservada' || t.status === 'por_limpiar')))
     } else {
       const r = await callApi<{ accounts: AccountSummaryDTO[] }>('/api/restaurante/cuentas?status=abiertas', 'GET')
       if (r.ok) setAccounts(r.data.accounts.filter(a => a.id !== account.id))
@@ -47,8 +47,16 @@ export function AccionesCuenta({ account, isAdmin, canCharge, onCharge, onAccoun
   }
 
   async function confirmDialog(): Promise<void> {
+    // Mesa reservada o por limpiar: se pide confirmación explícita; el servidor también la exige (409 NEEDS_TABLE_CONFIRM).
+    const target = dialog === 'transferir' ? tables.find(t => t.id === pick) : undefined
+    const needsConfirm = target !== undefined && target.status !== 'libre'
+    if (needsConfirm && !(await confirmAction({
+      title: `Transferir a la mesa ${target.label}`,
+      message: target.status === 'reservada' ? `La mesa está reservada${target.reserved_for ? ` para ${target.reserved_for}` : ''}. Al transferir se quita la reserva.` : 'La mesa está marcada por limpiar. Al transferir deja de estarlo.',
+      confirmLabel: 'Transferir igual',
+    }))) return
     const ok = dialog === 'transferir'
-      ? await run(`/api/restaurante/cuentas/${account.id}/transferir`, { table_id: pick }, 'Cuenta transferida')
+      ? await run(`/api/restaurante/cuentas/${account.id}/transferir`, needsConfirm ? { table_id: pick, confirm: true } : { table_id: pick }, 'Cuenta transferida')
       : await run(`/api/restaurante/cuentas/${account.id}/juntar`, { source_id: pick }, 'Cuentas juntas')
     if (ok) setDialog(null)
   }
@@ -76,10 +84,10 @@ export function AccionesCuenta({ account, isAdmin, canCharge, onCharge, onAccoun
       <Modal open={dialog !== null} onClose={() => setDialog(null)} title={dialog === 'transferir' ? 'Transferir a otra mesa' : 'Juntar con otra cuenta'} size="sm">
         <div className={styles.body} data-restaurante="">
           {dialog === 'transferir' && (
-            <label className={styles.field}><span>Mesa libre</span>
+            <label className={styles.field}><span>Mesa destino</span>
               <select className={styles.select} value={pick} onChange={e => setPick(Number(e.target.value))}>
                 <option value={0}>Elige una mesa</option>
-                {tables.map(t => <option key={t.id} value={t.id}>{t.label} · {t.area_name}</option>)}
+                {tables.map(t => <option key={t.id} value={t.id}>{t.label} · {t.area_name}{t.status === 'reservada' ? ' · reservada' : t.status === 'por_limpiar' ? ' · por limpiar' : ''}</option>)}
               </select>
             </label>
           )}

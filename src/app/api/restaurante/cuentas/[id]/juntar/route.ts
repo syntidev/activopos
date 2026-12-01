@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'Cuenta no encontrada' }, { status: 404 })
     const parsed = mergeSchema.safeParse(await readJson(req))
     if (!parsed.success) return badRequest(parsed.error)
-    await mergeAccounts(access.db, access.session.businessId, access.session.userId, id, parsed.data.source_id)
+    await mergeAccounts(access.db, access.session.businessId, access.session.userId, access.session.role, id, parsed.data.source_id)
     return NextResponse.json({ ok: true, account: await loadAccount(access.db, id) })
   } catch (err) {
     return handleRestauranteError(err, 'POST /api/restaurante/cuentas/[id]/juntar')

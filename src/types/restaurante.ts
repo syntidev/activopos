@@ -51,6 +51,8 @@ export interface DiningTableDTO {
   account_opened_at: string | null
   /** Ítems de la cuenta que cocina marcó listos y nadie sirvió todavía (R3). */
   ready_items:       number
+  /** Alerta (no cambia estados): la última cuenta cerrada de esta mesa por limpiar tiene ítems sin cobrar (p. ej. se anuló una venta pagada). */
+  unbilled_alert:    boolean
 }
 
 export interface FloorElementDTO {

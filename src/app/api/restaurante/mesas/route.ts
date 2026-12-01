@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { freeSpot, renderedSize } from '@/lib/restaurante'
+import { reconcileBilledAccounts } from '@/lib/restaurante-cobro'
 import {
   TABLE_INCLUDE, badRequest, handleRestauranteError, parseSearchParam, readJson,
   requireRestauranteAccess, serializeTables, tableCreateSchema, takenBoxes, tablesBySearch,
@@ -27,6 +28,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'area_id inválido' }, { status: 400 })
     }
 
+    // Si /pay cobró y nadie llamó a /sincronizar, el plano cierra solo las cuentas ya pagadas (idempotente).
+    await reconcileBilledAccounts(access.db, access.session.businessId, access.session.userId)
     const rows = await access.db.diningTable.findMany({
       where:   { ...where, ...(areaId !== null ? { area_id: areaId } : {}) },
       include: TABLE_INCLUDE,

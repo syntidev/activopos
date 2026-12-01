@@ -369,12 +369,13 @@ export async function cashRefundTotals(businessId: number, from: Date, to?: Date
 
 /**
  * Propinas EN EFECTIVO de ventas de mesa en el rango (restaurante, R4). La propina va fuera de sales.total_usd, así que NO es venta
- * neta; pero el efectivo entró al cajón y mueve el efectivo esperado. Las de tarjeta u otro método no lo mueven. Una propina cuenta
- * mientras su venta siga realizada (pagada o con devolución parcial); si la venta se anula, la propina deja de contarse.
+ * neta; pero el efectivo entró al cajón y mueve el efectivo esperado. Las de tarjeta u otro método no lo mueven. Cuenta SIEMPRE, aunque
+ * la venta se anule después: el dinero ya quedó en el cajón (anular la venta no lo saca). Acota por cuándo se registró la propina:
+ * pasa `from = opened_at` y `to = closed_at` de la caja para el efectivo esperado de ESE turno.
  */
 export async function cashTipTotals(businessId: number, from: Date, to?: Date): Promise<MoneyTotals> {
   const agg = await prisma.saleTip.aggregate({
-    where: { business_id: businessId, is_cash: true, created_at: range(from, to), sale: { status: { in: [...REALIZED_SALE_STATUSES] } } },
+    where: { business_id: businessId, is_cash: true, created_at: range(from, to) },
     _sum: { amount_usd: true, amount_bs: true },
   })
   return { usd: r2(num(agg._sum.amount_usd)), bs: r2(num(agg._sum.amount_bs)) }

@@ -5,6 +5,7 @@ import { pendingSaleTotals } from '@/lib/sale-totals'
 import type { TenantPrisma } from '@/lib/prisma-tenant'
 import { assertNotBilled, lockOpenOrder, type Tx } from '@/lib/restaurante-cuenta'
 import { AccountError, OPEN_ACCOUNT_STATUSES } from '@/lib/restaurante-server'
+import { equalParts } from '@/lib/restaurante'
 
 /**
  * Cobro de la cuenta de mesa (R4). La cuenta nunca se cobra aquí: este módulo crea las `Sale` en `pending` con precios del servidor
@@ -29,12 +30,13 @@ export const chargeSchema = z.union([
   z.object({ kind: z.literal('equal'), parts: z.number().int().min(2).max(MAX_SPLIT_PARTS) }),
 ])
 export const mergeSchema = z.object({ source_id: z.number().int().positive() })
-export const transferSchema = z.object({ table_id: z.number().int().positive().optional(), waiter_id: z.number().int().positive().optional() })
+export const transferSchema = z.object({ table_id: z.number().int().positive().optional(), waiter_id: z.number().int().positive().optional(), confirm: z.boolean().optional() })
   .refine(o => o.table_id !== undefined || o.waiter_id !== undefined, { message: 'Indica la mesa o el mesonero' })
 export const tipSchema = z.object({
   sale_id:           z.number().int().positive(),
   payment_method_id: z.number().int().positive(),
-  amount_usd:        z.number().positive().max(99_999),
+  // Mínimo 1 centavo DESPUÉS de redondear: 0.004 se redondearía a $0.00 y dejaría una propina vacía.
+  amount_usd:        z.number().positive().max(99_999).refine(v => Math.round(v * 100) >= 1, { message: 'La propina mínima es $0.01' }),
 })
 export const reopenSchema = z.object({ reason: z.string().trim().max(200).optional() })
 
@@ -144,13 +146,6 @@ async function saleRows(tx: Tx, businessId: number, wanted: Wanted, rate: number
   })
 }
 
-/** Reparte `total` en `n` partes de centavos exactos; el resto va a la primera. */
-export function equalParts(total: number, n: number): number[] {
-  const base = Math.floor((total * 100) / n) / 100
-  const first = r2(total - base * (n - 1))
-  return [first, ...Array.from({ length: n - 1 }, () => base)]
-}
-
 /**
  * Crea las ventas `pending` de la cuenta: todo lo que falta (cobrar o partes iguales) o los grupos de ítems pedidos (dividir).
  * Exige caja abierta (como el POS) y la cuenta completa: sin ítems en borrador. `rate` viene del servidor (getActiveRate, 4 decimales).
@@ -189,7 +184,13 @@ export async function createCharges(db: TenantPrisma, actor: Actor, orderId: num
     if (order.account_status === 'open') {
       await tx.order.update({ where: { id: order.id }, data: { account_status: 'bill_requested', bill_requested_at: new Date() } })
     }
-    const parts = input !== null && input.kind === 'equal' ? equalParts(refs[0].total_usd, input.parts).map(usd => ({ usd })) : null
+    let parts: Array<{ usd: number }> | null = null
+    if (input !== null && input.kind === 'equal') {
+      const split = equalParts(refs[0].total_usd, input.parts)
+      // Sin 1 centavo por parte no hay reparto válido: se aborta la transacción y no queda ninguna venta creada.
+      if (!split) throw new AccountError(422, `El total no alcanza para repartirlo en ${input.parts} partes (mínimo 1 centavo cada una)`)
+      parts = split.map(usd => ({ usd }))
+    }
     return { sales: refs, parts }
   })
 }
@@ -223,6 +224,27 @@ export async function syncAccount(db: TenantPrisma, businessId: number, userId: 
 }
 
 /**
+ * Reconciliación perezosa: cierra las cuentas `bill_requested` cuyas ventas ya están todas pagadas (con al menos una pagada y ninguna
+ * pendiente). Si /pay cobró y el navegador nunca llamó a /sincronizar, el plano y la lista de cuentas lo corrigen solos al leerse.
+ * Misma lógica de `syncAccount` (idempotente, valida que todo lo pedido esté cubierto). Topa en 20 cuentas por lectura.
+ */
+export async function reconcileBilledAccounts(db: TenantPrisma, businessId: number, userId: number): Promise<number> {
+  const candidates = await db.order.findMany({
+    where: {
+      origin: 'table', account_status: 'bill_requested',
+      table_sales: { some: { status: { in: ['paid', 'partial_return'] } }, none: { status: { notIn: ['paid', 'partial_return', 'cancelled'] } } },
+    },
+    select: { id: true },
+    take: 20,
+  })
+  let closed = 0
+  for (const c of candidates) {
+    try { if ((await syncAccount(db, businessId, userId, c.id)).closed) closed++ } catch (err) { if (!(err instanceof AccountError)) throw err }
+  }
+  return closed
+}
+
+/**
  * Reabre una cuenta (solo admin, lo exige la ruta): cancela las ventas todavía pendientes y deja la cuenta en `open`. Si hay ventas
  * pagadas hay que anularlas primero con la anulación de ventas del POS (que repone stock); las canceladas ya no cuentan.
  */
@@ -242,7 +264,10 @@ export async function reopenAccount(db: TenantPrisma, businessId: number, userId
       if (done.count !== sales.length) throw new AccountError(409, 'Un cobro cambió mientras se reabría: intenta de nuevo')
     }
     await tx.order.update({ where: { id: order.id }, data: { account_status: 'open', status: 'received', closed_at: null, bill_requested_at: null } })
-    if (order.table_id !== null) await tx.diningTable.updateMany({ where: { id: order.table_id, business_id: businessId }, data: { cleaning_pending: false } })
+    // Una cuenta unida ocupa varias mesas: al reabrirla se limpian TODAS, no solo la principal.
+    const joined = await tx.orderTable.findMany({ where: { order_id: order.id }, select: { table_id: true } })
+    const tableIds = [order.table_id, ...joined.map(j => j.table_id)].filter((t): t is number => t !== null)
+    if (tableIds.length > 0) await tx.diningTable.updateMany({ where: { id: { in: tableIds }, business_id: businessId }, data: { cleaning_pending: false } })
     await tx.tableEvent.create({ data: { business_id: businessId, order_id: order.id, table_id: order.table_id, type: 'reopen', reason, user_id: userId } })
   })
 }
@@ -251,30 +276,38 @@ export async function reopenAccount(db: TenantPrisma, businessId: number, userId
 
 /** Propina de una venta de mesa. Va aparte: no entra en sales.total_usd, así que las ventas netas no cambian. Solo el efectivo mueve el cajón. */
 export async function addTip(db: TenantPrisma, actor: Actor, input: z.infer<typeof tipSchema>): Promise<{ id: number }> {
-  const sale = await db.sale.findFirst({ where: { id: input.sale_id, table_order_id: { not: null } }, select: { id: true, status: true, rate_used: true, total_usd: true, table_order: { select: { waiter_id: true } } } })
-  if (!sale) throw new AccountError(404, 'Venta de mesa no encontrada')
-  // Solo sobre una venta cobrada: la propina de una venta que aún no se paga no tiene respaldo en caja.
-  if (!(SOLD as readonly string[]).includes(sale.status)) throw new AccountError(409, 'La propina se registra después de cobrar la venta')
-  const prev = await db.saleTip.aggregate({ where: { sale_id: sale.id }, _sum: { amount_usd: true } })
-  if (Number(prev._sum.amount_usd ?? 0) + input.amount_usd > Number(sale.total_usd) + 0.005) throw new AccountError(422, 'La propina no puede superar el total de la venta')
-  const dup = await db.saleTip.findFirst({ where: { sale_id: sale.id, payment_method_id: input.payment_method_id, amount_usd: r2(input.amount_usd), created_at: { gte: new Date(Date.now() - 5000) } }, select: { id: true } })
-  if (dup) throw new AccountError(409, 'Esa propina ya se registró hace un momento')
-  const method = await db.paymentMethod.findFirst({ where: { id: input.payment_method_id, is_active: true, is_financing: false }, select: { id: true, type: true } })
-  if (!method) throw new AccountError(422, 'Método de pago no válido para la propina')
-  const rate = Number(sale.rate_used)
-  return db.saleTip.create({
-    data: {
-      business_id: actor.businessId, sale_id: sale.id, waiter_id: sale.table_order?.waiter_id ?? null, payment_method_id: method.id, is_cash: method.type === 'cash',
-      amount_usd: r2(input.amount_usd), amount_bs: r2(input.amount_usd * rate), rate_used: rate, created_by: actor.userId,
-    },
-    select: { id: true },
+  return db.$transaction(async (tx: Tx) => {
+    // Cerrojo de la venta: dos propinas a la vez se serializan, así que la suma y el duplicado se calculan sobre lo ya confirmado.
+    await tx.$queryRaw`SELECT id FROM sales WHERE id = ${input.sale_id} AND business_id = ${actor.businessId} FOR UPDATE`
+    const sale = await tx.sale.findFirst({
+      where:  { id: input.sale_id, business_id: actor.businessId, table_order_id: { not: null } },
+      select: { id: true, status: true, rate_used: true, total_usd: true, table_order: { select: { waiter_id: true } } },
+    })
+    if (!sale) throw new AccountError(404, 'Venta de mesa no encontrada')
+    // Solo sobre una venta cobrada: la propina de una venta que aún no se paga no tiene respaldo en caja.
+    if (!(SOLD as readonly string[]).includes(sale.status)) throw new AccountError(409, 'La propina se registra después de cobrar la venta')
+    const amount = r2(input.amount_usd)
+    const prev = await tx.saleTip.aggregate({ where: { sale_id: sale.id }, _sum: { amount_usd: true } })
+    if (Number(prev._sum.amount_usd ?? 0) + amount > Number(sale.total_usd) + 0.005) throw new AccountError(422, 'La propina no puede superar el total de la venta')
+    const dup = await tx.saleTip.findFirst({ where: { sale_id: sale.id, payment_method_id: input.payment_method_id, amount_usd: amount, created_at: { gte: new Date(Date.now() - 5000) } }, select: { id: true } })
+    if (dup) throw new AccountError(409, 'Esa propina ya se registró hace un momento')
+    const method = await tx.paymentMethod.findFirst({ where: { id: input.payment_method_id, business_id: actor.businessId, is_active: true, is_financing: false }, select: { id: true, type: true } })
+    if (!method) throw new AccountError(422, 'Método de pago no válido para la propina')
+    const rate = Number(sale.rate_used)
+    return tx.saleTip.create({
+      data: {
+        business_id: actor.businessId, sale_id: sale.id, waiter_id: sale.table_order?.waiter_id ?? null, payment_method_id: method.id, is_cash: method.type === 'cash',
+        amount_usd: amount, amount_bs: r2(amount * rate), rate_used: rate, created_by: actor.userId,
+      },
+      select: { id: true },
+    })
   })
 }
 
 /* ── Juntar y transferir ── */
 
 /** Une la cuenta `sourceId` a `targetId`: sus ítems pasan a la cuenta destino y su mesa queda unida a ella. Ninguna debe tener cobros. */
-export async function mergeAccounts(db: TenantPrisma, businessId: number, userId: number, targetId: number, sourceId: number): Promise<void> {
+export async function mergeAccounts(db: TenantPrisma, businessId: number, userId: number, role: string, targetId: number, sourceId: number): Promise<void> {
   if (targetId === sourceId) throw new AccountError(422, 'Elige otra cuenta para juntar')
   await db.$transaction(async (tx: Tx) => {
     const [first, second] = targetId < sourceId ? [targetId, sourceId] : [sourceId, targetId] // orden fijo: sin deadlock entre dos juntar cruzados
@@ -283,9 +316,11 @@ export async function mergeAccounts(db: TenantPrisma, businessId: number, userId
     await assertNotBilled(tx, targetId)
     await assertNotBilled(tx, sourceId)
     const [target, source] = await Promise.all([
-      tx.order.findFirstOrThrow({ where: { id: targetId, business_id: businessId }, select: { id: true, table_id: true, rate_used: true, price_mode: true } }),
-      tx.order.findFirstOrThrow({ where: { id: sourceId, business_id: businessId }, select: { id: true, table_id: true, price_mode: true, joined_tables: { select: { table_id: true } } } }),
+      tx.order.findFirstOrThrow({ where: { id: targetId, business_id: businessId }, select: { id: true, table_id: true, rate_used: true, price_mode: true, waiter_id: true } }),
+      tx.order.findFirstOrThrow({ where: { id: sourceId, business_id: businessId }, select: { id: true, table_id: true, price_mode: true, waiter_id: true, joined_tables: { select: { table_id: true } } } }),
     ])
+    // El mesonero solo junta cuentas que atiende él; cajero y administrador, cualquiera.
+    if (role === 'waiter' && (target.waiter_id !== userId || source.waiter_id !== userId)) throw new AccountError(403, 'Solo puedes juntar cuentas que atiendes tú')
     if (target.price_mode !== source.price_mode) throw new AccountError(422, 'Las cuentas usan modo de precio distinto: no se pueden juntar')
     await tx.orderItem.updateMany({ where: { order_id: source.id }, data: { order_id: target.id, kds_updated_at: new Date() } })
     const agg = await tx.orderItem.aggregate({ where: { order_id: target.id, OR: LIVE }, _sum: { subtotal_usd: true } })
@@ -304,11 +339,18 @@ export async function transferAccount(db: TenantPrisma, businessId: number, user
   if (input.waiter_id !== undefined && role === 'waiter') throw new AccountError(403, 'Cambiar de mesonero lo hace un cajero o un administrador')
   await db.$transaction(async (tx: Tx) => {
     const order = await lock(tx, businessId, orderId, OPEN_ACCOUNT_STATUSES)
+    if (role === 'waiter' && order.waiter_id !== userId) throw new AccountError(403, 'Solo puedes transferir cuentas que atiendes tú')
     if (input.table_id !== undefined && input.table_id !== order.table_id) {
-      const table = await tx.diningTable.findFirst({ where: { id: input.table_id, business_id: businessId, active: true }, select: { id: true, label: true } })
+      const table = await tx.diningTable.findFirst({ where: { id: input.table_id, business_id: businessId, active: true }, select: { id: true, label: true, cleaning_pending: true, reserved_for: true } })
       if (!table) throw new AccountError(404, 'Mesa no encontrada')
       const busy = await tx.order.findFirst({ where: { business_id: businessId, account_status: { in: [...OPEN_ACCOUNT_STATUSES] }, OR: [{ table_id: table.id }, { joined_tables: { some: { table_id: table.id } } }] }, select: { id: true } })
       if (busy) throw new AccountError(409, 'La mesa destino ya tiene una cuenta abierta', { account_id: busy.id })
+      // Reservada o por limpiar: no se pisa en silencio. Hace falta confirmar; al confirmar la mesa deja de estar marcada.
+      if ((table.cleaning_pending || table.reserved_for) && input.confirm !== true) {
+        const why = table.reserved_for ? `está reservada para ${table.reserved_for}` : 'está marcada por limpiar'
+        throw new AccountError(409, `La mesa ${table.label} ${why}. ¿Transferir igual?`, { code: 'NEEDS_TABLE_CONFIRM' })
+      }
+      await tx.diningTable.update({ where: { id: table.id }, data: { cleaning_pending: false, reserved_for: null, reserved_phone: null, reserved_at: null } })
       await tx.order.update({ where: { id: order.id }, data: { table_id: table.id } })
       await tx.tableEvent.create({ data: { business_id: businessId, order_id: order.id, table_id: table.id, type: 'transfer_table', from_value: String(order.table_id), to_value: String(table.id), user_id: userId } })
     }

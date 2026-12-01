@@ -251,11 +251,11 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
                   <span className={styles.actTag}>{t.label}</span>
                   <div className={styles.actText}>
                     <p className={styles.actTitle}>
-                      {t.account_id !== null ? 'Cuenta abierta' : t.status === 'por_limpiar' ? 'Limpiar mesa' : `Reservada · ${t.reserved_for ?? ''}`}
+                      {t.account_id !== null ? 'Cuenta abierta' : t.status === 'por_limpiar' ? (t.unbilled_alert ? 'Limpiar mesa · revisar cobro' : 'Limpiar mesa') : `Reservada · ${t.reserved_for ?? ''}`}
                     </p>
                     <p className={styles.actSub}>
                       {t.area_name}
-                      {t.account_id !== null ? ` · ${elapsedLabel(t.account_opened_at)}` : t.status === 'reservada' ? ` · ${statusLabel('reservada', t)}` : ''}
+                      {t.account_id !== null ? ` · ${elapsedLabel(t.account_opened_at)}` : t.status === 'reservada' ? ` · ${statusLabel('reservada', t)}` : t.unbilled_alert ? ' · la cuenta cerrada tiene ítems sin cobrar' : ''}
                     </p>
                     {t.account_id !== null && t.account_total_usd !== null && t.account_total_bs !== null && (
                       <p className={styles.actMoney}>{formatUsd(t.account_total_usd)}<small>{formatBs(t.account_total_bs)}</small></p>

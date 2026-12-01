@@ -1,14 +1,14 @@
 import { test, expect, type Page } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql, BUSINESS_ID, USER_ID } from './alta-helpers'
+import { SLUG, setCatalogTemplate } from './d-tenant'
 
 /**
  * Fichas públicas (catálogo normal y premium) según business.financing:
  * Cashea (preset, sello de siempre), otra empresa (logo subido + frase), propio (solo frase),
- * producto excluido y financiamiento desactivado: no se pinta nada. Negocio 87, servidor local.
+ * producto excluido y financiamiento desactivado: no se pinta nada. Tenant propio 267 (antes el 87), servidor local.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3002'
-const SLUG = 'onbike'
 const TAG = String(Date.now()).slice(-8)
 const NAME_OK = `ZZ Fin Ficha ${TAG}`
 const NAME_EX = `ZZ Fin Excl ${TAG}`
@@ -32,9 +32,15 @@ async function login(page: Page): Promise<void> {
 const resetSettings = () =>
   sql(`UPDATE businesses SET settings = JSON_REMOVE(JSON_REMOVE(IFNULL(settings, JSON_OBJECT()), '$.financing'), '$.catalog_financing_badge') WHERE id = ${BUSINESS_ID}`)
 
-test.beforeAll(resetSettings)
+let restoreTemplate: () => void = () => undefined
+
+test.beforeAll(() => {
+  resetSettings()
+  restoreTemplate = setCatalogTemplate('premium') // sin plantilla premium /catalogo-premium/<slug> responde 404
+})
 test.afterAll(() => {
   resetSettings()
+  restoreTemplate()
   for (const id of [idOk, idEx]) {
     if (!id) continue
     sql(`DELETE FROM inventory_entries WHERE product_id=${id}`)

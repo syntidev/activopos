@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { sql } from './alta-helpers'
+import { readOnlyGuard } from './d-tenant'
 
 /**
  * Catálogo premium (OnBike local, SOLO lectura): header sólido fuera de la portada, INICIO en un clic (activopos.com y dominio propio)
@@ -13,6 +14,13 @@ const PROD = Number(sql("SELECT id FROM products WHERE business_id=87 AND active
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 900 } })
 test.describe.configure({ timeout: 90_000 })
+
+// OnBike es cliente real: solo se leen sus páginas públicas, y al final se comprueba que no se escribió nada (ni analítica).
+let assertNoWrites: () => void = () => undefined
+test.beforeAll(() => { assertNoWrites = readOnlyGuard() })
+// El beacon de Pulso escribiría catalog_events en el negocio real: se corta antes de salir del navegador.
+test.beforeEach(async ({ page }) => { await page.route('**/api/public/events', route => route.fulfill({ status: 204 })) })
+test.afterAll(() => { assertNoWrites() })
 
 const header = (page: Page) => page.locator('header[class*="stickyHeader"]').first()
 const alfa = async (page: Page): Promise<number> => header(page).evaluate(el => {

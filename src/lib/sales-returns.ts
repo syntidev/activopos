@@ -436,12 +436,13 @@ export interface TipsByWaiter {
 }
 
 /**
- * Propinas de ventas de mesa en el rango, por mesonero. Mismo criterio que cashTipTotals: cuentan mientras su venta siga realizada y se
- * anclan a cuándo se registró la propina. Siempre aparte de las ventas netas.
+ * Propinas de ventas de mesa en el rango, por mesonero. Mismo criterio que cashTipTotals: cuentan SIEMPRE, aunque la venta se anule después
+ * (la propina ya se entregó al mesonero y el dinero quedó en el cajón) y se anclan a cuándo se registró la propina. Siempre aparte de las
+ * ventas netas.
  */
 export async function tipsByWaiter(businessId: number, from: Date, to?: Date): Promise<TipsByWaiter[]> {
   const tips = await prisma.saleTip.findMany({
-    where:  { business_id: businessId, created_at: range(from, to), sale: { status: { in: [...REALIZED_SALE_STATUSES] } } },
+    where:  { business_id: businessId, created_at: range(from, to) },
     select: { waiter_id: true, is_cash: true, amount_usd: true, amount_bs: true },
     take: 20_000,
   })

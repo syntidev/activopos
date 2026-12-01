@@ -86,7 +86,7 @@ export function RestauranteModuloCard({ enabled, kdsEnabled, currentPlan, entitl
             <span className={cfg.optModuleIconCircle} aria-hidden="true"><UtensilsCrossed size={18} strokeWidth={1.75} /></span>
             <span className={cfg.optModuleLabel}>Restaurante</span>
             <span className={cfg.optModuleBadge}>Opcional</span>
-            {locked && <span className={cfg.proBadge}>Pro</span>}
+            {locked && <span className={cfg.proBadge} data-testid="mod-lock-restaurante">Pro</span>}
           </div>
           <div className={cfg.optModuleCardRight}>
             {enabled && <span className={cfg.optModuleActiveBadge}>Activo</span>}
@@ -105,7 +105,7 @@ export function RestauranteModuloCard({ enabled, kdsEnabled, currentPlan, entitl
         </div>
         <p className={cfg.optModuleDesc}>Plano de mesas, cuentas del mesonero y estaciones de cocina para restaurantes, bares y cafeterías.</p>
         {locked && (
-          <p className={styles.upgrade}>
+          <p className={styles.upgrade} data-testid="mod-upgrade-restaurante">
             Disponible en el plan {PLAN_DISPLAY.operacion}.{' '}
             <button type="button" className={styles.upgradeBtn} onClick={() => setShowUpgrade(true)}>Mejorar plan</button>
           </p>

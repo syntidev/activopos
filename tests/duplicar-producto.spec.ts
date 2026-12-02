@@ -291,3 +291,58 @@ test('k) Guardar queda deshabilitado mientras carga el original y el formulario 
   await expect(page.getByLabel('Nombre', { exact: false }).first()).toHaveValue(`${PREFIX} Simple (copia)`, { timeout: 30_000 })
   await expect(page.getByRole('button', { name: 'Guardar producto' })).toBeEnabled()
 })
+
+test('l) valor de variante de 51 caracteres, combination_key de 51 y tipo combinado de más de 30 dan 400, no 500', async () => {
+  const largo = 'V'.repeat(51)
+  const casos: Array<[string, object]> = [
+    ['variants.valor 51', { variants: [{ tipo: 'color', valor: largo, stock: 1 }], has_variants: true }],
+    ['variant_combinations.combination_key 51', {
+      has_variants: true, variant_dimensions: [{ tipo: 'talla', valores: ['S'] }, { tipo: 'color', valores: ['N'] }],
+      variant_combinations: [{ combination_key: largo, stock: 1 }],
+    }],
+    ['tipo combinado 33', {
+      has_variants: true, variant_dimensions: [{ tipo: 'A'.repeat(16), valores: ['S'] }, { tipo: 'B'.repeat(16), valores: ['N'] }],
+      variant_combinations: [{ combination_key: 'S-N', stock: 1 }],
+    }],
+  ]
+  for (const [nombre, extra] of casos) {
+    const r = await api.post('/api/products', { data: { name: `${PREFIX} Limite`, price_per_unit_usd: 1, ...extra } })
+    expect(r.status(), nombre).toBe(400)
+  }
+  expect(row(`SELECT COUNT(*) FROM products WHERE business_id=${BID} AND name='${PREFIX} Limite'`)).toBe('0')
+})
+
+test('m) duplicar un producto con dimensiones "Talla zapato" y "Año" guarda bien (tipo con espacios y acentos)', async ({ page }) => {
+  const id = await crearApi({
+    name: `${PREFIX} Ejes`, price_per_unit_usd: 5, has_variants: true,
+    variant_dimensions: [{ tipo: 'Talla zapato', valores: ['42'] }, { tipo: 'Año', valores: ['2024', '2025'] }],
+    variant_combinations: [{ combination_key: '42-2024', stock: 2 }, { combination_key: '42-2025', stock: 3 }],
+  })
+  await sesion(page)
+  const cargadas = page.waitForResponse(r => new RegExp(`/api/products/${id}/variants$`).test(r.url()), { timeout: 60_000 })
+  await page.goto(`/productos/nuevo?duplicar=${id}`)
+  await cargadas
+  await expect(page.getByTestId('dup-variantes-error')).toHaveCount(0)
+  await expect(page.getByLabel('Nombre', { exact: false }).first()).toHaveValue(`${PREFIX} Ejes (copia)`, { timeout: 30_000 })
+  expect(await guardar(page)).toBe(201)
+  const copia = copiaDe(`${PREFIX} Ejes`)
+  expect(copia).toBeGreaterThan(0)
+  expect(detalle(copia)).toBe('Talla zapato+Año/42-2024/∅/∅/42-2024/0;Talla zapato+Año/42-2025/∅/∅/42-2025/0')
+})
+
+test('n) tipo combinado de más de 30 caracteres: la copia no lo envía y muestra "No se pudieron copiar las variantes"', async ({ page }) => {
+  await sesion(page)
+  await page.route(`**/api/products/${idVar}/variants`, r => r.fulfill({
+    json: { ok: true, variants: [{ id: 1, tipo: 'T'.repeat(31), valor: 'A-B', sku: null, barcode: null, precio_extra: 0, price_usd: null, divisa_price_usd: null, stock: 1, variant_group: null, combination_key: 'A-B' }] },
+  }))
+  await page.goto(`/productos/nuevo?duplicar=${idVar}`)
+  await expect(page.getByTestId('dup-variantes-error')).toContainText('No se pudieron copiar las variantes', { timeout: 60_000 })
+  const [resp] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/api/products') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Guardar producto' }).click(),
+  ])
+  expect(resp.status()).toBe(201) // sin 500
+  const enviado = resp.request().postDataJSON() as { has_variants: boolean; variants?: unknown[] }
+  expect(enviado.has_variants).toBe(false)
+  expect(enviado.variants ?? []).toHaveLength(0)
+})

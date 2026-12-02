@@ -53,9 +53,9 @@ const productSchema = z.object({
   // Marca (tabla brands) del negocio; se valida que sea suya antes de guardar.
   brand_id:           z.number().int().positive().nullable().optional(),
   variants:           z.array(z.object({
-    // Un duplicado de variante combinada ("talla+color") conserva su tipo y su combination_key.
-    tipo:          z.union([z.enum(['talla', 'color', 'personalizado']), z.string().regex(/^[a-z]+(\+[a-z]+)+$/).max(30)]),
-    valor:         z.string().min(1).max(255),
+    // Un duplicado de variante combinada conserva su tipo (ejes unidos con "+", como variant_dimensions.tipo) y su combination_key.
+    tipo:          z.string().min(1).max(30),
+    valor:         z.string().min(1).max(50), // columna VarChar(50)
     precio_extra:  z.number().min(0).default(0),
     stock:         z.number().int().min(0).default(0),
     variant_group: z.string().max(30).nullable().optional(),
@@ -63,7 +63,7 @@ const productSchema = z.object({
     barcode:       z.string().trim().max(50).nullable().optional(),
     color_hex:     z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
     cost_usd:      z.number().min(0).max(99999999.99).nullable().optional(),
-    combination_key: z.string().min(1).max(255).nullable().optional(),
+    combination_key: z.string().min(1).max(50).nullable().optional(),
   })).optional(),
   // Variantes combinadas (multi-dimensión). variant_dimensions define los ejes
   // (talla, color…); variant_combinations trae el producto cartesiano ya resuelto
@@ -73,7 +73,7 @@ const productSchema = z.object({
     valores: z.array(z.string().min(1).max(50)).min(1),
   })).min(1).optional(),
   variant_combinations: z.array(z.object({
-    combination_key: z.string().min(1).max(255),
+    combination_key: z.string().min(1).max(50), // se guarda como valor (VarChar(50))
     stock:           z.number().int().min(0).default(0),
     precio_extra:    z.number().min(0).default(0),
   })).min(1).optional(),
@@ -241,6 +241,10 @@ export async function POST(req: NextRequest) {
     // ("S-Azul"). Si no, cae al array plano `variants` (una sola dimensión,
     // combination_key null).
     const combinedTipo = data.variant_dimensions?.map(d => d.tipo).join('+') ?? ''
+    // El tipo combinado se guarda en una columna VarChar(30): si los ejes unidos no caben, 400 y no 500.
+    if (data.variant_combinations?.length && combinedTipo.length > 30) {
+      return NextResponse.json({ error: 'Los nombres de las dimensiones juntos superan 30 caracteres.', field: 'variant_dimensions' }, { status: 400 })
+    }
     const variantRows: {
       tipo: string; valor: string; precio_extra: number; stock: number
       combination_key: string | null; variant_group: string | null; sku: string | null; barcode: string | null

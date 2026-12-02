@@ -385,7 +385,8 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
       .then(res => (res.ok ? res.json() : null))
       .then((j: { variants?: DbVariant[] } | null) => {
         if (!active) return
-        if (!j?.variants?.length) { fail(); return }
+        // Un tipo de más de 30 o un valor de más de 50 no caben en el POST: no se envía a medias, se avisa.
+        if (!j?.variants?.length || j.variants.some(v => v.tipo.length > 30 || v.valor.length > 50)) { fail(); return }
         const base = seedProduct.price_per_unit_usd ?? 0
         const meta = new Map<string, DupVariantMeta>()
         const copied: VariantRow[] = j.variants.map(v => {

@@ -85,7 +85,7 @@ for (const vp of VIEWPORTS) {
         await expect(card.getByRole('link')).toHaveCount(1) // un CTA por card
         if (tier !== 'gratis') {
           await expect(card).toContainText(usd(BILLING_CYCLES[tier].mensual.monthlyEquivalent))
-          await expect(card).toContainText(/Bs\. [\d,]+\.\d{2}/)
+          await expect(card).toContainText(/Bs\. [\d.]+,\d{2}/)
         }
       }
       await expect(page.getByTestId('home-plan-operacion')).toContainText('Más completo') // destacada
@@ -99,7 +99,7 @@ for (const vp of VIEWPORTS) {
       await expect(franja.getByRole('heading', { level: 2, name: KDS_NOMBRE })).toBeVisible()
       await expect(page.getByTestId('kds-franja-precios')).toContainText(usd(WORKING_ADDON_CYCLES.kds.mensual.totalAmount))
       await expect(page.getByTestId('kds-franja-precios')).toContainText(usd(BILLING_CYCLES.operacion.mensual.totalAmount))
-      await expect(page.getByTestId('kds-franja-precios')).toContainText(/Bs\. [\d,]+\.\d{2}/)
+      await expect(page.getByTestId('kds-franja-precios')).toContainText(/Bs\. [\d.]+,\d{2}/)
       await expect(franja.getByRole('link')).toHaveAttribute('href', '/planes#cocina')
       await expect(franja.locator('img')).toHaveCount(0)
       await expect(page.getByTestId('kds-oferta')).toHaveCount(0) // las cards de detalle no están en la portada
@@ -121,7 +121,7 @@ for (const vp of VIEWPORTS) {
         await img.scrollIntoViewIfNeeded()
         await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0), { timeout: 45_000 }).toBe(true)
       }
-      for (const t of ['kds-addon', 'kds-operacion']) await expect(page.getByTestId(t)).toContainText(/Bs\. [\d,]+\.\d{2}/)
+      for (const t of ['kds-addon', 'kds-operacion']) await expect(page.getByTestId(t)).toContainText(/Bs\. [\d.]+,\d{2}/)
     })
 
     test(`/planes: escalera con los precios publicados, tarjeta del KDS y fila en la tabla`, async ({ page }) => {

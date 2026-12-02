@@ -31,6 +31,7 @@ import {
   ArrowLeftRight,
   Download,
   Settings2,
+  Copy,
 } from 'lucide-react'
 import { useScanner } from '@/hooks/useScanner'
 import { useToast } from '@/components/ui/Toast'
@@ -1088,6 +1089,10 @@ export default function ProductosPage() {
                           <button type="button" className={styles.rowActionBtn} title="Editar producto"
                             aria-label={`Editar ${product.name}`} onClick={() => router.push(`/productos/${product.id}/editar`)}>
                             <Edit2 size={15} aria-hidden="true" />
+                          </button>
+                          <button type="button" className={styles.rowActionBtn} title="Duplicar producto"
+                            aria-label={`Duplicar ${product.name}`} onClick={() => router.push(`/productos/nuevo?duplicar=${product.id}`)}>
+                            <Copy size={15} aria-hidden="true" />
                           </button>
                           <button type="button" className={`${styles.rowActionBtn} ${styles.rowActionDanger}`}
                             title="Eliminar producto" aria-label={`Eliminar ${product.name}`}

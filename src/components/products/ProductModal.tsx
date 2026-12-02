@@ -32,6 +32,11 @@ export interface ProductVariantInput {
   price_usd?: number | null
   /** Precio Divisa propio en USD; null/ausente = usa el Divisa del producto. */
   divisa_price_usd?: number | null
+  /** Solo Duplicar: datos de la variante original que la tabla no edita (color, costo, clave y tipo combinado). */
+  color_hex?: string | null
+  cost_usd?: number | null
+  combination_key?: string | null
+  tipo_combinado?: string | null
 }
 
 type CatalogVisibility = 'visible' | 'on_request' | 'hidden'

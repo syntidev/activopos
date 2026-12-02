@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState, useEffect, useCallback } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { useProductForm } from '@/hooks/useProductForm'
@@ -11,17 +11,52 @@ import { UpgradeModal } from '@/components/ui/UpgradeModal'
 import { CategoryModal } from '@/components/products/CategoryModal'
 import { ProductFormLayout } from '@/components/products/ProductFormLayout'
 import { SaveBar } from '@/components/products/SaveBar'
-import type { ProductFormData, ModalCategory } from '@/components/products/ProductModal'
+import type { ProductFormData, ModalCategory, EditableProduct } from '@/components/products/ProductModal'
+import { toEditable, duplicateExtras, type ApiProductDetail, type DuplicateExtras } from '@/lib/product-editable'
 import s from './NuevoProducto.module.css'
 
 const FORM_ID = 'nuevo-producto-form'
 
-export default function NuevoProductoPage() {
+function NuevoProductoForm() {
   const router = useRouter()
+  const duplicar = useSearchParams().get('duplicar')
+  const dupId = duplicar && /^\d+$/.test(duplicar) ? Number(duplicar) : null
   const [categories, setCategories] = useState<ModalCategory[]>([])
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [hasCatalogPlan, setHasCatalogPlan] = useState(false)
   const { guardedFetch, upgradeReason, clearUpgrade } = usePlanGate()
+
+  /* ── Duplicar (?duplicar=<id>): precarga desde el GET existente. No hereda sku, código de barras, imágenes ni stock;
+     opciones, componentes del combo y colecciones no se copian en esta fase y se avisa solo si el original los tiene. ── */
+  const [seed, setSeed]       = useState<EditableProduct | null>(null)
+  const [extras, setExtras]   = useState<DuplicateExtras | null>(null)
+  const [dupWarn, setDupWarn] = useState<string | null>(null)
+  const [dupError, setDupError] = useState<string | null>(null)
+  useEffect(() => {
+    if (dupId == null) return
+    let active = true
+    const json = async (url: string): Promise<Record<string, unknown> | null> => {
+      try { const r = await fetch(url); return r.ok ? ((await r.json()) as Record<string, unknown>) : null } catch { return null }
+    }
+    void (async () => {
+      const prod = await json(`/api/products/${dupId}`)
+      if (!active) return
+      if (!prod?.product) { setDupError('No se pudo cargar el producto a duplicar.'); return }
+      const p = prod.product as ApiProductDetail
+      const [opts, comps, cols] = await Promise.all([
+        json(`/api/products/${dupId}/options`), json(`/api/products/${dupId}/components`), json(`/api/products/${dupId}/collections`),
+      ])
+      if (!active) return
+      const noCopiado: string[] = []
+      if (Array.isArray(opts?.groups) && opts.groups.length > 0) noCopiado.push('las opciones')
+      if (Array.isArray(comps?.components) && comps.components.length > 0) noCopiado.push('los componentes del combo')
+      if (Array.isArray(cols?.collection_ids) && cols.collection_ids.length > 0) noCopiado.push('las colecciones')
+      setDupWarn(noCopiado.length ? noCopiado.join(', ') : null)
+      setExtras(duplicateExtras(p))
+      setSeed(toEditable(p))
+    })()
+    return () => { active = false }
+  }, [dupId])
 
   useEffect(() => {
     fetch('/api/plan/check', {
@@ -76,13 +111,16 @@ export default function NuevoProductoPage() {
         has_variants:       data.hasVariants,
         variants:           data.hasVariants && data.variants.length
           ? data.variants.map(v => ({
-              tipo:          v.tipo ?? 'personalizado',
+              tipo:          v.tipo_combinado ?? v.tipo ?? 'personalizado',
               valor:         v.name,
               precio_extra:  v.price_extra_usd,
               stock:         v.stock,
               variant_group: v.variant_group ?? null,
               sku:           v.sku ?? null,
               barcode:       v.barcode ?? null,
+              color_hex:       v.color_hex ?? null,
+              cost_usd:        v.cost_usd ?? null,
+              combination_key: v.combination_key ?? null,
             }))
           : undefined,
         variant_dimensions:   data.variantDimensions,
@@ -96,6 +134,7 @@ export default function NuevoProductoPage() {
         cost_unknown:       data.costUnknown,
         stock_quantity:     data.stockInitial,
         stock_alert_threshold: data.stockAlertThreshold,
+        ...(extras ?? {}),
       }),
     })
     if (!res.ok) {
@@ -117,7 +156,7 @@ export default function NuevoProductoPage() {
       }
     }
     router.push('/productos')
-  }, [router, guardedFetch])
+  }, [router, guardedFetch, extras])
 
   const handleSaveCategory = useCallback(async (name: string, color: string, requiresPreparation: boolean) => {
     const res = await fetch('/api/products/categories', {
@@ -132,7 +171,7 @@ export default function NuevoProductoPage() {
     await fetchCategories()
   }, [fetchCategories])
 
-  const f = useProductForm({ hasCatalogPlan, onSave: handleSave })
+  const f = useProductForm({ hasCatalogPlan, seedProduct: seed, onSave: handleSave })
   useUnsavedChangesGuard(f.isDirty, 'Si sales ahora, perderás los cambios en este producto.')
 
   return (
@@ -143,17 +182,27 @@ export default function NuevoProductoPage() {
           <Link href="/productos" className={s.backLink} aria-label="Volver a Productos">
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
-          <h1 className={s.title}>Nuevo Producto</h1>
+          <h1 className={s.title}>{dupId ? 'Duplicar producto' : 'Nuevo Producto'}</h1>
         </div>
       </header>
 
-      <form id={FORM_ID} onSubmit={f.handleSubmit} noValidate className={s.grid}>
-        <ProductFormLayout
-          f={f}
-          categories={categories}
-          onNewCategory={() => setShowCategoryModal(true)}
-        />
-      </form>
+      {dupError && <p className={s.avisoError} role="alert" data-testid="dup-error">{dupError}</p>}
+      {dupWarn && <p className={s.aviso} role="status" data-testid="dup-aviso">No se copiaron: {dupWarn}. Agrégalos de nuevo en el producto nuevo.</p>}
+
+      {f.dupVariantsFailed && <p className={s.avisoError} role="alert" data-testid="dup-variantes-error">No se pudieron copiar las variantes. Agrégalas de nuevo en el producto nuevo.</p>}
+
+      {/* Duplicar: el formulario aparece cuando el original ya cargó, así lo que llega tarde no pisa lo tecleado. */}
+      {dupId && !seed ? (
+        !dupError && <p className={s.aviso} role="status" data-testid="dup-cargando">Cargando producto…</p>
+      ) : (
+        <form id={FORM_ID} onSubmit={f.handleSubmit} noValidate className={s.grid}>
+          <ProductFormLayout
+            f={f}
+            categories={categories}
+            onNewCategory={() => setShowCategoryModal(true)}
+          />
+        </form>
+      )}
 
       <CategoryModal
         isOpen={showCategoryModal}
@@ -161,9 +210,17 @@ export default function NuevoProductoPage() {
         onSave={handleSaveCategory}
       />
 
-      <SaveBar formId={FORM_ID} isSaving={f.isSaving} onCancel={() => router.back()} saveLabel="Guardar producto" />
+      <SaveBar formId={FORM_ID} isSaving={f.isSaving} onCancel={() => router.back()} saveLabel="Guardar producto" disabled={(dupId != null && !seed) || f.dupVariantsLoading} />
 
       <UpgradeModal reason={upgradeReason} onClose={clearUpgrade} />
     </div>
+  )
+}
+
+export default function NuevoProductoPage() {
+  return (
+    <Suspense fallback={null}>
+      <NuevoProductoForm />
+    </Suspense>
   )
 }

@@ -257,16 +257,19 @@ test.describe('precio heredado (settings.legacy_price) en el tenant 217', () => 
     expect(LEGACY_BILLING_CYCLES.mensual.totalAmount).not.toBe(BILLING_CYCLES.negocio_activo.mensual.totalAmount) // 19 vs 29: la marca sí importa
   })
 
-  // PENDIENTE (bug previo, fuera de alcance): el panel admin no tiene ToastProvider, así que abrir el modal de aprobar factura lanza
-  // "useToast must be used inside ToastProvider" (ya pasaba antes de este cambio; también en /tickets/[id]). Cuando se arregle, quitar el fixme:
-  // el modal debe mostrar "Mensual ($29 · 1 mes)" sin la marca y "Mensual ($19 · 1 mes)" con ella.
-  test.fixme('modal de aprobar factura: etiquetas de ciclo según la marca (bloqueado por falta de ToastProvider en el admin)', async ({ page }) => {
-    marcar(true)
-    await sesion(page, 'super_admin')
-    await page.goto(`/invoices/${Number(sql(`SELECT id FROM invoices WHERE invoice_number='${INVOICE}'`))}`)
-    await page.getByRole('button', { name: 'Aprobar' }).click()
-    await expect(page.locator('#review-ciclo option[value="mensual"]')).toHaveText(`Mensual ($${LEGACY_BILLING_CYCLES.mensual.totalAmount} · 1 mes)`)
-  })
+  // Main ya trae el ToastProvider del panel admin (2f77fef): el modal de aprobar factura abre y lee la tabla según la marca.
+  for (const legacy of [false, true]) {
+    test(`modal de aprobar factura ${legacy ? 'CON' : 'SIN'} la marca: etiquetas de ciclo ${legacy ? '$19' : '$29'}`, async ({ page }) => {
+      marcar(legacy)
+      const esperado = legacy ? LEGACY_BILLING_CYCLES : BILLING_CYCLES.negocio_activo
+      await sesion(page, 'super_admin')
+      await page.goto(`/invoices/${Number(sql(`SELECT id FROM invoices WHERE invoice_number='${INVOICE}'`))}`)
+      await page.getByRole('button', { name: 'Aprobar' }).click()
+      await expect(page.locator('#review-ciclo option[value="mensual"]')).toHaveText(`Mensual ($${esperado.mensual.totalAmount} · 1 mes)`, { timeout: 30_000 })
+      await expect(page.locator('#review-ciclo option[value="anual"]')).toHaveText(`Anual ($${esperado.anual.totalAmount} · 12 meses)`)
+      await page.screenshot({ path: path.join(OUT, `modal-factura-${legacy ? 'legacy-19' : 'vigente-29'}-1280.png`) })
+    })
+  }
 
   for (const legacy of [false, true]) {
     const esperado = legacy ? LEGACY_BILLING_CYCLES : BILLING_CYCLES.negocio_activo

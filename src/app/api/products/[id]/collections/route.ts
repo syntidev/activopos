@@ -19,8 +19,15 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     const productId = parseId(params.id)
     if (!productId) return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
 
+    const product = await db.product.findFirst({
+      where:  { id: productId }, // business_id inyectado por el tenant layer
+      select: { id: true },
+    })
+    if (!product) return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 })
+
+    // ProductCollection no tiene business_id — aislado por el chequeo de propiedad del producto (igual que variants)
     const links = await db.productCollection.findMany({
-      where:  { product_id: productId }, // business_id del producto ya inyectado por el tenant layer
+      where:  { product_id: productId },
       select: { collection_id: true },
     })
 

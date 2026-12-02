@@ -49,9 +49,9 @@ export const RESTAURANTE_LINEAS: string[] = [
 /** Pregunta de FAQ: la cocina en pantalla no exige Operación. */
 export const KDS_FAQ_PREGUNTA = `¿Necesito ${PLAN_DISPLAY.operacion} para tener ${KDS_NOMBRE}?`
 
-/** Formato sellado de dinero: $15.00 / Bs. 8,951.73. */
+/** Formato sellado de dinero: $15.00 / Bs. 8.951,73 (Bs. en es-VE, igual que HeroSection). */
 export const usd = (n: number): string => '$' + n.toFixed(2)
-export const bs  = (n: number, rate: number): string => 'Bs. ' + (n * rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const bs  = (n: number, rate: number): string => 'Bs. ' + (n * rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** Complemento mensual (USD): único origen, plan-limits.ts. */
 export const KDS_ADDON_MENSUAL_USD = WORKING_ADDON_CYCLES.kds.mensual.totalAmount

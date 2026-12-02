@@ -12,6 +12,8 @@ interface KdsOfertaProps {
   bcvRate: number
   /** En la portada enlaza a /planes; en /planes no hace falta. */
   enlacePlanes?: boolean
+  /** Portada: franja de una frase + los dos precios + enlace a /planes#cocina. El detalle vive solo en /planes. */
+  compacta?: boolean
 }
 
 function Precio({ monto, rate, sufijo }: { monto: number; rate: number; sufijo: string }) {
@@ -25,7 +27,29 @@ function Precio({ monto, rate, sufijo }: { monto: number; rate: number; sufijo: 
 }
 
 /** Valor agregado de Cocina en pantalla: complemento de Negocio Activo y lo que incluye Operación. Texto de kds-oferta.ts; precios de plan-limits.ts. */
-export default function KdsOferta({ bcvRate, enlacePlanes = false }: KdsOfertaProps) {
+export default function KdsOferta({ bcvRate, enlacePlanes = false, compacta = false }: KdsOfertaProps) {
+  if (compacta) {
+    const operacion = BILLING_CYCLES.operacion.mensual.totalAmount
+    return (
+      <section className={styles.franja} aria-labelledby="kds-franja-titulo" data-testid="kds-franja">
+        <div className={styles.contenedor}>
+          <div className={styles.franjaFila}>
+            <span className={styles.icono} aria-hidden="true"><ChefHat size={22} /></span>
+            <div className={styles.franjaTexto}>
+              <h2 id="kds-franja-titulo" className={styles.franjaTitulo}>{KDS_NOMBRE}</h2>
+              <p className={styles.franjaFrase}>{KDS_FRASE}</p>
+              <p className={styles.franjaPrecios} data-testid="kds-franja-precios">
+                Complemento <b>{usd(KDS_ADDON_MENSUAL_USD)}</b> al mes{bcvRate > 0 && ` (${bs(KDS_ADDON_MENSUAL_USD, bcvRate)})`}
+                {' · '}Incluida en {PLAN_DISPLAY.operacion}, <b>{usd(operacion)}</b> al mes{bcvRate > 0 && ` (${bs(operacion, bcvRate)})`}
+              </p>
+            </div>
+            <Link href="/planes#cocina" className={styles.franjaEnlace}>Ver {KDS_NOMBRE}</Link>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section className={styles.seccion} aria-labelledby="kds-titulo" id="cocina" data-testid="kds-oferta">
       <div className={styles.contenedor}>

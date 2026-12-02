@@ -213,8 +213,8 @@ export default async function LandingPage() {
       <TickerSection />
       <FeatureListBentoSection />
       <SegmentsSection />
-      <KdsOferta bcvRate={subscriptionRate} enlacePlanes />
       <PricingSection bcvRate={subscriptionRate} />
+      <KdsOferta bcvRate={subscriptionRate} compacta />
       <TestimonialsSection />
       <FinalCTASection />
     </div>

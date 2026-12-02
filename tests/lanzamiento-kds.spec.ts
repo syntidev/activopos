@@ -71,26 +71,57 @@ for (const vp of VIEWPORTS) {
   test.describe(`web pública @${vp.n}`, () => {
     test.use({ viewport: { width: vp.w, height: vp.h } })
 
-    test(`portada: sección de Cocina en pantalla (KDS) con USD y Bs juntos, sin lo prohibido`, async ({ page }) => {
-      test.setTimeout(120_000) // el optimizador de imágenes de Next compila en frío la primera vez
+    test('portada: Planes (3 cards compactas) y franja de Cocina en pantalla, sin slider ni toggle ni detalle', async ({ page }) => {
       await page.goto('/')
-      const sec = page.getByTestId('kds-oferta')
-      await expect(sec).toBeVisible()
-      await expect(sec.getByRole('heading', { level: 2, name: KDS_NOMBRE })).toBeVisible()
-      // Precios: del add-on y de Operación, desde plan-limits.ts, con su Bs al lado (formato sellado).
-      await expect(page.getByTestId('kds-addon')).toContainText(usd(WORKING_ADDON_CYCLES.kds.mensual.totalAmount))
-      await expect(page.getByTestId('kds-operacion')).toContainText(usd(BILLING_CYCLES.operacion.mensual.totalAmount))
-      for (const t of ['kds-addon', 'kds-operacion']) await expect(page.getByTestId(t)).toContainText(/Bs\. [\d,]+\.\d{2}/)
-      const texto = await sec.innerText()
+      // Planes: 3 cards en orden Gratis → Negocio Activo → Operación (destacada), USD y Bs juntos, un CTA por card.
+      const planes = page.getByTestId('home-planes')
+      await expect(planes).toBeVisible()
+      await expect(planes.locator('article')).toHaveCount(3)
+      for (const tier of ['gratis', 'negocio_activo', 'operacion'] as const) {
+        const card = page.getByTestId(`home-plan-${tier}`)
+        await expect(card.getByRole('heading', { level: 3 })).toHaveText(PLAN_DISPLAY[tier])
+        await expect(card).toContainText(PLAN_VERB[tier])
+        await expect(card).toContainText(PLAN_FRASE[tier])
+        await expect(card.getByRole('link')).toHaveCount(1) // un CTA por card
+        if (tier !== 'gratis') {
+          await expect(card).toContainText(usd(BILLING_CYCLES[tier].mensual.monthlyEquivalent))
+          await expect(card).toContainText(/Bs\. [\d,]+\.\d{2}/)
+        }
+      }
+      await expect(page.getByTestId('home-plan-operacion')).toContainText('Más completo') // destacada
+      await expect(planes.locator('input[type="range"]')).toHaveCount(0)                  // sin slider
+      await expect(planes.getByRole('button', { name: /^(USD|Bs)$/ })).toHaveCount(0)      // sin toggle de moneda
+      await expect(planes.getByRole('link', { name: /Ver todos los ciclos y detalles/ })).toHaveAttribute('href', '/planes')
+
+      // Cocina en pantalla: franja de una frase, los dos precios en una línea y enlace a /planes#cocina (el detalle vive solo en /planes).
+      const franja = page.getByTestId('kds-franja')
+      await expect(franja).toBeVisible()
+      await expect(franja.getByRole('heading', { level: 2, name: KDS_NOMBRE })).toBeVisible()
+      await expect(page.getByTestId('kds-franja-precios')).toContainText(usd(WORKING_ADDON_CYCLES.kds.mensual.totalAmount))
+      await expect(page.getByTestId('kds-franja-precios')).toContainText(usd(BILLING_CYCLES.operacion.mensual.totalAmount))
+      await expect(page.getByTestId('kds-franja-precios')).toContainText(/Bs\. [\d,]+\.\d{2}/)
+      await expect(franja.getByRole('link')).toHaveAttribute('href', '/planes#cocina')
+      await expect(franja.locator('img')).toHaveCount(0)
+      await expect(page.getByTestId('kds-oferta')).toHaveCount(0) // las cards de detalle no están en la portada
+      const texto = (await planes.innerText()) + ' ' + (await franja.innerText())
       expect(texto).not.toMatch(FISCAL)
       expect(texto).not.toMatch(FUERA)
-      await expect(sec.getByRole('link', { name: /Ver todos los planes/ })).toHaveAttribute('href', '/planes')
+      expect(texto).not.toMatch(/Entrada|KDS|[Aa]dd-on|[Mm]ódulo Restaurante/)
+      expect(await sinDesborde(page)).toBeLessThanOrEqual(0)
+      await planes.screenshot({ path: path.join(OUT, `portada-planes-${vp.n}.png`) })
+      await franja.screenshot({ path: path.join(OUT, `portada-kds-${vp.n}.png`) })
+    })
+
+    test('/planes#cocina existe y lleva el detalle completo', async ({ page }) => {
+      test.setTimeout(120_000) // el optimizador de imágenes de Next compila en frío la primera vez
+      await page.goto('/planes#cocina')
+      const sec = page.locator('#cocina')
+      await expect(sec).toBeVisible()
       for (const img of await sec.locator('img').all()) {
         await img.scrollIntoViewIfNeeded()
         await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0), { timeout: 45_000 }).toBe(true)
       }
-      expect(await sinDesborde(page)).toBeLessThanOrEqual(0)
-      await sec.screenshot({ path: path.join(OUT, `portada-kds-${vp.n}.png`) })
+      for (const t of ['kds-addon', 'kds-operacion']) await expect(page.getByTestId(t)).toContainText(/Bs\. [\d,]+\.\d{2}/)
     })
 
     test(`/planes: escalera con los precios publicados, tarjeta del KDS y fila en la tabla`, async ({ page }) => {

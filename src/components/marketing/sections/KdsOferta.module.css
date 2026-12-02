@@ -169,3 +169,63 @@
   .grid { grid-template-columns: minmax(0, 1fr); }
   .seccion { padding: 40px 0; }
 }
+
+/* Franja de la portada (variante compacta): fondo A (mkt-bg), distinto al de Planes (B) que la antecede. */
+.franja {
+  padding: 56px 0;
+  background: var(--mkt-bg);
+}
+
+.franjaFila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.franjaTexto {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.franjaTitulo {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--mkt-text-1);
+}
+
+.franjaFrase,
+.franjaPrecios {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--mkt-text-2);
+}
+
+.franjaPrecios b {
+  color: var(--mkt-text-1);
+}
+
+.franjaEnlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.franjaEnlace:hover { background: var(--brand); color: var(--mkt-card); }
+
+.franjaEnlace:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}

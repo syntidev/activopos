@@ -1,6 +1,8 @@
+/* Planes en la portada: 3 cards compactas. Fondo B (alterno) entre Segmentos (A) y Cocina en pantalla (A). Solo tokens. */
+
 .section {
   padding: 96px 0;
-  background: var(--mkt-bg);
+  background: var(--mkt-bg-alt);
 }
 
 .container {
@@ -11,7 +13,7 @@
 
 .head {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 40px;
 }
 
 .title {
@@ -20,7 +22,7 @@
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.03em;
-  color: #0D1B2E;
+  color: var(--mkt-text-1);
   text-wrap: balance;
   margin-bottom: 12px;
 }
@@ -31,200 +33,33 @@
   line-height: 1.6;
 }
 
-/* Controles de precio: toggle de moneda + slider de ciclo. */
-.controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  margin-bottom: 40px;
-}
-
-/* Toggle USD/Bs — pastilla segmentada. */
-.currencyToggle {
-  display: inline-flex;
-  background: #FFFFFF;
-  border-radius: 9999px;
-  padding: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-.currencyBtn {
-  border: none;
-  background: transparent;
-  color: #64748B;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  min-width: 64px;
-  padding: 8px 18px;
-  border-radius: 9999px;
-  cursor: pointer;
-  transition: background 180ms ease, color 180ms ease;
-}
-.currencyBtn:hover { color: var(--brand); }
-
-.currencyBtnOn,
-.currencyBtnOn:hover {
-  background: var(--brand);
-  color: #FFFFFF;
-}
-
-/* Slider de ciclo — track con relleno hasta la posición activa (--slider-pct). */
-.sliderWrap {
-  width: min(440px, 90vw);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 6px;
-  border-radius: 9999px;
-  background: linear-gradient(
-    to right,
-    var(--brand) 0%,
-    var(--brand) var(--slider-pct, 0%),
-    #E2E8F0 var(--slider-pct, 0%),
-    #E2E8F0 100%
-  );
-  cursor: pointer;
-  outline-offset: 4px;
-}
-
-.slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #FFFFFF;
-  border: 3px solid var(--brand);
-  box-shadow: 0 2px 6px rgba(0, 56, 189, 0.28);
-  cursor: grab;
-  transition: transform 120ms ease;
-}
-.slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.12); }
-
-.slider::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #FFFFFF;
-  border: 3px solid var(--brand);
-  box-shadow: 0 2px 6px rgba(0, 56, 189, 0.28);
-  cursor: grab;
-}
-
-.ticks {
-  display: flex;
-  justify-content: space-between;
-}
-
-.tick {
-  border: none;
-  background: transparent;
-  color: #94A3B8;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 4px;
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-.tick:first-child { padding-left: 0; }
-.tick:last-child { padding-right: 0; }
-.tick:hover { color: var(--brand); }
-
-.tickOn { color: var(--brand); font-weight: 800; }
-
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 360px));
-  justify-content: center;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
+  align-items: stretch;
 }
 
-@media (min-width: 640px) and (max-width: 1023px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .card { order: 1; }
-  .cardFeatured { order: 3; grid-column: 1 / -1; }
-}
-
-@media (max-width: 639px) {
-  .grid { grid-template-columns: 1fr; }
-}
-
-/* Franja de métodos de pago dentro de Planes (versión corta de la
-   ex-PaymentMethodsSection). Caja de ícono siempre blanca, solo el
-   ícono cambia de color (--pm-icon, semántico Tipo E). */
-.paymentStrip {
-  margin-top: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-
-.paymentStripLabel {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--mkt-text-2);
-}
-
-.paymentPills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-
-.paymentPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: #FFFFFF;
-  color: #0D1B2E;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 16px 6px 6px;
-  border-radius: 9999px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-}
-
-.paymentPillIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #FFFFFF;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10);
-  color: var(--pm-icon, var(--brand));
+@media (max-width: 899px) {
+  .section { padding: 64px 0; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
-  background: #FFFFFF;
-  border-radius: 20px;
+  gap: 8px;
+  min-width: 0;
   padding: 24px;
-  box-shadow: 0 2px 8px rgba(47, 43, 61, 0.10), 0 0 1px rgba(47, 43, 61, 0.06);
-  transition: box-shadow 200ms ease;
-}
-.card:hover {
-  box-shadow: 0 12px 28px rgba(47, 43, 61, 0.16), 0 0 1px rgba(47, 43, 61, 0.08);
+  background: var(--mkt-card);
+  border: 1px solid var(--mkt-border);
+  border-radius: 20px;
 }
 
 .cardFeatured {
-  box-shadow: 0 0 0 2px var(--brand), 0 12px 28px rgba(0, 56, 189, 0.16);
-}
-.cardFeatured:hover {
-  box-shadow: 0 0 0 2px var(--brand), 0 16px 36px rgba(0, 56, 189, 0.22);
+  border: 2px solid var(--brand);
+  background: var(--mkt-card-subtle);
 }
 
 .badge {
@@ -248,6 +83,15 @@
   color: var(--brand-dark);
 }
 
+.planName {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--mkt-text-1);
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
 .planFrase {
   margin: 0;
   font-size: 14px;
@@ -255,13 +99,73 @@
   color: var(--mkt-text-2);
 }
 
-.planName {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 800;
-  color: #0D1B2E;
-  letter-spacing: -0.01em;
+.price {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 12px;
+}
+
+.priceRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   margin: 0;
+}
+
+.priceUsd {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--mkt-text-1);
+}
+
+.pricePeriod {
+  font-size: 14px;
+  color: var(--mkt-text-2);
+}
+
+.priceBs {
+  font-size: 13px;
+  color: var(--mkt-text-2);
+}
+
+.ctaBtn,
+.ctaBtnFeatured {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  margin-top: auto;
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+.ctaBtn {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+.ctaBtn:hover { background: var(--brand); color: var(--mkt-card); }
+
+.ctaBtnFeatured {
+  background: var(--cta);
+  color: var(--mkt-cta-on);
+}
+.ctaBtnFeatured:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.ctaBtn:focus-visible,
+.ctaBtnFeatured:focus-visible,
+.moreLink:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .moreWrap {
@@ -274,147 +178,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--brand);
+  color: var(--brand-dark);
   text-decoration: none;
   transition: gap 0.2s ease;
 }
 .moreLink:hover { gap: 12px; }
-
-.priceRow {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  margin-top: 10px;
-}
-
-.priceUsd {
-  font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 800;
-  color: #0D1B2E;
-}
-
-.pricePeriod {
-  font-size: 14px;
-  color: #64748B;
-}
-
-.priceBs {
-  font-size: 13px;
-  color: #64748B;
-  margin-top: 2px;
-}
-
-/* Tachado "sería $19/mes" + badge de ahorro, visibles al elegir un ciclo con descuento. */
-.strikeRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.strike {
-  font-size: 13px;
-  color: #94A3B8;
-  text-decoration: line-through;
-}
-
-.savingsBadge {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--lp-success-text);
-  background: var(--lp-success-soft);
-  padding: 3px 10px;
-  border-radius: 9999px;
-}
-
-.cycleNote {
-  font-size: 12px;
-  color: var(--lp-success-text);
-  background: var(--lp-success-soft);
-  border-radius: 8px;
-  padding: 6px 10px;
-  margin-top: 10px;
-  display: inline-block;
-  width: fit-content;
-}
-
-.inheritsFrom {
-  font-size: 13px;
-  font-weight: 700;
-  color: #0D1B2E;
-  margin: 20px 0 0;
-}
-
-.feats {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-  flex: 1;
-  margin: 12px 0 24px;
-  padding: 0;
-}
-
-.feats li {
-  font-size: 13px;
-  color: #475569;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  line-height: 1.45;
-}
-
-.featLabel {
-  display: block;
-  font-weight: 600;
-  color: #0D1B2E;
-}
-
-.featDesc {
-  display: block;
-  font-size: 12px;
-  font-weight: 400;
-  color: #64748B;
-  line-height: 1.4;
-  margin-top: 2px;
-}
-
-.feats li svg {
-  color: var(--lp-success-text);
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.ctaBtn,
-.ctaBtnFeatured {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 13px 20px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-  margin-top: auto;
-  transition: background 150ms ease, transform 150ms ease;
-}
-
-.ctaBtn {
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-.ctaBtn:hover { background: color-mix(in srgb, var(--brand-soft) 70%, white); }
-
-.ctaBtnFeatured {
-  background: var(--brand);
-  color: #FFFFFF;
-}
-.ctaBtnFeatured:hover {
-  background: var(--brand-dark);
-  transform: translateY(-1px);
-}

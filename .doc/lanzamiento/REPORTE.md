@@ -83,3 +83,11 @@ JSON-LD de la portada (ofertas de Operación y del add-on, FAQPage con la pregun
 4. **Nombres:** la web conserva «Negocio Activo» en portada/FAQ/JSON-LD/llms y «Entrada» en `/planes` (el nombre `LADDER_NAME` sigue sin aprobación final); no se renombró nada.
 5. «Instalación desde $150» en `/planes` no muestra Bs (era así antes).
 6. Las capturas `.doc/planes-publica/` se regeneraron con los valores publicados.
+
+## 7. Corrección de portada (2 dic 2026)
+La portada vende y lleva a `/planes`; el detalle (selector de ciclos, toggle de moneda, cards de Cocina en pantalla y capturas) vive solo allí.
+- **Orden:** … Segmentos → Planes → Cocina en pantalla → Testimonios → CTA. Planes = 3 cards compactas (Probar / Manejar / Coordinar, Operación destacada), precio mensual en USD y Bs, un CTA por card, enlace «Ver todos los ciclos y detalles». Cocina en pantalla = franja de una frase + los dos precios en una línea + enlace a `/planes#cocina` (el `id="cocina"` existe en el detalle de `/planes`).
+- **Alto de la portada:** 1280 px: 8213 → 6640 (−1573) · 375 px: 12561 → 10342 (−2219). Sin scroll horizontal en ambos.
+- **Fondos en orden (1280 y 375 idénticos):** Hero navy · Dolor mkt-bg (A) · Pulso mkt-bg-alt (B) · Ticker A · Bento B · Segmentos A · **Planes B** · **Cocina A** · Testimonios fondo de página (transparente) · CTA B. Nunca dos consecutivas iguales.
+- **Capturas:** `portada-antes-{1280,375}.png`, `portada-despues-{1280,375}.png` (página completa), `portada-planes-{1280,375}.png`, `portada-kds-{1280,375}.png` (franja).
+- Se eliminó de la portada el slider, el toggle y la franja de métodos de pago de `PricingSection` (llevaba estilos en línea); CSS reescrito solo con tokens.

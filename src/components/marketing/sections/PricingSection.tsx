@@ -1,64 +1,31 @@
-'use client'
-
-import { useState, type CSSProperties } from 'react'
 import Link from 'next/link'
-import { Check, MessageCircle, ArrowRight } from 'lucide-react'
-import { BILLING_CYCLES, PLAN_DISPLAY, type PlanTier, type BillingCycleKey } from '@/lib/plan-limits'
-import { featuresForTier } from '@/lib/plan-features'
+import { ArrowRight, MessageCircle } from 'lucide-react'
+import { BILLING_CYCLES, PLAN_DISPLAY, PLAN_FRASE, PLAN_VERB, type PlanTier } from '@/lib/plan-limits'
 import { WA_BASE } from '@/lib/marketing-contact'
-import { PAYMENT_METHODS } from '@/components/marketing/shared/payment-methods'
+import { bs, usd } from '@/lib/kds-oferta' // formato sellado: $15.00 / Bs. 8,951.73
 import styles from './PricingSection.module.css'
 
 interface Props {
+  /** Tasa paralela: el precio de suscripción en Bs usa la tasa paralela, nunca la BCV. 0 = se oculta el Bs. */
   bcvRate: number
-  /* Reuso en /planes: ese page ya tiene hero propio + link circular
-     no aplica. Ambos default true -> home sin cambios. */
+  /* Reuso en la ruta vieja de /planes: sin cabecera ni enlace. Ambos default true -> portada. */
   showHeader?: boolean
   showMoreLink?: boolean
 }
 
-const CYCLE_ORDER: BillingCycleKey[] = ['mensual', 'trimestral', 'semestral', 'anual']
-
-const CYCLE_LABEL: Record<BillingCycleKey, string> = {
-  mensual: 'Mensual', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual',
-}
-
-type Currency = 'usd' | 'bs'
-
-interface PlanCopy {
-  tier:     PlanTier
-  featured: boolean
-  badge:    string | null
-}
-
-const PLANS: PlanCopy[] = [
-  { tier: 'gratis',         featured: false, badge: null            },
-  { tier: 'negocio_activo', featured: true,  badge: 'Todo incluido' },
+const TIERS: ReadonlyArray<{ tier: PlanTier; featured: boolean }> = [
+  { tier: 'gratis',         featured: false },
+  { tier: 'negocio_activo', featured: false },
+  { tier: 'operacion',      featured: true  },
 ]
 
-function fmtUsd(n: number): string {
-  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
-function fmtBs(usd: number, rate: number): string {
-  return 'Bs. ' + (usd * rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
-// Formatea un monto en la moneda activa. Bs sólo si hay tasa (>0); si no, cae a USD.
-function money(usd: number, currency: Currency, rate: number): string {
-  return currency === 'bs' && rate > 0 ? fmtBs(usd, rate) : fmtUsd(usd)
-}
-
-const MONTHLY_FULL = BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent // tarifa mensual sin descuento — base del tachado "sería"
-
+/**
+ * Planes en la portada: 3 cards compactas (verbo, nombre, frase, precio mensual en USD y Bs, un CTA). La portada vende y lleva a /planes:
+ * el selector de ciclos, el detalle y la comparativa viven solo allí. Precios de plan-limits.ts; textos de PLAN_VERB / PLAN_FRASE.
+ */
 export default function PricingSection({ bcvRate, showHeader = true, showMoreLink = true }: Props) {
-  const [cycleIdx, setCycleIdx] = useState(0)
-  const [currency, setCurrency] = useState<Currency>('usd')
-  const cycle = CYCLE_ORDER[cycleIdx]
-  const hasBs = bcvRate > 0
-
   return (
-    <section className={styles.section} id="precios">
+    <section className={styles.section} id="precios" data-testid="home-planes">
       <div className={styles.container}>
         {showHeader && (
           <div className={styles.head}>
@@ -67,94 +34,33 @@ export default function PricingSection({ bcvRate, showHeader = true, showMoreLin
           </div>
         )}
 
-        <div className={styles.controls}>
-          {hasBs && (
-            <div className={styles.currencyToggle} role="group" aria-label="Moneda">
-              <button
-                type="button"
-                aria-pressed={currency === 'usd'}
-                className={`${styles.currencyBtn} ${currency === 'usd' ? styles.currencyBtnOn : ''}`}
-                onClick={() => setCurrency('usd')}
-              >
-                USD
-              </button>
-              <button
-                type="button"
-                aria-pressed={currency === 'bs'}
-                className={`${styles.currencyBtn} ${currency === 'bs' ? styles.currencyBtnOn : ''}`}
-                onClick={() => setCurrency('bs')}
-              >
-                Bs
-              </button>
-            </div>
-          )}
-
-          <div className={styles.sliderWrap}>
-            <input
-              type="range"
-              min={0}
-              max={CYCLE_ORDER.length - 1}
-              step={1}
-              value={cycleIdx}
-              onChange={e => setCycleIdx(Number(e.target.value))}
-              className={styles.slider}
-              aria-label="Ciclo de facturación"
-              aria-valuetext={CYCLE_LABEL[cycle]}
-              style={{ '--slider-pct': `${(cycleIdx / (CYCLE_ORDER.length - 1)) * 100}%` } as CSSProperties}
-            />
-            <div className={styles.ticks}>
-              {CYCLE_ORDER.map((c, i) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`${styles.tick} ${i === cycleIdx ? styles.tickOn : ''}`}
-                  onClick={() => setCycleIdx(i)}
-                >
-                  {CYCLE_LABEL[c]}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
         <div className={styles.grid}>
-          {PLANS.map(({ tier, featured, badge }) => {
-            const amounts   = tier === 'gratis' ? null : BILLING_CYCLES[tier][cycle]
-            const waMsg     = encodeURIComponent(`Hola, me interesa el plan ${PLAN_DISPLAY[tier]} de ActivoPOS`)
-            const feats     = featuresForTier(tier)
-            // El toggle es un switch real: el precio se muestra sólo en la moneda
-            // seleccionada. Gratis no tiene precio -> su subtexto es la nota.
-            const secondary = amounts ? '' : 'Para siempre, sin tarjeta'
+          {TIERS.map(({ tier, featured }) => {
+            const mensual = tier === 'gratis' ? null : BILLING_CYCLES[tier].mensual.monthlyEquivalent
             return (
-              <div key={tier} className={`${styles.card} ${featured ? styles.cardFeatured : ''}`}>
-                {badge && <span className={styles.badge}>{badge}</span>}
+              <article key={tier} className={`${styles.card} ${featured ? styles.cardFeatured : ''}`} data-testid={`home-plan-${tier}`}>
+                {featured && <span className={styles.badge}>Más completo</span>}
+                <span className={styles.planVerb}>{PLAN_VERB[tier]}</span>
                 <h3 className={styles.planName}>{PLAN_DISPLAY[tier]}</h3>
-                <div className={styles.priceRow}>
-                  <span className={styles.priceUsd}>
-                    {amounts ? money(amounts.monthlyEquivalent, currency, bcvRate) : 'Gratis'}
-                  </span>
-                  {amounts && <span className={styles.pricePeriod}>/mes</span>}
+                <p className={styles.planFrase}>{PLAN_FRASE[tier]}</p>
+
+                <div className={styles.price}>
+                  {mensual === null ? (
+                    <>
+                      <span className={styles.priceUsd}>Gratis</span>
+                      <span className={styles.priceBs}>Para siempre, sin tarjeta</span>
+                    </>
+                  ) : (
+                    <>
+                      <p className={styles.priceRow}>
+                        <span className={styles.priceUsd}>{usd(mensual)}</span>
+                        <span className={styles.pricePeriod}>al mes</span>
+                      </p>
+                      {bcvRate > 0 && <span className={styles.priceBs}>{bs(mensual, bcvRate)}</span>}
+                    </>
+                  )}
                 </div>
-                {amounts && amounts.savingsPct > 0 && (
-                  <div className={styles.strikeRow}>
-                    <span className={styles.strike}>{money(MONTHLY_FULL, currency, bcvRate)} /mes</span>
-                    <span className={styles.savingsBadge}>Ahorra {amounts.savingsPct}%</span>
-                  </div>
-                )}
-                {secondary && <span className={styles.priceBs}>{secondary}</span>}
-                {amounts && cycle !== 'mensual' && (
-                  <span className={styles.cycleNote}>
-                    Total {money(amounts.totalAmount, currency, bcvRate)} facturado {CYCLE_LABEL[cycle].toLowerCase()}
-                  </span>
-                )}
-                <ul className={styles.feats}>
-                  {feats.map(f => (
-                    <li key={f}>
-                      <Check size={14} aria-hidden="true" />
-                      <span className={styles.featLabel}>{f}</span>
-                    </li>
-                  ))}
-                </ul>
+
                 {tier === 'gratis' ? (
                   <Link href="/registro" className={styles.ctaBtn}>
                     <ArrowRight size={16} aria-hidden="true" />
@@ -162,41 +68,24 @@ export default function PricingSection({ bcvRate, showHeader = true, showMoreLin
                   </Link>
                 ) : (
                   <a
-                    href={`${WA_BASE}?text=${waMsg}`}
+                    href={`${WA_BASE}?text=${encodeURIComponent(`Hola, me interesa el plan ${PLAN_DISPLAY[tier]} de ActivoPOS`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={styles.ctaBtnFeatured}
+                    className={featured ? styles.ctaBtnFeatured : styles.ctaBtn}
                   >
                     <MessageCircle size={16} aria-hidden="true" />
                     Empezar con {PLAN_DISPLAY[tier]}
                   </a>
                 )}
-              </div>
+              </article>
             )
           })}
-        </div>
-
-        {/* Franja de métodos de pago -- versión corta de la ex-sección
-            PaymentMethodsSection, ahora dentro de Planes. Los planes,
-            precios y CTAs de arriba quedan intactos. */}
-        <div className={styles.paymentStrip}>
-          <span className={styles.paymentStripLabel}>Cobra como ya le cobras a tu cliente:</span>
-          <div className={styles.paymentPills}>
-            {PAYMENT_METHODS.map(({ name, Icon, color }) => (
-              <span key={name} className={styles.paymentPill}>
-                <span className={styles.paymentPillIcon} style={{ '--pm-icon': color } as CSSProperties}>
-                  <Icon size={15} aria-hidden="true" />
-                </span>
-                {name}
-              </span>
-            ))}
-          </div>
         </div>
 
         {showMoreLink && (
           <div className={styles.moreWrap}>
             <Link href="/planes" className={styles.moreLink}>
-              Ver todos los detalles
+              Ver todos los ciclos y detalles
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>

@@ -130,7 +130,7 @@ for (const vp of [{ w: 1280, h: 800 }, { w: 375, h: 812 }]) {
     const dialog = page.getByRole('dialog', { name: 'Activar Restaurante' })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('Roles de mesonero y cocinero')).toBeVisible()
-    await dialog.getByLabel('Activar también Cocina (KDS)').check()
+    await dialog.getByLabel('Activar también Cocina en pantalla').check()
     await expect(dialog).toHaveCSS('opacity', '1')
     await page.screenshot({ path: path.join(SHOTS, `modal-activar-${vp.w}.png`) })
     await dialog.getByRole('button', { name: 'Activar Restaurante' }).click()

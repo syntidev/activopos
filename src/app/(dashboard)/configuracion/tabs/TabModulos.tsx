@@ -59,7 +59,7 @@ interface OptionalModule {
 const OPTIONAL_MODULES: OptionalModule[] = [
   {
     key: 'kds',
-    label: 'KDS — Pantalla de cocina',
+    label: ADDON_DISPLAY.kds,
     desc: 'Muestra los pedidos en tiempo real para tu cocina o despacho.',
     segments: ['Restaurantes', 'Cafeterías', 'Dark kitchens'],
     Icon: Monitor,

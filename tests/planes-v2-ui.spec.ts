@@ -118,7 +118,7 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByTestId(`mod-switch-${key}`)).toHaveAttribute('aria-pressed', 'false')
     }
     await expect(page.getByTestId('mod-upgrade-kds')).toContainText('Operación')
-    await expect(page.getByTestId('mod-upgrade-kds')).toContainText('Cocina (KDS)')
+    await expect(page.getByTestId('mod-upgrade-kds')).toContainText('Cocina en pantalla')
     await expect(page.getByTestId('mod-upgrade-restaurante')).toContainText('Operación')
     await page.getByTestId('mod-card-kds').scrollIntoViewIfNeeded()
     await page.screenshot({ path: path.join(OUT, `modulos-bloqueado-${vp.n}.png`) })

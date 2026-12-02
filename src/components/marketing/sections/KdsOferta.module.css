@@ -1,0 +1,231 @@
+/* Valor agregado del KDS (portada y /planes). Solo tokens de marketing, sin inline styles. */
+
+.seccion {
+  padding: 56px 0;
+  background: var(--mkt-bg); /* la portada es oscura: cada sección fija su fondo, igual que PricingSection */
+}
+
+.contenedor {
+  max-width: min(1140px, 90vw);
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 5vw, 3rem);
+}
+
+.cabecera {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.icono {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.titulo {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 4vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--mkt-text-1);
+}
+
+.lead {
+  margin: 0;
+  max-width: 560px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--mkt-text-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start; /* cada tarjeta con su altura natural: sin huecos entre la lista y la captura */
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 28px 24px;
+  background: var(--mkt-card);
+  border: 1px solid var(--mkt-border);
+  border-radius: 20px;
+}
+
+.cardDestacada {
+  border: 2px solid var(--brand);
+  background: var(--mkt-card-subtle);
+}
+
+.cardTitulo {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--mkt-text-1);
+}
+
+.precio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.monto {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--mkt-text-1);
+}
+
+.sufijo {
+  font-size: 14px;
+  color: var(--mkt-text-2);
+}
+
+.bs {
+  flex-basis: 100%;
+  font-size: 14px;
+  color: var(--mkt-text-2);
+}
+
+.subtitulo {
+  margin: 4px 0 -4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand-dark);
+}
+
+.lista {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mkt-text-1);
+}
+
+.lista svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--success);
+}
+
+.captura {
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+  border: 1px solid var(--mkt-border);
+  border-radius: 12px;
+}
+
+.pie {
+  margin: 24px 0 0;
+  text-align: center;
+}
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand-dark);
+}
+
+.enlace:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .seccion { padding: 40px 0; }
+}
+
+/* Franja de la portada (variante compacta): fondo A (mkt-bg), distinto al de Planes (B) que la antecede. */
+.franja {
+  padding: 56px 0;
+  background: var(--mkt-bg);
+}
+
+.franjaFila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.franjaTexto {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.franjaTitulo {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--mkt-text-1);
+}
+
+.franjaFrase,
+.franjaPrecios {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--mkt-text-2);
+}
+
+.franjaPrecios b {
+  color: var(--mkt-text-1);
+}
+
+.franjaEnlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.franjaEnlace:hover { background: var(--brand); color: var(--mkt-card); }
+
+.franjaEnlace:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}

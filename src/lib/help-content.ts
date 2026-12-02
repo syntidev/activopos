@@ -8,7 +8,8 @@
    desde la grilla. El chat de texto libre (BOT_RULES) sí los cubre ya.
    ============================================================ */
 
-import { PLAN_LIMITS } from './plan-limits'
+import { MODULE_DISPLAY, PLAN_LIMITS } from './plan-limits'
+import { KDS_COLA_MAX, KDS_FAQ_PREGUNTA, kdsFaqRespuesta } from './kds-oferta'
 
 export interface HelpStep {
   title: string
@@ -885,11 +886,11 @@ export const helpContent = {
 
   /* ── Restaurante ──────────────────────────────────────── */
   restaurante: {
-    title: 'Restaurante',
+    title: MODULE_DISPLAY.restaurante,
     steps: [
       {
         title: 'Arma tu salón',
-        body:  'En Configuración → Restaurante → Salón crea las áreas y las mesas (puedes hacerlas en lote) y acomódalas en el plano. Cada mesa muestra su estado: libre, ocupada, por cobrar o por limpiar.',
+        body:  `En Configuración → ${MODULE_DISPLAY.restaurante} crea las áreas y las mesas (puedes hacerlas en lote) y acomódalas en el plano. Cada mesa muestra su estado: libre, ocupada, por cobrar o por limpiar.`,
       },
       {
         title: 'Abre la mesa y toma el pedido',
@@ -917,6 +918,7 @@ export const helpContent = {
         q: '¿Qué plan necesito?',
         a: `El plan Operación. Lo activa el administrador del sistema; luego tú lo enciendes en Configuración → Módulos. Ahora mismo Negocio Activo ${PLAN_LIMITS.negocio_activo.restaurante ? 'lo incluye' : 'no lo incluye'}.`,
       },
+      { q: KDS_FAQ_PREGUNTA, a: kdsFaqRespuesta() },
       {
         q: '¿El mesonero puede cobrar?',
         a: 'No. El mesonero abre mesas, agrega y envía ítems, sirve y pide la cuenta. El cobro es del cajero o del administrador.',
@@ -934,7 +936,7 @@ export const helpContent = {
         a: 'Un administrador puede reabrirla. Si ya hay ventas pagadas, primero se anulan en el punto de venta (eso devuelve el inventario) y luego se reabre.',
       },
     ],
-    tip: 'Si el internet se cae, la pantalla de cocina avisa SIN CONEXIÓN y guarda hasta 20 acciones para enviarlas cuando vuelva.',
+    tip: `Si el internet se cae, la pantalla de cocina avisa SIN CONEXIÓN y guarda hasta ${KDS_COLA_MAX} acciones para enviarlas cuando vuelva.`,
   },
 
 } satisfies Record<string, HelpContent>

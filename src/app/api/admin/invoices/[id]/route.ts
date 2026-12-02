@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { PLAN_TIER_KEYS, isPaidPlan, type PlanTier } from '@/lib/plan-limits'
+import { PLAN_TIER_KEYS, isPaidPlan, isLegacyPrice, type PlanTier } from '@/lib/plan-limits'
 
 type RouteContext = { params: { id: string } }
 
@@ -32,7 +32,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 
   const inv = await prisma.invoice.findUnique({
     where:   { id },
-    include: { business: { select: { name: true, email: true, phone: true } } },
+    include: { business: { select: { name: true, email: true, phone: true, settings: true } } },
   })
   if (!inv) return NextResponse.json({ error: 'Factura no encontrada' }, { status: 404 })
 
@@ -49,7 +49,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
       id:             inv.id,
       invoice_number: inv.invoice_number,
       status:         inv.status,
-      business:       { name: inv.business.name, email: inv.business.email, phone: inv.business.phone },
+      business:       { name: inv.business.name, email: inv.business.email, phone: inv.business.phone, legacy_price: isLegacyPrice(inv.business.settings) },
       channel:        inv.channel,
       reference:      inv.reference,
       amount_usd:     Number(inv.amount_usd),

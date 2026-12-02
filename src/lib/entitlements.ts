@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from './prisma'
 import { planDenied } from './plan-guard'
 import {
-  ADDON_KEYS, ENTITLEMENT_KEYS, PLAN_LIMITS, PLAN_DISPLAY, isPaidPlan, parseAddons, serializeAddons,
+  ADDON_DISPLAY, ADDON_KEYS, ENTITLEMENT_KEYS, PLAN_LIMITS, PLAN_DISPLAY, isPaidPlan, parseAddons, serializeAddons,
   type AddonKey, type EntitlementKey, type PlanTier,
 } from './plan-limits'
 
@@ -85,7 +85,7 @@ export function entitlementDeniedReason(b: EntitlementSource, key: EntitlementKe
   if (!b.subscription_active) return 'Tu suscripción está suspendida. Contacta a soporte.'
   if (!subscriptionValid(b, now)) return 'Tu plan expiró. Renueva para continuar.'
   return key === 'kds'
-    ? `La pantalla de cocina (KDS) requiere el plan ${PLAN_DISPLAY.operacion} o el complemento Cocina.`
+    ? `${ADDON_DISPLAY.kds} requiere el plan ${PLAN_DISPLAY.operacion} o sumar el complemento.`
     : `Restaurante requiere el plan ${PLAN_DISPLAY.operacion}.`
 }
 

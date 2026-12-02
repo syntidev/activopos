@@ -1,7 +1,9 @@
 export const dynamic = 'force-dynamic'
 import type { Metadata } from 'next'
 import { getBcvRate, getParallelRate } from '@/lib/bcv'
-import { BILLING_CYCLES, PLAN_LIMITS } from '@/lib/plan-limits'
+import { BILLING_CYCLES, PLAN_DISPLAY, PLAN_LIMITS, WORKING_ADDON_CYCLES } from '@/lib/plan-limits'
+import { KDS_FAQ_PREGUNTA, KDS_NOMBRE, SALON_NOMBRE, kdsFaqRespuesta } from '@/lib/kds-oferta'
+import KdsOferta from '@/components/marketing/sections/KdsOferta'
 import HeroSection from '@/components/marketing/sections/HeroSection'
 import PainSection from '@/components/marketing/sections/PainSection'
 import LivePulseSection from '@/components/marketing/sections/LivePulseSection'
@@ -84,7 +86,7 @@ const SOFTWARE_APPLICATION_JSON_LD = {
       price: '0.00',
       priceCurrency: 'USD',
       priceValidUntil: '2027-12-31',
-      description: `Hasta ${PLAN_LIMITS.gratis.products} productos, ${PLAN_LIMITS.gratis.users} usuario, POS táctil, BCV automático. Gratis para siempre.`,
+      description: `Hasta ${PLAN_LIMITS.gratis.products} productos, ${PLAN_LIMITS.gratis.users} usuario, caja táctil y dólar BCV al día. Gratis para siempre.`,
     },
     {
       '@type': 'Offer',
@@ -103,6 +105,22 @@ const SOFTWARE_APPLICATION_JSON_LD = {
       // El ahorro sale de plan-limits (30% sellado de marketing); antes decía 32% a mano y contradecía la fuente única.
       description: `Equivale a $${BILLING_CYCLES.negocio_activo.anual.monthlyEquivalent.toFixed(2)} por mes. ${BILLING_CYCLES.negocio_activo.anual.savingsPct}% de ahorro vs mensual.`,
     },
+    ...(['mensual', 'anual'] as const).map(c => ({
+      '@type': 'Offer',
+      name: `${PLAN_DISPLAY.operacion} — ${c === 'mensual' ? 'Mensual' : 'Anual'}`,
+      price: BILLING_CYCLES.operacion[c].totalAmount.toFixed(2),
+      priceCurrency: 'USD',
+      priceValidUntil: '2027-12-31',
+      description: `Incluye ${KDS_NOMBRE} y ${SALON_NOMBRE}: plano de tu local, una cuenta por mesa, dividir la cuenta y propinas.`,
+    })),
+    ...(['mensual', 'anual'] as const).map(c => ({
+      '@type': 'Offer',
+      name: `${KDS_NOMBRE} (complemento) — ${c === 'mensual' ? 'Mensual' : 'Anual'}`,
+      price: WORKING_ADDON_CYCLES.kds[c].totalAmount.toFixed(2),
+      priceCurrency: 'USD',
+      priceValidUntil: '2027-12-31',
+      description: `Complemento para un plan de pago: ${KDS_NOMBRE.toLowerCase()} para los pedidos que mandas a cocina.`,
+    })),
   ],
   provider: {
     '@type': 'Organization',
@@ -134,8 +152,13 @@ const FAQ_PAGE_JSON_LD = {
       name: '¿Cuánto cuesta ActivoPOS?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: `El plan Gratis es $0 para siempre. El plan Negocio Activo cuesta $${NA.mensual.monthlyEquivalent} al mes, o $${NA.anual.monthlyEquivalent} al mes si pagas anual ($${NA.anual.totalAmount} al año).`,
+        text: `El plan Gratis es $0 para siempre. El plan Negocio Activo cuesta $${NA.mensual.monthlyEquivalent} al mes, o $${NA.anual.monthlyEquivalent} al mes si pagas anual ($${NA.anual.totalAmount} al año). El plan ${PLAN_DISPLAY.operacion} cuesta $${BILLING_CYCLES.operacion.mensual.monthlyEquivalent} al mes e incluye ${KDS_NOMBRE} y ${SALON_NOMBRE}.`,
       },
+    },
+    {
+      '@type': 'Question',
+      name: KDS_FAQ_PREGUNTA,
+      acceptedAnswer: { '@type': 'Answer', text: kdsFaqRespuesta() },
     },
     {
       '@type': 'Question',
@@ -191,6 +214,7 @@ export default async function LandingPage() {
       <FeatureListBentoSection />
       <SegmentsSection />
       <PricingSection bcvRate={subscriptionRate} />
+      <KdsOferta bcvRate={subscriptionRate} compacta />
       <TestimonialsSection />
       <FinalCTASection />
     </div>

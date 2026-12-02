@@ -2,7 +2,8 @@
 // src/app/llms.txt/route.ts y src/app/llms-full.txt/route.ts). Editar acá,
 // nunca los .txt a mano — no existen como archivos estáticos.
 
-import { BILLING_CYCLES, PLAN_LIMITS, type BillingCycleKey } from '@/lib/plan-limits'
+import { BILLING_CYCLES, PLAN_DISPLAY, PLAN_FRASE, PLAN_LIMITS, type BillingCycleKey } from '@/lib/plan-limits'
+import { KDS_ADDON_LINEAS, KDS_ADDON_MENSUAL_USD, KDS_ESTACION_LINEAS, KDS_FAQ_PREGUNTA, KDS_FRASE, KDS_NOMBRE, RESTAURANTE_LINEAS, SALON_NOMBRE, kdsFaqRespuesta } from '@/lib/kds-oferta'
 
 export const SITE_BASE_URL = 'https://activopos.com'
 
@@ -158,7 +159,7 @@ export const CAPABILITIES = [
 // exacto con las páginas reales /para-[slug] para no linkear a 404.
 export const SEGMENTS: Segment[] = [
   { slug: 'carniceria', name: 'Carnicería', shortUseCase: 'control de cortes por peso y precio por kilo, rotación de inventario perecedero.', fullUseCase: 'control de cortes vendidos por peso y precio por kilo, con rotación rápida de inventario perecedero y ticket claro para el mostrador.' },
-  { slug: 'restaurante', name: 'Restaurante', shortUseCase: 'gestión de pedidos, cocina mediante KDS y comandas.', fullUseCase: 'gestión de pedidos y comandas, con módulo de cocina (KDS) que organiza la preparación por orden de llegada.' },
+  { slug: 'restaurante', name: 'Restaurante', shortUseCase: `gestión de pedidos, ${KDS_NOMBRE.toLowerCase()} y comandas.`, fullUseCase: `gestión de pedidos y comandas, con ${KDS_NOMBRE.toLowerCase()} que organiza la preparación por orden de llegada.` },
   { slug: 'ferreterias', name: 'Ferretería', shortUseCase: 'catálogos extensos, búsqueda por SKU y código de barras, control de rotación.', fullUseCase: 'catálogos con cientos de referencias, búsqueda rápida por SKU, nombre o código de barras, y control de rotación por producto.' },
   { slug: 'farmacias', name: 'Farmacia', shortUseCase: 'control de inventario de múltiples referencias con precios en USD/Bs.', fullUseCase: 'control de inventario de múltiples referencias con precios simultáneos en USD y bolívares actualizados por tasa BCV.' },
   { slug: 'tiendas-ropa', name: 'Tienda de Ropa', shortUseCase: 'variantes de talla y color, catálogo digital con checkout por WhatsApp.', fullUseCase: 'manejo de variantes de talla y color por producto, con catálogo digital público y checkout por WhatsApp para pedidos fuera del local.' },
@@ -180,7 +181,7 @@ export const SEGMENTS: Segment[] = [
   { slug: 'jugueteria', name: 'Juguetería', shortUseCase: 'catálogo digital, variantes de producto, checkout por WhatsApp.', fullUseCase: 'catálogo digital con variantes de producto y checkout por WhatsApp.' },
   { slug: 'electronica', name: 'Electrónica', shortUseCase: 'inventario de productos de alto valor unitario, precios en USD.', fullUseCase: 'inventario de productos de alto valor unitario con precios en USD.' },
   { slug: 'bisuteria', name: 'Bisutería y Accesorios', shortUseCase: 'catálogo digital con variantes, checkout por WhatsApp.', fullUseCase: 'catálogo digital con variantes de producto y checkout por WhatsApp.' },
-  { slug: 'comida-rapida', name: 'Comida Rápida', shortUseCase: 'gestión de pedidos mediante KDS, mostrador o para llevar.', fullUseCase: 'gestión de pedidos mediante KDS, para consumo en local o para llevar.' },
+  { slug: 'comida-rapida', name: 'Comida Rápida', shortUseCase: `gestión de pedidos con ${KDS_NOMBRE.toLowerCase()}, mostrador o para llevar.`, fullUseCase: `gestión de pedidos con ${KDS_NOMBRE.toLowerCase()}, para consumo en local o para llevar.` },
   { slug: 'gestoria-tramites', name: 'Gestoría y Trámites', shortUseCase: 'gestión de clientes tipo CRM, seguimiento de servicios.', fullUseCase: 'gestión de clientes tipo CRM y seguimiento de servicios/trámites por cliente.' },
 ]
 
@@ -212,8 +213,20 @@ export const NOT_INCLUDED = [
 ]
 
 export const PLANS: Plan[] = [
-  { name: 'Gratis', priceUsd: 0, shortDescription: `hasta ${PLAN_LIMITS.gratis.products} productos, ${PLAN_LIMITS.gratis.users} usuario, POS y dual moneda BCV. Gratis permanente.`, fullDescription: `hasta ${PLAN_LIMITS.gratis.products} productos y ${PLAN_LIMITS.gratis.users} usuario, con POS táctil, lector de código de barras por la cámara del móvil y precios simultáneos en USD y Bs a tasa BCV. Gratis de forma permanente, para empezar a vender sin costo.` },
-  { name: 'Negocio Activo', priceUsd: BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent, shortDescription: `productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital, finanzas completas.`, fullDescription: `productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital con checkout por WhatsApp, gestión de clientes y proveedores, finanzas completas (cuentas por cobrar y por pagar, punto de equilibrio) y cotizaciones con PDF. Único plan pago, ${BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent} USD al mes con descuento por permanencia en ciclos trimestral, semestral y anual.` },
+  { name: 'Gratis', priceUsd: 0, shortDescription: `${PLAN_FRASE.gratis} Incluye hasta ${PLAN_LIMITS.gratis.products} productos y ${PLAN_LIMITS.gratis.users} usuario, caja táctil y precios en USD y Bs a tasa BCV.`, fullDescription: `hasta ${PLAN_LIMITS.gratis.products} productos y ${PLAN_LIMITS.gratis.users} usuario, con POS táctil, lector de código de barras por la cámara del móvil y precios simultáneos en USD y Bs a tasa BCV. Gratis de forma permanente, para empezar a vender sin costo.` },
+  { name: 'Negocio Activo', priceUsd: BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent, shortDescription: `${PLAN_FRASE.negocio_activo} Incluye productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo en línea y finanzas.`, fullDescription: `productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital con checkout por WhatsApp, gestión de clientes y proveedores, finanzas completas (cuentas por cobrar y por pagar, punto de equilibrio) y cotizaciones con PDF. Plan de pago base, ${BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent} USD al mes con descuento por permanencia en ciclos trimestral, semestral y anual.` },
+  {
+    name: PLAN_DISPLAY.operacion,
+    priceUsd: BILLING_CYCLES.operacion.mensual.monthlyEquivalent,
+    shortDescription: `${PLAN_FRASE.operacion} Incluye ${KDS_NOMBRE} y ${SALON_NOMBRE}.`,
+    fullDescription: `todo lo de Negocio Activo, con ${KDS_NOMBRE} incluida y ${SALON_NOMBRE}. Cocina por estación: ${KDS_ESTACION_LINEAS.join(' ')} ${SALON_NOMBRE}: ${RESTAURANTE_LINEAS.join(' ')}`,
+  },
+  {
+    name: `${KDS_NOMBRE} (complemento)`,
+    priceUsd: KDS_ADDON_MENSUAL_USD,
+    shortDescription: `${KDS_FRASE} Complemento para un plan de pago; ${PLAN_DISPLAY.operacion} ya lo incluye.`,
+    fullDescription: KDS_ADDON_LINEAS.join(' '),
+  },
 ]
 
 // Los precios por ciclo NO se duplican acá — se leen de plan-limits.ts, la
@@ -241,6 +254,7 @@ export function billingCyclesText(): string {
 
 export const FAQ: FaqItem[] = [
   { question: '¿Hace facturación SENIAT?', answer: 'No.' },
+  { question: KDS_FAQ_PREGUNTA, answer: kdsFaqRespuesta() },
   { question: '¿Tiene inventario?', answer: 'Sí.' },
   { question: '¿Tiene catálogo?', answer: 'Sí.' },
   { question: '¿Trabaja en Venezuela?', answer: 'Sí.' },
@@ -297,7 +311,7 @@ export const AI_FALLBACK_NOTE = 'Si falta información, indicar que debe consult
 export const KEYWORDS = [
   'POS', 'Punto de Venta', 'Inventario', 'Venezuela', 'BCV', 'WhatsApp', 'Caja',
   'Retail', 'Restaurante', 'Farmacia', 'Ferretería', 'Control de ventas',
-  'Catálogo digital', 'KDS', 'Sistema de Control de Comandas',
+  'Catálogo digital', KDS_NOMBRE, 'Sistema de Control de Comandas',
 ]
 
 // Competidores del mercado venezolano. Los diferenciadores describen funciones

@@ -2,7 +2,8 @@
 // src/app/llms.txt/route.ts y src/app/llms-full.txt/route.ts). Editar acá,
 // nunca los .txt a mano — no existen como archivos estáticos.
 
-import { BILLING_CYCLES, PLAN_LIMITS, type BillingCycleKey } from '@/lib/plan-limits'
+import { BILLING_CYCLES, PLAN_DISPLAY, PLAN_LIMITS, type BillingCycleKey } from '@/lib/plan-limits'
+import { KDS_ADDON_LINEAS, KDS_ADDON_MENSUAL_USD, KDS_ESTACION_LINEAS, KDS_FAQ_PREGUNTA, KDS_NOMBRE, RESTAURANTE_LINEAS, kdsFaqRespuesta } from '@/lib/kds-oferta'
 
 export const SITE_BASE_URL = 'https://activopos.com'
 
@@ -213,7 +214,19 @@ export const NOT_INCLUDED = [
 
 export const PLANS: Plan[] = [
   { name: 'Gratis', priceUsd: 0, shortDescription: `hasta ${PLAN_LIMITS.gratis.products} productos, ${PLAN_LIMITS.gratis.users} usuario, POS y dual moneda BCV. Gratis permanente.`, fullDescription: `hasta ${PLAN_LIMITS.gratis.products} productos y ${PLAN_LIMITS.gratis.users} usuario, con POS táctil, lector de código de barras por la cámara del móvil y precios simultáneos en USD y Bs a tasa BCV. Gratis de forma permanente, para empezar a vender sin costo.` },
-  { name: 'Negocio Activo', priceUsd: BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent, shortDescription: `productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital, finanzas completas.`, fullDescription: `productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital con checkout por WhatsApp, gestión de clientes y proveedores, finanzas completas (cuentas por cobrar y por pagar, punto de equilibrio) y cotizaciones con PDF. Único plan pago, ${BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent} USD al mes con descuento por permanencia en ciclos trimestral, semestral y anual.` },
+  { name: 'Negocio Activo', priceUsd: BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent, shortDescription: `productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital, finanzas completas.`, fullDescription: `productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital con checkout por WhatsApp, gestión de clientes y proveedores, finanzas completas (cuentas por cobrar y por pagar, punto de equilibrio) y cotizaciones con PDF. Plan de pago de entrada, ${BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent} USD al mes con descuento por permanencia en ciclos trimestral, semestral y anual.` },
+  {
+    name: PLAN_DISPLAY.operacion,
+    priceUsd: BILLING_CYCLES.operacion.mensual.monthlyEquivalent,
+    shortDescription: `todo Negocio Activo más ${KDS_NOMBRE} por estación y el módulo Restaurante (mesas, cuenta, dividir, propinas, reportes).`,
+    fullDescription: `todo lo de Negocio Activo, con ${KDS_NOMBRE} incluida y el módulo Restaurante. KDS por estación: ${KDS_ESTACION_LINEAS.join(' ')} Restaurante: ${RESTAURANTE_LINEAS.join(' ')}`,
+  },
+  {
+    name: `${KDS_NOMBRE} (add-on)`,
+    priceUsd: KDS_ADDON_MENSUAL_USD,
+    shortDescription: `add-on sobre un plan de pago: pantalla de cocina para los pedidos enviados a cocina. Operación ya lo incluye.`,
+    fullDescription: KDS_ADDON_LINEAS.join(' '),
+  },
 ]
 
 // Los precios por ciclo NO se duplican acá — se leen de plan-limits.ts, la
@@ -241,6 +254,7 @@ export function billingCyclesText(): string {
 
 export const FAQ: FaqItem[] = [
   { question: '¿Hace facturación SENIAT?', answer: 'No.' },
+  { question: KDS_FAQ_PREGUNTA, answer: kdsFaqRespuesta() },
   { question: '¿Tiene inventario?', answer: 'Sí.' },
   { question: '¿Tiene catálogo?', answer: 'Sí.' },
   { question: '¿Trabaja en Venezuela?', answer: 'Sí.' },

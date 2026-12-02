@@ -112,10 +112,10 @@ test.describe('flag PRICES_PUBLISHED = true (escalera v2; con false se revisa co
       await expect(restaurante.locator('td').nth(2)).toContainText('Incluido')
       expect(await sinDesborde(page)).toBeLessThanOrEqual(0) // la tabla scrollea dentro de su contenedor, no la página
 
-      // El add-on KDS no se ofrece (hasta certificar R3) y no hay nada fiscal.
+      // El KDS ya se ofrece (add-on sobre Entrada e incluido en Operación; detalle en lanzamiento-kds.spec.ts) y no hay nada fiscal.
       // Solo el contenido de la página (el pie de marketing es del layout compartido y ya menciona facturación SENIAT desde antes).
       const texto = await page.getByTestId('planes-v2').innerText()
-      expect(texto).not.toMatch(/\bkds\b|cocina/i)
+      expect(texto).toMatch(/Cocina en pantalla \(KDS\)/)
       expect(texto).not.toMatch(/fiscal|seniat|impuesto|\biva\b|factura/i)
 
       // Captura de la instalación y el inicio de la tabla, debajo del menú fijo.
@@ -125,16 +125,16 @@ test.describe('flag PRICES_PUBLISHED = true (escalera v2; con false se revisa co
     })
   }
 
-  test('JSON-LD: tres productos con las ofertas por período de los precios de trabajo y sin KDS', async ({ page }) => {
+  test('JSON-LD: tres planes con las ofertas por período de los precios de trabajo, más el producto del add-on KDS', async ({ page }) => {
     await page.goto(ESCALERA)
     const bloques = await page.locator('script[type="application/ld+json"]').allTextContents()
     const productos = bloques.flatMap(b => JSON.parse(b) as Array<{ name: string; offers: unknown }>)
-    expect(productos.map(p => p.name)).toEqual([`ActivoPOS Gratis`, `ActivoPOS ${LADDER_NAME.negocio_activo}`, `ActivoPOS ${LADDER_NAME.operacion}`])
+    expect(productos.map(p => p.name)).toEqual([`ActivoPOS Gratis`, `ActivoPOS ${LADDER_NAME.negocio_activo}`, `ActivoPOS ${LADDER_NAME.operacion}`, 'ActivoPOS Cocina en pantalla (KDS) (add-on)'])
     const precios = (offers: unknown): string[] => (Array.isArray(offers) ? offers : [offers]).map(o => (o as { price: string }).price)
     for (const tier of ['negocio_activo', 'operacion'] as const) {
       const p = productos.find(x => x.name.endsWith(LADDER_NAME[tier]))!
       expect(precios(p.offers)).toEqual((['mensual', 'trimestral', 'semestral', 'anual'] as const).map(c => WORKING_BILLING_CYCLES[tier][c].totalAmount.toFixed(2)))
     }
-    expect(JSON.stringify(productos)).not.toMatch(/kds|cocina/i)
+    expect(JSON.stringify(productos)).not.toMatch(/fiscal|seniat|impuesto|\biva\b|factura/i)
   })
 })

@@ -4,7 +4,8 @@ import { ChevronDown, MessageCircle, HelpCircle } from 'lucide-react'
 import RevealSection from '@/components/marketing/shared/RevealSection'
 import MarketingHero from '@/components/marketing/MarketingHero'
 import { WA_BASE } from '@/lib/marketing-contact'
-import { BILLING_CYCLES, PLAN_LIMITS } from '@/lib/plan-limits'
+import { BILLING_CYCLES, PLAN_DISPLAY, PLAN_LIMITS } from '@/lib/plan-limits'
+import { KDS_FAQ_PREGUNTA, KDS_NOMBRE, kdsFaqRespuesta } from '@/lib/kds-oferta'
 import styles from './faq.module.css'
 
 /* ─────────────────────────────────────────────────────────
@@ -89,8 +90,9 @@ const CATEGORIES = [
     items: [
       {
         q: '¿Cuánto cuesta ActivoPOS?',
-        a: `Tenemos dos planes con precios públicos: Gratis para siempre (hasta ${PLAN_LIMITS.gratis.products} productos y ${PLAN_LIMITS.gratis.users} usuario, sin tarjeta) y Negocio Activo por $${BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent}/mes (productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital, finanzas y todo el sistema). Los ciclos trimestral, semestral y anual tienen descuento. Mira el detalle y elige en la página de Planes.`,
+        a: `Tenemos tres planes con precios públicos: Gratis para siempre (hasta ${PLAN_LIMITS.gratis.products} productos y ${PLAN_LIMITS.gratis.users} usuario, sin tarjeta) y Negocio Activo por $${BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent}/mes (productos ilimitados, hasta ${PLAN_LIMITS.negocio_activo.users} usuarios, catálogo digital, finanzas y todo el sistema) y ${PLAN_DISPLAY.operacion} por $${BILLING_CYCLES.operacion.mensual.monthlyEquivalent}/mes (todo lo anterior más ${KDS_NOMBRE} y el módulo Restaurante). Los ciclos trimestral, semestral y anual tienen descuento. Mira el detalle y elige en la página de Planes.`,
       },
+      { q: KDS_FAQ_PREGUNTA, a: kdsFaqRespuesta() },
       {
         q: '¿Hay período de prueba?',
         a: 'No hace falta: el plan Gratis es permanente y sin tarjeta. Empieza a vender hoy y sube a Negocio Activo cuando lo necesites. Si quieres una demo guiada, escríbenos por WhatsApp.',

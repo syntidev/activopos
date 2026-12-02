@@ -1,6 +1,8 @@
 import { Check, MessageCircle, Minus, Tag } from 'lucide-react'
 import MarketingHero from '@/components/marketing/MarketingHero'
-import { INSTALACION_DESDE_USD, LADDER_NAME, PLAN_DISPLAY, WORKING_BILLING_CYCLES, type BillingCycleKey } from '@/lib/plan-limits'
+import { INSTALACION_DESDE_USD, LADDER_NAME, PLAN_DISPLAY, WORKING_ADDON_CYCLES, WORKING_BILLING_CYCLES, type BillingCycleKey } from '@/lib/plan-limits'
+import { KDS_FAQ_PREGUNTA, KDS_NOMBRE, kdsFaqRespuesta } from '@/lib/kds-oferta'
+import KdsOferta from '@/components/marketing/sections/KdsOferta'
 import { NEGOCIO_HIGHLIGHTS, OPERACION_HIGHLIGHTS, comparativaPorCategoria, featuresForTier, type CeldaComparativa } from '@/lib/plan-features'
 import { WA_BASE } from '@/lib/marketing-contact'
 import PlanesEscalera, { type TarjetaPlan } from './PlanesEscalera'
@@ -10,7 +12,7 @@ import v from './PlanesV2.module.css'
 /**
  * /planes con la escalera v2 (Gratis / Entrada / Operación). Solo se ve con PRICES_PUBLISHED = true (o con ?vista=v2 fuera de producción,
  * para revisarla sin publicar). Todos los precios salen de plan-limits.ts (WORKING_BILLING_CYCLES, INSTALACION_DESDE_USD).
- * NO incluye el add-on KDS (hasta certificar R3) ni nada fiscal.
+ * Incluye el add-on KDS y el módulo Restaurante (texto en kds-oferta.ts, solo afirmaciones verificables). Nada fiscal.
  */
 
 const NOMBRE = { gratis: PLAN_DISPLAY.gratis, ...LADDER_NAME } as const
@@ -32,6 +34,7 @@ const FAQS = [
     q: '¿El plan Gratis vence?',
     a: `No. El plan ${NOMBRE.gratis} es permanente: no vence, no pide tarjeta y no se convierte en pago solo. Úsalo el tiempo que quieras y sube a ${NOMBRE.negocio_activo} únicamente cuando lo necesites.`,
   },
+  { q: KDS_FAQ_PREGUNTA, a: kdsFaqRespuesta() },
   {
     q: '¿Qué pasa si no renuevo?',
     a: 'Se bloquean los módulos de pago hasta que te pongas al día. Tu POS sigue funcionando para que no se pare el día a día, y nunca perdemos tu información.',
@@ -46,7 +49,23 @@ const usd = (n: number): string => '$' + (Number.isInteger(n) ? String(n) : n.to
 function buildProductJsonLd() {
   const priceValidUntil = `${new Date().getFullYear()}-12-31`
   const url = 'https://activopos.com/planes'
-  return (['gratis', 'negocio_activo', 'operacion'] as const).map(tier => ({
+  const addon = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: `ActivoPOS ${KDS_NOMBRE} (add-on)`,
+    description: 'Add-on sobre un plan de pago: pantalla de cocina para los pedidos enviados a cocina. Operación ya lo incluye.',
+    brand: { '@type': 'Brand', name: 'ActivoPOS' },
+    offers: CICLOS.map(c => ({
+      '@type': 'Offer',
+      name: `${KDS_NOMBRE} — ${CYCLE_LABEL[c]}`,
+      price: WORKING_ADDON_CYCLES.kds[c].totalAmount.toFixed(2),
+      priceCurrency: 'USD',
+      priceValidUntil,
+      availability: 'https://schema.org/InStock',
+      url,
+    })),
+  }
+  const planes = (['gratis', 'negocio_activo', 'operacion'] as const).map(tier => ({
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: `ActivoPOS ${NOMBRE[tier]}`,
@@ -64,6 +83,7 @@ function buildProductJsonLd() {
           url,
         })),
   }))
+  return [...planes, addon]
 }
 
 function Celda({ valor }: { valor: CeldaComparativa }) {
@@ -99,6 +119,8 @@ export default function PlanesV2({ bcvRate }: { bcvRate: number }) {
           <PlanesEscalera tarjetas={tarjetas} bcvRate={bcvRate} waBase={WA_BASE} />
         </div>
       </section>
+
+      <KdsOferta bcvRate={bcvRate} />
 
       <section className={v.instalacion} aria-label="Instalación">
         <div className={base.container}>

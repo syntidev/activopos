@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Crown, Calendar, ExternalLink, AlertCircle, Rocket, Check, X, MessageCircle } from 'lucide-react'
-import { BILLING_CYCLES, PLAN_DISPLAY, type PlanTier, type BillingCycleKey } from '@/lib/plan-limits'
+import { cyclesFor, PLAN_DISPLAY, type PlanTier, type BillingCycleKey } from '@/lib/plan-limits'
 import styles from './TabPlan.module.css'
 
 const CYCLE_LABEL: Record<BillingCycleKey, string> = {
@@ -29,6 +29,7 @@ interface PlanUsageData {
   plan:           PlanTier
   status:         'active' | 'expired' | 'suspended'
   expires_at:     string | null
+  legacy_price:   boolean
   days_remaining: number | null
   usage: {
     products:        { used: number; limit: number }
@@ -87,10 +88,10 @@ function FeatureRow({ label, enabled, requiredPlan }: { label: string; enabled: 
   )
 }
 
-function BillingCycleSelector({ plan }: { plan: Exclude<PlanTier, 'gratis'> }) {
+function BillingCycleSelector({ plan, legacy }: { plan: Exclude<PlanTier, 'gratis'>; legacy: boolean }) {
   const [selectedCycle, setSelectedCycle] = useState<BillingCycleKey>('mensual')
 
-  const amounts  = BILLING_CYCLES[plan][selectedCycle]
+  const amounts  = cyclesFor(plan, legacy)[selectedCycle]
   const hasSavings = amounts.savingsAmount > 0
 
   return (
@@ -190,7 +191,7 @@ function PlanUsageSection({ businessId }: { businessId: number }) {
         <FeatureRow label="Asistente IA"     enabled={data.usage.ai_enabled}      requiredPlan="Negocio Activo" />
       </div>
 
-      {data.plan !== 'gratis' && <BillingCycleSelector plan={data.plan} />}
+      {data.plan !== 'gratis' && <BillingCycleSelector plan={data.plan} legacy={data.legacy_price} />}
 
       {showExpiryAlert && (
         <div className={styles.expiryAlert}>

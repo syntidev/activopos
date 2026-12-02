@@ -99,8 +99,8 @@ export const INSTALACION_DESDE_USD = 150
 /** Nombre de la escalera v2 en /planes ('negocio_activo' = Entrada se mantiene en DB). El naming final NO está aprobado: vive solo aquí. */
 export const LADDER_NAME = { negocio_activo: 'Entrada', operacion: 'Operación' } as const satisfies Record<Exclude<PlanTier, 'gratis'>, string>
 
-/** true SOLO cuando Carlos apruebe publicar: pasa los precios de trabajo a BILLING_CYCLES (vitrina, /planes, llms). Hoy false. */
-export const PRICES_PUBLISHED = false
+/** Precios publicados (autorizado por Carlos, dic 2026): BILLING_CYCLES (vitrina, /planes, llms) lee los precios v2. Los clientes con settings.legacy_price conservan LEGACY_BILLING_CYCLES. */
+export const PRICES_PUBLISHED = true
 
 // Escalera de ciclos v2: 0% / ≈5% / ≈10% / 2 meses gratis (anual = 10 meses). Totales redondeados HACIA ABAJO a entero (vitrina).
 function workingCycles(monthly: number): Record<BillingCycleKey, BillingCycleAmounts> {
@@ -121,9 +121,21 @@ export const WORKING_ADDON_CYCLES: Record<AddonKey, Record<BillingCycleKey, Bill
   kds: workingCycles(WORKING_PRICES.addons.kds),
 }
 
-// Lo que lee la vitrina. Hasta que PRICES_PUBLISHED sea true, negocio_activo sigue en $19 (clientes actuales a $19: grandfathering) y
-// ninguna página lista 'operacion' (todas iteran niveles explícitos). Gratis no vence ni cobra.
+// Lo que lee la vitrina. Con PRICES_PUBLISHED=false negocio_activo sigue en $19; con true sale a los precios v2. Gratis no vence ni cobra.
 export const BILLING_CYCLES: Record<Exclude<PlanTier, 'gratis'>, Record<BillingCycleKey, BillingCycleAmounts>> = {
   negocio_activo: PRICES_PUBLISHED ? WORKING_BILLING_CYCLES.negocio_activo : PUBLISHED_NEGOCIO_ACTIVO,
   operacion:      WORKING_BILLING_CYCLES.operacion,
+}
+
+/** Tabla vieja ($19/$50/$90/$156) de los clientes actuales de Negocio Activo. Solo el panel del cliente y el admin la leen; la web pública, nunca. */
+export const LEGACY_BILLING_CYCLES: Record<BillingCycleKey, BillingCycleAmounts> = PUBLISHED_NEGOCIO_ACTIVO
+
+/** Marca de precio heredado: businesses.settings (JSON, sin migración) con legacy_price === true. */
+export function isLegacyPrice(settings: unknown): boolean {
+  return typeof settings === 'object' && settings !== null && (settings as Record<string, unknown>).legacy_price === true
+}
+
+/** Ciclos que ve un cliente en su panel o el admin al aprobar su factura: tabla vieja si es Negocio Activo heredado, si no los vigentes. */
+export function cyclesFor(plan: Exclude<PlanTier, 'gratis'>, legacy: boolean): Record<BillingCycleKey, BillingCycleAmounts> {
+  return legacy && plan === 'negocio_activo' ? LEGACY_BILLING_CYCLES : BILLING_CYCLES[plan]
 }

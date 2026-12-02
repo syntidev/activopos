@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
-import { PLAN_LIMITS, type PlanTier } from '@/lib/plan-limits'
+import { PLAN_LIMITS, isLegacyPrice, type PlanTier } from '@/lib/plan-limits'
 
 type SubscriptionStatus = 'active' | 'expired' | 'suspended'
 
@@ -18,7 +18,7 @@ export async function GET() {
     // Business no tiene business_id propio — no es un modelo tenant-scoped, se lee directo
     const business = await prisma.business.findUnique({
       where:  { id: session.businessId },
-      select: { catalog_plan: true, subscription_active: true, subscription_expires_at: true },
+      select: { catalog_plan: true, subscription_active: true, subscription_expires_at: true, settings: true },
     })
     if (!business) return NextResponse.json({ error: 'Negocio no encontrado' }, { status: 404 })
 
@@ -43,6 +43,7 @@ export async function GET() {
       plan,
       status:      deriveStatus(business.subscription_active, expiresAt),
       expires_at:  expiresAt ? expiresAt.toISOString().slice(0, 10) : null,
+      legacy_price: isLegacyPrice(business.settings),
       usage: {
         products:        { used: productsUsed, limit: limits.products },
         users:            { used: usersUsed,    limit: limits.users },

@@ -9,6 +9,7 @@
    ============================================================ */
 
 import { PLAN_LIMITS } from './plan-limits'
+import { KDS_COLA_MAX, KDS_FAQ_PREGUNTA, kdsFaqRespuesta } from './kds-oferta'
 
 export interface HelpStep {
   title: string
@@ -917,6 +918,7 @@ export const helpContent = {
         q: '¿Qué plan necesito?',
         a: `El plan Operación. Lo activa el administrador del sistema; luego tú lo enciendes en Configuración → Módulos. Ahora mismo Negocio Activo ${PLAN_LIMITS.negocio_activo.restaurante ? 'lo incluye' : 'no lo incluye'}.`,
       },
+      { q: KDS_FAQ_PREGUNTA, a: kdsFaqRespuesta() },
       {
         q: '¿El mesonero puede cobrar?',
         a: 'No. El mesonero abre mesas, agrega y envía ítems, sirve y pide la cuenta. El cobro es del cajero o del administrador.',
@@ -934,7 +936,7 @@ export const helpContent = {
         a: 'Un administrador puede reabrirla. Si ya hay ventas pagadas, primero se anulan en el punto de venta (eso devuelve el inventario) y luego se reabre.',
       },
     ],
-    tip: 'Si el internet se cae, la pantalla de cocina avisa SIN CONEXIÓN y guarda hasta 20 acciones para enviarlas cuando vuelva.',
+    tip: `Si el internet se cae, la pantalla de cocina avisa SIN CONEXIÓN y guarda hasta ${KDS_COLA_MAX} acciones para enviarlas cuando vuelva.`,
   },
 
 } satisfies Record<string, HelpContent>

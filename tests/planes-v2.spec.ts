@@ -5,7 +5,7 @@ import fs from 'fs'
 import path from 'path'
 import { envValue, sql } from './alta-helpers'
 import { ownBusiness } from './helpers/own-business'
-import { ADDON_KEYS, BILLING_CYCLES, PLAN_TIER_KEYS, PRICES_PUBLISHED, WORKING_ADDON_CYCLES, WORKING_BILLING_CYCLES, isPaidPlan, parseAddons } from '../src/lib/plan-limits'
+import { ADDON_KEYS, BILLING_CYCLES, LEGACY_BILLING_CYCLES, PLAN_TIER_KEYS, PRICES_PUBLISHED, WORKING_ADDON_CYCLES, WORKING_BILLING_CYCLES, isPaidPlan, parseAddons } from '../src/lib/plan-limits'
 
 /**
  * Planes v2 (backend): derecho (plan + add-on) × preferencia (modules_enabled) × estado de cuenta, aplicado al USAR el KDS en el servidor.
@@ -89,11 +89,13 @@ test.afterAll(async () => {
   await superAdmin?.dispose()
 })
 
-test('precios: la vitrina sigue en $19 (nada se publica) y los precios de trabajo v2 salen de un solo lugar', () => {
-  expect(PRICES_PUBLISHED).toBe(false)
-  // publicado (sin cambios): negocio_activo $19 → 19 / 50 / 90 / 156
-  expect(Object.values(BILLING_CYCLES.negocio_activo).map(c => c.totalAmount)).toEqual([19, 50, 90, 156])
-  expect(BILLING_CYCLES.negocio_activo.anual).toMatchObject({ savingsPct: 30, savingsAmount: 72 })
+test('precios: la vitrina publica los precios v2 (Entrada $29) y los $19 de los clientes actuales viven en LEGACY_BILLING_CYCLES', () => {
+  expect(PRICES_PUBLISHED).toBe(true)
+  // vitrina publicada = precios de trabajo v2: negocio_activo $29 → 29 / 82 / 156 / 290
+  expect(Object.values(BILLING_CYCLES.negocio_activo).map(c => c.totalAmount)).toEqual([29, 82, 156, 290])
+  // tabla heredada (settings.legacy_price): $19 → 19 / 50 / 90 / 156
+  expect(Object.values(LEGACY_BILLING_CYCLES).map(c => c.totalAmount)).toEqual([19, 50, 90, 156])
+  expect(LEGACY_BILLING_CYCLES.anual).toMatchObject({ savingsPct: 30, savingsAmount: 72 })
   // trabajo v2: Entrada 29 / Operación 39 / add-on KDS 8 con 0 / ≈5 / ≈10 / 2 meses gratis
   expect(Object.values(WORKING_BILLING_CYCLES.negocio_activo).map(c => c.totalAmount)).toEqual([29, 82, 156, 290])
   expect(Object.values(WORKING_BILLING_CYCLES.operacion).map(c => c.totalAmount)).toEqual([39, 111, 210, 390])

@@ -54,7 +54,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // cada deploy movia el lastmod de todas las paginas aunque nada cambiara, y
   // los crawlers terminan ignorando la senal. Actualizar a mano al editar
   // contenido de estas paginas.
-  const CONTENT_UPDATED = '2026-07-19'
+  const CONTENT_UPDATED = '2026-12-01' // lanzamiento de planes (Entrada/Operación) y del KDS: portada, /planes, FAQ y llms
 
   // Solo rutas públicas que existen realmente en (marketing) + /registro.
   const staticUrls: MetadataRoute.Sitemap = [

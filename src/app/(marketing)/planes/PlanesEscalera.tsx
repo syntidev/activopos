@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Check, MessageCircle } from 'lucide-react'
 import type { BillingCycleAmounts, BillingCycleKey, PlanTier } from '@/lib/plan-limits'
+import { bs, usd } from '@/lib/kds-oferta' // formato sellado: $15.00 / Bs. 8,951.73
 import s from './PlanesEscalera.module.css'
 
 export interface TarjetaPlan {
@@ -29,8 +30,6 @@ const UNIDAD: Record<BillingCycleKey, string>   = { mensual: 'al mes', trimestra
 const PRINCIPALES: BillingCycleKey[] = ['mensual', 'anual']
 const OTROS: BillingCycleKey[]       = ['trimestral', 'semestral']
 
-const usd = (n: number): string => '$' + (Number.isInteger(n) ? String(n) : n.toFixed(2))
-const bs  = (n: number, rate: number): string => 'Bs. ' + (n * rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** Escalera de planes v2: selector Mensual/Anual (con "Otros períodos") y una tarjeta por nivel. Precio fijo por el período elegido. */
 export default function PlanesEscalera({ tarjetas, bcvRate, waBase }: PlanesEscaleraProps) {

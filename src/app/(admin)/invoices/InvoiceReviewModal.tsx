@@ -1,13 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useToast } from '@/components/ui/Toast'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
-import { BILLING_CYCLES } from '@/lib/plan-limits'
+import { cyclesFor } from '@/lib/plan-limits'
 import styles from './invoices.module.css'
-
-const CICLOS = BILLING_CYCLES.negocio_activo
 
 interface Props {
   invoiceId:    number
@@ -26,6 +24,15 @@ export function InvoiceReviewModal({ invoiceId, invoiceLabel, action, onClose, o
   const [plan, setPlan]             = useState<Plan>('negocio_activo')
   const [ciclo, setCiclo]           = useState<Ciclo>('mensual')
   const [submitting, setSubmitting] = useState(false)
+  // Cliente con precio heredado ($19): las etiquetas de ciclo muestran su tabla, no la vigente.
+  const [legacy, setLegacy]         = useState(false)
+  useEffect(() => {
+    fetch(`/api/admin/invoices/${invoiceId}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then((j: { invoice?: { business?: { legacy_price?: boolean } } } | null) => setLegacy(j?.invoice?.business?.legacy_price === true))
+      .catch(() => setLegacy(false))
+  }, [invoiceId])
+  const CICLOS = cyclesFor('negocio_activo', legacy)
 
   async function handleConfirm() {
     setSubmitting(true)

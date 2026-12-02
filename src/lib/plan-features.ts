@@ -1,4 +1,5 @@
 import { PLAN_LIMITS, type PlanTier } from './plan-limits'
+import { KDS_ADDON_MENSUAL_USD, KDS_NOMBRE, usd } from './kds-oferta'
 
 // Fuente única de copy de features para la vitrina pública. Curado desde el
 // INVENTARIO_FUNCIONES (17 jul 2026, barrido de código) — sólo funciones reales
@@ -120,12 +121,14 @@ export function featuresByCategoryForTier(tier: PlanTier): FeatureCategoryGroup[
 }
 
 // ── /planes v2 (solo con PRICES_PUBLISHED): escalera Gratis / Entrada / Operación ──
-// NO incluye KDS ni su add-on (no se ofrece hasta certificar R3) ni nada fiscal.
+// El texto del KDS y de Restaurante vive en kds-oferta.ts (solo afirmaciones respaldadas por el código). Nada fiscal.
 
-/** Operación — highlights de la card (todo lo de Entrada más el salón). */
+/** Operación — highlights de la card (todo lo de Entrada más cocina y salón). */
 export const OPERACION_HIGHLIGHTS: string[] = [
   'Todo lo de Entrada',
-  'Restaurante: plano de mesas y cuenta por mesa',
+  `${KDS_NOMBRE} por estación incluida`,
+  'Restaurante: plano de mesas, cuenta por mesa, dividir cuenta y propinas',
+  'Reportes de restaurante: ventas por mesonero, rotación y tiempos de cocina',
 ]
 
 /** Celda de la tabla comparativa: incluido / no incluido (boolean) o un valor corto ("Hasta 40", "Ilimitados"). */
@@ -171,7 +174,11 @@ export function comparativaPorCategoria(): GrupoComparativa[] {
       .filter(c => c.rows.length > 0),
     {
       key: 'operacion', label: 'Operación', rows: [
-        { label: 'Restaurante: plano de mesas y cuenta por mesa', gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
+        // Gratis no admite add-ons (solo se contratan sobre un plan de pago); en Entrada el KDS es add-on.
+        { label: KDS_NOMBRE, gratis: g.kds, entrada: e.kds ? true : `Add-on ${usd(KDS_ADDON_MENSUAL_USD)}`, operacion: o.kds },
+        { label: 'KDS por estación: comandas por estación, color por urgencia y cursos', gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
+        { label: 'Restaurante: plano de mesas, cuenta por mesa, dividir cuenta y propinas', gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
+        { label: 'Reportes de restaurante', gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
       ],
     },
   ]

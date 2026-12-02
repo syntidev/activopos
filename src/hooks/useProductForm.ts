@@ -121,6 +121,8 @@ async function compressImage(file: File): Promise<File> {
 
 interface UseProductFormArgs {
   editProduct?: EditableProduct | null
+  /** Duplicar producto: precarga como editProduct pero el guardado es un alta (POST). No hereda sku, código de barras, imágenes ni stock. */
+  seedProduct?: EditableProduct | null
   hasCatalogPlan?: boolean
   onSave: (data: ProductFormData) => Promise<void>
 }
@@ -130,8 +132,9 @@ interface UseProductFormArgs {
  * /productos/nuevo y /productos/[id]/editar la compartan. Solo estado + handlers;
  * el JSX (layout 2 columnas) vive en cada página.
  */
-export function useProductForm({ editProduct, hasCatalogPlan = false, onSave }: UseProductFormArgs) {
+export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = false, onSave }: UseProductFormArgs) {
   const isEdit = !!editProduct
+  const isDup  = !editProduct && !!seedProduct
   /** true justo después de que el efecto de abajo pobló los campos desde
    *  editProduct — marca cuándo es seguro capturar el snapshot "limpio"
    *  para el tracking de cambios sin guardar (ver isDirty más abajo). */
@@ -276,24 +279,25 @@ export function useProductForm({ editProduct, hasCatalogPlan = false, onSave }: 
 
   /* ── Inicialización desde editProduct (o defaults en /nuevo) ── */
   useEffect(() => {
-    if (!editProduct) return
+    const src = editProduct ?? seedProduct
+    if (!src) return
 
-    setName(editProduct.name)
-    setDescription(editProduct.description ?? '')
-    setBarcode(editProduct.barcode ?? '')
-    setSku(editProduct.sku ?? '')
+    setName(isDup ? `${src.name} (copia)` : src.name)
+    setDescription(src.description ?? '')
+    setBarcode(isDup ? '' : src.barcode ?? '')
+    setSku(isDup ? '' : src.sku ?? '')
 
-    if (editProduct.product_type === 'combo' || editProduct.product_type === 'fabricable') {
+    if (src.product_type === 'combo' || src.product_type === 'fabricable') {
       setProductKind('combo')
-    } else if (editProduct.sale_mode === 'service') {
+    } else if (src.sale_mode === 'service') {
       setProductKind('service')
-    } else if (editProduct.sale_mode === 'weight') {
+    } else if (src.sale_mode === 'weight') {
       setProductKind('weight')
-      const ut = editProduct.unit_type
+      const ut = src.unit_type
       const mb: 'weight' | 'volume' | 'length' =
         ut === 'volume' ? 'volume' : ut === 'length' ? 'length' : 'weight'
       setMeasuredBy(mb)
-      const lbl = editProduct.unit_label ?? 'kg'
+      const lbl = src.unit_label ?? 'kg'
       setUnitLabel(lbl)
       const found = UNIDADES[mb].find(u => u.value === lbl)
       setUnitStep(found ? found.step : UNIDADES[mb][0].step)
@@ -301,28 +305,28 @@ export function useProductForm({ editProduct, hasCatalogPlan = false, onSave }: 
       setProductKind('simple')
     }
 
-    setCategoryId(editProduct.category_id)
-    setIsAvailable(editProduct.is_available ?? true)
-    setCatalogVisibility(editProduct.catalog_visibility ?? 'hidden')
-    setAvailability(editProduct.availability ?? 'in_stock')
-    setHasVariants(editProduct.has_variants ?? false)
+    setCategoryId(src.category_id)
+    setIsAvailable(src.is_available ?? true)
+    setCatalogVisibility(src.catalog_visibility ?? 'hidden')
+    setAvailability(src.availability ?? 'in_stock')
+    setHasVariants(src.has_variants ?? false)
 
     // Carga TODAS las fotos (mínimo MIN_IMAGE_SLOTS casillas): el PATCH reenvía lo que hay aquí, nunca recorta.
-    const urls = editProduct.images ?? []
+    const urls = isDup ? [] : src.images ?? []
     setImages(Array.from({ length: Math.max(MIN_IMAGE_SLOTS, urls.length) }, (_, i) => urls[i] ?? null))
 
-    setBadge(editProduct.badge ?? 'none')
-    setSubcategory(editProduct.subcategory ?? '')
-    setIsFeatured(editProduct.is_featured ?? false)
+    setBadge(src.badge ?? 'none')
+    setSubcategory(src.subcategory ?? '')
+    setIsFeatured(src.is_featured ?? false)
     // Al editar, el precio guardado se muestra tal cual: nada se recalcula salvo que el usuario active "Calcular con el sistema".
     setIsFixedPrice(true)
-    setCostUnknownRaw(editProduct.cost_unknown ?? false)
-    setStockAlertThreshold(String(editProduct.stock_alert_threshold ?? 5))
-    setStockInitial(String(editProduct.stock_quantity ?? 0))
-    setFinancingExcluded(editProduct.financing_excluded ?? false)
+    setCostUnknownRaw(src.cost_unknown ?? false)
+    setStockAlertThreshold(String(src.stock_alert_threshold ?? 5))
+    setStockInitial(isDup ? '0' : String(src.stock_quantity ?? 0))
+    setFinancingExcluded(src.financing_excluded ?? false)
 
-    const c =editProduct.cost_per_unit_usd ?? 0
-    const p = editProduct.price_per_unit_usd
+    const c =src.cost_per_unit_usd ?? 0
+    const p = src.price_per_unit_usd
     if (c > 0) setCost(c.toFixed(2))
     setPrice(p.toFixed(2))
     if (c > 0 && p > 0) {
@@ -330,15 +334,16 @@ export function useProductForm({ editProduct, hasCatalogPlan = false, onSave }: 
       setMargin(Math.max(0, m).toFixed(1))
     }
 
-    const wUsd = editProduct.wholesale_price_usd
-    const wKg  = editProduct.wholesale_price_per_kg_usd
+    const wUsd = src.wholesale_price_usd
+    const wKg  = src.wholesale_price_per_kg_usd
     setWholesalePriceUsd(wUsd != null ? String(wUsd) : '')
     setWholesalePricePerKgUsd(wKg != null ? String(wKg) : '')
     setShowWholesale((wUsd != null && wUsd > 0) || (wKg != null && wKg > 0))
-    setLocation(editProduct.location ?? '')
-    setProductNotes(editProduct.notes ?? '')
+    setLocation(src.location ?? '')
+    setProductNotes(src.notes ?? '')
     populatedRef.current = true
-  }, [editProduct])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editProduct, seedProduct])
 
   /* ── Cargar variantes DB al editar un producto existente (simple, peso o servicio; el combo no tiene) ── */
   useEffect(() => {
@@ -347,6 +352,33 @@ export function useProductForm({ editProduct, hasCatalogPlan = false, onSave }: 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editProduct?.id, productKind, fetchDbVariants])
+
+  /* ── Duplicar: copia la ESTRUCTURA de variantes del original (tipo, valor, grupo, precios) con sku y código vacíos y stock 0 ── */
+  useEffect(() => {
+    if (!isDup || !seedProduct || seedProduct.product_type === 'combo') return
+    let active = true
+    fetch(`/api/products/${seedProduct.id}/variants`)
+      .then(res => (res.ok ? res.json() : null))
+      .then((j: { variants?: DbVariant[] } | null) => {
+        if (!active || !j?.variants?.length) return
+        const base = seedProduct.price_per_unit_usd ?? 0
+        setRows(j.variants.map(v => ({
+          key:     newKey(),
+          valor:   v.valor,
+          tipo:    v.tipo === 'color' ? 'color' : v.tipo === 'talla' ? 'talla' : 'personalizado',
+          group:   v.variant_group,
+          stock:   '0',
+          barcode: '',
+          sku:     '',
+          price:   v.price_usd != null ? String(v.price_usd) : v.precio_extra > 0 ? (base + v.precio_extra).toFixed(2) : '',
+          divisaPrice: v.divisa_price_usd != null ? String(v.divisa_price_usd) : '',
+        })))
+        setSizeTypeId(prev => prev ?? sizeTypeForGroup(j.variants![0].variant_group).id)
+      })
+      .catch(() => { /* no crítico: el duplicado queda sin variantes y el aviso lo dice el formulario */ })
+    return () => { active = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedProduct?.id])
 
   /* ── Cálculo de precio en tiempo real ── */
   const computed = useMemo(() => {

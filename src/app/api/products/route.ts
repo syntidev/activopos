@@ -27,6 +27,9 @@ const productSchema = z.object({
   price_per_kg_usd:   z.number().min(0).nullable().optional(),
   wholesale_price_usd:        z.number().min(0).nullable().optional(),
   wholesale_price_per_kg_usd: z.number().min(0).nullable().optional(),
+  // Precios propios (Divisa / Cashea): el formulario no los edita; los trae un duplicado de producto (Duplicar).
+  precio_divisa:              z.number().min(0).nullable().optional(),
+  precio_cashea:              z.number().min(0).nullable().optional(),
   location:                   z.string().max(120).nullable().optional(),
   notes:                      z.string().nullable().optional(),
   min_stock:          z.number().min(0).default(0),
@@ -297,6 +300,8 @@ export async function POST(req: NextRequest) {
         price_per_kg_usd:   data.price_per_kg_usd   ?? null,
         wholesale_price_usd:        data.wholesale_price_usd        ?? null,
         wholesale_price_per_kg_usd: data.wholesale_price_per_kg_usd ?? null,
+        precio_divisa:              data.precio_divisa             ?? null,
+        precio_cashea:              data.precio_cashea             ?? null,
         location:                   data.location                  ?? null,
         notes:                      data.notes                     ?? null,
         min_stock:          data.min_stock,

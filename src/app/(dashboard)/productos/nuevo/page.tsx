@@ -111,13 +111,16 @@ function NuevoProductoForm() {
         has_variants:       data.hasVariants,
         variants:           data.hasVariants && data.variants.length
           ? data.variants.map(v => ({
-              tipo:          v.tipo ?? 'personalizado',
+              tipo:          v.tipo_combinado ?? v.tipo ?? 'personalizado',
               valor:         v.name,
               precio_extra:  v.price_extra_usd,
               stock:         v.stock,
               variant_group: v.variant_group ?? null,
               sku:           v.sku ?? null,
               barcode:       v.barcode ?? null,
+              color_hex:       v.color_hex ?? null,
+              cost_usd:        v.cost_usd ?? null,
+              combination_key: v.combination_key ?? null,
             }))
           : undefined,
         variant_dimensions:   data.variantDimensions,
@@ -186,13 +189,20 @@ function NuevoProductoForm() {
       {dupError && <p className={s.avisoError} role="alert" data-testid="dup-error">{dupError}</p>}
       {dupWarn && <p className={s.aviso} role="status" data-testid="dup-aviso">No se copiaron: {dupWarn}. Agrégalos de nuevo en el producto nuevo.</p>}
 
-      <form id={FORM_ID} onSubmit={f.handleSubmit} noValidate className={s.grid}>
-        <ProductFormLayout
-          f={f}
-          categories={categories}
-          onNewCategory={() => setShowCategoryModal(true)}
-        />
-      </form>
+      {f.dupVariantsFailed && <p className={s.avisoError} role="alert" data-testid="dup-variantes-error">No se pudieron copiar las variantes. Agrégalas de nuevo en el producto nuevo.</p>}
+
+      {/* Duplicar: el formulario aparece cuando el original ya cargó, así lo que llega tarde no pisa lo tecleado. */}
+      {dupId && !seed ? (
+        !dupError && <p className={s.aviso} role="status" data-testid="dup-cargando">Cargando producto…</p>
+      ) : (
+        <form id={FORM_ID} onSubmit={f.handleSubmit} noValidate className={s.grid}>
+          <ProductFormLayout
+            f={f}
+            categories={categories}
+            onNewCategory={() => setShowCategoryModal(true)}
+          />
+        </form>
+      )}
 
       <CategoryModal
         isOpen={showCategoryModal}
@@ -200,7 +210,7 @@ function NuevoProductoForm() {
         onSave={handleSaveCategory}
       />
 
-      <SaveBar formId={FORM_ID} isSaving={f.isSaving} onCancel={() => router.back()} saveLabel="Guardar producto" />
+      <SaveBar formId={FORM_ID} isSaving={f.isSaving} onCancel={() => router.back()} saveLabel="Guardar producto" disabled={(dupId != null && !seed) || f.dupVariantsLoading} />
 
       <UpgradeModal reason={upgradeReason} onClose={clearUpgrade} />
     </div>

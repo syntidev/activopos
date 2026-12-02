@@ -26,7 +26,23 @@ interface DbVariant {
   divisa_price_usd: number | null
   stock: number
   variant_group: string | null
+  color_hex?: string | null
+  cost_usd?: number | string | null
+  combination_key?: string | null
 }
+
+/** Duplicar: lo de cada variante original que la tabla no edita pero la copia conserva (por clave de fila). */
+interface DupVariantMeta {
+  color_hex: string | null
+  cost_usd: number | null
+  combination_key: string | null
+  tipo_combinado: string | null
+}
+
+/** " (copia)" ocupa 8 caracteres: el nombre original se recorta para que el total nunca pase de 112 (el POST admite 120). */
+const DUP_NAME_MAX = 112
+const DUP_SUFFIX   = ' (copia)'
+const dupName = (name: string): string => `${name.slice(0, DUP_NAME_MAX - DUP_SUFFIX.length)}${DUP_SUFFIX}`
 
 interface ComponentEntry {
   component_id: number
@@ -198,6 +214,10 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
 
   /* ── Variantes en DB (solo productos existentes) ── */
   const [loadingDbVars, setLoadingDbVars] = useState(false)
+  // Duplicar: estado de la copia de variantes y lo que la tabla no edita (color, costo, clave) por fila.
+  const [dupVariantsLoading, setDupVariantsLoading] = useState(false)
+  const [dupVariantsFailed, setDupVariantsFailed]   = useState(false)
+  const dupMetaRef = useRef<Map<string, DupVariantMeta>>(new Map())
   // Foto de lo guardado: la tabla se compara contra esto al guardar (alta / cambio / baja).
   const savedRowsRef = useRef<VariantRow[]>([])
   const rowSeq       = useRef(0)
@@ -282,7 +302,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
     const src = editProduct ?? seedProduct
     if (!src) return
 
-    setName(isDup ? `${src.name} (copia)` : src.name)
+    setName(isDup ? dupName(src.name) : src.name)
     setDescription(src.description ?? '')
     setBarcode(isDup ? '' : src.barcode ?? '')
     setSku(isDup ? '' : src.sku ?? '')
@@ -307,7 +327,8 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
 
     setCategoryId(src.category_id)
     setIsAvailable(src.is_available ?? true)
-    setCatalogVisibility(src.catalog_visibility ?? 'hidden')
+    // La copia nace oculta del catálogo hasta que el usuario la edite.
+    setCatalogVisibility(isDup ? 'hidden' : src.catalog_visibility ?? 'hidden')
     setAvailability(src.availability ?? 'in_stock')
     setHasVariants(src.has_variants ?? false)
 
@@ -355,27 +376,46 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
 
   /* ── Duplicar: copia la ESTRUCTURA de variantes del original (tipo, valor, grupo, precios) con sku y código vacíos y stock 0 ── */
   useEffect(() => {
-    if (!isDup || !seedProduct || seedProduct.product_type === 'combo') return
+    if (!isDup || !seedProduct || seedProduct.product_type === 'combo' || !seedProduct.has_variants) return
     let active = true
+    // Sin filas no puede quedar has_variants=true: si el fetch falla o llega vacío se apaga y el formulario avisa.
+    const fail = () => { if (active) { setHasVariants(false); setDupVariantsFailed(true) } }
+    setDupVariantsLoading(true)
     fetch(`/api/products/${seedProduct.id}/variants`)
       .then(res => (res.ok ? res.json() : null))
       .then((j: { variants?: DbVariant[] } | null) => {
-        if (!active || !j?.variants?.length) return
+        if (!active) return
+        if (!j?.variants?.length) { fail(); return }
         const base = seedProduct.price_per_unit_usd ?? 0
-        setRows(j.variants.map(v => ({
-          key:     newKey(),
-          valor:   v.valor,
-          tipo:    v.tipo === 'color' ? 'color' : v.tipo === 'talla' ? 'talla' : 'personalizado',
-          group:   v.variant_group,
-          stock:   '0',
-          barcode: '',
-          sku:     '',
-          price:   v.price_usd != null ? String(v.price_usd) : v.precio_extra > 0 ? (base + v.precio_extra).toFixed(2) : '',
-          divisaPrice: v.divisa_price_usd != null ? String(v.divisa_price_usd) : '',
-        })))
+        const meta = new Map<string, DupVariantMeta>()
+        const copied: VariantRow[] = j.variants.map(v => {
+          const key = newKey()
+          const basico = v.tipo === 'color' || v.tipo === 'talla'
+          meta.set(key, {
+            color_hex:       v.color_hex ?? null,
+            cost_usd:        v.cost_usd != null ? Number(v.cost_usd) : null,
+            combination_key: v.combination_key ?? null,
+            tipo_combinado:  v.tipo !== 'personalizado' && !basico ? v.tipo : null,
+          })
+          return {
+            key,
+            valor:   v.valor,
+            tipo:    v.tipo === 'color' ? 'color' : v.tipo === 'talla' ? 'talla' : 'personalizado',
+            group:   v.variant_group,
+            stock:   '0',
+            barcode: '',
+            sku:     '',
+            price:   v.price_usd != null ? String(v.price_usd) : v.precio_extra > 0 ? (base + v.precio_extra).toFixed(2) : '',
+            divisaPrice: v.divisa_price_usd != null ? String(v.divisa_price_usd) : '',
+          }
+        })
+        dupMetaRef.current = meta
+        // Lo tecleado antes de que llegue la respuesta manda: solo se llena una tabla vacía.
+        setRows(prev => (prev.length ? prev : copied))
         setSizeTypeId(prev => prev ?? sizeTypeForGroup(j.variants![0].variant_group).id)
       })
-      .catch(() => { /* no crítico: el duplicado queda sin variantes y el aviso lo dice el formulario */ })
+      .catch(fail)
+      .finally(() => { if (active) setDupVariantsLoading(false) })
     return () => { active = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedProduct?.id])
@@ -674,6 +714,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
         hasVariants,
         images:   images.filter((u): u is string => u !== null),
         variants: combineVariants || isEdit ? [] : rows.map(r => ({
+          ...dupMetaRef.current.get(r.key),
           name:            r.valor.trim(),
           price_extra_usd: 0,
           stock:           Math.max(parseInt(r.stock) || 0, 0),
@@ -765,6 +806,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
     financingExcluded, setFinancingExcluded, financingBadgeOn,
     // tabla de variantes
     hasVariants, setHasVariants, rows, loadingDbVars, sizeTypeId, setSizeTypeId,
+    dupVariantsLoading, dupVariantsFailed,
     addSize, updateRow, removeRow, setAllStock, variantStockTotal, checkBarcode, startRowScan,
     // combined variants (2 dimensiones)
     combineVariants, setCombineVariants,

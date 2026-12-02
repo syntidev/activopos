@@ -30,10 +30,10 @@ const sesion = async (page: Page): Promise<void> => {
 }
 const row = (q: string): string => sql(q)
 
-/** Columnas que un duplicado debe heredar idénticas (todo menos nombre, sku, código de barras, imágenes, stock e id). */
+/** Columnas que un duplicado debe heredar idénticas (todo menos nombre, sku, código de barras, imágenes, stock, visibilidad en catálogo e id). */
 const HEREDA = ['category_id', 'brand_id', 'sale_mode', 'product_type', 'unit_type', 'unit_label', 'unit_step', 'base_unit_label', 'cost_per_unit_usd',
   'cost_unknown', 'price_per_unit_usd', 'wholesale_price_usd', 'precio_divisa', 'precio_cashea', 'location', 'notes', 'description', 'min_stock',
-  'is_available', 'has_variants', 'show_in_catalog', 'catalog_visibility', 'availability', 'is_favorite', 'badge', 'subcategory', 'is_featured',
+  'is_available', 'has_variants', 'availability', 'is_favorite', 'badge', 'subcategory', 'is_featured',
   'is_fixed_price', 'financing_excluded', 'financing_eligible', 'sort_order']
 const snapshot = (id: number): string => row(`SELECT CONCAT_WS('|',${HEREDA.map(c => `IFNULL(${c},'∅')`).join(',')}) FROM products WHERE id=${id}`)
 const stockNeto = (id: number): number => Number(row(`SELECT IFNULL(SUM(quantity),0) FROM inventory_entries WHERE product_id=${id}`))
@@ -112,6 +112,7 @@ test('a) duplicar producto simple: sin sku/barcode/imágenes, stock 0, resto id�
   expect(row(`SELECT IFNULL(barcode,'∅') FROM products WHERE id=${copia}`)).toBe('∅')
   expect(row(`SELECT IFNULL(NULLIF(images,'[]'),'∅') FROM products WHERE id=${copia}`)).toBe('∅')
   expect(stockNeto(copia)).toBe(0)
+  expect(row(`SELECT CONCAT(catalog_visibility,'/',show_in_catalog) FROM products WHERE id=${copia}`)).toBe('hidden/0') // la copia nace oculta del catálogo
   expect(snapshot(copia)).toBe(snapshot(idSimple)) // todo lo demás, idéntico (incluye marca, divisa, cashea, costo, notas, ubicación)
   expect(completo(idSimple)).toBe(antes)            // el original no cambió (ni sku, ni código, ni imágenes, ni updated_at)
   expect(stockNeto(idSimple)).toBe(25)
@@ -199,4 +200,94 @@ test('f) botón Duplicar en la fila de /productos y en la pantalla de editar; ca
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
     await page.screenshot({ path: path.join(OUT, `formulario-precargado-aviso-${vp.n}.png`) })
   }
+})
+
+const copiaDe = (nombre: string): number => Number(row(`SELECT MAX(id) FROM products WHERE business_id=${BID} AND name='${nombre} (copia)'`))
+const detalle = (id: number): string => row(`SELECT IFNULL(GROUP_CONCAT(CONCAT_WS('/',tipo,valor,IFNULL(color_hex,'∅'),IFNULL(cost_usd,'∅'),IFNULL(combination_key,'∅'),stock) ORDER BY valor SEPARATOR ';'),'') FROM product_variants WHERE product_id=${id}`)
+const guardar = async (page: Page): Promise<number> => {
+  const [resp] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/api/products') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Guardar producto' }).click(),
+  ])
+  return resp.status()
+}
+const crearApi = async (data: object): Promise<number> => {
+  const r = await api.post('/api/products', { data })
+  expect(r.status(), await r.text()).toBe(201)
+  return ((await r.json()) as { product: { id: number } }).product.id
+}
+
+test('g) variantes: color_hex, cost_usd, combination_key y tipo combinado se copian; la copia nace oculta', async ({ page }) => {
+  const idColor = await crearApi({ name: `${PREFIX} Color`, price_per_unit_usd: 5, has_variants: true, catalog_visibility: 'visible', show_in_catalog: true,
+    variants: [{ tipo: 'color', valor: 'Rojo', stock: 3 }, { tipo: 'color', valor: 'Azul', stock: 4 }] })
+  sql(`UPDATE product_variants SET color_hex='#FF0000', cost_usd=3.25 WHERE product_id=${idColor} AND valor='Rojo'`)
+  sql(`UPDATE product_variants SET color_hex='#0000FF', cost_usd=4.5 WHERE product_id=${idColor} AND valor='Azul'`)
+  const idCombo = await crearApi({ name: `${PREFIX} Combinada`, price_per_unit_usd: 5, has_variants: true,
+    variant_dimensions: [{ tipo: 'talla', valores: ['S', 'M'] }, { tipo: 'color', valores: ['Negro'] }],
+    variant_combinations: [{ combination_key: 'S-Negro', stock: 2 }, { combination_key: 'M-Negro', stock: 3 }] })
+  for (const [id, nombre] of [[idColor, `${PREFIX} Color`], [idCombo, `${PREFIX} Combinada`]] as const) {
+    await sesion(page)
+    const cargadas = page.waitForResponse(r => new RegExp(`/api/products/${id}/variants$`).test(r.url()), { timeout: 60_000 })
+    await page.goto(`/productos/nuevo?duplicar=${id}`)
+    await cargadas
+    await expect(page.getByTestId('dup-variantes-error')).toHaveCount(0)
+    await expect(page.getByLabel('Nombre', { exact: false }).first()).toHaveValue(`${nombre} (copia)`, { timeout: 30_000 })
+    expect(await guardar(page)).toBe(201)
+    await expect(page).toHaveURL(/\/productos$/, { timeout: 30_000 })
+    const copia = copiaDe(nombre)
+    expect(copia).toBeGreaterThan(0)
+    expect(row(`SELECT CONCAT(catalog_visibility,'/',show_in_catalog) FROM products WHERE id=${copia}`)).toBe('hidden/0')
+    expect(detalle(copia)).toBe(detalle(id).replace(/\/\d+;/g, '/0;').replace(/\/\d+$/, '/0')) // igual al original, con stock 0
+  }
+  expect(detalle(copiaDe(`${PREFIX} Color`))).toBe('color/Azul/#0000FF/4.5/∅/0;color/Rojo/#FF0000/3.25/∅/0')
+  expect(detalle(copiaDe(`${PREFIX} Combinada`))).toBe('talla+color/M-Negro/∅/∅/M-Negro/0;talla+color/S-Negro/∅/∅/S-Negro/0')
+})
+
+test('h) si falla el fetch de variantes: aviso visible y la copia no queda con has_variants sin filas', async ({ page }) => {
+  await sesion(page)
+  await page.route(`**/api/products/${idVar}/variants`, r => r.abort())
+  await page.goto(`/productos/nuevo?duplicar=${idVar}`)
+  await expect(page.getByTestId('dup-variantes-error')).toContainText('No se pudieron copiar las variantes', { timeout: 60_000 })
+  const [resp] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/api/products') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Guardar producto' }).click(),
+  ])
+  expect(resp.status()).toBe(201)
+  const enviado = resp.request().postDataJSON() as { has_variants: boolean; variants?: unknown[] }
+  expect(enviado.has_variants).toBe(false)
+  expect(enviado.variants ?? []).toHaveLength(0)
+  const copia = copiaDe(`${PREFIX} Variantes`)
+  expect(row(`SELECT has_variants FROM products WHERE id=${copia}`)).toBe('0')
+  expect(row(`SELECT COUNT(*) FROM product_variants WHERE product_id=${copia}`)).toBe('0')
+})
+
+test('i) nombre de 120 caracteres: la copia se guarda recortada a 112', async ({ page }) => {
+  const largo = `ZZ${'N'.repeat(118)}`
+  expect(largo).toHaveLength(120)
+  const id = await crearApi({ name: largo, price_per_unit_usd: 2 })
+  await sesion(page)
+  await page.goto(`/productos/nuevo?duplicar=${id}`)
+  const campo = page.getByLabel('Nombre', { exact: false }).first()
+  await expect(campo).toHaveValue(/ \(copia\)$/, { timeout: 60_000 })
+  expect((await campo.inputValue()).length).toBe(112)
+  expect(await guardar(page)).toBe(201)
+  expect(row(`SELECT MAX(CHAR_LENGTH(name)) FROM products WHERE business_id=${BID} AND name LIKE 'ZZNNN%(copia)'`)).toBe('112')
+})
+
+test('j) precio_divisa / precio_cashea fuera de rango dan 400, no 500', async () => {
+  for (const campo of ['precio_divisa', 'precio_cashea']) {
+    const r = await api.post('/api/products', { data: { name: `${PREFIX} Rango`, price_per_unit_usd: 1, [campo]: 100000000 } })
+    expect(r.status(), campo).toBe(400)
+  }
+  expect(row(`SELECT COUNT(*) FROM products WHERE business_id=${BID} AND name='${PREFIX} Rango'`)).toBe('0')
+})
+
+test('k) Guardar queda deshabilitado mientras carga el original y el formulario no aparece hasta entonces', async ({ page }) => {
+  await sesion(page)
+  await page.route(`**/api/products/${idSimple}`, async r => { await new Promise(res => setTimeout(res, 2500)); await r.continue() })
+  await page.goto(`/productos/nuevo?duplicar=${idSimple}`)
+  await expect(page.getByTestId('dup-cargando')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Guardar producto' })).toBeDisabled()
+  await expect(page.getByLabel('Nombre', { exact: false }).first()).toHaveValue(`${PREFIX} Simple (copia)`, { timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Guardar producto' })).toBeEnabled()
 })

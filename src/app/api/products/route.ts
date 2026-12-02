@@ -28,8 +28,8 @@ const productSchema = z.object({
   wholesale_price_usd:        z.number().min(0).nullable().optional(),
   wholesale_price_per_kg_usd: z.number().min(0).nullable().optional(),
   // Precios propios (Divisa / Cashea): el formulario no los edita; los trae un duplicado de producto (Duplicar).
-  precio_divisa:              z.number().min(0).nullable().optional(),
-  precio_cashea:              z.number().min(0).nullable().optional(),
+  precio_divisa:              z.number().min(0).max(99999999.99).nullable().optional(),
+  precio_cashea:              z.number().min(0).max(99999999.99).nullable().optional(),
   location:                   z.string().max(120).nullable().optional(),
   notes:                      z.string().nullable().optional(),
   min_stock:          z.number().min(0).default(0),
@@ -53,13 +53,17 @@ const productSchema = z.object({
   // Marca (tabla brands) del negocio; se valida que sea suya antes de guardar.
   brand_id:           z.number().int().positive().nullable().optional(),
   variants:           z.array(z.object({
-    tipo:          z.enum(['talla', 'color', 'personalizado']),
-    valor:         z.string().min(1).max(50),
+    // Un duplicado de variante combinada ("talla+color") conserva su tipo y su combination_key.
+    tipo:          z.union([z.enum(['talla', 'color', 'personalizado']), z.string().regex(/^[a-z]+(\+[a-z]+)+$/).max(30)]),
+    valor:         z.string().min(1).max(255),
     precio_extra:  z.number().min(0).default(0),
     stock:         z.number().int().min(0).default(0),
     variant_group: z.string().max(30).nullable().optional(),
     sku:           z.string().max(50).nullable().optional(),
     barcode:       z.string().trim().max(50).nullable().optional(),
+    color_hex:     z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
+    cost_usd:      z.number().min(0).max(99999999.99).nullable().optional(),
+    combination_key: z.string().min(1).max(255).nullable().optional(),
   })).optional(),
   // Variantes combinadas (multi-dimensión). variant_dimensions define los ejes
   // (talla, color…); variant_combinations trae el producto cartesiano ya resuelto
@@ -240,6 +244,7 @@ export async function POST(req: NextRequest) {
     const variantRows: {
       tipo: string; valor: string; precio_extra: number; stock: number
       combination_key: string | null; variant_group: string | null; sku: string | null; barcode: string | null
+      color_hex: string | null; cost_usd: number | null
     }[] =
       data.variant_combinations?.length
         ? data.variant_combinations.map(c => ({
@@ -251,16 +256,20 @@ export async function POST(req: NextRequest) {
             variant_group:   null,
             sku:             null,
             barcode:         null,
+            color_hex:       null,
+            cost_usd:        null,
           }))
         : (data.variants?.map(v => ({
             tipo:            v.tipo,
             valor:           v.valor,
             precio_extra:    v.precio_extra,
             stock:           v.stock,
-            combination_key: null,
+            combination_key: v.combination_key ?? null,
             variant_group:   v.variant_group ?? null,
             sku:             v.sku ?? null,
             barcode:         v.barcode?.trim() || null,
+            color_hex:       v.color_hex ?? null,
+            cost_usd:        v.cost_usd ?? null,
           })) ?? [])
 
     // Barcodes de variante: únicos entre sí y frente al resto del negocio (productos y variantes).
@@ -329,6 +338,8 @@ export async function POST(req: NextRequest) {
               variant_group:   v.variant_group,
               sku:             v.sku,
               barcode:         v.barcode,
+              color_hex:       v.color_hex,
+              cost_usd:        v.cost_usd,
             })) }
           : undefined,
       },

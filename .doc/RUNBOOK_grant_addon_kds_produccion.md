@@ -179,6 +179,31 @@ node scripts/grant-addon.cjs --addon kds --ids 4,8,33,55 --apply --by <ID_SUPER_
 
 Es seguro repetirlo: lo ya concedido sale `already` y no escribe ni registra de nuevo.
 
+## 3b) CONGELAR PRECIO (legacy_price) — también ANTES de `pm2 restart`
+
+Pone `businesses.settings.legacy_price = true` en los clientes existentes que Carlos indique (**los ids los decide Carlos; el script no
+elige ninguno**). Preserva el resto de claves de `settings`, omite plan gratis, es idempotente y deja un `legacy_price_locked` por negocio.
+
+```
+cd /var/www/activopos
+# 1) DRY-RUN: por id imprime nombre, plan, suscripción y si ya tiene la marca. No escribe nada.
+node scripts/lock-legacy-price.cjs --ids <IDS_A_CONGELAR>
+# 2) revisar la salida (esperado: would_lock o already; skipped_free = plan gratis, se omite) y recién entonces:
+node scripts/lock-legacy-price.cjs --ids <IDS_A_CONGELAR> --apply --by <ID_SUPER_ADMIN>
+```
+
+Sin `--ids` sale con error y no hace nada. Repetirlo es seguro (`already`: no escribe ni registra).
+
+Verificación (solo lectura):
+
+```sql
+SELECT id, name, JSON_EXTRACT(settings, '$.legacy_price') AS legacy_price FROM businesses WHERE id IN (<IDS_A_CONGELAR>);
+SELECT business_id, user_id, created_at FROM activity_logs WHERE action = 'legacy_price_locked' ORDER BY id DESC;
+```
+
+Esperado: `legacy_price = true` en cada id no gratis y un `legacy_price_locked` por negocio. Revertir (si Carlos lo pide):
+`UPDATE businesses SET settings = JSON_REMOVE(settings, '$.legacy_price') WHERE id = <id>;`
+
 ## 4) Verificación posterior (solo lectura)
 
 ```sql

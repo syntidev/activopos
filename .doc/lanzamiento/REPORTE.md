@@ -1,4 +1,6 @@
-# Lanzamiento de planes y del KDS — reporte (1 dic 2026)
+# Lanzamiento de planes y de Cocina en pantalla — reporte (1 dic 2026)
+
+> **Actualización — modelo de nombres aprobado:** Gratis (Probar) / Negocio Activo (Manejar) / Operación (Coordinar) / complemento "Cocina en pantalla" ($8); el módulo Restaurante se muestra como "Salón y mesas". Solo textos visibles; claves de DB, rutas y código no cambian. Fuente única: `PLAN_DISPLAY`, `PLAN_VERB`, `PLAN_FRASE`, `ADDON_DISPLAY`, `MODULE_DISPLAY` en `src/lib/plan-limits.ts`. "Entrada" ya no existe en ningún texto público (lo comprueba `lanzamiento-kds.spec.ts`). Donde abajo diga "KDS", "add-on", "Entrada" o "Restaurante", léase con esos nombres. Capturas regeneradas con los nombres nuevos.
 
 Agente CLI-B · rama `feat/lanzamiento-planes-kds` (desde `origin/main` 5260dc4) · **sin merge a main** · **sin deploy**.
 Capturas en esta carpeta. Esperando la aprobación visual de Carlos.

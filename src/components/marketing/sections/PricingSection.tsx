@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { Check, MessageCircle, ArrowRight } from 'lucide-react'
-import { BILLING_CYCLES, PLAN_DISPLAY, type PlanTier, type BillingCycleKey } from '@/lib/plan-limits'
+import { BILLING_CYCLES, PLAN_DISPLAY, PLAN_FRASE, PLAN_VERB, type PlanTier, type BillingCycleKey } from '@/lib/plan-limits'
 import { featuresForTier } from '@/lib/plan-features'
 import { WA_BASE } from '@/lib/marketing-contact'
 import { PAYMENT_METHODS } from '@/components/marketing/shared/payment-methods'
@@ -128,7 +128,9 @@ export default function PricingSection({ bcvRate, showHeader = true, showMoreLin
             return (
               <div key={tier} className={`${styles.card} ${featured ? styles.cardFeatured : ''}`}>
                 {badge && <span className={styles.badge}>{badge}</span>}
+                <span className={styles.planVerb}>{PLAN_VERB[tier]}</span>
                 <h3 className={styles.planName}>{PLAN_DISPLAY[tier]}</h3>
+                <p className={styles.planFrase}>{PLAN_FRASE[tier]}</p>
                 <div className={styles.priceRow}>
                   <span className={styles.priceUsd}>
                     {amounts ? money(amounts.monthlyEquivalent, currency, bcvRate) : 'Gratis'}

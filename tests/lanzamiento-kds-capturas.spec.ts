@@ -138,7 +138,7 @@ test('capturas del KDS por estación y del KDS de pedidos, en datos ficticios de
     // Solo el tablero (sin el menú ni el encabezado del dashboard): es lo que se publica.
     await page.getByRole('region', { name: 'KDS por estación' }).screenshot({ path: path.join(PUBLICO, 'estacion.png') })
 
-    /* ── KDS de pedidos (Entrada + add-on KDS, sin Restaurante) ── */
+    /* ── KDS de pedidos (Negocio Activo + complemento Cocina en pantalla, sin Salón y mesas) ── */
     sql(`DELETE FROM order_tables WHERE order_id IN (SELECT id FROM orders WHERE business_id=${BID})`)
     sql(`DELETE FROM table_events WHERE business_id=${BID}`)
     sql(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE business_id=${BID})`)

@@ -10,6 +10,10 @@ import s from './PlanesEscalera.module.css'
 export interface TarjetaPlan {
   tier:       PlanTier
   nombre:     string
+  /** Lo que haces con el plan (Probar / Manejar / Coordinar). */
+  verbo:      string
+  /** Frase humana: el beneficio primero; la lista va después. */
+  frase:      string
   destacado:  boolean
   /** Líneas de la card. */
   features:   string[]
@@ -68,7 +72,9 @@ export default function PlanesEscalera({ tarjetas, bcvRate, waBase }: PlanesEsca
           return (
             <article key={t.tier} className={`${s.card} ${t.destacado ? s.cardDestacada : ''}`} data-testid={`plan-${t.tier}`}>
               {t.destacado && <span className={s.cinta}>Más completo</span>}
+              <span className={s.verbo} data-testid={`verbo-${t.tier}`}>{t.verbo}</span>
               <h3 className={s.nombre}>{t.nombre}</h3>
+              <p className={s.frase}>{t.frase}</p>
 
               {c ? (
                 <div className={s.precioBloque}>

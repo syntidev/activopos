@@ -9,6 +9,7 @@ import {
 import Link from 'next/link'
 import { ToastProvider, useToast } from '@/components/ui/Toast'
 import { playBeep } from '@/lib/audio'
+import { ADDON_DISPLAY } from '@/lib/plan-limits'
 import styles from './kds.module.css'
 
 /* ── Types ── */
@@ -76,7 +77,7 @@ function KDSActivation() {
         <div className={styles.activationIcon} aria-hidden="true">
           <ChefHat size={32} strokeWidth={1.5} />
         </div>
-        <h1 className={styles.activationTitle}>Pantalla de Cocina (KDS)</h1>
+        <h1 className={styles.activationTitle}>{ADDON_DISPLAY.kds}</h1>
         <p className={styles.activationDesc}>
           El KDS muestra los pedidos activos en tiempo real para tu equipo de
           cocina o despacho — sin papel, sin malentendidos.

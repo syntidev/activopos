@@ -1,18 +1,18 @@
-import { PLAN_LIMITS, type PlanTier } from './plan-limits'
-import { KDS_ADDON_MENSUAL_USD, KDS_NOMBRE, usd } from './kds-oferta'
+import { PLAN_DISPLAY, PLAN_LIMITS, type PlanTier } from './plan-limits'
+import { KDS_ADDON_MENSUAL_USD, KDS_NOMBRE, SALON_NOMBRE, usd } from './kds-oferta'
 
 // Fuente única de copy de features para la vitrina pública. Curado desde el
 // INVENTARIO_FUNCIONES (17 jul 2026, barrido de código) — sólo funciones reales
-// y conectadas. NO incluye: KDS, Analytics avanzado, PDF de reportes (DT-11).
+// y conectadas, en lenguaje llano. NO incluye: Analytics avanzado, PDF de reportes (DT-11). La cocina y el salón van en kds-oferta.ts.
 // Consumido por PricingSection.tsx (home + /planes), SegmentPricing.tsx y la
 // comparativa de /planes.
 
 // Gratis — lista corta (card + comparativa). 6 líneas, sólo el qué.
 export const GRATIS_FEATURES: string[] = [
-  'POS táctil en cualquier pantalla',
-  'BCV automático en cada venta',
+  'Caja para vender desde cualquier pantalla',
+  'Dólar BCV al día en cada venta',
   'Pago Móvil, Zelle, Efectivo, USDT',
-  'Código de barras con la cámara del celular — no necesitas pistola lectora',
+  'Escanea códigos de barras con la cámara del celular',
   'Hasta 40 productos',
   '1 usuario',
 ]
@@ -20,11 +20,11 @@ export const GRATIS_FEATURES: string[] = [
 // Negocio Activo — highlights de conversión para la card (5 líneas). El detalle
 // completo NO se repite aquí: vive en la comparativa por categoría (abajo).
 export const NEGOCIO_HIGHLIGHTS: string[] = [
-  'Todo lo del Gratis, sin límites',
-  'Catálogo digital con checkout WhatsApp',
-  'Multi-ticket, pago mixto y venta a crédito',
-  'Finanzas completas y punto de equilibrio',
-  'Hasta 10 usuarios, productos ilimitados',
+  `Todo lo de ${PLAN_DISPLAY.gratis}, sin límites`,
+  'Catálogo en línea con pedidos por WhatsApp',
+  'Ventas a crédito y cobro con varios métodos',
+  'Cuánto ganas y cuánto gastas, siempre a la vista',
+  `Hasta ${PLAN_LIMITS.negocio_activo.users} usuarios y productos ilimitados`,
 ]
 
 // Lista de features de una card por tier (label-only, cards compactas y parejas).
@@ -57,48 +57,48 @@ export const NEGOCIO_CATEGORIES: FeatureCategoryGroup[] = [
     category: 'venta',
     label:    FEATURE_CATEGORY_LABEL.venta,
     items: [
-      'Multi-ticket (hasta 5 a la vez)',
-      'Variantes combinadas (talla + color)',
+      'Varias ventas abiertas a la vez (hasta 5)',
+      'Productos con talla y color',
       'Venta por peso (kg)',
-      'Pago mixto (varios métodos)',
+      'Cobrar con varios métodos a la vez',
       'Venta a crédito con plazos',
-      'Descuento y cargo con PIN',
-      'Cotizaciones con PDF descargable',
-      'Devoluciones con reintegro de stock',
+      'Descuentos y cargos protegidos con clave',
+      'Cotizaciones que puedes descargar',
+      'Devoluciones que regresan el producto al inventario',
     ],
   },
   {
     category: 'catalogo',
     label:    FEATURE_CATEGORY_LABEL.catalogo,
     items: [
-      'Vitrina digital pública con QR',
-      'Checkout por WhatsApp',
-      'Pedidos en tablero Kanban',
-      'Tema visual: 10 colores + modo oscuro/claro',
+      'Catálogo en línea con código QR',
+      'Pedidos por WhatsApp',
+      'Tablero para seguir tus pedidos',
+      'Colores y modo oscuro o claro a tu gusto',
     ],
   },
   {
     category: 'clientes',
     label:    FEATURE_CATEGORY_LABEL.clientes,
     items: [
-      'Historial y cuentas por cobrar',
-      'Precio Divisa por cliente',
+      'Historial de clientes y lo que te deben',
+      'Precio en divisas por cliente',
     ],
   },
   {
     category: 'proveedores',
     label:    FEATURE_CATEGORY_LABEL.proveedores,
     items: [
-      'Compras con reversión automática de stock',
-      'Cuentas por pagar',
+      'Compras a proveedores que actualizan tu inventario',
+      'Lo que le debes a tus proveedores',
     ],
   },
   {
     category: 'finanzas',
     label:    FEATURE_CATEGORY_LABEL.finanzas,
     items: [
-      'Estado de resultados',
-      'Punto de equilibrio con proyección',
+      'Cuánto ganas y cuánto gastas',
+      'Cuánto necesitas vender para cubrir tus gastos',
       'Gastos por categoría',
       'Exportar a Excel',
     ],
@@ -107,9 +107,9 @@ export const NEGOCIO_CATEGORIES: FeatureCategoryGroup[] = [
     category: 'equipo',
     label:    FEATURE_CATEGORY_LABEL.equipo,
     items: [
-      'Hasta 10 usuarios',
-      'Roles y permisos diferenciados',
-      'PIN de seguridad',
+      `Hasta ${PLAN_LIMITS.negocio_activo.users} usuarios`,
+      'Cada persona ve solo lo que le toca',
+      'Clave de seguridad para acciones delicadas',
     ],
   },
 ]
@@ -120,15 +120,15 @@ export function featuresByCategoryForTier(tier: PlanTier): FeatureCategoryGroup[
   return tier === 'negocio_activo' ? NEGOCIO_CATEGORIES : []
 }
 
-// ── /planes v2 (solo con PRICES_PUBLISHED): escalera Gratis / Entrada / Operación ──
+// ── /planes v2 (con PRICES_PUBLISHED): escalera Gratis / Negocio Activo / Operación ──
 // El texto del KDS y de Restaurante vive en kds-oferta.ts (solo afirmaciones respaldadas por el código). Nada fiscal.
 
 /** Operación — highlights de la card (todo lo de Entrada más cocina y salón). */
 export const OPERACION_HIGHLIGHTS: string[] = [
-  'Todo lo de Entrada',
-  `${KDS_NOMBRE} por estación incluida`,
-  'Restaurante: plano de mesas, cuenta por mesa, dividir cuenta y propinas',
-  'Reportes de restaurante: ventas por mesonero, rotación y tiempos de cocina',
+  `Todo lo de ${PLAN_DISPLAY.negocio_activo}`,
+  `${SALON_NOMBRE}: plano de tu local, una cuenta por mesa, dividir la cuenta y propinas`,
+  `${KDS_NOMBRE} incluida, con cada plato en la estación que le toca`,
+  'Reportes del salón y de la cocina',
 ]
 
 /** Celda de la tabla comparativa: incluido / no incluido (boolean) o un valor corto ("Hasta 40", "Ilimitados"). */
@@ -156,7 +156,7 @@ const desdeEntrada = (label: string): FilaComparativa => ({ label, gratis: false
 const tope = (n: number): string => (n < 0 ? 'Ilimitados' : `Hasta ${n}`)
 
 /**
- * Tabla comparativa agrupada por categoría. Los límites salen de PLAN_LIMITS (cero números escritos aquí) y cada línea de Entrada
+ * Tabla comparativa agrupada por categoría. Los límites salen de PLAN_LIMITS (cero números escritos aquí) y cada línea de Negocio Activo
  * viene del inventario curado de arriba; Operación solo suma lo que su nivel ya habilita.
  */
 export function comparativaPorCategoria(): GrupoComparativa[] {
@@ -174,11 +174,11 @@ export function comparativaPorCategoria(): GrupoComparativa[] {
       .filter(c => c.rows.length > 0),
     {
       key: 'operacion', label: 'Operación', rows: [
-        // Gratis no admite add-ons (solo se contratan sobre un plan de pago); en Entrada el KDS es add-on.
-        { label: KDS_NOMBRE, gratis: g.kds, entrada: e.kds ? true : `Add-on ${usd(KDS_ADDON_MENSUAL_USD)}`, operacion: o.kds },
-        { label: 'KDS por estación: comandas por estación, color por urgencia y cursos', gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
-        { label: 'Restaurante: plano de mesas, cuenta por mesa, dividir cuenta y propinas', gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
-        { label: 'Reportes de restaurante', gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
+        // Gratis no admite complementos (solo se contratan sobre un plan de pago); en Negocio Activo la cocina en pantalla es un complemento.
+        { label: KDS_NOMBRE, gratis: g.kds, entrada: e.kds ? true : `Complemento ${usd(KDS_ADDON_MENSUAL_USD)}`, operacion: o.kds },
+        { label: `${KDS_NOMBRE} por estación: cada plato en la estación que le toca, aviso de atraso y comida por tiempos`, gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
+        { label: `${SALON_NOMBRE}: plano de tu local, una cuenta por mesa, dividir la cuenta y propinas`, gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
+        { label: 'Reportes del salón y de la cocina', gratis: g.restaurante, entrada: e.restaurante, operacion: o.restaurante },
       ],
     },
   ]

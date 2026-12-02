@@ -1,6 +1,6 @@
 import { Check, MessageCircle, Minus, Tag } from 'lucide-react'
 import MarketingHero from '@/components/marketing/MarketingHero'
-import { INSTALACION_DESDE_USD, LADDER_NAME, PLAN_DISPLAY, WORKING_ADDON_CYCLES, WORKING_BILLING_CYCLES, type BillingCycleKey } from '@/lib/plan-limits'
+import { INSTALACION_DESDE_USD, PLAN_DISPLAY, PLAN_FRASE, PLAN_VERB, WORKING_ADDON_CYCLES, WORKING_BILLING_CYCLES, type BillingCycleKey } from '@/lib/plan-limits'
 import { KDS_FAQ_PREGUNTA, KDS_NOMBRE, kdsFaqRespuesta } from '@/lib/kds-oferta'
 import KdsOferta from '@/components/marketing/sections/KdsOferta'
 import { NEGOCIO_HIGHLIGHTS, OPERACION_HIGHLIGHTS, comparativaPorCategoria, featuresForTier, type CeldaComparativa } from '@/lib/plan-features'
@@ -10,12 +10,12 @@ import base from './page.module.css'
 import v from './PlanesV2.module.css'
 
 /**
- * /planes con la escalera v2 (Gratis / Entrada / Operación). Solo se ve con PRICES_PUBLISHED = true (o con ?vista=v2 fuera de producción,
+ * /planes con la escalera (Gratis / Negocio Activo / Operación). Solo se ve con PRICES_PUBLISHED = true (o con ?vista=v2 fuera de producción,
  * para revisarla sin publicar). Todos los precios salen de plan-limits.ts (WORKING_BILLING_CYCLES, INSTALACION_DESDE_USD).
- * Incluye el add-on KDS y el módulo Restaurante (texto en kds-oferta.ts, solo afirmaciones verificables). Nada fiscal.
+ * Incluye el complemento Cocina en pantalla y Salón y mesas (texto en kds-oferta.ts, solo afirmaciones verificables). Nada fiscal.
  */
 
-const NOMBRE = { gratis: PLAN_DISPLAY.gratis, ...LADDER_NAME } as const
+const NOMBRE = PLAN_DISPLAY
 
 const FAQS = [
   {
@@ -52,8 +52,8 @@ function buildProductJsonLd() {
   const addon = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: `ActivoPOS ${KDS_NOMBRE} (add-on)`,
-    description: 'Add-on sobre un plan de pago: pantalla de cocina para los pedidos enviados a cocina. Operación ya lo incluye.',
+    name: `ActivoPOS ${KDS_NOMBRE} (complemento)`,
+    description: `Complemento para un plan de pago: ${KDS_NOMBRE.toLowerCase()} para los pedidos que mandas a cocina. ${PLAN_DISPLAY.operacion} ya lo incluye.`,
     brand: { '@type': 'Brand', name: 'ActivoPOS' },
     offers: CICLOS.map(c => ({
       '@type': 'Offer',
@@ -95,9 +95,9 @@ function Celda({ valor }: { valor: CeldaComparativa }) {
 
 export default function PlanesV2({ bcvRate }: { bcvRate: number }) {
   const tarjetas: TarjetaPlan[] = [
-    { tier: 'gratis',         nombre: NOMBRE.gratis,         destacado: false, features: featuresForTier('gratis'), ciclos: null },
-    { tier: 'negocio_activo', nombre: NOMBRE.negocio_activo, destacado: false, features: NEGOCIO_HIGHLIGHTS,        ciclos: WORKING_BILLING_CYCLES.negocio_activo },
-    { tier: 'operacion',      nombre: NOMBRE.operacion,      destacado: true,  features: OPERACION_HIGHLIGHTS,      ciclos: WORKING_BILLING_CYCLES.operacion },
+    { tier: 'gratis',         nombre: NOMBRE.gratis,         verbo: PLAN_VERB.gratis,         frase: PLAN_FRASE.gratis,         destacado: false, features: featuresForTier('gratis'), ciclos: null },
+    { tier: 'negocio_activo', nombre: NOMBRE.negocio_activo, verbo: PLAN_VERB.negocio_activo, frase: PLAN_FRASE.negocio_activo, destacado: false, features: NEGOCIO_HIGHLIGHTS,        ciclos: WORKING_BILLING_CYCLES.negocio_activo },
+    { tier: 'operacion',      nombre: NOMBRE.operacion,      verbo: PLAN_VERB.operacion,      frase: PLAN_FRASE.operacion,      destacado: true,  features: OPERACION_HIGHLIGHTS,      ciclos: WORKING_BILLING_CYCLES.operacion },
   ]
   const grupos = comparativaPorCategoria()
 

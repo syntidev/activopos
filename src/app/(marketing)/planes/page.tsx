@@ -22,7 +22,7 @@ const META_ACTUAL: Metadata = {
   },
 }
 
-// Con PRICES_PUBLISHED la página muestra la escalera v2 (Gratis / Entrada / Operación): el nombre de la escalera sale de plan-limits.
+// Con PRICES_PUBLISHED la página muestra la escalera v2 (Gratis / Negocio Activo / Operación): el nombre de la escalera sale de plan-limits.
 const META_V2: Metadata = {
   title: 'Planes y precios',
   description:

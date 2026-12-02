@@ -1,9 +1,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Check, ChefHat } from 'lucide-react'
-import { BILLING_CYCLES, LADDER_NAME } from '@/lib/plan-limits'
+import { BILLING_CYCLES, PLAN_DISPLAY } from '@/lib/plan-limits'
 import {
-  KDS_ADDON_LINEAS, KDS_ADDON_MENSUAL_USD, KDS_ESTACION_LINEAS, KDS_NOMBRE, RESTAURANTE_LINEAS, bs, usd,
+  KDS_ADDON_LINEAS, KDS_ADDON_MENSUAL_USD, KDS_ESTACION_LINEAS, KDS_FRASE, KDS_NOMBRE, RESTAURANTE_LINEAS, SALON_NOMBRE, bs, usd,
 } from '@/lib/kds-oferta'
 import styles from './KdsOferta.module.css'
 
@@ -24,7 +24,7 @@ function Precio({ monto, rate, sufijo }: { monto: number; rate: number; sufijo: 
   )
 }
 
-/** Valor agregado del KDS: add-on sobre Entrada y lo que incluye Operación. Texto de kds-oferta.ts; precios de plan-limits.ts. */
+/** Valor agregado de Cocina en pantalla: complemento de Negocio Activo y lo que incluye Operación. Texto de kds-oferta.ts; precios de plan-limits.ts. */
 export default function KdsOferta({ bcvRate, enlacePlanes = false }: KdsOfertaProps) {
   return (
     <section className={styles.seccion} aria-labelledby="kds-titulo" id="cocina" data-testid="kds-oferta">
@@ -32,12 +32,12 @@ export default function KdsOferta({ bcvRate, enlacePlanes = false }: KdsOfertaPr
         <div className={styles.cabecera}>
           <span className={styles.icono} aria-hidden="true"><ChefHat size={22} /></span>
           <h2 id="kds-titulo" className={styles.titulo}>{KDS_NOMBRE}</h2>
-          <p className={styles.lead}>Una pantalla para la cocina: los pedidos llegan, se preparan y se marcan listos.</p>
+          <p className={styles.lead}>{KDS_FRASE}</p>
         </div>
 
         <div className={styles.grid}>
           <article className={styles.card} data-testid="kds-addon">
-            <h3 className={styles.cardTitulo}>Add-on sobre {LADDER_NAME.negocio_activo}</h3>
+            <h3 className={styles.cardTitulo}>Complemento para {PLAN_DISPLAY.negocio_activo}</h3>
             <Precio monto={KDS_ADDON_MENSUAL_USD} rate={bcvRate} sufijo="al mes" />
             <ul className={styles.lista}>
               {KDS_ADDON_LINEAS.map(l => <li key={l}><Check size={15} aria-hidden="true" /><span>{l}</span></li>)}
@@ -47,13 +47,13 @@ export default function KdsOferta({ bcvRate, enlacePlanes = false }: KdsOfertaPr
           </article>
 
           <article className={`${styles.card} ${styles.cardDestacada}`} data-testid="kds-operacion">
-            <h3 className={styles.cardTitulo}>Incluido en {LADDER_NAME.operacion}</h3>
-            <Precio monto={BILLING_CYCLES.operacion.mensual.totalAmount} rate={bcvRate} sufijo="al mes, con Restaurante" />
-            <p className={styles.subtitulo}>KDS por estación</p>
+            <h3 className={styles.cardTitulo}>Incluida en {PLAN_DISPLAY.operacion}</h3>
+            <Precio monto={BILLING_CYCLES.operacion.mensual.totalAmount} rate={bcvRate} sufijo={`al mes, con ${SALON_NOMBRE}`} />
+            <p className={styles.subtitulo}>Cocina por estación</p>
             <ul className={styles.lista}>
               {KDS_ESTACION_LINEAS.map(l => <li key={l}><Check size={15} aria-hidden="true" /><span>{l}</span></li>)}
             </ul>
-            <p className={styles.subtitulo}>Restaurante</p>
+            <p className={styles.subtitulo}>{SALON_NOMBRE}</p>
             <ul className={styles.lista}>
               {RESTAURANTE_LINEAS.map(l => <li key={l}><Check size={15} aria-hidden="true" /><span>{l}</span></li>)}
             </ul>

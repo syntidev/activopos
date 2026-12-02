@@ -1,5 +1,5 @@
-// Planes: gratis (imán de conversión, permanente, nunca vence), negocio_activo (hoy el único plan pago PUBLICADO, $19/mes; en Planes v2
-// equivale a "Entrada") y operacion (v2, NO publicado: hasta 10 usuarios + KDS y Restaurante incluidos).
+// Planes: gratis (imán de conversión, permanente, nunca vence), negocio_activo (plan de pago base: $29 publicado; $19 para los clientes
+// con settings.legacy_price) y operacion (hasta 10 usuarios + Cocina en pantalla y Salón y mesas incluidos).
 // -1 = ilimitado. Los flags booleanos gatean módulos completos.
 //
 // Planes v2 (.doc/HANDOFF_Planes_Precios_v2_25Nov2026.md): NO se gatea nada que los clientes actuales ya tienen (crédito, cotizaciones,
@@ -36,15 +36,41 @@ export const serializeAddons = (keys: readonly AddonKey[]): string => ADDON_KEYS
 export const ENTITLEMENT_KEYS = ['kds', 'restaurante'] as const
 export type EntitlementKey = typeof ENTITLEMENT_KEYS[number]
 
-// Nombre visible al usuario. El naming final de marca de los niveles NO está aprobado: vive solo aquí.
+// Nombres visibles (modelo aprobado por Carlos, dic 2026): Gratis (Probar) / Negocio Activo (Manejar) / Operación (Coordinar) y el
+// complemento "Cocina en pantalla". Solo cambian los textos: las claves de DB, rutas y código ('negocio_activo', 'kds', 'restaurante') no.
 export const PLAN_DISPLAY: Record<PlanTier, string> = {
   gratis:         'Gratis',
   negocio_activo: 'Negocio Activo',
   operacion:      'Operación',
 }
 
+/** Verbo de cada plan: lo que haces con él. */
+export const PLAN_VERB: Record<PlanTier, string> = {
+  gratis:         'Probar',
+  negocio_activo: 'Manejar',
+  operacion:      'Coordinar',
+}
+
+/** Frase humana de cada plan: el beneficio primero (la lista de lo que incluye va después). Solo lo que existe hoy. */
+export const PLAN_FRASE: Record<PlanTier, string> = {
+  gratis:         'Empieza a vender hoy, sin tarjeta y sin que se venza.',
+  negocio_activo: 'Maneja todo tu negocio: ventas, inventario, clientes y cuentas en un solo lugar.',
+  operacion:      'Coordina tu salón y tu cocina: mesas, cuentas y pedidos conectados.',
+}
+
 export const ADDON_DISPLAY: Record<AddonKey, string> = {
-  kds: 'Cocina (KDS)',
+  kds: 'Cocina en pantalla',
+}
+
+/** Nombre visible de los módulos con derecho propio ('kds' = el complemento; 'restaurante' = el módulo de salón). */
+export const MODULE_DISPLAY: Record<EntitlementKey, string> = {
+  kds:         ADDON_DISPLAY.kds,
+  restaurante: 'Salón y mesas',
+}
+
+/** Frase humana del complemento. */
+export const ADDON_FRASE: Record<AddonKey, string> = {
+  kds: 'Que cada pedido llegue a la cocina en una pantalla.',
 }
 
 // Escalera PÚBLICA de upgrade (/api/plan/check → upgrade_to). 'operacion' NO está aquí a propósito: no se publica ni se ofrece todavía.
@@ -88,16 +114,13 @@ const PUBLISHED_NEGOCIO_ACTIVO: Record<BillingCycleKey, BillingCycleAmounts> = {
 
 // ── Precios de TRABAJO v2 (NO publicados): ÚNICO lugar editable ───────────────
 export const WORKING_PRICES = {
-  negocio_activo: 29,   // "Entrada"
+  negocio_activo: 29,   // Negocio Activo
   operacion:      39,
   addons:         { kds: 8 } satisfies Record<AddonKey, number>,
 } as const
 
 /** Instalación y configuración inicial: precio "desde" (USD) que muestra /planes v2. Único lugar editable. */
 export const INSTALACION_DESDE_USD = 150
-
-/** Nombre de la escalera v2 en /planes ('negocio_activo' = Entrada se mantiene en DB). El naming final NO está aprobado: vive solo aquí. */
-export const LADDER_NAME = { negocio_activo: 'Entrada', operacion: 'Operación' } as const satisfies Record<Exclude<PlanTier, 'gratis'>, string>
 
 /** Precios publicados (autorizado por Carlos, dic 2026): BILLING_CYCLES (vitrina, /planes, llms) lee los precios v2. Los clientes con settings.legacy_price conservan LEGACY_BILLING_CYCLES. */
 export const PRICES_PUBLISHED = true

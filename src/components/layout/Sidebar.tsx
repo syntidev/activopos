@@ -40,6 +40,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { SessionUser } from '@/types'
+import { ADDON_DISPLAY, MODULE_DISPLAY } from '@/lib/plan-limits'
 import styles from './Sidebar.module.css'
 
 const ROLE_LABELS: Record<SessionUser['role'], string> = {
@@ -155,13 +156,13 @@ const NAV_GROUPS: NavGroup[] = [
   // si ninguno es visible, el grupo entero desaparece. Sin el flag queda solo "Cocina (KDS)" (solo admin), como antes.
   // Preparado para sumar Cuentas (R2), Cocina por estación (R3) y Reportes (R5) como un ítem más de esta lista.
   {
-    label: 'RESTAURANTE',
+    label: MODULE_DISPLAY.restaurante.toUpperCase(),
     collapsible: true,
     items: [
       { href: '/restaurante/mesas',            icon: LayoutGrid,        label: 'Plano',       colorKey: 'ventas', featureFlag: 'restaurante' },
       { href: '/restaurante/reportes',         icon: TrendingUp,        label: 'Reportes',    colorKey: 'caja',   featureFlag: 'restaurante', adminOnly: true },
       { href: '/configuracion?tab=restaurante', icon: SlidersHorizontal, label: 'Configurar',  colorKey: 'admin',  featureFlag: 'restaurante', adminOnly: true },
-      { href: '/kds', icon: ChefHat, label: 'Cocina (KDS)', moduleKey: 'kds', colorKey: 'inventario', adminOnly: true },
+      { href: '/kds', icon: ChefHat, label: ADDON_DISPLAY.kds, moduleKey: 'kds', colorKey: 'inventario', adminOnly: true },
     ],
   },
   {

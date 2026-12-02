@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { UpgradeModal } from '@/components/ui/UpgradeModal'
 import { usePlanGate } from '@/hooks/usePlanGate'
-import { PLAN_DISPLAY, PLAN_LIMITS, type PlanTier } from '@/lib/plan-limits'
+import { ADDON_DISPLAY, MODULE_DISPLAY, PLAN_DISPLAY, PLAN_LIMITS, type PlanTier } from '@/lib/plan-limits'
 import cfg from '../configuracion.module.css'
 import styles from './restauranteModulo.module.css'
 
@@ -42,7 +42,7 @@ export function RestauranteModuloCard({ enabled, kdsEnabled, currentPlan, entitl
 
   // El derecho lo decide el servidor (plan Operación, suscripción vigente); sin esa respuesta se usa el flag del plan.
   const locked = !enabled && (entitled === null ? !PLAN_LIMITS[currentPlan].restaurante : !entitled)
-  const lockedReason = `El módulo Restaurante requiere plan ${PLAN_DISPLAY.operacion}.`
+  const lockedReason = `${MODULE_DISPLAY.restaurante} requiere el plan ${PLAN_DISPLAY.operacion}.`
 
   function open(kind: 'on' | 'off'): void {
     setError(null)
@@ -84,7 +84,7 @@ export function RestauranteModuloCard({ enabled, kdsEnabled, currentPlan, entitl
         <div className={cfg.optModuleCardHeader}>
           <div className={cfg.optModuleCardLeft}>
             <span className={cfg.optModuleIconCircle} aria-hidden="true"><UtensilsCrossed size={18} strokeWidth={1.75} /></span>
-            <span className={cfg.optModuleLabel}>Restaurante</span>
+            <span className={cfg.optModuleLabel}>{MODULE_DISPLAY.restaurante}</span>
             <span className={cfg.optModuleBadge}>Opcional</span>
             {locked && <span className={cfg.proBadge} data-testid="mod-lock-restaurante">Pro</span>}
           </div>
@@ -139,7 +139,7 @@ export function RestauranteModuloCard({ enabled, kdsEnabled, currentPlan, entitl
               <label className={styles.check}>
                 <input type="checkbox" checked={withKds} onChange={e => setWithKds(e.target.checked)} />
                 <span>
-                  <b>Activar también Cocina (KDS)</b>
+                  <b>Activar también {ADDON_DISPLAY.kds}</b>
                   <small>La pantalla de cocina que ya existe en ActivoPOS.</small>
                 </span>
               </label>

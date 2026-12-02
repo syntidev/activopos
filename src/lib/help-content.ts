@@ -8,7 +8,7 @@
    desde la grilla. El chat de texto libre (BOT_RULES) sí los cubre ya.
    ============================================================ */
 
-import { PLAN_LIMITS } from './plan-limits'
+import { MODULE_DISPLAY, PLAN_LIMITS } from './plan-limits'
 import { KDS_COLA_MAX, KDS_FAQ_PREGUNTA, kdsFaqRespuesta } from './kds-oferta'
 
 export interface HelpStep {
@@ -886,11 +886,11 @@ export const helpContent = {
 
   /* ── Restaurante ──────────────────────────────────────── */
   restaurante: {
-    title: 'Restaurante',
+    title: MODULE_DISPLAY.restaurante,
     steps: [
       {
         title: 'Arma tu salón',
-        body:  'En Configuración → Restaurante → Salón crea las áreas y las mesas (puedes hacerlas en lote) y acomódalas en el plano. Cada mesa muestra su estado: libre, ocupada, por cobrar o por limpiar.',
+        body:  `En Configuración → ${MODULE_DISPLAY.restaurante} crea las áreas y las mesas (puedes hacerlas en lote) y acomódalas en el plano. Cada mesa muestra su estado: libre, ocupada, por cobrar o por limpiar.`,
       },
       {
         title: 'Abre la mesa y toma el pedido',

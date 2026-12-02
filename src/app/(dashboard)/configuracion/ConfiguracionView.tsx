@@ -45,6 +45,7 @@ import { TabIdentidadWeb }    from './tabs/TabIdentidadWeb'
 import { TabSeoAnalitica }    from './tabs/TabSeoAnalitica'
 import { TabRestaurante }     from './tabs/TabRestaurante'
 import type { SalonSnapshot } from '@/types/restaurante'
+import { MODULE_DISPLAY } from '@/lib/plan-limits'
 
 type TabKey = 'seo' | 'identidad' | 'cobroprecios' | 'envios' | 'carta' | 'general' | 'empresa' | 'impresion' | 'cobros' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'kit200k' | 'usuarios' | 'modulos' | 'notificaciones' | 'plan' | 'restaurante'
 
@@ -105,7 +106,7 @@ interface ConfiguracionViewProps {
 
 const KIT_TAB: Tab = { key: 'kit200k', label: 'Kit 200K', Icon: Ticket }
 
-const RESTAURANTE_TAB: Tab = { key: 'restaurante', label: 'Restaurante', Icon: UtensilsCrossed }
+const RESTAURANTE_TAB: Tab = { key: 'restaurante', label: MODULE_DISPLAY.restaurante, Icon: UtensilsCrossed }
 
 // Negocio con plantilla Carta: su vitrina se configura en UNA pestaña "Carta"; no aplican Tema/Landing/Colecciones/Marcas (premium) ni Envíos por encomienda.
 const CARTA_TAB: Tab = { key: 'carta', label: 'Carta', Icon: UtensilsCrossed }
@@ -134,7 +135,7 @@ export function ConfiguracionView({
   const GROUPS: { label: string; tabs: Tab[] }[] = [
     { label: 'Negocio',         tabs: negocioTabs },
     { label: 'Catálogo Público', tabs: catalogoTabs },
-    ...(restauranteEnabled ? [{ label: 'Restaurante', tabs: [RESTAURANTE_TAB] }] : []),
+    ...(restauranteEnabled ? [{ label: MODULE_DISPLAY.restaurante, tabs: [RESTAURANTE_TAB] }] : []),
     { label: 'Sistema',         tabs: SISTEMA_TABS },
   ]
 

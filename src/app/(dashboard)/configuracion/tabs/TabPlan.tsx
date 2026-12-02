@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Crown, Calendar, ExternalLink, AlertCircle, Rocket, Check, X, MessageCircle } from 'lucide-react'
-import { cyclesFor, PLAN_DISPLAY, type PlanTier, type BillingCycleKey } from '@/lib/plan-limits'
+import { cyclesFor, PLAN_DISPLAY, PLAN_FRASE, type PlanTier, type BillingCycleKey } from '@/lib/plan-limits'
 import styles from './TabPlan.module.css'
 
 const CYCLE_LABEL: Record<BillingCycleKey, string> = {
@@ -174,6 +174,8 @@ function PlanUsageSection({ businessId }: { businessId: number }) {
         <span className={`${styles.planBadge} ${PLAN_BADGE_CLASS[data.plan]}`}>{PLAN_DISPLAY[data.plan]}</span>
       </div>
 
+      <p className={styles.usageExpiry}>{PLAN_FRASE[data.plan]}</p>
+
       <p className={styles.usageExpiry}>
         {data.expires_at
           ? `Vence el ${new Date(data.expires_at.slice(0, 10) + 'T12:00:00').toLocaleDateString('es-VE', { day: '2-digit', month: 'long', year: 'numeric' })}`
@@ -187,8 +189,8 @@ function PlanUsageSection({ businessId }: { businessId: number }) {
       </div>
 
       <div className={styles.featuresBox}>
-        <FeatureRow label="Catálogo digital" enabled={data.usage.catalog_enabled} requiredPlan="Negocio Activo" />
-        <FeatureRow label="Asistente IA"     enabled={data.usage.ai_enabled}      requiredPlan="Negocio Activo" />
+        <FeatureRow label="Catálogo digital" enabled={data.usage.catalog_enabled} requiredPlan={PLAN_DISPLAY.negocio_activo} />
+        <FeatureRow label="Asistente IA"     enabled={data.usage.ai_enabled}      requiredPlan={PLAN_DISPLAY.negocio_activo} />
       </div>
 
       {data.plan !== 'gratis' && <BillingCycleSelector plan={data.plan} legacy={data.legacy_price} />}

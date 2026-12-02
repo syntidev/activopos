@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic'
 import type { Metadata } from 'next'
 import { getBcvRate, getParallelRate } from '@/lib/bcv'
 import { BILLING_CYCLES, PLAN_DISPLAY, PLAN_LIMITS, WORKING_ADDON_CYCLES } from '@/lib/plan-limits'
-import { KDS_FAQ_PREGUNTA, KDS_NOMBRE, kdsFaqRespuesta } from '@/lib/kds-oferta'
+import { KDS_FAQ_PREGUNTA, KDS_NOMBRE, SALON_NOMBRE, kdsFaqRespuesta } from '@/lib/kds-oferta'
 import KdsOferta from '@/components/marketing/sections/KdsOferta'
 import HeroSection from '@/components/marketing/sections/HeroSection'
 import PainSection from '@/components/marketing/sections/PainSection'
@@ -86,7 +86,7 @@ const SOFTWARE_APPLICATION_JSON_LD = {
       price: '0.00',
       priceCurrency: 'USD',
       priceValidUntil: '2027-12-31',
-      description: `Hasta ${PLAN_LIMITS.gratis.products} productos, ${PLAN_LIMITS.gratis.users} usuario, POS táctil, BCV automático. Gratis para siempre.`,
+      description: `Hasta ${PLAN_LIMITS.gratis.products} productos, ${PLAN_LIMITS.gratis.users} usuario, caja táctil y dólar BCV al día. Gratis para siempre.`,
     },
     {
       '@type': 'Offer',
@@ -111,15 +111,15 @@ const SOFTWARE_APPLICATION_JSON_LD = {
       price: BILLING_CYCLES.operacion[c].totalAmount.toFixed(2),
       priceCurrency: 'USD',
       priceValidUntil: '2027-12-31',
-      description: `Incluye ${KDS_NOMBRE} por estación y el módulo Restaurante: plano de mesas, cuenta por mesa, dividir cuenta y propinas.`,
+      description: `Incluye ${KDS_NOMBRE} y ${SALON_NOMBRE}: plano de tu local, una cuenta por mesa, dividir la cuenta y propinas.`,
     })),
     ...(['mensual', 'anual'] as const).map(c => ({
       '@type': 'Offer',
-      name: `${KDS_NOMBRE} (add-on) — ${c === 'mensual' ? 'Mensual' : 'Anual'}`,
+      name: `${KDS_NOMBRE} (complemento) — ${c === 'mensual' ? 'Mensual' : 'Anual'}`,
       price: WORKING_ADDON_CYCLES.kds[c].totalAmount.toFixed(2),
       priceCurrency: 'USD',
       priceValidUntil: '2027-12-31',
-      description: 'Add-on sobre un plan de pago: pantalla de cocina para los pedidos enviados a cocina.',
+      description: `Complemento para un plan de pago: ${KDS_NOMBRE.toLowerCase()} para los pedidos que mandas a cocina.`,
     })),
   ],
   provider: {
@@ -152,7 +152,7 @@ const FAQ_PAGE_JSON_LD = {
       name: '¿Cuánto cuesta ActivoPOS?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: `El plan Gratis es $0 para siempre. El plan Negocio Activo cuesta $${NA.mensual.monthlyEquivalent} al mes, o $${NA.anual.monthlyEquivalent} al mes si pagas anual ($${NA.anual.totalAmount} al año). El plan ${PLAN_DISPLAY.operacion} cuesta $${BILLING_CYCLES.operacion.mensual.monthlyEquivalent} al mes e incluye ${KDS_NOMBRE} y el módulo Restaurante.`,
+        text: `El plan Gratis es $0 para siempre. El plan Negocio Activo cuesta $${NA.mensual.monthlyEquivalent} al mes, o $${NA.anual.monthlyEquivalent} al mes si pagas anual ($${NA.anual.totalAmount} al año). El plan ${PLAN_DISPLAY.operacion} cuesta $${BILLING_CYCLES.operacion.mensual.monthlyEquivalent} al mes e incluye ${KDS_NOMBRE} y ${SALON_NOMBRE}.`,
       },
     },
     {

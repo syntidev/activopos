@@ -5,7 +5,7 @@ import path from 'node:path'
 import { envValue, sql } from './alta-helpers'
 import { ownBusinessId } from './helpers/own-business'
 import {
-  BILLING_CYCLES, LEGACY_BILLING_CYCLES, PRICES_PUBLISHED, WORKING_ADDON_CYCLES, WORKING_BILLING_CYCLES, isLegacyPrice,
+  ADDON_DISPLAY, BILLING_CYCLES, LEGACY_BILLING_CYCLES, MODULE_DISPLAY, PLAN_DISPLAY, PLAN_FRASE, PLAN_VERB, PRICES_PUBLISHED, WORKING_ADDON_CYCLES, WORKING_BILLING_CYCLES, isLegacyPrice,
 } from '../src/lib/plan-limits'
 import {
   KDS_COLA_MAX, KDS_ESTACION_AMBAR_MIN, KDS_ESTACION_ROJO_MIN, KDS_FAQ_PREGUNTA, KDS_NOMBRE, KDS_PEDIDOS_NARANJA_MIN, KDS_PEDIDOS_ROJO_MIN, usd,
@@ -110,7 +110,7 @@ for (const vp of VIEWPORTS) {
       const tabla = page.getByTestId('planes-tabla')
       const fila = tabla.getByRole('row', { name: new RegExp(`^${KDS_NOMBRE.replace(/[()]/g, '\\$&')}`) })
       await expect(fila.locator('td').nth(0)).toContainText('No incluido')                                // Gratis: sin add-ons
-      await expect(fila.locator('td').nth(1)).toContainText(`Add-on ${usd(WORKING_ADDON_CYCLES.kds.mensual.totalAmount)}`) // Entrada
+      await expect(fila.locator('td').nth(1)).toContainText(`Complemento ${usd(WORKING_ADDON_CYCLES.kds.mensual.totalAmount)}`) // Entrada
       await expect(fila.locator('td').nth(2)).toContainText('Incluido')                                    // Operación
       await page.getByTestId('instalacion-precio').scrollIntoViewIfNeeded()
       await page.evaluate(() => window.scrollBy(0, -140))
@@ -132,21 +132,21 @@ test.describe('consistencia: JSON-LD, FAQ, llms.txt y sitemap leen plan-limits',
     expect(precio(/Negocio Activo — Mensual/)).toBe(BILLING_CYCLES.negocio_activo.mensual.totalAmount.toFixed(2))
     expect(precio(/Operación — Mensual/)).toBe(BILLING_CYCLES.operacion.mensual.totalAmount.toFixed(2))
     expect(precio(/Operación — Anual/)).toBe(BILLING_CYCLES.operacion.anual.totalAmount.toFixed(2))
-    expect(precio(/add-on\) — Mensual/)).toBe(WORKING_ADDON_CYCLES.kds.mensual.totalAmount.toFixed(2))
-    expect(precio(/add-on\) — Anual/)).toBe(WORKING_ADDON_CYCLES.kds.anual.totalAmount.toFixed(2))
+    expect(precio(/complemento\) — Mensual/)).toBe(WORKING_ADDON_CYCLES.kds.mensual.totalAmount.toFixed(2))
+    expect(precio(/complemento\) — Anual/)).toBe(WORKING_ADDON_CYCLES.kds.anual.totalAmount.toFixed(2))
     expect(JSON.stringify(app.offers)).not.toMatch(FISCAL)
     const faq = ofertas.find(o => o['@type'] === 'FAQPage')!
     expect(faq.mainEntity!.find(q => q.name === KDS_FAQ_PREGUNTA)!.acceptedAnswer.text).toContain(usd(WORKING_ADDON_CYCLES.kds.mensual.totalAmount))
   })
 
-  test('/planes: JSON-LD con el add-on y FAQ "¿Necesito Operación para el KDS?": no, es un add-on sobre Entrada', async ({ page }) => {
+  test('/planes: JSON-LD con el add-on y FAQ "¿Necesito Operación para el KDS?": no, es un complemento de Negocio Activo', async ({ page }) => {
     await page.goto('/planes')
     const prod = (await page.locator('script[type="application/ld+json"]').allTextContents()).flatMap(b => JSON.parse(b) as Array<{ name: string; offers: Array<{ price: string }> }>)
     const addon = prod.find(p => p.name.includes(KDS_NOMBRE))!
     expect(addon.offers.map(o => o.price)).toEqual((['mensual', 'trimestral', 'semestral', 'anual'] as const).map(c => WORKING_ADDON_CYCLES.kds[c].totalAmount.toFixed(2)))
     const q = page.getByRole('heading', { level: 3, name: KDS_FAQ_PREGUNTA })
     await expect(q).toBeVisible()
-    await expect(q.locator('xpath=following-sibling::p[1]')).toContainText(/^No\. .*add-on de \$8\.00 al mes sobre Entrada/)
+    await expect(q.locator('xpath=following-sibling::p[1]')).toContainText(new RegExp(`^No\\. .*complemento de \\${usd(WORKING_ADDON_CYCLES.kds.mensual.totalAmount)} al mes a ${PLAN_DISPLAY.negocio_activo}`))
   })
 
   test('/faq y llms.txt / llms-full.txt traen Operación, el add-on y los precios vigentes (no $19)', async ({ page, request }) => {
@@ -158,9 +158,32 @@ test.describe('consistencia: JSON-LD, FAQ, llms.txt y sitemap leen plan-limits',
       const txt = await (await request.get(ruta)).text()
       expect(txt, ruta).toContain(`${BILLING_CYCLES.negocio_activo.mensual.monthlyEquivalent} USD/mes`)
       expect(txt, ruta).toContain(`${BILLING_CYCLES.operacion.mensual.monthlyEquivalent} USD/mes`)
-      expect(txt, ruta).toContain(`${KDS_NOMBRE} (add-on)`)
+      expect(txt, ruta).toContain(`${KDS_NOMBRE} (complemento)`)
       expect(txt, ruta).toContain(`${WORKING_ADDON_CYCLES.kds.mensual.monthlyEquivalent} USD/mes`)
       expect(txt, ruta).not.toContain(`${LEGACY_BILLING_CYCLES.mensual.monthlyEquivalent} USD/mes`)
+    }
+  })
+
+  test('modelo de nombres: ningún texto público dice "Entrada", "KDS", "add-on" ni "módulo Restaurante"; cada plan con su verbo y su frase', async ({ page, request }) => {
+    expect(Object.values(PLAN_DISPLAY).join(' ')).not.toMatch(/\bEntrada\b/)
+    expect([PLAN_VERB.gratis, PLAN_VERB.negocio_activo, PLAN_VERB.operacion]).toEqual(['Probar', 'Manejar', 'Coordinar'])
+    expect(ADDON_DISPLAY.kds).toBe('Cocina en pantalla')
+    expect(MODULE_DISPLAY.restaurante).toBe('Salón y mesas')
+    // "Entrada" y "KDS" con mayúscula (la palabra "entrada" suelta existe: "10 y 20 de entrada", curso "entrada, fondo, postre").
+    const PROHIBIDO = /\bEntrada\b|\bKDS\b|[Aa]dd-on|[Mm]ódulo Restaurante|plan de pago de entrada/
+    for (const ruta of ['/', '/planes', '/faq']) {
+      await page.goto(ruta)
+      const visible = await page.evaluate(() => document.body.innerText)
+      const jsonld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join(' ')
+      expect(visible, `texto visible de ${ruta}`).not.toMatch(PROHIBIDO)
+      expect(jsonld, `JSON-LD de ${ruta}`).not.toMatch(PROHIBIDO)
+    }
+    for (const ruta of ['/llms.txt', '/llms-full.txt']) expect(await (await request.get(ruta)).text(), ruta).not.toMatch(PROHIBIDO)
+    // Portada: la sección de planes lleva verbo y frase.
+    await page.goto('/')
+    for (const tier of ['gratis', 'negocio_activo'] as const) {
+      await expect(page.getByText(PLAN_VERB[tier], { exact: true }).first()).toBeVisible()
+      await expect(page.getByText(PLAN_FRASE[tier]).first()).toBeVisible()
     }
   })
 

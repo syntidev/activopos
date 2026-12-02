@@ -25,16 +25,30 @@ export function InvoiceReviewModal({ invoiceId, invoiceLabel, action, onClose, o
   const [ciclo, setCiclo]           = useState<Ciclo>('mensual')
   const [submitting, setSubmitting] = useState(false)
   // Cliente con precio heredado ($19): las etiquetas de ciclo muestran su tabla, no la vigente.
-  const [legacy, setLegacy]         = useState(false)
+  // null = todavía no se sabe (cargando o falló): no se muestra ninguna tabla ni se puede aprobar (nunca se cae a la tabla nueva).
+  const [legacy, setLegacy]           = useState<boolean | null>(null)
+  const [legacyError, setLegacyError] = useState(false)
   useEffect(() => {
-    fetch(`/api/admin/invoices/${invoiceId}`)
-      .then(r => (r.ok ? r.json() : null))
-      .then((j: { invoice?: { business?: { legacy_price?: boolean } } } | null) => setLegacy(j?.invoice?.business?.legacy_price === true))
-      .catch(() => setLegacy(false))
-  }, [invoiceId])
-  const CICLOS = cyclesFor('negocio_activo', legacy)
+    if (action !== 'approve') return // rechazar no depende del precio
+    const ctrl = new AbortController()
+    setLegacy(null)
+    setLegacyError(false)
+    fetch(`/api/admin/invoices/${invoiceId}`, { signal: ctrl.signal })
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((j: { invoice?: { business?: { legacy_price?: unknown } } }) => {
+        const v = j.invoice?.business?.legacy_price
+        if (typeof v !== 'boolean') throw new Error('respuesta sin legacy_price')
+        setLegacy(v)
+      })
+      .catch(() => { if (!ctrl.signal.aborted) setLegacyError(true) })
+    return () => ctrl.abort()
+  }, [invoiceId, action])
+  const CICLOS = legacy === null ? null : cyclesFor('negocio_activo', legacy)
+  const sinPrecio = action === 'approve' && legacy === null
+  const monto = (k: Ciclo): string => (CICLOS ? `$${CICLOS[k].totalAmount}` : 'precio no disponible')
 
   async function handleConfirm() {
+    if (sinPrecio) return
     setSubmitting(true)
     try {
       const res = await fetch(`/api/admin/invoices/${invoiceId}`, {
@@ -71,6 +85,7 @@ export function InvoiceReviewModal({ invoiceId, invoiceLabel, action, onClose, o
             variant={action === 'approve' ? 'primary' : 'danger'}
             onClick={() => void handleConfirm()}
             loading={submitting}
+            disabled={sinPrecio}
           >
             {action === 'approve' ? 'Confirmar aprobación' : 'Confirmar rechazo'}
           </Button>
@@ -101,13 +116,19 @@ export function InvoiceReviewModal({ invoiceId, invoiceLabel, action, onClose, o
                 className={styles.select}
                 value={ciclo}
                 onChange={e => setCiclo(e.target.value as Ciclo)}
+                disabled={sinPrecio}
               >
-                <option value="mensual">Mensual (${CICLOS.mensual.totalAmount} · 1 mes)</option>
-                <option value="trimestral">Trimestral (${CICLOS.trimestral.totalAmount} · 3 meses)</option>
-                <option value="semestral">Semestral (${CICLOS.semestral.totalAmount} · 6 meses)</option>
-                <option value="anual">Anual (${CICLOS.anual.totalAmount} · 12 meses)</option>
+                <option value="mensual">Mensual ({monto('mensual')} · 1 mes)</option>
+                <option value="trimestral">Trimestral ({monto('trimestral')} · 3 meses)</option>
+                <option value="semestral">Semestral ({monto('semestral')} · 6 meses)</option>
+                <option value="anual">Anual ({monto('anual')} · 12 meses)</option>
               </select>
             </div>
+          )}
+          {legacyError && (
+            <p className={styles.errorText} role="alert" data-testid="review-precio-error">
+              No se pudo cargar el precio de este cliente. No se puede aprobar hasta que cargue: cierra y vuelve a abrir.
+            </p>
           )}
         </>
       )}

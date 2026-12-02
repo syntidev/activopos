@@ -271,6 +271,52 @@ test.describe('precio heredado (settings.legacy_price) en el tenant 217', () => 
     })
   }
 
+  // P1-2: mientras no se sabe si el cliente es heredado (cargando o falló) no se muestra ninguna tabla y no se puede aprobar.
+  // La ruta simulada se registra DESPUÉS de que la página de detalle cargó el botón: solo afecta al fetch del modal.
+  const detalle = async (page: Page): Promise<void> => {
+    await sesion(page, 'super_admin')
+    await page.goto(`/invoices/${Number(sql(`SELECT id FROM invoices WHERE invoice_number='${INVOICE}'`))}`)
+    await expect(page.getByRole('button', { name: 'Aprobar' })).toBeVisible({ timeout: 30_000 })
+  }
+  const confirmar = (page: Page) => page.getByRole('button', { name: 'Confirmar aprobación' })
+
+  test('fetch lento: selector de ciclo y Confirmar deshabilitados hasta que llega la marca; luego habilitados con el precio', async ({ page }) => {
+    marcar(true)
+    await detalle(page)
+    await page.route('**/api/admin/invoices/*', async route => {
+      if (route.request().method() !== 'GET') return route.continue()
+      await new Promise(r => setTimeout(r, 4000))
+      await route.continue()
+    })
+    await page.getByRole('button', { name: 'Aprobar' }).click()
+    await expect(page.locator('#review-ciclo')).toBeDisabled()
+    await expect(confirmar(page)).toBeDisabled()
+    await expect(page.locator('#review-ciclo option[value="mensual"]')).not.toContainText('$')
+    await expect(page.locator('#review-ciclo option[value="mensual"]')).toHaveText(`Mensual ($${LEGACY_BILLING_CYCLES.mensual.totalAmount} · 1 mes)`, { timeout: 30_000 })
+    await expect(page.locator('#review-ciclo')).toBeEnabled()
+    await expect(confirmar(page)).toBeEnabled()
+  })
+
+  test('fetch fallido: error visible, Confirmar sigue deshabilitado y nunca cae a la tabla nueva', async ({ page }) => {
+    marcar(true)
+    await detalle(page)
+    await page.route('**/api/admin/invoices/*', route => (route.request().method() === 'GET' ? route.fulfill({ status: 500, body: '{}' }) : route.continue()))
+    await page.getByRole('button', { name: 'Aprobar' }).click()
+    await expect(page.getByTestId('review-precio-error')).toBeVisible({ timeout: 30_000 })
+    await expect(confirmar(page)).toBeDisabled()
+    await expect(page.locator('#review-ciclo')).toBeDisabled()
+    await expect(page.locator('#review-ciclo option[value="mensual"]')).not.toContainText(`$${BILLING_CYCLES.negocio_activo.mensual.totalAmount}`)
+    await expect(page.locator('#review-ciclo option[value="mensual"]')).not.toContainText(`$${LEGACY_BILLING_CYCLES.mensual.totalAmount}`)
+  })
+
+  test('respuesta sin legacy_price: se trata como fallo (no se asume ninguna tabla)', async ({ page }) => {
+    await detalle(page)
+    await page.route('**/api/admin/invoices/*', route => (route.request().method() === 'GET' ? route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"invoice":{"business":{}}}' }) : route.continue()))
+    await page.getByRole('button', { name: 'Aprobar' }).click()
+    await expect(page.getByTestId('review-precio-error')).toBeVisible({ timeout: 30_000 })
+    await expect(confirmar(page)).toBeDisabled()
+  })
+
   for (const legacy of [false, true]) {
     const esperado = legacy ? LEGACY_BILLING_CYCLES : BILLING_CYCLES.negocio_activo
     const etiqueta = legacy ? 'CON la marca' : 'SIN la marca'

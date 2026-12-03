@@ -4,6 +4,9 @@ import { useCatalogHref } from '@/components/catalog/CatalogLinks'
 import Image from 'next/image'
 import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
+import { CatalogAutoLoad } from '@/components/catalog/CatalogAutoLoad'
+import { CatalogListStatus, CatalogNoResults, CatalogStickyBar } from '@/components/catalog/CatalogListExtras'
+import { EAGER_CARDS } from '@/lib/catalog/useCatalogUrlState'
 import { PAGE_SIZE, SORT_OPTIONS, sortCatalog, useCatalogScrollRestore, useCatalogUrlSync, useInitialCatalogState, type CatalogSort, type CatalogUrlState } from '@/lib/catalog/useCatalogUrlState'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -374,7 +377,7 @@ export function CatalogoGrid({
     const scroller = getScroller()
     if (!scroller) return
     const onScroll = () => {
-      setShowBackTop(scroller.scrollTop > 600)
+      setShowBackTop(scroller.scrollTop > scroller.clientHeight * 2)
     }
     scroller.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
@@ -569,7 +572,6 @@ export function CatalogoGrid({
   }, [query])
 
   const paged     = visible.slice(0, visibleCount)
-  const remaining = visible.length - visibleCount
 
   // ── Modo browse: vitrina apilada por categoría con scroll-spy ──
   // Activo solo sin filtro de categoría real, precio ni búsqueda; Destacados y
@@ -847,9 +849,16 @@ export function CatalogoGrid({
     ? selP!.variants.filter(v => v.combination_key!.startsWith(`${selectedDim1}-`))
     : []
 
-  const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null) => (
+  const clearFilters = (): void => {
+    setQuery(''); setActiveCategory(null); setActiveSub(null); setDeporte(null)
+    setFilterCategories([]); setFilterTallas([]); setActivePriceRange(null); setOrden('')
+    if (!vitrina) setFilterBrands([])
+  }
+
+  const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null, eager?: boolean) => (
     <ProductCard
       key={p.id}
+      eager={eager}
       p={{ ...p, hasVariants: p.variants.length > 0 }}
       index={i}
       href={productHref(p.id)}
@@ -1418,55 +1427,21 @@ export function CatalogoGrid({
       )}
 
       {/* ── Chips de filtros aplicados — removibles, arriba del grid ── */}
-      {catalogMode === 'productos' && (filterCategories.length > 0 || filterBrands.length > 0 || filterTallas.length > 0 || activePriceRange) && (
-        <div className={styles.filterChipsRow} role="group" aria-label="Filtros aplicados">
-          {activePriceRange && (
-            <button type="button" className={styles.filterChip} onClick={() => setActivePriceRange(null)}>
-              ${activePriceRange.min} - ${activePriceRange.max}
-              <X size={12} aria-hidden="true" />
-            </button>
-          )}
-          {filterCategories.map(cat => (
-            <button
-              key={cat}
-              type="button"
-              className={styles.filterChip}
-              onClick={() => setFilterCategories(prev => prev.filter(c => c !== cat))}
-            >
-              {cat}
-              <X size={12} aria-hidden="true" />
-            </button>
-          ))}
-          {filterBrands.map(brand => (
-            <button
-              key={brand}
-              type="button"
-              className={styles.filterChip}
-              onClick={() => setFilterBrands(prev => prev.filter(b => b !== brand))}
-            >
-              {brand}
-              <X size={12} aria-hidden="true" />
-            </button>
-          ))}
-          {filterTallas.map(t => (
-            <button
-              key={t}
-              type="button"
-              className={styles.filterChip}
-              onClick={() => setFilterTallas(prev => prev.filter(x => x !== t))}
-            >
-              Talla {t}
-              <X size={12} aria-hidden="true" />
-            </button>
-          ))}
-          <button
-            type="button"
-            className={styles.filterChipsClear}
-            onClick={() => { setActivePriceRange(null); setFilterCategories([]); setFilterBrands([]); setFilterTallas([]) }}
-          >
-            Limpiar todo
-          </button>
-        </div>
+      {catalogMode === 'productos' && (
+        <>
+          <CatalogListStatus shown={browseMode ? visible.length : paged.length} total={visible.length} onClear={clearFilters} chips={[
+            ...(query.trim() ? [{ key: 'q', label: `“${query.trim()}”`, onRemove: () => setQuery('') }] : []),
+            ...(activeCategory ? [{ key: 'cat', label: activeCategory === FEATURED_KEY ? 'Destacados' : activeCategory, onRemove: () => { setActiveCategory(null); setActiveSub(null) } }] : []),
+            ...(activeSub ? [{ key: 'sub', label: activeSub, onRemove: () => setActiveSub(null) }] : []),
+            ...(deporte ? [{ key: 'dep', label: deporte, onRemove: () => setDeporte(null) }] : []),
+            ...filterCategories.map(c => ({ key: `c-${c}`, label: c, onRemove: () => setFilterCategories(prev => prev.filter(x => x !== c)) })),
+            ...(vitrina ? [] : filterBrands.map(b => ({ key: `m-${b}`, label: b, onRemove: () => setFilterBrands(prev => prev.filter(x => x !== b)) }))),
+            ...filterTallas.map(t => ({ key: `t-${t}`, label: `Talla ${t}`, onRemove: () => setFilterTallas(prev => prev.filter(x => x !== t)) })),
+            ...(activePriceRange ? [{ key: 'p', label: Number.isFinite(activePriceRange.max) ? `$${activePriceRange.min} - $${activePriceRange.max}` : `Desde $${activePriceRange.min}`, onRemove: () => setActivePriceRange(null) }] : []),
+            ...(orden ? [{ key: 'o', label: SORT_OPTIONS.find(o => o.value === orden)?.label ?? orden, onRemove: () => setOrden('') }] : []),
+          ]} />
+          <CatalogStickyBar getScroller={getScroller} getAnchor={() => document.querySelector<HTMLElement>(`.${styles.navBar}`)} orden={orden} onOrden={setOrden} onFilters={() => setFilterPanelOpen(true)} />
+        </>
       )}
 
       <FilterPanel
@@ -1514,42 +1489,15 @@ export function CatalogoGrid({
           </AdaptiveGrid>
         ) : visible.length === 0 ? (
           <div className={styles.empty}>
-            {query ? (
-              <>
-                <Search className={styles.emptyIcon} size={40} strokeWidth={1.25} aria-hidden="true" />
-                <p className={styles.emptyTitle}>Sin resultados para &ldquo;{query}&rdquo;</p>
-                <p className={styles.emptySubtitle}>Intenta con otro nombre o categoría.</p>
-              </>
-            ) : deporte ? (
-              <>
-                <p className={styles.emptyTitle}>Aún no tenemos productos para este deporte con esos filtros</p>
-                <p className={styles.emptySubtitle}>Prueba otra categoría o quita el deporte para ver todo el catálogo.</p>
-                <button type="button" className={styles.deporteClear} onClick={() => { setDeporte(null); setActiveCategory(null); setActivePriceRange(null); setFilterCategories([]); setFilterBrands([]) }}>
-                  <X size={14} aria-hidden="true" />
-                  Ver todo el catálogo
-                </button>
-              </>
-            ) : (
-              <p className={styles.emptyTitle}>Sin productos en esta categoría</p>
-            )}
+            <CatalogNoResults query={query} phone={businessPhone ?? null} categories={categories.map(c => ({ name: c, count: categoryCounts.get(c) ?? 0 }))}
+              onPick={c => { clearFilters(); setActiveCategory(c) }} />
           </div>
         ) : (
           <>
             <AdaptiveGrid className={styles.productsGrid} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
-              {paged.map((p, i) => renderProductCard(p, i))}
+              {paged.map((p, i) => renderProductCard(p, i, undefined, i < EAGER_CARDS))}
             </AdaptiveGrid>
-            {remaining > 0 && (
-              <div className={styles.loadMoreWrap}>
-                <button
-                  type="button"
-                  className={styles.loadMoreBtn}
-                  onClick={() => setVisibleCount(v => v + 10)}
-                >
-                  <span>Ver 10 más</span>
-                  <span className={styles.loadMoreCount}>{remaining} restantes</span>
-                </button>
-              </div>
-            )}
+            <CatalogAutoLoad shown={paged.length} total={visible.length} getRoot={getScroller} onMore={() => setVisibleCount(v => v + PAGE_SIZE)} Grid={AdaptiveGrid} gridClassName={styles.productsGrid} cardClassName={styles.productCard} mediaClassName={styles.productImageWrap} />
           </>
         )}
       </main>

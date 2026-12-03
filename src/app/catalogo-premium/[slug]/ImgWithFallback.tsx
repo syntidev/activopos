@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState,type CSSProperties, type ReactNode } from 'react'
 
 interface Props {
   src:       string
@@ -18,23 +18,36 @@ interface Props {
   // (Landing Sections) los omite y se comporta igual que antes.
   onLoad?: (img: HTMLImageElement) => void
   imgRef?: (img: HTMLImageElement | null) => void
+  /** No pide la imagen hasta que entra en pantalla (cards fuera de la primera fila). */
+  defer?: boolean
 }
 
 // Reemplaza el ícono nativo de imagen rota por un fallback elegante (mismo
 // criterio que ya usan las cards de producto/colección) — data de prueba con
 // paths que 404 mostraba el ícono feo del navegador. `fallback` es JSX libre
 // para que cada sección use su propio patrón (letra+fondo, textura, etc).
-export function ImgWithFallback({ src, alt = '', className, fallback, loading, style, fetchPriority, onLoad, imgRef }: Props) {
+export function ImgWithFallback({ src, alt = '', className, fallback, loading, style, fetchPriority, onLoad, imgRef, defer = false }: Props) {
   const [broken, setBroken] = useState(false)
+  // defer: sin src hasta que el hueco entra en pantalla. loading="lazy" solo no alcanza: Chromium adelanta miles de píxeles.
+  const [near, setNear] = useState(!defer)
+  const node = useRef<HTMLImageElement | null>(null)
+  useEffect(() => {
+    const el = node.current
+    if (near || !el) return
+    const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) { setNear(true); io.disconnect() } })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [near])
 
   if (broken || !src) return <>{fallback}</>
 
   return (
     <img
-      src={src}
+      src={near ? src : undefined}
       alt={alt}
       className={className}
       loading={loading}
+      decoding="async"
       style={style}
       fetchPriority={fetchPriority}
       aria-hidden={alt ? undefined : 'true'}
@@ -48,7 +61,9 @@ export function ImgWithFallback({ src, alt = '', className, fallback, loading, s
       // naturalWidth=0 es la firma de "ya falló", se detecta acá en vez de
       // depender solo del evento.
       ref={img => {
-        if (img?.complete && img.naturalWidth === 0) setBroken(true)
+        node.current = img
+        if (!img?.getAttribute('src')) return // aún diferida: sin src, complete=true no significa nada
+        if (img.complete && img.naturalWidth === 0) setBroken(true)
         imgRef?.(img)
       }}
     />

@@ -39,9 +39,11 @@ test.beforeAll(() => {
   sql(`INSERT INTO brands (business_id, name, search_term) VALUES (${BIZ}, 'ZZB U Marca A', 'zzb u a'), (${BIZ}, 'ZZB U Marca B', 'zzb u b')`)
   const cat = Number(sql(`SELECT id FROM categories WHERE business_id=${BIZ} AND name='${CAT_A}'`))
   const marca = Number(sql(`SELECT id FROM brands WHERE business_id=${BIZ} AND name='ZZB U Marca A'`))
-  const filas = Array.from({ length: 36 }, (_, i) => `(${BIZ}, 'ZZB U Modelo ${String(i + 1).padStart(2, '0')}', ${cat}, ${marca}, ${20 + i}, 0, 1, 'visible', NOW(3))`)
+  const filas = Array.from({ length: 66 },(_, i) => `(${BIZ}, 'ZZB U Modelo ${String(i + 1).padStart(2, '0')}', ${cat}, ${marca}, ${20 + i}, 0, 1, 'visible', NOW(3))`)
   sql(`INSERT INTO products (business_id, name, category_id, brand_id, price_per_unit_usd, has_variants, show_in_catalog, catalog_visibility, updated_at) VALUES ${filas.join(',')}`)
   sql(`UPDATE products SET sale_mode='service' WHERE business_id=${BIZ} AND name LIKE 'ZZB U %'`) // sin inventario: así se pueden agregar al carrito
+  sql(`UPDATE products SET images=CONCAT('["/zzb-u/', id, '.png"]') WHERE business_id=${BIZ} AND name LIKE 'ZZB U %'`)
+  sql(`UPDATE products SET sale_mode='unit' WHERE business_id=${BIZ} AND name='ZZB U Modelo 01'`) // sin inventario → agotado
 })
 
 test.afterAll(() => {
@@ -60,7 +62,7 @@ const panel = (page: Page) => page.getByRole('dialog', { name: 'Filtros' })
 
 async function listaFiltrada(page: Page): Promise<void> {
   await page.goto(`${LISTA}?buscar=ZZB+U`)
-  await expect(total(page)).toHaveText('36 productos', { timeout: 60_000 })
+  await expect(total(page)).toHaveText('66 productos', { timeout: 60_000 })
 }
 
 for (const [w, h] of [[1280, 900], [375, 812]] as const) {
@@ -81,7 +83,7 @@ test.describe('criterios', () => {
   test('P2: ?buscar repetido (array) carga con el primer valor', async ({ page }) => {
     const r = await page.goto(`${LISTA}?buscar=ZZB+U&buscar=otro`)
     expect(r?.status()).toBe(200)
-    await expect(total(page)).toHaveText('36 productos', { timeout: 60_000 })
+    await expect(total(page)).toHaveText('66 productos', { timeout: 60_000 })
   })
 
   for (const w of [1280, 375]) {
@@ -102,13 +104,107 @@ test.describe('criterios', () => {
     })
   }
 
-  test('a) buscar + 2 filtros, abrir producto y volver: mismo estado y scroll', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(`${LISTA}?buscar=ZZB+U&cat=${encodeURIComponent(CAT_A)}&precio=20-50`)
+  /** Baja de a media pantalla hasta que haya al menos `n` cards (sin tocar botones). */
+  async function bajarHasta(page: Page, n: number): Promise<void> {
+    const vp = page.viewportSize()!
+    await page.mouse.move(vp.width / 2, vp.height / 2)
+    await expect.poll(async () => { await page.mouse.wheel(0, vp.height / 2); return cards(page).count() }, { timeout: 60_000, intervals: [150] }).toBeGreaterThanOrEqual(n)
+  }
+
+  test('375: bajar hasta el final carga todo sin botones, avisa, cuenta y deja ver el pie; CLS < 0.1', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.addInitScript(() => {
+      const w = window as unknown as { __cls: number }
+      w.__cls = 0
+      new PerformanceObserver(l => { for (const e of l.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean }>) if (!e.hadRecentInput) w.__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
+    })
+    await listaFiltrada(page)
+    await expect(page.getByTestId('catalog-count')).toHaveText('Mostrando 20 de 66')
+    await expect(page.getByTestId('catalog-skeleton').first()).toBeAttached()
+    await page.screenshot({ path: path.join(CAP_DIR, 'lista-llena-375.png') })
+    await bajarHasta(page, 66)
+    await expect(page.getByRole('button', { name: /Ver \d+ más/ })).toHaveCount(0)
+    await expect(page.getByTestId('catalog-skeleton')).toHaveCount(0)
+    await expect(page.getByTestId('catalog-count')).toHaveText('Mostrando 66 de 66')
+    await expect(page.getByTestId('catalog-announce')).toContainText(/Se cargaron \d+ productos más/)
+    await expect(page).toHaveURL(/pagina=4/)
+    // agotado (Modelo 01) al final, nunca mezclado
+    await expect(cards(page).last()).toHaveAttribute('aria-label', /ZZB U Modelo 01/)
+    await page.mouse.wheel(0, 4000)
+    await expect(page.locator('footer').last()).toBeInViewport()
+    expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.1)
+  })
+
+  for (const [w, h] of [[375, 812], [1280, 900]] as const) {
+    test(`imágenes @${w}: al abrir no se descarga ninguna fuera de pantalla`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      const pedidas = new Set<string>()
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+      await page.route('**/zzb-u/**', r => { pedidas.add(new URL(r.request().url()).pathname); return r.fulfill({ contentType: 'image/png', body: png }) })
+      await listaFiltrada(page)
+      await page.waitForLoadState('networkidle')
+      const fuera = await page.evaluate(({ urls, alto }) => urls.filter(u => !Array.from(document.querySelectorAll<HTMLImageElement>('img')).some(i => i.getAttribute('src') === u && i.getBoundingClientRect().top < alto)), { urls: [...pedidas], alto: h })
+      expect(pedidas.size).toBeGreaterThan(0)
+      expect(fuera, `descargadas fuera de pantalla (${fuera.length} de ${pedidas.size})`).toEqual([])
+    })
+  }
+
+  for (const [w, h] of [[375, 812], [1280, 900]] as const) {
+    test(`capturas @${w}: lista cargando (esqueletos) y lista llena`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      await listaFiltrada(page)
+      await page.screenshot({ path: path.join(CAP_DIR, `lista-llena-${w}.png`) })
+      // Observer inerte: la tanda no entra y los esqueletos quedan a la vista.
+      await page.addInitScript(() => { window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} takeRecords() { return [] } } as unknown as typeof IntersectionObserver })
+      await listaFiltrada(page)
+      await page.getByTestId('catalog-skeleton').last().scrollIntoViewIfNeeded()
+      await page.screenshot({ path: path.join(CAP_DIR, `lista-cargando-${w}.png`) })
+    })
+  }
+
+  test('chips: cada uno actualiza la URL y "Limpiar todo" la vacía', async ({ page }) => {
+    await page.goto(`${LISTA}?buscar=ZZB+U&precio=20-50&orden=nombre`)
     await expect(total(page)).toHaveText('30 productos', { timeout: 60_000 })
-    await page.getByRole('button', { name: /^Ver \d+ más/ }).first().click()
-    await expect(page).toHaveURL(/pagina=2/)
-    const objetivo = cards(page).nth(15)
+    await page.screenshot({ path: path.join(CAP_DIR, 'filtros-activos-1280.png') })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.screenshot({ path: path.join(CAP_DIR, 'filtros-activos-375.png') })
+    await page.getByRole('button', { name: 'Quitar filtro: $20 - $50' }).click()
+    await expect(page).not.toHaveURL(/precio=/)
+    await page.getByRole('button', { name: 'Limpiar todo' }).click()
+    await expect(page).not.toHaveURL(/buscar=|orden=/)
+  })
+
+  for (const [w, h] of [[375, 812], [1280, 900]] as const) {
+    test(`sin resultados @${w}: nombra la búsqueda, ofrece categorías y WhatsApp con el texto`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      await page.goto(`${LISTA}?buscar=zzzznada`)
+      const vacio = page.getByTestId('catalog-no-results')
+      await expect(vacio).toContainText('No encontramos “zzzznada”', { timeout: 60_000 })
+      await expect(vacio.getByRole('button', { name: /ZZB U Calzado/ })).toBeVisible()
+      await expect(vacio.getByRole('link', { name: /Pregúntanos/ })).toHaveAttribute('href', /wa\.me\/.*zzzznada/)
+      await page.screenshot({ path: path.join(CAP_DIR, `sin-resultados-${w}.png`) })
+    })
+  }
+
+  test('375: la barra fija de filtros aparece al bajar y se oculta al subir rápido; volver arriba tras 2 pantallas', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await listaFiltrada(page)
+    await bajarHasta(page, 40)
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 500); await page.waitForTimeout(150) }
+    const barra = page.getByTestId('catalog-sticky-bar')
+    await expect(barra).toHaveAttribute('data-visible', 'true')
+    await expect(page.getByRole('button', { name: 'Volver al inicio' })).toBeVisible()
+    await page.mouse.wheel(0, -400)
+    await expect(barra).toHaveAttribute('data-visible', 'false')
+  })
+
+  test('a) buscar + 2 filtros, abrir producto en la tanda 3 y volver: mismo estado y scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(`${LISTA}?buscar=ZZB+U&cat=${encodeURIComponent(CAT_A)}&precio=20-80`)
+    await expect(total(page)).toHaveText('60 productos', { timeout: 60_000 })
+    await bajarHasta(page, 60)
+    await expect(page).toHaveURL(/pagina=3/)
+    const objetivo = cards(page).nth(45)
     await objetivo.scrollIntoViewIfNeeded()
     const antes = await scrollTop(page)
     const url = page.url()
@@ -117,8 +213,8 @@ test.describe('criterios', () => {
     await expect(page).toHaveURL(/\/p\/\d+/, { timeout: 60_000 })
     await page.goBack()
     await expect(page).toHaveURL(url)
-    await expect(total(page)).toHaveText('30 productos')
-    await expect(cards(page)).toHaveCount(20)
+    await expect(total(page)).toHaveText('60 productos')
+    await expect(cards(page)).toHaveCount(60)
     await expect.poll(async () => Math.abs((await scrollTop(page)) - antes)).toBeLessThanOrEqual(alto)
   })
 

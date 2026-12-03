@@ -37,6 +37,8 @@ interface ProductCardProps {
   accentColor?:   string | null
   categoryColor?: string | null
   size?:          'card' | 'hero'
+  /** Primera fila: la imagen se pide sin lazy. */
+  eager?:         boolean
 }
 
 function getBadgeClass(badge: string | null | undefined): string {
@@ -64,7 +66,7 @@ const BADGE_ICON: Record<string, ReactNode> = {
 }
 
 /** Tarjeta única del catálogo premium (patrón de "Productos Destacados"): se usa en todas las secciones. */
-export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColor, size = 'card' }: ProductCardProps) {
+export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColor, size = 'card', eager = false }: ProductCardProps) {
   const router = useRouter()
   const { addToCart } = useCart()
   const p = {
@@ -81,7 +83,7 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
               className={`${styles.productCard} ${size === 'hero' ? styles.productCardHero : ''} ${isOut ? styles.productCardOutOfStock : ''}`}
       style={cardStyle}
     >
-      <Link href={href} className={styles.cardLink} data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
+      <Link href={href} prefetch className={styles.cardLink} data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
       {/* Hija directa de la card: con el inset de la imagen, dentro del wrap
           la barra dejaría de ir al ancho completo del borde superior. */}
       <span className={styles.productCardAccent} aria-hidden="true" />
@@ -90,7 +92,8 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
           <ImgWithFallback
             src={p.image}
             className={styles.productImage}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
+            defer={!eager}
             imgRef={img => { if (img?.complete) img.classList.add(styles.productImageLoaded) }}
             onLoad={img => img.classList.add(styles.productImageLoaded)}
             fallback={
@@ -110,13 +113,7 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
             de OnBike con 2+ imágenes hoy (verificado en DB): el mecanismo
             queda listo, invisible hasta que se suba contenido real. */}
         {p.images.length >= 2 && (
-          <img
-            src={p.images[1]}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            className={styles.productImageHover}
-          />
+          <ImgWithFallback src={p.images[1]} className={styles.productImageHover} loading="lazy" defer fallback={null} />
         )}
 
         {p.availability === 'discontinued' ? (

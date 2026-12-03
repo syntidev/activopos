@@ -58,10 +58,10 @@ for (const [w, h] of [[1280, 900], [375, 812]] as const) {
       test(`a) categoría + orden + página 2, abrir ficha y volver con ${via}: mismo estado y scroll`, async ({ page }) => {
         await page.goto(FILTRADA)
         await expect(primera(page)).toHaveAttribute('aria-label', /ZZD C Modelo 36/, { timeout: 60_000 })
-        await page.getByRole('button', { name: /^Ver 10 más/ }).click()
+        await page.mouse.move(w / 2, h / 2) // carga automática: bajar hasta que entre la tanda 2
+        await expect.poll(async () => { await page.mouse.wheel(0, h / 2); return cards(page).count() }, { timeout: 60_000, intervals: [150] }).toBe(36)
         await expect(page).toHaveURL(/pagina=2/)
-        await expect(cards(page)).toHaveCount(20)
-        const objetivo = cards(page).nth(15)
+        const objetivo = cards(page).nth(25)
         await objetivo.scrollIntoViewIfNeeded()
         const antes = await scrollTop(page)
         const url = page.url()
@@ -73,7 +73,7 @@ for (const [w, h] of [[1280, 900], [375, 812]] as const) {
         if (via === 'atrás del navegador') await page.goBack()
         else await page.getByRole('link', { name: /Volver al catálogo/ }).first().click()
         await expect(page).toHaveURL(url, { timeout: 30_000 })
-        await expect(cards(page)).toHaveCount(20)
+        await expect(cards(page)).toHaveCount(36)
         await expect.poll(async () => Math.abs((await scrollTop(page)) - antes)).toBeLessThanOrEqual(Math.max(alto, 80))
         if (via === 'atrás del navegador') await foto(page, 'a-despues')
       })

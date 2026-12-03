@@ -2,6 +2,10 @@
 
 import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
+import { CatalogAutoLoad } from '@/components/catalog/CatalogAutoLoad'
+import { ImgWithFallback } from '@/app/catalogo-premium/[slug]/ImgWithFallback'
+import { CatalogListStatus, CatalogNoResults } from '@/components/catalog/CatalogListExtras'
+import { EAGER_CARDS } from '@/lib/catalog/useCatalogUrlState'
 import { PAGE_SIZE, SORT_OPTIONS, sortCatalog, useCatalogScrollRestore, useCatalogUrlSync, useInitialCatalogState, type CatalogSort } from '@/lib/catalog/useCatalogUrlState'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -257,7 +261,7 @@ export function CatalogoGrid({
   useEffect(() => {
     const scroller = getScroller()
     if (!scroller) return
-    const onScroll = () => setShowBackTop(scroller.scrollTop > 600)
+    const onScroll = () => setShowBackTop(scroller.scrollTop > scroller.clientHeight * 2)
     scroller.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
     return () => scroller.removeEventListener('scroll', onScroll)
@@ -348,7 +352,6 @@ export function CatalogoGrid({
   }, [filtersKey])
 
   const paged     = visible.slice(0, visibleCount)
-  const remaining = visible.length - visibleCount
 
   // ── Modo browse: vitrina apilada por categoría con scroll-spy ──
   // Activo solo sin filtro de categoría real ni búsqueda; Destacados y
@@ -542,7 +545,7 @@ export function CatalogoGrid({
 
   // Card de producto — compartida entre secciones browse y grid filtrado.
   // accentColor pinta el borde superior (--accent-cat); cae a --biz-color.
-  const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null) => {
+  const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null, eager?: boolean) => {
     const isOut = p.outOfStock || p.availability === 'out_of_stock'
     const cardStyle: CSSProperties = { '--card-index': Math.min(i, 12) } as CSSProperties
     if (accentColor) (cardStyle as Record<string, string>)['--accent-cat'] = accentColor
@@ -552,19 +555,21 @@ export function CatalogoGrid({
         className={`${styles.productCard} ${isOut ? styles.productCardOutOfStock : ''}`}
         style={cardStyle}
       >
-        <Link href={`/catalogo/${slug}/p/${p.id}`} className={styles.cardLink} data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
+        <Link href={`/catalogo/${slug}/p/${p.id}`} prefetch className={styles.cardLink}data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
         {/* Hija directa de la card: con el inset de la imagen, dentro del wrap
             la barra dejaría de ir al ancho completo del borde superior. */}
         <span className={styles.productCardAccent} aria-hidden="true" />
         <div className={styles.productImageWrap}>
           {p.image ? (
-            <img
+            <ImgWithFallback
               src={p.image}
               alt={p.name}
               className={styles.productImage}
-              loading="lazy"
-              ref={img => { if (img?.complete) img.classList.add(styles.productImageLoaded) }}
-              onLoad={e => e.currentTarget.classList.add(styles.productImageLoaded)}
+              loading={eager ? 'eager' : 'lazy'}
+              defer={!eager}
+              imgRef={img => { if (img?.complete) img.classList.add(styles.productImageLoaded) }}
+              onLoad={img => img.classList.add(styles.productImageLoaded)}
+              fallback={<div className={`${styles.productImagePlaceholder} ${styles.gradDefault}`} aria-hidden="true"><span className={styles.productInitial}>{p.name.charAt(0).toUpperCase()}</span></div>}
             />
           ) : (
             <div className={`${styles.productImagePlaceholder} ${styles.gradDefault}`} aria-hidden="true">
@@ -1150,33 +1155,23 @@ export function CatalogoGrid({
           ))
         ) : visible.length === 0 ? (
           <div className={styles.empty}>
-            {query ? (
-              <>
-                <Search className={styles.emptyIcon} size={40} strokeWidth={1.25} aria-hidden="true" />
-                <p className={styles.emptyTitle}>Sin resultados para &ldquo;{query}&rdquo;</p>
-                <p className={styles.emptySubtitle}>Intenta con otro nombre o categoría.</p>
-              </>
-            ) : (
-              <p className={styles.emptyTitle}>Sin productos en esta categoría</p>
-            )}
+            <CatalogNoResults query={query} phone={businessPhone ?? null} categories={categories.map(c => ({ name: c, count: categoryCounts.get(c) ?? 0 }))}
+              onPick={c => { setQuery(''); setActiveSub(null); setActiveCategory(c) }} />
           </div>
         ) : (
           <>
-            <div className={styles.productsGrid} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
-              {paged.map((p, i) => renderProductCard(p, i))}
-            </div>
-            {remaining > 0 && (
-              <div className={styles.loadMoreWrap}>
-                <button
-                  type="button"
-                  className={styles.loadMoreBtn}
-                  onClick={() => setVisibleCount(v => v + 10)}
-                >
-                  <span>Ver 10 más</span>
-                  <span className={styles.loadMoreCount}>{remaining} restantes</span>
-                </button>
-              </div>
+            {catalogMode === 'productos' && (
+              <CatalogListStatus shown={paged.length} total={visible.length} onClear={() => { setQuery(''); setActiveCategory(null); setActiveSub(null); setOrden('') }} chips={[
+                ...(query.trim() ? [{ key: 'q', label: `“${query.trim()}”`, onRemove: () => setQuery('') }] : []),
+                ...(activeCategory ? [{ key: 'cat', label: activeCategory === FEATURED_KEY ? 'Destacados' : activeCategory, onRemove: () => { setActiveCategory(null); setActiveSub(null) } }] : []),
+                ...(activeSub ? [{ key: 'sub', label: activeSub, onRemove: () => setActiveSub(null) }] : []),
+                ...(orden ? [{ key: 'o', label: SORT_OPTIONS.find(o => o.value === orden)?.label ?? orden, onRemove: () => setOrden('') }] : []),
+              ]} />
             )}
+            <div className={styles.productsGrid} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
+              {paged.map((p, i) => renderProductCard(p, i, undefined, i < EAGER_CARDS))}
+            </div>
+            <CatalogAutoLoad shown={paged.length} total={visible.length} getRoot={getScroller} onMore={() => setVisibleCount(v => v + PAGE_SIZE)} gridClassName={styles.productsGrid} cardClassName={styles.productCard} mediaClassName={styles.productImageWrap} />
           </>
         )}
       </main>

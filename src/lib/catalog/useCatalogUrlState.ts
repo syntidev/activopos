@@ -15,7 +15,9 @@ export const SORT_OPTIONS = [
 ] as const
 export type CatalogSort = (typeof SORT_OPTIONS)[number]['value']
 
-export const PAGE_SIZE = 10
+export const PAGE_SIZE = 20
+/** Cards de la primera fila (escritorio = 4): su imagen no va lazy. */
+export const EAGER_CARDS = 4
 
 export interface CatalogUrlState {
   buscar:    string
@@ -154,7 +156,13 @@ export function useCatalogScrollRestore(slug: string, getScroller?: () => HTMLEl
   }, [])
 }
 
-export function sortCatalog<T extends { name: string; priceUsd: number }>(items: T[], orden: CatalogSort): T[] {
+export function sortCatalog<T extends { name: string; priceUsd: number; outOfStock?: boolean; availability?: string }>(items: T[], orden: CatalogSort): T[] {
+  // Agotados siempre al final (con su badge), en cualquier orden. sort es estable: no altera el resto.
+  const sinStock = (p: T): number => (p.outOfStock || p.availability === 'out_of_stock' ? 1 : 0)
+  return [...byOrder(items, orden)].sort((a, b) => sinStock(a) - sinStock(b))
+}
+
+function byOrder<T extends { name: string; priceUsd: number }>(items: T[], orden: CatalogSort): T[] {
   if (!orden) return items
   if (orden === 'nombre') return [...items].sort((a, b) => a.name.localeCompare(b.name, 'es'))
   const dir = orden === 'precio-asc' ? 1 : -1

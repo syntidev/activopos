@@ -543,7 +543,7 @@ export function CatalogoGrid({
 
   // Pulso: un evento `search` cuando la búsqueda se asienta (1500 ms sin teclear, Enter o salir del campo),
   // nunca por el initialQuery del montaje ni por cada tecla. trackSearch reemplaza la consulta anterior si esta empieza igual.
-  const lastTrackedQuery = useRef((initialQuery ?? '').trim())
+  const lastTrackedQuery = useRef(urlInit.buscar.trim())
   const queryRef         = useRef(query)
   queryRef.current = query
   const visibleCountRef  = useRef(visible.length)

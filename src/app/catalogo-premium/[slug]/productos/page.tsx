@@ -241,7 +241,7 @@ export default async function CatalogoProductosPage({ params, searchParams }: Pa
         catalogMode="productos"
         initialCategory={searchParams.categoria ?? null}
         initialSub={searchParams.sub ?? null}
-        initialQuery={searchParams.buscar ?? null}
+        initialQuery={[searchParams.buscar].flat()[0] ?? null}
         initialDeporte={searchParams.deporte ?? null}
         initialTallas={[searchParams.talla ?? []].flat().map(t => t.slice(0, 12)).slice(0, 8)}
         initialBrandId={/^\d{1,9}$/.test(searchParams.marca ?? '') ? Number(searchParams.marca) : null}

@@ -78,6 +78,30 @@ for (const [w, h] of [[1280, 900], [375, 812]] as const) {
 test.describe('criterios', () => {
   test.skip(FASE === 'antes', 'solo capturas')
 
+  test('P2: ?buscar repetido (array) carga con el primer valor', async ({ page }) => {
+    const r = await page.goto(`${LISTA}?buscar=ZZB+U&buscar=otro`)
+    expect(r?.status()).toBe(200)
+    await expect(total(page)).toHaveText('36 productos', { timeout: 60_000 })
+  })
+
+  for (const w of [1280, 375]) {
+    test(`card @${w}: el monto en Bs va en una sola línea y no queda bajo el botón "+"`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: 900 })
+      await listaFiltrada(page)
+      const malas = await cards(page).evaluateAll(links => links.flatMap(a => {
+        const card = a.closest('article')!
+        const monto = card.querySelector<HTMLElement>('[data-testid="precio-segundo"]')
+        const boton = card.querySelector<HTMLElement>('button[aria-label^="Agregar"]')
+        if (!monto || !boton) return ['sin monto o sin botón']
+        const m = monto.getBoundingClientRect(), b = boton.getBoundingClientRect()
+        const unaLinea = monto.getClientRects().length === 1
+        const tapado = m.right > b.left + 0.5 && m.bottom > b.top && m.top < b.bottom
+        return unaLinea && !tapado && m.right <= card.getBoundingClientRect().right ? [] : [`${monto.textContent} líneas=${monto.getClientRects().length} tapado=${tapado}`]
+      }))
+      expect(malas).toEqual([])
+    })
+  }
+
   test('a) buscar + 2 filtros, abrir producto y volver: mismo estado y scroll', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`${LISTA}?buscar=ZZB+U&cat=${encodeURIComponent(CAT_A)}&precio=20-50`)

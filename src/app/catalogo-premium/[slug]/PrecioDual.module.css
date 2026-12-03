@@ -31,7 +31,12 @@
   color:                var(--color-text-secondary);
   margin-top:           var(--space-1);
   font-variant-numeric: tabular-nums;
+  flex-wrap:            wrap;
+  row-gap:              var(--space-1);
 }
+
+/* El monto nunca se parte: si no cabe junto a los chips (botón "+" al lado), baja entero. */
+.amount { white-space: nowrap; }
 
 .chipBs {
   padding:       1px 4px;

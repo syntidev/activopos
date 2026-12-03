@@ -37,19 +37,19 @@ export function PlatoCard({ dish, slug, priority = false }: PlatoCardProps) {
   return (
     <article className={cx(styles.dish, !dish.image && styles.typo, agotado && styles.sold)} data-testid="carta-plato" data-dish-id={dish.id} data-sin-foto={dish.image ? undefined : 'true'}>
       {dish.image ? (
-        <Link href={href} className={styles.photo} aria-label={'Ver ' + dish.name} data-testid="carta-plato-foto">
+        <Link href={href} className={styles.photo} aria-label={'Ver ' + dish.name} data-testid="carta-plato-foto" data-catalog-card>
           <CartaFoto src={dish.image} alt={dish.name} sizes="(min-width: 1024px) 132px, 96px" priority={priority} />
           {agotado && <span className={styles.agot} data-testid="carta-agotado-hoy">{dish.soldOutToday ? 'Agotado hoy' : 'Agotado'}</span>}
         </Link>
       ) : (
         // Sin foto: recuadro del mismo tamaño que la foto, con ícono de cubiertos; también abre la ficha.
-        <Link href={href} className={cx(styles.photo, styles.photoVacia)} aria-label={'Ver ' + dish.name} data-testid="carta-plato-foto-vacia">
+        <Link href={href} className={cx(styles.photo, styles.photoVacia)} aria-label={'Ver ' + dish.name} data-testid="carta-plato-foto-vacia" data-catalog-card>
           <Utensils size={28} aria-hidden="true" />
           {agotado && <span className={styles.agot} data-testid="carta-agotado-hoy">{dish.soldOutToday ? 'Agotado hoy' : 'Agotado'}</span>}
         </Link>
       )}
       <div className={styles.info}>
-        <h3 className={styles.nombre}><Link href={href} data-testid="carta-plato-nombre">{dish.name}</Link></h3>
+        <h3 className={styles.nombre}><Link href={href} data-testid="carta-plato-nombre" data-catalog-card>{dish.name}</Link></h3>
         {dish.description && <p className={styles.desc}>{dish.description}</p>}
         {dish.tags.length > 0 && (
           <div className={styles.tags}>

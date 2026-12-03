@@ -3,6 +3,8 @@
 import { useCatalogHref } from '@/components/catalog/CatalogLinks'
 import Image from 'next/image'
 import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
+import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
+import { PAGE_SIZE, SORT_OPTIONS, sortCatalog, useCatalogScrollRestore, useCatalogUrlSync, useInitialCatalogState, type CatalogSort, type CatalogUrlState } from '@/lib/catalog/useCatalogUrlState'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -224,17 +226,18 @@ export function CatalogoGrid({
   }
   const { cart, cartOpen, setCartOpen, checkoutOpen, addToCart: addItemToCart } = useCart()
 
-  // Valores de la URL (?categoria=&sub=): si no existen en el catálogo se ignoran.
-  const startCategory = initialCategory && (initialCategory === FEATURED_KEY || categories.includes(initialCategory))
-    ? initialCategory : null
-  const initialSubKey = initialSub ? subcategoryKey(initialSub) : null
-  const startSub = startCategory && initialSubKey
-    && products.some(p => p.categoryName === startCategory && p.subcategory && subcategoryKey(p.subcategory) === initialSubKey)
-    ? initialSubKey : null
-  const [activeCategory, setActiveCategory] = useState<string | null>(startCategory)
-  const [activeSub,      setActiveSub]      = useState<string | null>(startSub)
-  const [query,          setQuery]          = useState(initialQuery ?? '')
-  const [filterTallas, setFilterTallas] = useState<string[]>(initialTallas)
+  // Estado inicial desde la URL (no desde las props: tras "atrás" la URL manda). Valores que no existen en el catálogo se ignoran.
+  const urlInit = useInitialCatalogState()
+  const validCategory = (c: string | null): string | null => (c && (c === FEATURED_KEY || categories.includes(c)) ? c : null)
+  const validSub = (c: string | null, s: string | null): string | null => {
+    const key = s ? subcategoryKey(s) : null
+    return c && key && products.some(p => p.categoryName === c && p.subcategory && subcategoryKey(p.subcategory) === key) ? key : null
+  }
+  const [activeCategory, setActiveCategory] = useState<string | null>(() => validCategory(urlInit.categoria))
+  const [activeSub,      setActiveSub]      = useState<string | null>(() => validSub(validCategory(urlInit.categoria), urlInit.sub))
+  const [query,          setQuery]          = useState(urlInit.buscar)
+  const [orden,          setOrden]          = useState<CatalogSort>(urlInit.orden)
+  const [filterTallas, setFilterTallas] = useState<string[]>(urlInit.talla)
 
   // "¿Qué practicas?": deportes leídos de la línea "Deportes:" de la descripción. Sin esa línea
   // en ningún producto la lista queda vacía y no se muestra nada. En vitrina de marca no aplica.
@@ -243,7 +246,7 @@ export function CatalogoGrid({
     [products, vitrina],
   )
   const [deporte, setDeporte] = useState<string | null>(
-    () => (initialDeporte && deportes.some(d => d.slug === initialDeporte) ? initialDeporte : null),
+    () => (urlInit.deporte && deportes.some(d => d.slug === urlInit.deporte) ? urlInit.deporte : null),
   )
   const deporteCounts = useMemo(() => {
     const map = new Map<string, number>()
@@ -258,55 +261,18 @@ export function CatalogoGrid({
 
   // La ÚLTIMA acción del usuario manda: el buscador y los filtros (categoría, subcategoría, marca, "¿Qué practicas?") no se combinan.
   // Escribir en el buscador limpia los filtros; tocar un filtro limpia el texto.
-  const urlInicial = useRef(true) // la primera sincronización normaliza la URL sin apilar historial
   const onSearchInput = (v: string): void => {
     setQuery(v)
     if (!v.trim()) return
     setActiveCategory(null); setActiveSub(null); setDeporte(null); setFilterCategories([]); setFilterBrands([]); setFilterTallas([])
   }
 
-  // El estado se refleja en la URL (?categoria= &sub= &buscar= &deporte=) para compartirla por WhatsApp: filtros nuevos APILAN historial
-  // (el botón atrás los deshace); teclear solo reescribe la entrada actual. popstate restaura el estado desde la URL.
-  useEffect(() => {
-    if (catalogMode !== 'productos' || vitrina) return
-    const url = new URL(window.location.href)
-    // Solo escribe si el valor cambia: set()/delete() reserializan la query entera (%20 → +) y ensucian la URL compartida.
-    const poner = (k: string, v: string | null): void => { if (url.searchParams.get(k) === v) return; if (v) url.searchParams.set(k, v); else url.searchParams.delete(k) }
-    poner('categoria', activeCategory); poner('sub', activeSub); poner('deporte', deporte); poner('buscar', query.trim() || null)
-    if (url.searchParams.getAll('talla').join('|') !== filterTallas.join('|')) {
-      url.searchParams.delete('talla'); filterTallas.forEach(t => url.searchParams.append('talla', t))
-    }
-    // Solo si cambia: reescribir la query sin cambios la reserializaría (%20 → +).
-    if (url.href === window.location.href) { urlInicial.current = false; return }
-    const sinBuscar = (u: URL): string => { const c = new URL(u.href); c.searchParams.delete('buscar'); return c.href }
-    const soloTecleo = urlInicial.current || sinBuscar(url) === sinBuscar(new URL(window.location.href))
-    urlInicial.current = false
-    if (soloTecleo) window.history.replaceState(window.history.state, '', url)
-    else window.history.pushState(window.history.state, '', url)
-  }, [activeCategory, activeSub, deporte, query, filterTallas, catalogMode, vitrina])
-
-  useEffect(() => {
-    if (catalogMode !== 'productos' || vitrina) return
-    const onPop = (): void => {
-      const sp = new URLSearchParams(window.location.search)
-      const cat = sp.get('categoria')
-      const sub = sp.get('sub')
-      const dep = sp.get('deporte')
-      setActiveCategory(cat && (cat === FEATURED_KEY || categories.includes(cat)) ? cat : null)
-      setActiveSub(cat && sub ? subcategoryKey(sub) : null)
-      setDeporte(dep && deportes.some(d => d.slug === dep) ? dep : null)
-      setQuery(sp.get('buscar') ?? '')
-      setFilterTallas(sp.getAll('talla'))
-    }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [catalogMode, vitrina, categories, deportes])
   const [selectedProduct, setSelectedProduct] = useState<CatalogProduct | null>(null)
   const [modalQty,       setModalQty]       = useState(1)
   const [catMenuOpen,    setCatMenuOpen]    = useState(false)
   const [searchExpanded, setSearchExpanded] = useState(false)
   const [infoOpen,       setInfoOpen]       = useState(false)
-  const [visibleCount,   setVisibleCount]   = useState(10)
+  const [visibleCount,   setVisibleCount]   = useState(urlInit.pagina * PAGE_SIZE)
   const [spyCategory,    setSpyCategory]    = useState<string | null>(null)
   const [modalImageIndex, setModalImageIndex] = useState(0)
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
@@ -351,14 +317,30 @@ export function CatalogoGrid({
   const [selectedDim1,    setSelectedDim1]    = useState<string | null>(null)
   const [showBackTop,    setShowBackTop]    = useState(false)
   const [heroIdx,        setHeroIdx]        = useState(0)
-  const [activePriceRange, setActivePriceRange] = useState<{ min: number; max: number } | null>(null)
+  const [activePriceRange, setActivePriceRange] = useState<{ min: number; max: number } | null>(urlInit.precio)
   // Panel de filtros real de /productos (precio + marca + categoría, AND
   // combinado con lo que ya filtre el sidebar/búsqueda). filterCategories es
   // multi-select, independiente del sidebar (activeCategory, single-select).
   const [filterPanelOpen,   setFilterPanelOpen]   = useState(false)
-  const [filterCategories,  setFilterCategories]  = useState<string[]>([])
+  const [filterCategories,  setFilterCategories]  = useState<string[]>(urlInit.cats)
+  const brandNames = (ids: number[]): string[] => brands.filter(b => ids.includes(b.id)).map(b => b.name)
   const [filterBrands,      setFilterBrands]      = useState<string[]>(
-    () => brands.filter(b => b.id === initialBrandId).map(b => b.name),
+    () => brandNames(urlInit.marca.length ? urlInit.marca : initialBrandId ? [initialBrandId] : []),
+  )
+
+  useCatalogUrlSync(
+    {
+      buscar: query, categoria: activeCategory, sub: activeSub, deporte, talla: filterTallas, cats: filterCategories,
+      // En la vitrina de una marca la marca ya va en la ruta.
+      marca: vitrina ? [] : brands.filter(b => filterBrands.includes(b.name)).map(b => b.id),
+      precio: activePriceRange, orden, pagina: Math.ceil(visibleCount / PAGE_SIZE),
+    },
+    (s: CatalogUrlState) => {
+      setQuery(s.buscar); setActiveCategory(validCategory(s.categoria)); setActiveSub(validSub(validCategory(s.categoria), s.sub))
+      setDeporte(s.deporte && deportes.some(d => d.slug === s.deporte) ? s.deporte : null)
+      setFilterTallas(s.talla); setFilterCategories(s.cats); setFilterBrands(brandNames(s.marca))
+      setActivePriceRange(s.precio); setOrden(s.orden); setVisibleCount(s.pagina * PAGE_SIZE)
+    },
   )
 
   // Tallas (OR entre sí, AND con lo demás). Los chips salen de lo que hay en la categoría/sub activa.
@@ -384,6 +366,7 @@ export function CatalogoGrid({
   const scrollToTop = () => {
     getScroller()?.scrollTo({ top: 0, behavior: 'smooth' })
   }
+  useCatalogScrollRestore(slug, getScroller)
 
   // Muestra "volver al inicio" tras bajar una pantalla + header desktop pasa
   // a glass (blur) recién al scrollear -- mismo listener, un solo scroll.
@@ -546,11 +529,17 @@ export function CatalogoGrid({
       result = result.filter(p => p.priceUsd > 0 && p.priceUsd >= activePriceRange.min && p.priceUsd < activePriceRange.max)
     }
 
-    return result
-  }, [products, brands, query, serverHits, searchText, searchSynonyms, deporte, activeCategory, activeSub, filterCategories, filterBrands, filterTallas, activePriceRange])
+    return sortCatalog(result, orden)
+  }, [products, brands, query, serverHits, searchText, searchSynonyms, deporte, activeCategory, activeSub, filterCategories, filterBrands, filterTallas, activePriceRange, orden])
 
-  // Reset paginación al cambiar filtro o búsqueda — patrón SYNTImeat
-  useEffect(() => { setVisibleCount(10) }, [activeCategory, activeSub, query, deporte, activePriceRange, filterCategories, filterBrands, filterTallas])
+  // Reset paginación al CAMBIAR filtro o búsqueda — no al montar: la página que viene en la URL se respeta.
+  const filtersKey = JSON.stringify([activeCategory, activeSub, query, deporte, activePriceRange, filterCategories, filterBrands, filterTallas, orden])
+  const lastFiltersKey = useRef(filtersKey)
+  useEffect(() => {
+    if (lastFiltersKey.current === filtersKey) return
+    lastFiltersKey.current = filtersKey
+    setVisibleCount(PAGE_SIZE)
+  }, [filtersKey])
 
   // Pulso: un evento `search` cuando la búsqueda se asienta (1500 ms sin teclear, Enter o salir del campo),
   // nunca por el initialQuery del montaje ni por cada tecla. trackSearch reemplaza la consulta anterior si esta empieza igual.
@@ -586,7 +575,7 @@ export function CatalogoGrid({
   // Activo solo sin filtro de categoría real, precio ni búsqueda; Destacados y
   // subcategorías siguen usando el grid filtrado único de arriba.
   const browseMode = activeCategory === null && !query.trim() && !activePriceRange && !deporte
-    && filterCategories.length === 0 && filterBrands.length === 0 && filterTallas.length === 0
+    && filterCategories.length === 0 && filterBrands.length === 0 && filterTallas.length === 0 && !orden
 
   const ORPHAN_KEY = '__otros__'
 
@@ -936,6 +925,8 @@ export function CatalogoGrid({
               <Search size={18} aria-hidden="true" />
             </button>
 
+            {catalogMode === 'productos' && <CatalogSearchBar value={query} onChange={onSearchInput} onEnter={onSearchEnter} />}
+
             {(catalogMode === 'productos' || !browseMode) && (
               <div
                 ref={categoryTrackRef}
@@ -1104,6 +1095,9 @@ export function CatalogoGrid({
                 </span>
               )}
             </button>
+            <select className={styles.catalogFiltrosBtn} value={orden} onChange={e => setOrden(SORT_OPTIONS.find(o => o.value === e.target.value)?.value ?? '')} aria-label="Ordenar productos" data-testid="catalog-sort">
+              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
             <span className={styles.catalogCount}>
               {visible.length} producto{visible.length !== 1 ? 's' : ''}
             </span>
@@ -2011,7 +2005,12 @@ export function CatalogoGrid({
       )}
 
       {/* ── WhatsApp FAB — solo visible con items en carrito, oculto con overlays abiertos ── */}
-      {cart.length > 0 && businessPhone && !selectedProduct && !cartOpen && !checkoutOpen && (
+      {searchExpanded && (
+        <CatalogSearchOverlay slug={slug} value={query} onChange={onSearchInput} onClose={() => setSearchExpanded(false)}
+          hits={query.trim() ? visible.map(p => ({ id: p.id, name: p.name, href: productHref(p.id), priceUsd: p.priceUsd, priceBs: p.priceBs })) : []} />
+      )}
+
+      {cart.length > 0 && businessPhone && !selectedProduct && !cartOpen && !checkoutOpen && !filterPanelOpen && !searchExpanded && (
         <a
           href={`https://wa.me/${normalizePhone(businessPhone)}?text=${encodeURIComponent('Hola, vi tu catálogo en ActivoPOS y me interesa pedir.')}`}
           target="_blank"

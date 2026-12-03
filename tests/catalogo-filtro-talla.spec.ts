@@ -116,10 +116,10 @@ test('multi-selección = OR entre tallas, AND con marca; la URL y "atrás" lo re
   await expect(total(page)).toHaveText('1 producto')
   await expect(page.getByText('ZZB Tenis Ruta', { exact: true }).first()).toBeVisible()
 
-  // La marca no vive en la URL (no apila historial): un solo "atrás" deshace la talla.
-  await page.goBack()
-  await expect(page).not.toHaveURL(/talla=/)
-  await expect(total(page)).toHaveText('1 producto') // sigue activa la marca A (no está en la URL)
+  // Todo vive en la URL y filtrar NO apila historial: recargar deja el mismo estado.
+  await expect(page).toHaveURL(/marca=\d+/)
+  await page.reload()
+  await expect(total(page)).toHaveText('1 producto')
 })
 
 test('URL compartida con ?talla= carga filtrada; escribir limpia la talla y tocar una talla limpia el buscador', async ({ page }) => {
@@ -138,7 +138,7 @@ test('URL compartida con ?talla= carga filtrada; escribir limpia la talla y toca
 
 test('ficha: entrando desde el filtro la talla viene preseleccionada', async ({ page }) => {
   await page.goto(ruta(CALZADO, '&talla=EU+45'))
-  await page.getByText('ZZB Tenis Trail', { exact: true }).first().click()
+  await page.getByRole('link', { name: 'Ver detalle: ZZB Tenis Trail' }).first().click() // la card es un enlace real que la cubre
   await expect(page).toHaveURL(/\/p\/\d+\?.*talla=EU\+45/)
   await expect(page.locator('[aria-pressed="true"]').filter({ hasText: 'EU 45' })).toHaveCount(1)
 })

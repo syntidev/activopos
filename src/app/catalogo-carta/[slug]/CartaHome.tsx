@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Info, Menu, Search, X } from 'lucide-react'
+import { useCatalogScrollRestore, useCatalogUrlSync, useInitialCatalogState } from '@/lib/catalog/useCatalogUrlState'
 import { PrecioDual } from '@/app/catalogo-premium/[slug]/PrecioDual'
 import { PlatformCredit } from '@/components/catalog/PlatformCredit'
 import { useCatalogHref } from '@/components/catalog/CatalogLinks'
@@ -61,9 +62,12 @@ export function CartaHome({ slug, businessName, hoursText, city, data, shareUrl 
   const href = useCatalogHref(slug, 'carta')
   const [infoAbierto, setInfoAbierto] = useState(false)
   const cerrarInfo = useCallback(() => setInfoAbierto(false), [])
-  const [query, setQuery] = useState('')
+  const urlInit = useInitialCatalogState()
+  const [query, setQuery] = useState(urlInit.buscar)
   const [active, setActive] = useState(0)
-  const [buscando, setBuscando] = useState(false)
+  const [buscando, setBuscando] = useState(urlInit.buscar !== '')
+  useCatalogUrlSync({ buscar: query }, s => { setQuery(s.buscar); setBuscando(s.buscar !== '') })
+  useCatalogScrollRestore(slug)
   const [menuAbierto, setMenuAbierto] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)

@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useCart } from './CartContext'
 import { Flame, Sparkles, Tag, ThumbsUp, Star, Archive, Plus } from 'lucide-react'
 import { ImgWithFallback } from './ImgWithFallback'
@@ -79,14 +80,8 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
     <article
               className={`${styles.productCard} ${size === 'hero' ? styles.productCardHero : ''} ${isOut ? styles.productCardOutOfStock : ''}`}
       style={cardStyle}
-      onClick={() => router.push(href)}
-      onKeyDown={e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(href) }
-      }}
-      tabIndex={0}
-      role="button"
-      aria-label={`Ver detalle: ${p.name}`}
     >
+      <Link href={href} className={styles.cardLink} data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
       {/* Hija directa de la card: con el inset de la imagen, dentro del wrap
           la barra dejaría de ir al ancho completo del borde superior. */}
       <span className={styles.productCardAccent} aria-hidden="true" />

@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useCart } from './CartContext'
 import { Flame, Sparkles, Tag, ThumbsUp, Star, Archive, Plus } from 'lucide-react'
 import { ImgWithFallback } from './ImgWithFallback'
@@ -36,6 +37,10 @@ interface ProductCardProps {
   accentColor?:   string | null
   categoryColor?: string | null
   size?:          'card' | 'hero'
+  /** true = visible al abrir (src en el HTML del servidor, eager, sin animación de entrada); false = diferida hasta entrar en pantalla; sin valor = lazy nativo. */
+  eager?:         boolean
+  /** Solo la primera imagen de la pantalla (candidata a LCP). */
+  priority?:      boolean
 }
 
 function getBadgeClass(badge: string | null | undefined): string {
@@ -63,7 +68,7 @@ const BADGE_ICON: Record<string, ReactNode> = {
 }
 
 /** Tarjeta única del catálogo premium (patrón de "Productos Destacados"): se usa en todas las secciones. */
-export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColor, size = 'card' }: ProductCardProps) {
+export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColor, size = 'card', eager, priority = false }: ProductCardProps) {
   const router = useRouter()
   const { addToCart } = useCart()
   const p = {
@@ -77,16 +82,12 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
   if (accentColor) (cardStyle as Record<string, string>)['--accent-cat'] = accentColor
   return (
     <article
-              className={`${styles.productCard} ${size === 'hero' ? styles.productCardHero : ''} ${isOut ? styles.productCardOutOfStock : ''}`}
+              className={`${styles.productCard} ${size === 'hero' ? styles.productCardHero : ''} ${isOut ? styles.productCardOutOfStock : ''} ${eager ? styles.productCardEager : ''}`}
       style={cardStyle}
-      onClick={() => router.push(href)}
-      onKeyDown={e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(href) }
-      }}
-      tabIndex={0}
-      role="button"
-      aria-label={`Ver detalle: ${p.name}`}
     >
+      {/* Prefetch solo con intención (hover, toque o foco): nada de pedir cada ficha que asoma en pantalla. */}
+      <Link href={href} prefetch={false} onMouseEnter={() => router.prefetch(href)} onTouchStart={() => router.prefetch(href)} onFocus={() => router.prefetch(href)}
+        className={styles.cardLink} data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
       {/* Hija directa de la card: con el inset de la imagen, dentro del wrap
           la barra dejaría de ir al ancho completo del borde superior. */}
       <span className={styles.productCardAccent} aria-hidden="true" />
@@ -94,8 +95,10 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
         {p.image ? (
           <ImgWithFallback
             src={p.image}
-            className={styles.productImage}
-            loading="lazy"
+            className={eager ? `${styles.productImage} ${styles.productImageLoaded}` : styles.productImage}
+            loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
+            defer={eager === false}
             imgRef={img => { if (img?.complete) img.classList.add(styles.productImageLoaded) }}
             onLoad={img => img.classList.add(styles.productImageLoaded)}
             fallback={
@@ -115,13 +118,7 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
             de OnBike con 2+ imágenes hoy (verificado en DB): el mecanismo
             queda listo, invisible hasta que se suba contenido real. */}
         {p.images.length >= 2 && (
-          <img
-            src={p.images[1]}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            className={styles.productImageHover}
-          />
+          <ImgWithFallback src={p.images[1]} className={styles.productImageHover} loading="lazy" defer fallback={null} />
         )}
 
         {p.availability === 'discontinued' ? (

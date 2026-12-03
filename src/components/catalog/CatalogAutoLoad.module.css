@@ -1,0 +1,7 @@
+.skeleton { pointer-events: none; display: flex; flex-direction: column; }
+.skeleton .block { background: var(--color-surface-2); animation: pulse 1.2s ease-in-out infinite alternate; }
+.lines { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.line { display: block; height: var(--space-4); border-radius: var(--radius-sm); background: var(--color-surface-2); animation: pulse 1.2s ease-in-out infinite alternate; }
+.line:last-child { width: 55%; }
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .block, .line { animation: none; } }

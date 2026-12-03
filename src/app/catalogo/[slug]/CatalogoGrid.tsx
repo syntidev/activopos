@@ -1,6 +1,12 @@
 'use client'
 
 import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
+import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
+import { CatalogAutoLoad } from '@/components/catalog/CatalogAutoLoad'
+import { ImgWithFallback } from '@/app/catalogo-premium/[slug]/ImgWithFallback'
+import { CatalogListStatus, CatalogNoResults } from '@/components/catalog/CatalogListExtras'
+import { EAGER_CARDS } from '@/lib/catalog/useCatalogUrlState'
+import { PAGE_SIZE, SORT_OPTIONS, sortCatalog, useCatalogScrollRestore, useCatalogUrlSync, useInitialCatalogState, type CatalogSort } from '@/lib/catalog/useCatalogUrlState'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -170,22 +176,30 @@ export function CatalogoGrid({
   const router = useRouter()
   const { cart, cartOpen, setCartOpen, checkoutOpen, addToCart: addItemToCart } = useCart()
 
-  // Valores de la URL (?categoria=&sub=): si no existen en el catálogo se ignoran.
-  const startCategory = initialCategory && (initialCategory === FEATURED_KEY || categories.includes(initialCategory))
-    ? initialCategory : null
-  const initialSubKey = initialSub ? subcategoryKey(initialSub) : null
-  const startSub = startCategory && initialSubKey
-    && products.some(p => p.categoryName === startCategory && p.subcategory && subcategoryKey(p.subcategory) === initialSubKey)
-    ? initialSubKey : null
-  const [activeCategory, setActiveCategory] = useState<string | null>(startCategory)
-  const [activeSub,      setActiveSub]      = useState<string | null>(startSub)
-  const [query,          setQuery]          = useState('')
+  // Estado inicial desde la URL; valores que no existen en el catálogo se ignoran.
+  const urlInit = useInitialCatalogState()
+  const validCategory = (c: string | null): string | null => (c && (c === FEATURED_KEY || categories.includes(c)) ? c : null)
+  const validSub = (c: string | null, s: string | null): string | null => {
+    const key = s ? subcategoryKey(s) : null
+    return c && key && products.some(p => p.categoryName === c && p.subcategory && subcategoryKey(p.subcategory) === key) ? key : null
+  }
+  const [activeCategory, setActiveCategory] = useState<string | null>(() => validCategory(urlInit.categoria))
+  const [activeSub,      setActiveSub]      = useState<string | null>(() => validSub(validCategory(urlInit.categoria), urlInit.sub))
+  const [query,          setQuery]          = useState(urlInit.buscar)
+  const [orden,          setOrden]          = useState<CatalogSort>(urlInit.orden)
   const [selectedProduct, setSelectedProduct] = useState<CatalogProduct | null>(null)
   const [modalQty,       setModalQty]       = useState(1)
   const [catMenuOpen,    setCatMenuOpen]    = useState(false)
   const [searchExpanded, setSearchExpanded] = useState(false)
   const [infoOpen,       setInfoOpen]       = useState(false)
-  const [visibleCount,   setVisibleCount]   = useState(10)
+  const [visibleCount,   setVisibleCount]   = useState(urlInit.pagina * PAGE_SIZE)
+  useCatalogUrlSync(
+    { buscar: query, categoria: activeCategory, sub: activeSub, orden, pagina: Math.ceil(visibleCount / PAGE_SIZE) },
+    s => {
+      setQuery(s.buscar); setActiveCategory(validCategory(s.categoria)); setActiveSub(validSub(validCategory(s.categoria), s.sub))
+      setOrden(s.orden); setVisibleCount(s.pagina * PAGE_SIZE)
+    },
+  )
   const [spyCategory,    setSpyCategory]    = useState<string | null>(null)
   const [modalImageIndex, setModalImageIndex] = useState(0)
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
@@ -247,7 +261,7 @@ export function CatalogoGrid({
   useEffect(() => {
     const scroller = getScroller()
     if (!scroller) return
-    const onScroll = () => setShowBackTop(scroller.scrollTop > 600)
+    const onScroll = () => setShowBackTop(scroller.scrollTop > scroller.clientHeight * 2)
     scroller.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
     return () => scroller.removeEventListener('scroll', onScroll)
@@ -307,7 +321,9 @@ export function CatalogoGrid({
     }
   }, [searchExpanded])
 
-  const visible = useMemo(() => {
+  useCatalogScrollRestore(slug, getScroller)
+
+  const filtered = useMemo(() => {
     if (query.trim() && searchSynonyms.length > 0) {
       return products.filter(p => matchesWords(plano(`${p.name} ${p.categoryName ?? ''}`), query, searchSynonyms) || serverHits.has(p.id))
     }
@@ -324,16 +340,23 @@ export function CatalogoGrid({
     return activeSub ? byCat.filter(p => p.subcategory != null && subcategoryKey(p.subcategory) === activeSub) : byCat
   }, [products, query, activeCategory, activeSub, serverHits, searchSynonyms])
 
-  // Reset paginación al cambiar filtro o búsqueda — patrón SYNTImeat
-  useEffect(() => { setVisibleCount(10) }, [activeCategory, activeSub, query])
+  const visible = useMemo(() => sortCatalog(filtered, orden), [filtered, orden])
+
+  // Reset paginación al CAMBIAR filtro o búsqueda — no al montar: la página que viene en la URL se respeta.
+  const filtersKey = JSON.stringify([activeCategory, activeSub, query, orden])
+  const lastFiltersKey = useRef(filtersKey)
+  useEffect(() => {
+    if (lastFiltersKey.current === filtersKey) return
+    lastFiltersKey.current = filtersKey
+    setVisibleCount(PAGE_SIZE)
+  }, [filtersKey])
 
   const paged     = visible.slice(0, visibleCount)
-  const remaining = visible.length - visibleCount
 
   // ── Modo browse: vitrina apilada por categoría con scroll-spy ──
   // Activo solo sin filtro de categoría real ni búsqueda; Destacados y
   // subcategorías siguen usando el grid filtrado único de arriba.
-  const browseMode = activeCategory === null && !query.trim()
+  const browseMode = activeCategory === null && !query.trim() && !orden
 
   const ORPHAN_KEY = '__otros__'
 
@@ -522,35 +545,35 @@ export function CatalogoGrid({
 
   // Card de producto — compartida entre secciones browse y grid filtrado.
   // accentColor pinta el borde superior (--accent-cat); cae a --biz-color.
-  const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null) => {
+  const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null, eager?: boolean) => {
     const isOut = p.outOfStock || p.availability === 'out_of_stock'
     const cardStyle: CSSProperties = { '--card-index': Math.min(i, 12) } as CSSProperties
     if (accentColor) (cardStyle as Record<string, string>)['--accent-cat'] = accentColor
     return (
       <article
         key={p.id}
-        className={`${styles.productCard} ${isOut ? styles.productCardOutOfStock : ''}`}
+        className={`${styles.productCard} ${isOut ? styles.productCardOutOfStock : ''} ${eager ? styles.productCardEager : ''}`}
         style={cardStyle}
-        onClick={() => router.push(`/catalogo/${slug}/p/${p.id}`)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/catalogo/${slug}/p/${p.id}`) }
-        }}
-        tabIndex={0}
-        role="button"
-        aria-label={`Ver detalle: ${p.name}`}
       >
+        {/* Prefetch solo con intención (hover, toque o foco). */}
+        <Link href={`/catalogo/${slug}/p/${p.id}`} prefetch={false} onMouseEnter={() => router.prefetch(`/catalogo/${slug}/p/${p.id}`)}
+          onTouchStart={() => router.prefetch(`/catalogo/${slug}/p/${p.id}`)} onFocus={() => router.prefetch(`/catalogo/${slug}/p/${p.id}`)}
+          className={styles.cardLink} data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
         {/* Hija directa de la card: con el inset de la imagen, dentro del wrap
             la barra dejaría de ir al ancho completo del borde superior. */}
         <span className={styles.productCardAccent} aria-hidden="true" />
         <div className={styles.productImageWrap}>
           {p.image ? (
-            <img
+            <ImgWithFallback
               src={p.image}
               alt={p.name}
-              className={styles.productImage}
-              loading="lazy"
-              ref={img => { if (img?.complete) img.classList.add(styles.productImageLoaded) }}
-              onLoad={e => e.currentTarget.classList.add(styles.productImageLoaded)}
+              className={eager ? `${styles.productImage} ${styles.productImageLoaded}` : styles.productImage}
+              loading={eager ? 'eager' : 'lazy'}
+              fetchPriority={eager && i === 0 ? 'high' : undefined}
+              defer={eager === false}
+              imgRef={img => { if (img?.complete) img.classList.add(styles.productImageLoaded) }}
+              onLoad={img => img.classList.add(styles.productImageLoaded)}
+              fallback={<div className={`${styles.productImagePlaceholder} ${styles.gradDefault}`} aria-hidden="true"><span className={styles.productInitial}>{p.name.charAt(0).toUpperCase()}</span></div>}
             />
           ) : (
             <div className={`${styles.productImagePlaceholder} ${styles.gradDefault}`} aria-hidden="true">
@@ -757,6 +780,8 @@ export function CatalogoGrid({
               <Link href={`/catalogo/${slug}/productos`} className={styles.desktopNavLink}>Catálogo</Link>
             </nav>
 
+            {catalogMode === 'productos' && <CatalogSearchBar value={query} onChange={setQuery} onEnter={onSearchEnter} />}
+
             {(catalogMode === 'productos' || !browseMode) && (
               <div
                 ref={categoryTrackRef}
@@ -903,6 +928,9 @@ export function CatalogoGrid({
               <SlidersHorizontal size={14} aria-hidden="true" />
               Filtros
             </button>
+            <select className={styles.catalogFiltrosBtn} value={orden} onChange={e => setOrden(SORT_OPTIONS.find(o => o.value === e.target.value)?.value ?? '')} aria-label="Ordenar productos" data-testid="catalog-sort">
+              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
             <span className={styles.catalogCount}>
               {visible.length} producto{visible.length !== 1 ? 's' : ''}
             </span>
@@ -1023,7 +1051,8 @@ export function CatalogoGrid({
           {/* Misma card que el resto del main — antes tenía markup propio
               (featuredCard) y quedaba con el formato viejo tras el rediseño. */}
           <div className={styles.featuredGrid}>
-            {products.filter(p => p.isFeatured).map((p, i) => renderProductCard(p, i))}
+            {/* Primera fila de productos de la portada. */}
+            {products.filter(p => p.isFeatured).map((p, i) => renderProductCard(p, i, undefined, i < EAGER_CARDS ? true : undefined))}
           </div>
         </section>
       )}
@@ -1131,33 +1160,23 @@ export function CatalogoGrid({
           ))
         ) : visible.length === 0 ? (
           <div className={styles.empty}>
-            {query ? (
-              <>
-                <Search className={styles.emptyIcon} size={40} strokeWidth={1.25} aria-hidden="true" />
-                <p className={styles.emptyTitle}>Sin resultados para &ldquo;{query}&rdquo;</p>
-                <p className={styles.emptySubtitle}>Intenta con otro nombre o categoría.</p>
-              </>
-            ) : (
-              <p className={styles.emptyTitle}>Sin productos en esta categoría</p>
-            )}
+            <CatalogNoResults query={query} phone={businessPhone ?? null} categories={categories.map(c => ({ name: c, count: categoryCounts.get(c) ?? 0 }))}
+              onPick={c => { setQuery(''); setActiveSub(null); setActiveCategory(c) }} />
           </div>
         ) : (
           <>
-            <div className={styles.productsGrid} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
-              {paged.map((p, i) => renderProductCard(p, i))}
-            </div>
-            {remaining > 0 && (
-              <div className={styles.loadMoreWrap}>
-                <button
-                  type="button"
-                  className={styles.loadMoreBtn}
-                  onClick={() => setVisibleCount(v => v + 10)}
-                >
-                  <span>Ver 10 más</span>
-                  <span className={styles.loadMoreCount}>{remaining} restantes</span>
-                </button>
-              </div>
+            {catalogMode === 'productos' && (
+              <CatalogListStatus shown={paged.length} total={visible.length} onClear={() => { setQuery(''); setActiveCategory(null); setActiveSub(null); setOrden('') }} chips={[
+                ...(query.trim() ? [{ key: 'q', label: `“${query.trim()}”`, onRemove: () => setQuery('') }] : []),
+                ...(activeCategory ? [{ key: 'cat', label: activeCategory === FEATURED_KEY ? 'Destacados' : activeCategory, onRemove: () => { setActiveCategory(null); setActiveSub(null) } }] : []),
+                ...(activeSub ? [{ key: 'sub', label: activeSub, onRemove: () => setActiveSub(null) }] : []),
+                ...(orden ? [{ key: 'o', label: SORT_OPTIONS.find(o => o.value === orden)?.label ?? orden, onRemove: () => setOrden('') }] : []),
+              ]} />
             )}
+            <div className={styles.productsGrid} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
+              {paged.map((p, i) => renderProductCard(p, i, undefined, i < EAGER_CARDS))}
+            </div>
+            <CatalogAutoLoad shown={paged.length} total={visible.length} getRoot={getScroller} onMore={() => setVisibleCount(v => v + PAGE_SIZE)} gridClassName={styles.productsGrid} cardClassName={styles.productCard} mediaClassName={styles.productImageWrap} />
           </>
         )}
       </main>
@@ -1603,7 +1622,12 @@ export function CatalogoGrid({
       )}
 
       {/* ── WhatsApp FAB — solo visible con items en carrito, oculto con overlays abiertos ── */}
-      {cart.length > 0 && businessPhone && !selectedProduct && !cartOpen && !checkoutOpen && (
+      {searchExpanded && (
+        <CatalogSearchOverlay slug={slug} value={query} onChange={setQuery} onClose={() => setSearchExpanded(false)}
+          hits={query.trim() ? visible.map(p => ({ id: p.id, name: p.name, href: `/catalogo/${slug}/p/${p.id}`, priceUsd: p.priceUsd, priceBs: p.priceBs })) : []} />
+      )}
+
+      {cart.length > 0 && businessPhone && !selectedProduct && !cartOpen && !checkoutOpen && !catMenuOpen && !searchExpanded && (
         <a
           href={`https://wa.me/${normalizePhone(businessPhone)}?text=${encodeURIComponent('Hola, vi tu catálogo en ActivoPOS y me interesa pedir.')}`}
           target="_blank"

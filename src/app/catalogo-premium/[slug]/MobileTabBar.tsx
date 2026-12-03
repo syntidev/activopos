@@ -74,6 +74,7 @@ export function MobileTabBar({ slug, onSearchClick, onAccountClick, vitrinaHref 
         <button
           key={key}
           type="button"
+          data-testid={key === 'buscar' ? 'catalog-search-fab' : undefined}
           className={`${styles.mobileTabItem} ${active ? styles.mobileTabItemActive : ''}`}
           onClick={onClick}
           aria-current={active ? 'page' : undefined}

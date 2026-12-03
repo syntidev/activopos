@@ -3,6 +3,7 @@
 import { useCatalogHref } from '@/components/catalog/CatalogLinks'
 import { useEffect, useState, useMemo, useRef, type CSSProperties } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { lastListUrl } from '@/lib/catalog/useCatalogUrlState'
 import { varianteEsTalla } from './tallas'
 import {
   ArrowLeft, ArrowRight, Share2, Plus, Minus, Zap, ShoppingBag, Ruler,
@@ -397,7 +398,8 @@ export function ProductoDetalle({
           que la home (sort_order), ver prevProduct/nextProduct en page.tsx. */}
       <nav className={styles.breadcrumb} aria-label="Navegación">
         <div className={styles.breadcrumbLeft}>
-          <Link href={homeHref} className={styles.breadcrumbBack}>
+          <Link href={homeHref} className={styles.breadcrumbBack}
+            onClick={e => { const last = lastListUrl(slug); if (last && !e.ctrlKey && !e.metaKey) { e.preventDefault(); router.push(last) } }}>
             <ArrowLeft size={16} aria-hidden="true" />
             <span>{vitrina ? `Volver a ${vitrina.brandName}` : 'Volver al catálogo'}</span>
           </Link>

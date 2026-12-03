@@ -57,7 +57,7 @@ export function PrecioDual({ priceUsd, priceBs, divisaUsd = null, catalogVisibil
         <span className={styles.line} data-testid="precio-cashea">
           <span className={styles.chipBs}>Bs</span>
           {casheaActive && <Image src="/brand/cashea.png" alt="Cashea" width={49} height={14} className={styles.cashea} />}
-          {segunda}
+          <span className={styles.amount} data-testid="precio-segundo">{segunda}</span>
         </span>
       )}
     </div>

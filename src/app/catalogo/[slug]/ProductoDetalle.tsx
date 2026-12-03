@@ -3,6 +3,8 @@
 import { useEffect, useState, useMemo, type CSSProperties } from 'react'
 import { ArrowLeft, Share2, Plus, Minus, Zap, ShoppingBag, Ruler, MessageCircle } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { lastListUrl } from '@/lib/catalog/useCatalogUrlState'
 import type { CatalogProductVariant, PaymentMethod } from './CatalogoGrid'
 import { useCart } from './CartContext'
 import { CartHeaderButton } from './CartHeaderButton'
@@ -56,6 +58,7 @@ export function ProductoDetalle({
 }: Props) {
   const { showUsd, showBs } = currencyVisibility(currency)
   const { addToCart, cartOpen, checkoutOpen, setCartOpen, setCheckoutOpen } = useCart()
+  const router = useRouter()
   const [imageIndex,        setImageIndex]        = useState(0)
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
   const [selectedDim1,      setSelectedDim1]      = useState<string | null>(null)
@@ -157,7 +160,8 @@ export function ProductoDetalle({
 
       {/* Breadcrumb */}
       <nav className={styles.breadcrumb} aria-label="Navegación">
-        <Link href={catalogUrl} className={styles.breadcrumbBack}>
+        <Link href={catalogUrl} className={styles.breadcrumbBack}
+          onClick={e => { const last = lastListUrl(slug); if (last && !e.ctrlKey && !e.metaKey) { e.preventDefault(); router.push(last) } }}>
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Volver al catálogo</span>
         </Link>

@@ -28,7 +28,8 @@ export function CarteleraGrid({ data, slug }: CarteleraGridProps) {
       <div className={styles.carteleraGrid}>
         {data.products.map((p, i) => (
           <div key={p.id} className={i === 0 ? styles.carteleraHero : styles.carteleraCell}>
-            <ProductCard p={p} href={href(`/p/${p.id}`)} size={i === 0 ? 'hero' : 'card'} />
+            {/* Primer bloque de productos de la portada: visible al abrir. */}
+            <ProductCard p={p} href={href(`/p/${p.id}`)} size={i === 0 ? 'hero' : 'card'} eager priority={i === 0} />
           </div>
         ))}
       </div>

@@ -2,6 +2,7 @@ import { test, expect, request as pwRequest, type APIRequestContext } from '@pla
 import { SignJWT } from 'jose'
 import * as XLSX from 'xlsx'
 import { envValue, sql } from './alta-helpers'
+import { ensureIsolationTenant } from './d-tenant'
 
 /**
  * Métricas (ventas por producto/grupo y metas) contra el servidor y la base local. Negocio 80; datos ZZM-* con fechas de 2001
@@ -11,7 +12,8 @@ import { envValue, sql } from './alta-helpers'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const BUSINESS_ID = 80
-const OTHER_BUSINESS_ID = 87
+// "Otro negocio" de las pruebas de aislamiento: tenant propio ZZ D Aislamiento (antes el 87, cliente real).
+const OTHER_BUSINESS_ID = ensureIsolationTenant().businessId
 const ADMIN_ID = 79
 const FROM = '2001-03-01'
 const TO = '2001-03-31'

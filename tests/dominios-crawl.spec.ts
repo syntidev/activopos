@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
 import { sql } from './alta-helpers'
+import { readOnlyGuard } from './d-tenant'
 
 /**
  * Crawl de enlaces en dominio propio (SOLO LECTURA sobre OnBike / CafeConBike).
@@ -14,6 +15,12 @@ const EXTERNAL_OK = ['wa.me', 'api.whatsapp.com', 'instagram.com', 'www.instagra
 const MAX_HOPS = 5
 
 test.describe.configure({ mode: 'serial', timeout: 240_000 })
+test.use({ storageState: { cookies: [], origins: [] } }) // solo lectura pública: sin sesión
+
+// OnBike es cliente real: solo se leen sus páginas públicas, y al final se comprueba que no se escribió nada (ni analítica).
+let assertNoWrites: () => void = () => undefined
+test.beforeAll(() => { assertNoWrites = readOnlyGuard() })
+test.afterAll(() => { assertNoWrites() })
 
 interface Anchor { href: string; inFooter: boolean }
 interface Report { page: string; href: string; problem: string }
@@ -45,6 +52,8 @@ async function resolve(request: APIRequestContext, host: string, path: string): 
 
 async function auditPage(context: BrowserContext, host: string, path: string, seen: Map<string, string>, report: Report[]): Promise<void> {
   const page = await context.newPage()
+  // El beacon de Pulso escribiría catalog_events en el negocio real: se corta antes de salir del navegador.
+  await page.route('**/api/public/events', route => route.fulfill({ status: 204 }))
   const res = await page.goto(path, { waitUntil: 'networkidle' })
   // Página 404 (p. ej. /guia/garmin o /200k sin configuración en la DB local): se valida contra la ruta nativa más abajo, no se recorre su página de error.
   if (res?.status() === 404) { await page.close(); return }

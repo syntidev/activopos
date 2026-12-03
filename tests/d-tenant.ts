@@ -14,9 +14,9 @@ export const CASHIER_ID = 213
 export const SLUG = 'zzd-pruebas'
 
 /** Aborta si el negocio 267 no es un tenant de pruebas "ZZ D…": evita escribir en un negocio real por un id mal puesto. */
-export function assertOwnTenant(): void {
-  const name = sql(`SELECT name FROM businesses WHERE id=${BUSINESS_ID}`)
-  if (!name.startsWith('ZZ D')) throw new Error(`El negocio ${BUSINESS_ID} ("${name}") no es el tenant de pruebas ZZ D: no se escribe en él`)
+export function assertOwnTenant(businessId: number = BUSINESS_ID): void {
+  const name = sql(`SELECT name FROM businesses WHERE id=${businessId}`)
+  if (!name.startsWith('ZZ D')) throw new Error(`El negocio ${businessId} ("${name}") no es un tenant de pruebas ZZ D: no se escribe en él`)
 }
 
 /** Toda sesión (JWT) pasa por acá: si el 267 no es "ZZ D…", ningún spec puede autenticarse contra él. */
@@ -117,6 +117,59 @@ export function removeSecondAdmin(): void {
   if (!id) return
   sql(`DELETE FROM activity_logs WHERE business_id=${BUSINESS_ID} AND user_id=${id}`)
   sql(`DELETE FROM users WHERE id=${id} AND business_id=${BUSINESS_ID}`)
+}
+
+export const ISOLATION_SLUG = 'zzd-aislamiento'
+
+export interface IsolationTenant { businessId: number; slug: string; productId: number }
+
+/**
+ * Segundo tenant propio "ZZ D Aislamiento": el "otro negocio" de los specs de aislamiento (metricas, pulso), que antes
+ * usaban el 87. Idempotente y persistente: se copia la fila del 267 con otro slug, más sus medios de pago y un producto.
+ */
+export function ensureIsolationTenant(): IsolationTenant {
+  assertOwnTenant()
+  const bySlug = (): string => sql(`SELECT id FROM businesses WHERE catalog_slug='${ISOLATION_SLUG}'`)
+  if (!bySlug()) {
+    sql(`CREATE TEMPORARY TABLE zz_aisl AS SELECT * FROM businesses WHERE id=${BUSINESS_ID}; `
+      + `UPDATE zz_aisl SET id=0, name='ZZ D Aislamiento', catalog_slug='${ISOLATION_SLUG}'; `
+      + `INSERT INTO businesses SELECT * FROM zz_aisl`)
+    sql(`INSERT INTO payment_methods (business_id, name, type, is_active, is_financing, sort_order) `
+      + `SELECT ${bySlug()}, name, type, is_active, is_financing, sort_order FROM payment_methods WHERE business_id=${BUSINESS_ID}`)
+  }
+  const businessId = Number(bySlug())
+  assertOwnTenant(businessId)
+  if (!sql(`SELECT id FROM products WHERE business_id=${businessId} LIMIT 1`)) {
+    sql(`INSERT INTO products (business_id, name, updated_at) VALUES (${businessId}, 'ZZ Aislamiento Producto', NOW(3))`)
+  }
+  const productId = Number(sql(`SELECT id FROM products WHERE business_id=${businessId} ORDER BY id LIMIT 1`))
+  return { businessId, slug: ISOLATION_SLUG, productId }
+}
+
+/** OnBike Margarita: cliente real. Ningún spec escribe en él; solo se permiten lecturas públicas con readOnlyGuard. */
+export const REAL_TENANT_ID = 87
+
+/** Huella de todo lo que una escritura cambiaría en un negocio (conteos, últimos ids y marcas de actualización). */
+export function writeFingerprint(businessId: number = REAL_TENANT_ID): string {
+  const stat = (table: string, col = 'id'): string =>
+    sql(`SELECT CONCAT(COUNT(*),':',IFNULL(MAX(${col}),'')) FROM ${table} WHERE business_id=${businessId}`)
+  return [
+    ...['sales', 'orders', 'clients', 'users', 'payment_methods', 'cash_registers', 'activity_logs', 'catalog_events'].map(t => stat(t)),
+    stat('products', 'updated_at'),
+    sql(`SELECT IFNULL(updated_at,'') FROM businesses WHERE id=${businessId}`),
+  ].join('|')
+}
+
+/**
+ * Para los specs que leen páginas o rutas públicas de un negocio real: toma la huella ahora y devuelve la
+ * comprobación que, al final, falla si la lectura escribió algo (p. ej. un evento de analítica).
+ */
+export function readOnlyGuard(businessId: number = REAL_TENANT_ID): () => void {
+  const before = writeFingerprint(businessId)
+  return () => {
+    const after = writeFingerprint(businessId)
+    if (after !== before) throw new Error(`Una lectura pública escribió en el negocio ${businessId}: ${before} → ${after}`)
+  }
 }
 
 /** Borra por SQL TODO lo que dejaron los productos de prueba `ZZ <prefijo>%` del 267. */

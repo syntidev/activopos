@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'fs'
 import path from 'path'
 import sharp from 'sharp'
 import { sql } from './alta-helpers'
+import { readOnlyGuard } from './d-tenant'
 import { ownBusiness } from './helpers/own-business'
 
 /**
@@ -33,7 +34,13 @@ async function checkJpeg(buf: Buffer): Promise<void> {
   expect([m.format, m.width, m.height]).toEqual(['jpeg', 1200, 630])
 }
 
+test.use({ storageState: { cookies: [], origins: [] } }) // lecturas públicas: sin sesión ni tests/.auth-state.json
+
+// Un test pide la imagen OG pública de OnBike (cliente real): al final se comprueba que no se escribió nada en él.
+let assertNoWrites: () => void = () => undefined
+
 test.beforeAll(async () => {
+  assertNoWrites = readOnlyGuard()
   originalTemplate = sql(`SELECT catalog_template FROM businesses WHERE id=${BID}`) || 'generic'
   mkdirSync(path.dirname(FIXTURE_FILE), { recursive: true })
   mkdirSync(CAPTURAS, { recursive: true })
@@ -52,6 +59,7 @@ test.beforeAll(async () => {
 test.afterAll(() => {
   sql(`DELETE FROM products WHERE business_id=${BID} AND name LIKE 'ZZA OG%'`)
   sql(`UPDATE businesses SET catalog_template='${originalTemplate}' WHERE id=${BID}`)
+  assertNoWrites()
   rmSync(FIXTURE_FILE, { force: true })
 })
 

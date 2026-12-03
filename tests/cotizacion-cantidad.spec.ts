@@ -1,23 +1,7 @@
-import { test, expect, request as pwRequest } from '@playwright/test'
-import { SignJWT } from 'jose'
+import { test, expect } from '@playwright/test'
 import path from 'path'
-import { envValue, sql } from './alta-helpers'
-
-// Tenant propio de CLI-D (negocio 267 "ZZ D Pruebas"; el 87 es OnBike, cliente real). Helpers en línea porque
-// tests/d-tenant.ts todavía no está en main (rama fix/tests-heredados): al mergearla, importar de './d-tenant'.
-const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BUSINESS_ID = 267
-const ADMIN_ID = 212
-
-function assertOwnTenant(): void {
-  const name = sql(`SELECT name FROM businesses WHERE id=${BUSINESS_ID}`)
-  if (!name.startsWith('ZZ D')) throw new Error(`El negocio ${BUSINESS_ID} ("${name}") no es el tenant de pruebas ZZ D`)
-}
-
-const tokenFor = (): Promise<string> =>
-  new SignJWT({ userId: ADMIN_ID, businessId: BUSINESS_ID, role: 'admin', name: 'ZZ D Admin' })
-    .setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('1h')
-    .sign(new TextEncoder().encode(envValue('JWT_SECRET')))
+import { sql } from './alta-helpers'
+import { BASE, apiAs, assertOwnTenant, tokenFor } from './d-tenant'
 
 /**
  * Editor de cotización: el campo de cantidad muestra su valor completo (sin flechas nativas que coman el ancho)
@@ -49,7 +33,7 @@ function cleanup(): void {
 test.beforeAll(async () => {
   assertOwnTenant()
   cleanup()
-  const api = await pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { cookie: `activopos_session=${await tokenFor()}` } })
+  const api = await apiAs()
   const r = await api.post('/api/quotations', {
     data: { notes: TAG, items: CANTIDADES.map(q => ({ name: `${TAG} ${q}`, qty: Number(q), price_usd: 10 })) },
   })

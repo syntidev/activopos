@@ -5,6 +5,7 @@ import { execSync } from 'child_process'
 import { test, expect, request as pwRequest, type APIRequestContext } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
+import { readOnlyGuard } from './d-tenant'
 import { ownBusiness } from './helpers/own-business'
 
 /**
@@ -43,7 +44,11 @@ const conteoDemos = (): string => sql(
   "(SELECT COUNT(*) FROM users u JOIN businesses b ON b.id=u.business_id WHERE b.catalog_slug LIKE 'demo-%'))",
 )
 
+// Un test lee la página pública de OnBike (cliente real): al final se comprueba que no se escribió nada en él.
+let assertNoWrites: () => void = () => undefined
+
 test.beforeAll(async () => {
+  assertNoWrites = readOnlyGuard()
   const row = sql("SELECT CONCAT(id,'|',business_id) FROM users WHERE role='super_admin' ORDER BY id LIMIT 1")
   expect(row, 'hace falta un super_admin en la DB local').not.toBe('')
   ;[superId, superBiz] = row.split('|').map(Number)
@@ -54,6 +59,7 @@ test.afterAll(async () => {
   for (const id of toDelete) await sa?.delete(`/api/admin/tenants/${id}`)
   await sa?.dispose()
   expect(Number(sql(`SELECT COUNT(*) FROM businesses WHERE catalog_slug LIKE 'zza-%' AND catalog_slug<>'zza-pruebas'`))).toBe(0)
+  assertNoWrites()
 })
 
 test('asistente (API): crea un negocio generic por la vía única; credenciales una vez; enlace /c/slug', async () => {

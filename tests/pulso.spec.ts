@@ -3,6 +3,7 @@ import { SignJWT } from 'jose'
 import { mkdirSync } from 'fs'
 import path from 'path'
 import { envValue, sql } from './alta-helpers'
+import { ISOLATION_SLUG, ensureIsolationTenant } from './d-tenant'
 
 /**
  * Pulso (analítica del catálogo público): ingesta, privacidad, aislamiento entre negocios, rate limit, bots,
@@ -11,10 +12,11 @@ import { envValue, sql } from './alta-helpers'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const BUSINESS_ID = 80
-const OTHER_BUSINESS_ID = 87
+// "Otro negocio" de las pruebas de aislamiento: tenant propio ZZ D Aislamiento (antes el 87, cliente real).
+const OTHER_BUSINESS_ID = ensureIsolationTenant().businessId
 const ADMIN_ID = 79
 const SLUG = 'boutique-demo'
-const OTHER_SLUG = 'onbike'
+const OTHER_SLUG = ISOLATION_SLUG
 const TAG = String(Date.now()).slice(-6)
 const CAMP = `zz-pulso-${TAG}`
 const SID = (n: number): string => `cccccccc-0000-4000-8000-${String(n).padStart(12, '0')}`

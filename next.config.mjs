@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
+  // scripts/deploy.sh compila en otra carpeta para no tocar .next mientras el sitio sirve. Sin la variable, todo igual.
+  // tsconfig.deploy.json evita que ese build lea los tipos viejos de .next/types (una página borrada lo haría fallar).
+  distDir: process.env.NEXT_DIST_DIR || '.next',
+  typescript: { tsconfigPath: process.env.NEXT_DIST_DIR ? 'tsconfig.deploy.json' : 'tsconfig.json' },
   async headers() {
     return [
       {

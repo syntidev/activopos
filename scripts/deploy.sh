@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Deploy sin caída de ActivoPOS (VPS). Uso: bash scripts/deploy.sh   — ver .doc/RUNBOOK_deploy_sin_caida.md
+#
+# Compila en .next-build SIN tocar .next; solo si el build pasa intercambia las carpetas y hace pm2 reload.
+# Cualquier fallo (o Ctrl+C) deja .next y el código en el commit anterior. NO ejecuta prisma db push / migrate.
+#
+# Variables (todas opcionales): APP_DIR, DEPLOY_LOCK, APP_NAME, HEALTH_BASE, NEXT_BUILD_DIR (.next-*), HEALTH_TRIES,
+# HEALTH_DELAY, SCHEMA_APPLIED=1 (confirma que el db push manual ya se hizo).
+set -Eeuo pipefail
+
+APP_DIR="${APP_DIR:-/var/www/activopos}"
+LOCK="${DEPLOY_LOCK:-/var/lock/activopos-deploy.lock}"
+APP_NAME="${APP_NAME:-activopos}"
+BASE_URL="${HEALTH_BASE:-http://localhost:3003}"
+BUILD_DIR="${NEXT_BUILD_DIR:-.next-build}"
+TRIES="${HEALTH_TRIES:-30}"
+DELAY="${HEALTH_DELAY:-2}"
+# Archivos versionados que npm install / next build reescriben en el servidor.
+GENERATED=(package-lock.json tsconfig.json tsconfig.deploy.json)
+
+STAGE=start   # start → merged → swapping → swapped → done
+PREV=""
+
+log() { echo "[deploy $(date +%H:%M:%S)] $*"; }
+die() { log "ERROR: $*"; exit 1; }
+
+restore_generated() {
+  local f
+  for f in "${GENERATED[@]}"; do
+    git diff --quiet HEAD -- "$f" || git show "HEAD:$f" > "$f"
+  done
+}
+
+# Vuelve el código, node_modules y el cliente Prisma al commit anterior. --keep: nunca pisa cambios locales.
+restore_code() {
+  git merge --abort >/dev/null 2>&1
+  restore_generated
+  git reset --keep "$PREV" && npm install --legacy-peer-deps && npx prisma generate
+}
+
+restore_build() {
+  [ -d .next-prev ] || return 0
+  if [ -d .next ]; then rm -rf .next-failed; mv .next .next-failed || return 1; fi
+  mv .next-prev .next
+}
+
+healthy() {
+  local i p code ok
+  for ((i = 1; i <= TRIES; i++)); do
+    ok=1
+    for p in / /planes; do
+      code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE_URL$p" || true)"
+      [ "$code" = 200 ] || { ok=0; log "intento $i: $p respondió ${code:-sin respuesta}"; break; }
+    done
+    [ "$ok" = 1 ] && return 0
+    sleep "$DELAY"
+  done
+  return 1
+}
+
+cleanup() {
+  local code=$?
+  trap '' INT TERM HUP PIPE   # el rollback no se interrumpe
+  set +e
+  case "$STAGE" in
+    merged)
+      log "fallo antes del intercambio: .next no se tocó, el sitio sigue con la versión anterior"
+      restore_code || log "CRITICO: no se pudo restaurar el código a $PREV: revisar a mano" ;;
+    swapping | swapped)
+      log "ROLLBACK a la versión anterior ($PREV)"
+      restore_build || log "CRITICO: no se pudo restaurar .next desde .next-prev"
+      restore_code || log "CRITICO: no se pudo restaurar el código a $PREV: revisar a mano"
+      if [ "$STAGE" = swapped ]; then
+        pm2 reload "$APP_NAME"
+        if healthy; then log "rollback OK: el sitio responde con la versión anterior (build fallido en .next-failed)"
+        else log "CRITICO: tras el rollback el sitio NO da 200. Revisar: pm2 logs $APP_NAME"; fi
+      fi ;;
+  esac
+  rm -f "$LOCK"
+  [ "$STAGE" = done ] || { [ "$code" -ne 0 ] || code=1; }
+  exit "$code"
+}
+
+main() {
+  case "$BUILD_DIR" in
+    */* | .next-prev | .next-failed) die "NEXT_BUILD_DIR no válido: $BUILD_DIR" ;;
+    .next-?*) ;;
+    *) die "NEXT_BUILD_DIR debe empezar por .next- (recibido: $BUILD_DIR)" ;;
+  esac
+  cd "$APP_DIR" || die "no existe $APP_DIR"
+
+  # Creación atómica (O_EXCL). Mientras exista, el healthcheck del cron no reinicia la app.
+  (set -o noclobber; echo "pid=$$ $(date)" > "$LOCK") 2>/dev/null ||
+    die "hay un deploy en curso o un lock huérfano: $LOCK ($(cat "$LOCK" 2>/dev/null)). Ver runbook."
+  trap cleanup EXIT
+  trap 'exit 130' INT TERM HUP PIPE
+
+  restore_generated
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || die "hay cambios locales sin commitear: git status"
+  PREV="$(git rev-parse HEAD)"
+  log "commit anterior (rollback): $PREV"
+
+  git fetch origin
+  if [ "${SCHEMA_APPLIED:-0}" != 1 ] && ! git diff --quiet HEAD...origin/main -- prisma/schema.prisma; then
+    die "prisma/schema.prisma cambió: respaldo + db push manual primero (runbook) y repetir con SCHEMA_APPLIED=1"
+  fi
+
+  STAGE=merged
+  git merge origin/main --no-ff -m "deploy: merge origin/main"
+  npm install --legacy-peer-deps
+  npx prisma generate
+
+  rm -rf "$BUILD_DIR"
+  log "compilando en $BUILD_DIR (el sitio sigue sirviendo .next)"
+  NEXT_DIST_DIR="$BUILD_DIR" npm run build
+  [ -f "$BUILD_DIR/BUILD_ID" ] || die "el build no produjo $BUILD_DIR/BUILD_ID"
+  restore_generated
+
+  rm -rf .next-prev .next-failed
+  echo "$PREV" > .deploy-prev   # solo aquí: siempre corresponde al .next-prev que se crea a continuación
+  STAGE=swapping
+  if [ -d .next ]; then mv .next .next-prev; fi
+  mv "$BUILD_DIR" .next
+  STAGE=swapped
+  pm2 reload "$APP_NAME"
+  sleep "$DELAY"
+  healthy || die "la versión nueva no da 200 en / y /planes"
+
+  STAGE=done
+  pm2 save || log "aviso: pm2 save falló"
+  log "OK: $(git rev-parse --short HEAD) en producción. Anterior: $PREV (.next-prev conservado)"
+}
+
+# En una sola línea: bash ya leyó todo el archivo antes de que el merge pueda reemplazar este script.
+main "$@"; exit $?

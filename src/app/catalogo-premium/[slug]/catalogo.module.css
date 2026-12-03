@@ -3794,6 +3794,10 @@
 .productCard .addBtnCircle { position: relative; z-index: 9; }
 
 .catalogMeta { flex-wrap: wrap; }
+/* Primera fila: visible desde el HTML del servidor, sin animación de entrada (partía de opacity:0 y retrasaba el LCP). */
+.productCard.productCardEager { animation: none; }
+/* Móvil: "volver arriba" va a la izquierda para no tapar el "+" de la card derecha. */
+@media (max-width: 1023px) { .backTopBtn { right: auto; left: var(--space-3); } }
 .catalogCount { white-space: nowrap; }
 
 /* Búsqueda: en escritorio vive en la barra pegajosa; en móvil la capa a pantalla completa. */

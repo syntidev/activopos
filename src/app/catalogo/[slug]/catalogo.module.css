@@ -3220,6 +3220,10 @@
 .cardLink:focus-visible { outline: 2px solid var(--biz-color, var(--color-brand)); outline-offset: -2px; }
 .productCard .addBtnCircle { position: relative; z-index: 9; }
 .catalogMeta { flex-wrap: wrap; gap: var(--space-2); }
+/* Primera fila: visible desde el HTML del servidor, sin animación de entrada. */
+.productCard.productCardEager { animation: none; }
+/* Móvil: "volver arriba" va a la izquierda para no tapar el "+" de la card derecha. */
+@media (max-width: 1023px) { .backTopBtn { right: auto; left: var(--space-3); } }
 .catalogCount { white-space: nowrap; }
 
 /* Búsqueda: en escritorio vive en la barra pegajosa; en móvil la capa a pantalla completa. */

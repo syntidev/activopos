@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { MessageCircle, Search, SlidersHorizontal, X } from 'lucide-react'
-import { normalizePhone } from '@/lib/utils'
-import { SORT_OPTIONS, type CatalogSort } from '@/lib/catalog/useCatalogUrlState'
+import { whatsappUrl } from '@/lib/whatsapp-message'
+import { SORT_OPTIONS, clip, type CatalogSort } from '@/lib/catalog/useCatalogUrlState'
 import styles from './CatalogListExtras.module.css'
 
 export interface FilterChip { key: string; label: string; onRemove: () => void }
@@ -39,9 +39,10 @@ export function CatalogListStatus({ shown, total, chips, onClear }: { shown: num
 export function CatalogNoResults({ query, categories, onPick, phone }: {
   query: string; categories: Array<{ name: string; count: number }>; onPick: (name: string) => void; phone: string | null
 }) {
-  const q = query.trim()
+  const q = clip(query.trim())
   const top = [...categories].filter(c => c.count > 0).sort((a, b) => b.count - a.count).slice(0, 3)
   const text = q ? `Hola, busqué "${q}" en su catálogo y no lo encontré. ¿Lo tienen?` : 'Hola, no encontré lo que busco en su catálogo. ¿Me ayudan?'
+  const waHref = whatsappUrl(phone, text) // null = teléfono no válido: no se muestra el botón
   return (
     <div className={styles.none} data-testid="catalog-no-results">
       <Search size={40} strokeWidth={1.25} aria-hidden="true" />
@@ -51,9 +52,9 @@ export function CatalogNoResults({ query, categories, onPick, phone }: {
           {top.map(c => <button key={c.name} type="button" className={styles.chip} onClick={() => onPick(c.name)}>{c.name} ({c.count})</button>)}
         </div>
       )}
-      {phone && (
-        <a className={styles.wa} href={`https://wa.me/${normalizePhone(phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
-          <MessageCircle size={18} aria-hidden="true" />¿No lo ves? Pregúntanos
+      {waHref && (
+        <a className={styles.wa} href={waHref} target="_blank" rel="noopener noreferrer">
+          <MessageCircle size={18} aria-hidden="true" /><span>¿No lo ves? Pregúntanos</span>
         </a>
       )}
     </div>

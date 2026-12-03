@@ -34,7 +34,9 @@ export interface CatalogUrlState {
   pagina:    number
 }
 
-const text = (v: string | null): string => (v ?? '').slice(0, 80)
+/** Recorte por caracteres reales (no unidades UTF-16): un emoji nunca queda partido. */
+export const clip = (v: string | null, n = 80): string => Array.from(v ?? '').slice(0, n).join('')
+const text = (v: string | null): string => clip(v)
 
 export function parseCatalogParams(sp: { get(k: string): string | null; getAll(k: string): string[] }): CatalogUrlState {
   const precio = /^(\d{1,9}(?:\.\d{1,2})?)-(\d{1,9}(?:\.\d{1,2})?|inf)$/.exec(sp.get('precio') ?? '')
@@ -45,8 +47,8 @@ export function parseCatalogParams(sp: { get(k: string): string | null; getAll(k
     categoria: text(sp.get('categoria')) || null,
     sub:       text(sp.get('sub')) || null,
     deporte:   text(sp.get('deporte')) || null,
-    talla:     sp.getAll('talla').map(t => t.slice(0, 12)).slice(0, 8),
-    cats:      sp.getAll('cat').map(c => c.slice(0, 80)).slice(0, 20),
+    talla:     sp.getAll('talla').map(t => clip(t, 12)).slice(0, 8),
+    cats:      sp.getAll('cat').map(c => clip(c)).slice(0, 20),
     marca:     sp.getAll('marca').filter(m => /^\d{1,9}$/.test(m)).map(Number).slice(0, 20),
     precio:    precio ? { min: Number(precio[1]), max: precio[2] === 'inf' ? Infinity : Number(precio[2]) } : null,
     orden,

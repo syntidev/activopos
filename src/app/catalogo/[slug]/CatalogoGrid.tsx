@@ -552,10 +552,13 @@ export function CatalogoGrid({
     return (
       <article
         key={p.id}
-        className={`${styles.productCard} ${isOut ? styles.productCardOutOfStock : ''}`}
+        className={`${styles.productCard} ${isOut ? styles.productCardOutOfStock : ''} ${eager ? styles.productCardEager : ''}`}
         style={cardStyle}
       >
-        <Link href={`/catalogo/${slug}/p/${p.id}`} prefetch className={styles.cardLink}data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
+        {/* Prefetch solo con intención (hover, toque o foco). */}
+        <Link href={`/catalogo/${slug}/p/${p.id}`} prefetch={false} onMouseEnter={() => router.prefetch(`/catalogo/${slug}/p/${p.id}`)}
+          onTouchStart={() => router.prefetch(`/catalogo/${slug}/p/${p.id}`)} onFocus={() => router.prefetch(`/catalogo/${slug}/p/${p.id}`)}
+          className={styles.cardLink} data-catalog-card aria-label={`Ver detalle: ${p.name}`} />
         {/* Hija directa de la card: con el inset de la imagen, dentro del wrap
             la barra dejaría de ir al ancho completo del borde superior. */}
         <span className={styles.productCardAccent} aria-hidden="true" />
@@ -564,9 +567,10 @@ export function CatalogoGrid({
             <ImgWithFallback
               src={p.image}
               alt={p.name}
-              className={styles.productImage}
+              className={eager ? `${styles.productImage} ${styles.productImageLoaded}` : styles.productImage}
               loading={eager ? 'eager' : 'lazy'}
-              defer={!eager}
+              fetchPriority={eager && i === 0 ? 'high' : undefined}
+              defer={eager === false}
               imgRef={img => { if (img?.complete) img.classList.add(styles.productImageLoaded) }}
               onLoad={img => img.classList.add(styles.productImageLoaded)}
               fallback={<div className={`${styles.productImagePlaceholder} ${styles.gradDefault}`} aria-hidden="true"><span className={styles.productInitial}>{p.name.charAt(0).toUpperCase()}</span></div>}
@@ -1047,7 +1051,8 @@ export function CatalogoGrid({
           {/* Misma card que el resto del main — antes tenía markup propio
               (featuredCard) y quedaba con el formato viejo tras el rediseño. */}
           <div className={styles.featuredGrid}>
-            {products.filter(p => p.isFeatured).map((p, i) => renderProductCard(p, i))}
+            {/* Primera fila de productos de la portada. */}
+            {products.filter(p => p.isFeatured).map((p, i) => renderProductCard(p, i, undefined, i < EAGER_CARDS ? true : undefined))}
           </div>
         </section>
       )}

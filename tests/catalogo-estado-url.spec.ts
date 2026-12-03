@@ -162,9 +162,57 @@ test.describe('criterios', () => {
     })
   }
 
+  test('lista sin filtros: el contador dice lo cargado ("Mostrando 20 de 66"), no el total', async ({ page }) => {
+    await page.goto(LISTA)
+    await expect(total(page)).toBeVisible({ timeout: 60_000 })
+    const todos = Number((await total(page).innerText()).split(' ')[0]) // 66 en un tenant solo con la siembra
+    expect(todos).toBeGreaterThanOrEqual(66)
+    await expect(page.getByTestId('catalog-count')).toHaveText(`Mostrando 20 de ${todos}`)
+  })
+
+  test.describe('sin JavaScript', () => {
+    test.use({ javaScriptEnabled: false })
+    test('la primera fila llega con foto en el HTML del servidor y visible; el resto diferido', async ({ page }) => {
+      await page.goto(`${LISTA}?buscar=ZZB+U`)
+      const fotos = page.locator('article:has(a[data-catalog-card]) img[class*="productImage"]')
+      for (let i = 0; i < 4; i++) {
+        await expect(fotos.nth(i)).toHaveAttribute('src', /\/zzb-u\//)
+        await expect(fotos.nth(i)).toHaveAttribute('loading', 'eager')
+        await expect(fotos.nth(i)).toHaveCSS('opacity', '1')
+      }
+      await expect(page.locator('img[fetchpriority="high"][src*="/zzb-u/"]')).toHaveCount(1)
+      await expect(fotos.nth(8)).not.toHaveAttribute('src', /.+/)
+    })
+  })
+
+  test('prefetch de la ficha solo con intención', async ({ page }) => {
+    const fichas: string[] = []
+    page.on('request', r => { if (/\/p\/\d+/.test(new URL(r.url()).pathname)) fichas.push(r.url()) })
+    await listaFiltrada(page)
+    await page.waitForLoadState('networkidle')
+    expect(fichas).toEqual([])
+    await cards(page).first().hover()
+    await expect.poll(() => fichas.length).toBeGreaterThan(0)
+  })
+
+  test('375: "volver arriba" no tapa el "+" de la card derecha', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await listaFiltrada(page)
+    await page.mouse.move(187, 400)
+    for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 500); await page.waitForTimeout(120) }
+    const arriba = page.getByRole('button', { name: 'Volver al inicio' })
+    await expect(arriba).toBeVisible()
+    const b = (await arriba.boundingBox())!
+    expect(b.x + b.width).toBeLessThan(187)
+    await page.screenshot({ path: path.join(CAP_DIR, 'volver-arriba-375.png') })
+  })
+
   test('chips: cada uno actualiza la URL y "Limpiar todo" la vacía', async ({ page }) => {
+    await page.goto(`${LISTA}?buscar=ZZB+U&precio=20-50&orden=precio-desc`)
+    await expect(total(page)).toHaveText('31 productos', { timeout: 60_000 }) // el tope es inclusivo
+    await expect(cards(page).first()).toHaveAttribute('aria-label', /ZZB U Modelo 31/) // el de $50 entra
     await page.goto(`${LISTA}?buscar=ZZB+U&precio=20-50&orden=nombre`)
-    await expect(total(page)).toHaveText('30 productos', { timeout: 60_000 })
+    await expect(total(page)).toHaveText('31 productos')
     await page.screenshot({ path: path.join(CAP_DIR, 'filtros-activos-1280.png') })
     await page.setViewportSize({ width: 375, height: 812 })
     await page.screenshot({ path: path.join(CAP_DIR, 'filtros-activos-375.png') })
@@ -200,7 +248,7 @@ test.describe('criterios', () => {
 
   test('a) buscar + 2 filtros, abrir producto en la tanda 3 y volver: mismo estado y scroll', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto(`${LISTA}?buscar=ZZB+U&cat=${encodeURIComponent(CAT_A)}&precio=20-80`)
+    await page.goto(`${LISTA}?buscar=ZZB+U&cat=${encodeURIComponent(CAT_A)}&precio=20-79`)
     await expect(total(page)).toHaveText('60 productos', { timeout: 60_000 })
     await bajarHasta(page, 60)
     await expect(page).toHaveURL(/pagina=3/)
@@ -219,7 +267,7 @@ test.describe('criterios', () => {
   })
 
   test('b) recargar y abrir en pestaña nueva la URL filtrada: mismo estado', async ({ page, context }) => {
-    await page.goto(`${LISTA}?buscar=ZZB+U&precio=20-30&orden=precio-desc`)
+    await page.goto(`${LISTA}?buscar=ZZB+U&precio=20-29&orden=precio-desc`)
     await expect(total(page)).toHaveText('10 productos', { timeout: 60_000 })
     await expect(cards(page).first()).toHaveAttribute('aria-label', /ZZB U Modelo 10/)
     await page.reload()

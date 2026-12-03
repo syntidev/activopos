@@ -529,7 +529,7 @@ export function CatalogoGrid({
     if (filterTallas.length > 0) result = result.filter(p => productoTieneTalla(p, filterTallas))
 
     if (activePriceRange) {
-      result = result.filter(p => p.priceUsd > 0 && p.priceUsd >= activePriceRange.min && p.priceUsd < activePriceRange.max)
+      result = result.filter(p => p.priceUsd > 0 && p.priceUsd >= activePriceRange.min && p.priceUsd <= activePriceRange.max) // tope inclusivo
     }
 
     return sortCatalog(result, orden)
@@ -859,6 +859,7 @@ export function CatalogoGrid({
     <ProductCard
       key={p.id}
       eager={eager}
+      priority={eager === true && i === 0}
       p={{ ...p, hasVariants: p.variants.length > 0 }}
       index={i}
       href={productHref(p.id)}
@@ -1298,7 +1299,8 @@ export function CatalogoGrid({
             <div className={styles.shelfTrack}>
               {(hasFeatured ? products.filter(p => p.isFeatured) : products.slice(0, 8)).map((p, i) => (
                 <div key={p.id} className={styles.shelfCard}>
-                  {renderProductCard(p, i)}
+                  {/* Sin cartelera, este estante es la primera fila de productos de la portada. */}
+                  {renderProductCard(p, i, undefined, !cartelera && i < EAGER_CARDS ? true : undefined)}
                 </div>
               ))}
             </div>
@@ -1429,7 +1431,7 @@ export function CatalogoGrid({
       {/* ── Chips de filtros aplicados — removibles, arriba del grid ── */}
       {catalogMode === 'productos' && (
         <>
-          <CatalogListStatus shown={browseMode ? visible.length : paged.length} total={visible.length} onClear={clearFilters} chips={[
+          <CatalogListStatus shown={paged.length} total={visible.length} onClear={clearFilters} chips={[
             ...(query.trim() ? [{ key: 'q', label: `“${query.trim()}”`, onRemove: () => setQuery('') }] : []),
             ...(activeCategory ? [{ key: 'cat', label: activeCategory === FEATURED_KEY ? 'Destacados' : activeCategory, onRemove: () => { setActiveCategory(null); setActiveSub(null) } }] : []),
             ...(activeSub ? [{ key: 'sub', label: activeSub, onRemove: () => setActiveSub(null) }] : []),

@@ -56,21 +56,30 @@ export function CatalogSearchOverlay({ slug, value, onChange, hits, onClose }: {
   onChangeRef.current = onChange
 
   useEffect(() => { setRecent(readRecent(slug)) }, [slug])
+
+  // El overlay solo ENVÍA lo que se teclea en él. En escritorio está montado pero oculto: si reenviara su estado, borraría la barra.
+  const lastSent = useRef(value)
+  const timer = useRef<ReturnType<typeof setTimeout>>()
+  const send = (v: string): void => { clearTimeout(timer.current); lastSent.current = v; onChangeRef.current(v) }
+  const type = (v: string): void => { setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => send(v), DEBOUNCE_MS) }
+  useEffect(() => () => clearTimeout(timer.current), [])
+  // Valor cambiado desde fuera (la barra, un chip): se refleja aquí sin pisar lo que se está tecleando en el overlay.
   useEffect(() => {
-    if (text === value) return
-    const t = setTimeout(() => onChangeRef.current(text), DEBOUNCE_MS)
-    return () => clearTimeout(t)
-  }, [text, value])
+    if (value === lastSent.current) return
+    clearTimeout(timer.current)
+    lastSent.current = value
+    setText(value)
+  }, [value])
 
   const settled = value.trim()
-  const close = (): void => { remember(slug, text); onChange(text); onClose() }
+  const close = (): void => { remember(slug, text); send(text); onClose() }
   return (
     <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Buscar productos" data-testid="catalog-search-overlay">
       <div className={styles.head}>
         <button type="button" className={styles.back} onClick={close} aria-label="Cerrar búsqueda">
           <ArrowLeft size={20} aria-hidden="true" />
         </button>
-        <input className={styles.input} type="search" autoFocus value={text} onChange={e => setText(e.target.value)}
+        <input className={styles.input} type="search" autoFocus value={text} onChange={e => type(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') close() }}
           placeholder="Buscar productos" aria-label="Buscar en el catálogo" enterKeyHint="search" />
       </div>
@@ -79,7 +88,7 @@ export function CatalogSearchOverlay({ slug, value, onChange, hits, onClose }: {
           recent.length > 0 && (
             <ul className={styles.list} aria-label="Búsquedas recientes">
               {recent.map(r => (
-                <li key={r}><button type="button" className={styles.recent} onClick={() => { setText(r); onChange(r) }}><Clock size={16} aria-hidden="true" />{r}</button></li>
+                <li key={r}><button type="button" className={styles.recent} onClick={() => { setText(r); send(r) }}><Clock size={16} aria-hidden="true" />{r}</button></li>
               ))}
             </ul>
           )

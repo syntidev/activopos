@@ -5,25 +5,36 @@
 
 ## Qué hace
 
-1. Toma el lock `/var/lock/activopos-deploy.lock` (pausa el cron `activopos-healthcheck.sh`).
-2. Exige árbol limpio y anota el commit actual.
-3. `git fetch` + `git merge origin/main --no-ff`, `npm install --legacy-peer-deps`, `npx prisma generate`.
+1. Abre su log (`/var/www/activopos/.deploy.log`) y toma el lock `/var/lock/activopos-deploy.lock` (pausa el cron `activopos-healthcheck.sh`).
+2. Aborta si la rama no es `main` o si hay cambios locales en archivos versionados (los sin versionar no cuentan). Anota el commit actual.
+3. `git fetch`. Si `origin/main` no trae commits nuevos, sale con "nada que desplegar" sin tocar `.next` ni `.next-prev`. Se detiene antes
+   del merge si cambió `schema.prisma` o `package.json` / `package-lock.json` (ver abajo). Luego `git merge origin/main --no-ff`,
+   `npm install --legacy-peer-deps`, `npx prisma generate`.
 4. Compila en `.next-build` (`NEXT_DIST_DIR`). **`.next` no se toca**: el sitio sigue sirviendo.
 5. Build bueno: `.next` → `.next-prev`, `.next-build` → `.next`, `pm2 reload activopos`.
-6. Verifica `200` en `/` y `/planes` (`http://localhost:3003`).
+6. Verifica `200` en `/`, `/planes` y `/_next/static/<BUILD_ID nuevo>/_buildManifest.js` (`http://localhost:3003`).
 7. Cualquier fallo o Ctrl+C: restaura `.next`, vuelve el código al commit anterior (`git reset --keep`, reinstala, regenera Prisma) y,
    si ya había recargado, recarga otra vez y lo informa. El build que no dio 200 queda en `.next-failed`.
 
 **No ejecuta `prisma db push` ni migraciones.** El rollback tampoco deshace cambios de base de datos.
 
 ### Límite real: "sin caída" no es "cero segundos"
-`ecosystem.config.js` corre `instances: 1` en modo fork: ahí `pm2 reload` equivale a un restart y hay unos segundos sin respuesta
-mientras Next arranca. Lo que desaparece es la caída de **todo el build**. La página de mantenimiento cubre esos segundos. Cero real
-requeriría modo cluster con 2+ instancias (no se cambió). Una pestaña abierta con la versión anterior puede necesitar recargar.
+PM2 corre la app en **modo cluster con 1 instancia** (`instances: 1`). Con una sola instancia puede haber unos segundos sin respuesta
+durante `pm2 reload`, mientras Next arranca. Lo que desaparece es la caída de **todo el build**; la página de mantenimiento cubre esos
+segundos. **El cero real requiere 2 instancias**: es un paso aparte, no se hace ahora. Una pestaña abierta con la versión anterior puede
+necesitar recargar.
 
-## Uso
+## Uso: siempre dentro de tmux
 
-Primera vez (el script todavía no está en el VPS):
+Así un corte de SSH no mata el deploy a la mitad.
+
+```bash
+tmux new -s deploy              # abrir la sesión y correr el deploy dentro
+tmux attach -t deploy           # reengancharse si se cayó el SSH (tmux ls para ver las sesiones)
+# salir sin matarlo: Ctrl+b y luego d
+```
+
+Primera vez (el script todavía no está en el VPS), dentro de la sesión:
 
 ```bash
 cd /var/www/activopos
@@ -36,15 +47,32 @@ Siguientes:
 
 ```bash
 cd /var/www/activopos
-bash scripts/deploy.sh 2>&1 | tee /root/deploy-$(date +%Y%m%d-%H%M).log
+bash scripts/deploy.sh
 ```
 
-Requisitos: `git config user.name` / `user.email` definidos en el VPS (el merge crea un commit), `git status` sin cambios en archivos
-versionados, y RAM libre suficiente para compilar con la app corriendo.
+El script escribe **todo** (npm, build, git) en `/var/www/activopos/.deploy.log`, con una marca `===== deploy <fecha> =====` por corrida;
+el log se acumula. En la terminal solo salen las líneas `[deploy ...]`. Para ver el detalle en vivo, en otro panel (`Ctrl+b` `"`):
+`tail -f /var/www/activopos/.deploy.log`.
 
-Variables opcionales: `APP_DIR`, `DEPLOY_LOCK`, `APP_NAME`, `HEALTH_BASE`, `NEXT_BUILD_DIR` (debe empezar por `.next-`; con un nombre
-distinto de `.next-build` hay que agregarlo al `include` de `tsconfig.deploy.json`), `HEALTH_TRIES` (30), `HEALTH_DELAY` (2),
-`SCHEMA_APPLIED`.
+Requisitos: estar en `main`; `git config user.name` / `user.email` definidos en el VPS (el merge crea un commit); sin cambios en archivos
+versionados; RAM libre suficiente para compilar con la app corriendo. Si aborta por cambios locales (p. ej. un `package-lock.json`
+modificado por un deploy antiguo), revisar con `git diff` y, solo si no hay nada que conservar, restaurar ese archivo:
+`git show HEAD:package-lock.json > package-lock.json`.
+
+Variables opcionales: `APP_DIR`, `DEPLOY_LOCK`, `DEPLOY_LOG`, `APP_NAME`, `HEALTH_BASE`, `NEXT_BUILD_DIR` (debe empezar por `.next-`; con un
+nombre distinto de `.next-build` hay que agregarlo al `include` de `tsconfig.deploy.json`), `HEALTH_TRIES` (30), `HEALTH_DELAY` (2),
+`SCHEMA_APPLIED`, `DEPS_OK`.
+
+## Cuando cambian las dependencias (`package.json` / `package-lock.json`)
+
+El script **se detiene antes del merge**. `npm install` cambia `node_modules` **mientras la app vieja sigue sirviendo**, así que ese caso
+se despliega **en horario de poco tráfico**:
+
+```bash
+DEPS_OK=1 bash scripts/deploy.sh
+```
+
+Si además cambió el schema: primero el paso siguiente y correr con `SCHEMA_APPLIED=1 DEPS_OK=1`.
 
 ## Cuando cambia `prisma/schema.prisma`
 

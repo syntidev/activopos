@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Deploy sin caída de ActivoPOS (VPS). Uso: bash scripts/deploy.sh   — ver .doc/RUNBOOK_deploy_sin_caida.md
+# Deploy sin caída de ActivoPOS (VPS). Uso (dentro de tmux): bash scripts/deploy.sh   — ver .doc/RUNBOOK_deploy_sin_caida.md
 #
 # Compila en .next-build SIN tocar .next; solo si el build pasa intercambia las carpetas y hace pm2 reload.
 # Cualquier fallo (o Ctrl+C) deja .next y el código en el commit anterior. NO ejecuta prisma db push / migrate.
+# Todo se escribe en .deploy.log; en la terminal solo salen las líneas [deploy].
 #
-# Variables (todas opcionales): APP_DIR, DEPLOY_LOCK, APP_NAME, HEALTH_BASE, NEXT_BUILD_DIR (.next-*), HEALTH_TRIES,
-# HEALTH_DELAY, SCHEMA_APPLIED=1 (confirma que el db push manual ya se hizo).
+# Variables (todas opcionales): APP_DIR, DEPLOY_LOCK, DEPLOY_LOG, APP_NAME, HEALTH_BASE, NEXT_BUILD_DIR (.next-*), HEALTH_TRIES,
+# HEALTH_DELAY, SCHEMA_APPLIED=1 (confirma que el db push manual ya se hizo), DEPS_OK=1 (confirma deploy con cambio de dependencias).
 set -Eeuo pipefail
 
 APP_DIR="${APP_DIR:-/var/www/activopos}"
 LOCK="${DEPLOY_LOCK:-/var/lock/activopos-deploy.lock}"
+LOG="${DEPLOY_LOG:-$APP_DIR/.deploy.log}"
 APP_NAME="${APP_NAME:-activopos}"
 BASE_URL="${HEALTH_BASE:-http://localhost:3003}"
 BUILD_DIR="${NEXT_BUILD_DIR:-.next-build}"
@@ -21,7 +23,12 @@ GENERATED=(package-lock.json tsconfig.json tsconfig.deploy.json)
 STAGE=start   # start → merged → swapping → swapped → done
 PREV=""
 
-log() { echo "[deploy $(date +%H:%M:%S)] $*"; }
+# Va al log (stdout) y a la terminal (fd 3). Si la terminal se cerró, el deploy no se entera.
+log() {
+  local m="[deploy $(date +%H:%M:%S)] $*"
+  echo "$m"
+  { echo "$m" >&3; } 2>/dev/null || true
+}
 die() { log "ERROR: $*"; exit 1; }
 
 restore_generated() {
@@ -44,11 +51,13 @@ restore_build() {
   mv .next-prev .next
 }
 
+# 200 en /, /planes y el manifiesto del BUILD_ID que está en .next (prueba que el proceso sirve ESE build y sus estáticos).
 healthy() {
-  local i p code ok
+  local i p code ok id
+  id="$(cat .next/BUILD_ID 2>/dev/null || true)"
   for ((i = 1; i <= TRIES; i++)); do
     ok=1
-    for p in / /planes; do
+    for p in / /planes "/_next/static/$id/_buildManifest.js"; do
       code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE_URL$p" || true)"
       [ "$code" = 200 ] || { ok=0; log "intento $i: $p respondió ${code:-sin respuesta}"; break; }
     done
@@ -60,7 +69,7 @@ healthy() {
 
 cleanup() {
   local code=$?
-  trap '' INT TERM HUP PIPE   # el rollback no se interrumpe
+  trap '' INT TERM HUP   # el rollback no se interrumpe
   set +e
   case "$STAGE" in
     merged)
@@ -78,31 +87,50 @@ cleanup() {
   esac
   rm -f "$LOCK"
   [ "$STAGE" = done ] || { [ "$code" -ne 0 ] || code=1; }
+  log "fin (exit $code). Log completo: $LOG"
   exit "$code"
 }
 
 main() {
+  trap '' PIPE   # una terminal o tubería cerrada no aborta el deploy
+  cd "$APP_DIR" || { echo "no existe $APP_DIR" >&2; exit 1; }
+  exec 3>&1
+  echo "log completo: $LOG  (seguir: tail -f $LOG)"
+  exec >> "$LOG" 2>&1
+  echo "===== deploy $(date '+%F %T %z') pid=$$ ====="
+
   case "$BUILD_DIR" in
     */* | .next-prev | .next-failed) die "NEXT_BUILD_DIR no válido: $BUILD_DIR" ;;
     .next-?*) ;;
     *) die "NEXT_BUILD_DIR debe empezar por .next- (recibido: $BUILD_DIR)" ;;
   esac
-  cd "$APP_DIR" || die "no existe $APP_DIR"
 
   # Creación atómica (O_EXCL). Mientras exista, el healthcheck del cron no reinicia la app.
   (set -o noclobber; echo "pid=$$ $(date)" > "$LOCK") 2>/dev/null ||
     die "hay un deploy en curso o un lock huérfano: $LOCK ($(cat "$LOCK" 2>/dev/null)). Ver runbook."
   trap cleanup EXIT
-  trap 'exit 130' INT TERM HUP PIPE
+  trap 'exit 130' INT TERM HUP
 
-  restore_generated
-  [ -z "$(git status --porcelain --untracked-files=no)" ] || die "hay cambios locales sin commitear: git status"
+  local branch dirty pending
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  [ "$branch" = main ] || die "la rama actual es '$branch': el deploy solo corre en main"
+  dirty="$(git status --porcelain --untracked-files=no)"
+  [ -z "$dirty" ] || die "hay cambios locales en archivos versionados:"$'\n'"$dirty"
   PREV="$(git rev-parse HEAD)"
   log "commit anterior (rollback): $PREV"
 
   git fetch origin
+  pending="$(git rev-list --count HEAD..origin/main)"
+  if [ "$pending" = 0 ]; then
+    log "nada que desplegar: origin/main no trae commits nuevos"
+    STAGE=done
+    exit 0
+  fi
   if [ "${SCHEMA_APPLIED:-0}" != 1 ] && ! git diff --quiet HEAD...origin/main -- prisma/schema.prisma; then
     die "prisma/schema.prisma cambió: respaldo + db push manual primero (runbook) y repetir con SCHEMA_APPLIED=1"
+  fi
+  if [ "${DEPS_OK:-0}" != 1 ] && ! git diff --quiet HEAD...origin/main -- package.json package-lock.json; then
+    die "cambian package.json / package-lock.json: desplegar en horario de poco tráfico (runbook) con DEPS_OK=1"
   fi
 
   STAGE=merged
@@ -124,7 +152,7 @@ main() {
   STAGE=swapped
   pm2 reload "$APP_NAME"
   sleep "$DELAY"
-  healthy || die "la versión nueva no da 200 en / y /planes"
+  healthy || die "la versión nueva no da 200 en /, /planes y su _buildManifest.js"
 
   STAGE=done
   pm2 save || log "aviso: pm2 save falló"

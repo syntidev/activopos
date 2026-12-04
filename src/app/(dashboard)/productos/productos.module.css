@@ -390,12 +390,6 @@
   white-space: nowrap;
 }
 
-.priceBs {
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-}
-
 /* ── Stock badge ── */
 .stockBadge {
   display: inline-flex;
@@ -591,8 +585,7 @@
 
 /* Unavailable row: dimmed */
 .trUnavailable .productName,
-.trUnavailable .priceRef,
-.trUnavailable .priceBs {
+.trUnavailable .priceRef {
   opacity: 0.45;
 }
 

@@ -921,13 +921,13 @@ export default function ProductosPage() {
                     {sortKey === 'name' ? (sortDir === 'asc' ? <ChevronUp size={11} /> : <ChevronDown size={11} />) : <ArrowUpDown size={11} className={styles.sortIdle} />}
                   </button>
                 </th>
+                <th className={`${styles.th} ${styles.thHidden}`}>Divisa</th>
                 <th className={styles.th}>
                   <button type="button" className={styles.sortTh} onClick={() => handleSort('price')}>
-                    Precio (REF)
+                    Full / Cashea
                     {sortKey === 'price' ? (sortDir === 'asc' ? <ChevronUp size={11} /> : <ChevronDown size={11} />) : <ArrowUpDown size={11} className={styles.sortIdle} />}
                   </button>
                 </th>
-                <th className={`${styles.th} ${styles.thHidden}`}>Precio (Bs)</th>
                 <th className={styles.th}>
                   <button type="button" className={styles.sortTh} onClick={() => handleSort('stock')}>
                     Stock
@@ -994,6 +994,7 @@ export default function ProductosPage() {
                   const isInactive  = product.is_available === false
                   const stockLevel  = product.sale_mode === 'service' ? null : getStockLevel(product.stock_quantity, product.min_stock)
                   const utility     = product.cost_per_unit_usd !== null ? product.price_per_unit_usd - product.cost_per_unit_usd : null
+                  const divisa      = product.sale_mode === 'weight' ? product.wholesale_price_per_kg_usd : product.wholesale_price_usd
                   const catBadgeClass = product.category ? CAT_BADGE[product.category.color] ?? styles.catGray : null
                   const thumbSrc    = product.image_path ?? product.images?.[0] ?? null
 
@@ -1032,11 +1033,13 @@ export default function ProductosPage() {
                         </div>
                       </td>
 
-                      {/* PRECIO REF */}
-                      <td className={styles.td} data-label="Precio"><span className={styles.priceRef}>{fmtUsd(product.price_per_unit_usd)}</span></td>
+                      {/* DIVISA */}
+                      <td className={`${styles.td} ${styles.tdHidden}`} data-label="Divisa">
+                        {divisa ? <span className={styles.priceRef}>{fmtUsd(divisa)}</span> : <span className={styles.stockNone}>—</span>}
+                      </td>
 
-                      {/* PRECIO BS */}
-                      <td className={`${styles.td} ${styles.tdHidden}`} data-label="Precio (Bs)"><span className={styles.priceBs}>{fmtBs(product.price_per_unit_usd, bcvRate)}</span></td>
+                      {/* FULL / CASHEA */}
+                      <td className={styles.td} data-label="Full / Cashea"><span className={styles.priceRef}>{fmtUsd(product.price_per_unit_usd)}</span></td>
 
                       {/* STOCK */}
                       <td className={styles.td} data-label="Stock">

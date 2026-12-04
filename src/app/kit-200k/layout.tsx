@@ -1,16 +1,22 @@
 import type { ReactNode } from 'react'
 import { CatalogLinksProvider } from '@/components/catalog/CatalogLinks'
 import { currentCustomDomain } from '@/lib/catalog-links-server'
-import { DM_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 
 // Fraunces ya se carga globalmente en app/layout.tsx (--font-fraunces, 700/800) —
 // esta página solo necesita sumar DM Sans (cuerpo, per mockup aprobado), sin
 // pisar --font-sans (Inter) que usa el resto del sistema.
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight:  ['400', '500', '600', '700'],
+const dmSans = localFont({
+  src: [
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '400', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '500', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-dm-sans',
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-DM-Sans-Fallback'],
 })
 
 export default function Kit200KLayout({ children }: { children: ReactNode }) {

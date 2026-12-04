@@ -1,23 +1,43 @@
 import type { Metadata } from 'next'
-import { Fraunces, DM_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 import { prisma } from '@/lib/prisma'
 import MarketingNav from '@/components/marketing/MarketingNav'
 import MarketingFooter from '@/components/marketing/MarketingFooter'
 import styles from './marketing.module.css'
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
+const fraunces = localFont({
+  src: [
+    { path: '../../fonts/fraunces-latin.woff2', weight: '300', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '400', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '700', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '800', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '900', style: 'normal' },
+    { path: '../../fonts/fraunces-latin-italic.woff2', weight: '300', style: 'italic' },
+    { path: '../../fonts/fraunces-latin-italic.woff2', weight: '400', style: 'italic' },
+    { path: '../../fonts/fraunces-latin-italic.woff2', weight: '600', style: 'italic' },
+    { path: '../../fonts/fraunces-latin-italic.woff2', weight: '700', style: 'italic' },
+    { path: '../../fonts/fraunces-latin-italic.woff2', weight: '800', style: 'italic' },
+    { path: '../../fonts/fraunces-latin-italic.woff2', weight: '900', style: 'italic' },
+  ],
   variable: '--font-display',
-  weight: ['300', '400', '600', '700', '800', '900'],
-  style: ['normal', 'italic'],
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-Fraunces-Fallback'],
 })
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
+const dmSans = localFont({
+  src: [
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '300', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '400', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '500', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-sans',
-  weight: ['300', '400', '500', '600', '700'],
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-DM-Sans-Fallback'],
 })
 
 export const metadata: Metadata = {

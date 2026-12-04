@@ -1,10 +1,14 @@
-import { Fraunces } from 'next/font/google'
+import localFont from 'next/font/local'
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['700', '900'],
+const fraunces = localFont({
+  src: [
+    { path: '../../fonts/fraunces-latin.woff2', weight: '700', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '900', style: 'normal' },
+  ],
   variable: '--font-fraunces',
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-Fraunces-Fallback'],
 })
 
 export default function CatalogoLayout({

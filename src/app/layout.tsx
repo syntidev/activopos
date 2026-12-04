@@ -1,22 +1,31 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Fraunces } from 'next/font/google'
+import localFont from 'next/font/local'
 import { ThemeProvider } from 'next-themes'
 import '@/styles/globals.css'
+import '@/fonts/fallbacks.css'
 
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: [
+    { path: '../fonts/inter-latin.woff2', weight: '100 900', style: 'normal' },
+  ],
   variable: '--font-sans',
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-Inter-Fallback'],
 })
 
 // --font-fraunces, no --font-display: ese nombre ya lo usa tokens.css como token
 // de diseño, y la clase de next/font lo pisaba dentro de <body>. globals.css
 // conecta los dos. Mismo nombre que ya usa catalogo/layout.tsx.
-const fraunces = Fraunces({
-  subsets: ['latin'],
+const fraunces = localFont({
+  src: [
+    { path: '../fonts/fraunces-latin.woff2', weight: '700', style: 'normal' },
+    { path: '../fonts/fraunces-latin.woff2', weight: '800', style: 'normal' },
+  ],
   variable: '--font-fraunces',
-  weight: ['700', '800'],
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-Fraunces-Fallback'],
 })
 
 export const viewport: Viewport = {

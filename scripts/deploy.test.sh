@@ -11,6 +11,7 @@ mkdir -p "$ROOT/bin"
 cat > "$ROOT/bin/npm" <<'EOF'
 #!/usr/bin/env bash
 echo "npm-stub $*"
+if [ "$1" = install ] && [ "${DIRTY_LOCK:-0}" = 1 ]; then echo '{"reescrito":true}' > package-lock.json; fi
 if [ "$1" = run ]; then
   mkdir -p "$NEXT_DIST_DIR"; echo '{"tocado":true}' > tsconfig.json
   [ "${FAIL_BUILD:-0}" = 1 ] && exit 1
@@ -127,6 +128,25 @@ setup lockfile; echo local > "$APP/package-lock.json"; run
 check "package-lock local también aborta y se conserva" '[ $RC -ne 0 ] && [ "$(cat "$APP/package-lock.json")" = local ] && untouched'
 setup suelto; echo x > "$APP/sin-versionar.txt"; run
 check "un archivo sin versionar no bloquea" '[ $RC -eq 0 ] && [ "$(id .next)" = new ]'
+
+echo "11) A: el rollback deja limpio lo que npm install reescribe"
+setup lock-build; DIRTY_LOCK=1 FAIL_BUILD=1 run
+check "build fallido: árbol limpio"      '[ $RC -ne 0 ] && [ "$(app)" = v1 ] && clean'
+setup lock-health; DIRTY_LOCK=1 BAD_NEW=1 run
+check "rollback tras no-200: árbol limpio" '[ $RC -ne 0 ] && [ "$(id .next)" = old ] && clean'
+DIRTY_LOCK=1 run
+check "el siguiente deploy no aborta"    '[ $RC -eq 0 ] && [ "$(id .next)" = new ] && clean'
+
+echo "12) B: .next/.commit y FORCE"
+setup commit; run
+commit() { cat "$APP/.next/.commit" 2>/dev/null; }
+check ".next/.commit = commit compilado" '[ "$(commit)" = "$(git -C "$APP" rev-parse HEAD)" ]'
+FORCE=1 run
+check "FORCE=1 recompila sin commits nuevos" '[ $RC -eq 0 ] && [ "$(reloads)" = 2 ] && [ "$(id .next-prev)" = new ]'
+echo otro-commit > "$APP/.next/.commit"; run
+check "sin commits nuevos pero .next de otro commit: compila" '[ $RC -eq 0 ] && [ "$(reloads)" = 3 ] && [ "$(commit)" = "$(git -C "$APP" rev-parse HEAD)" ]'
+setup pull; git -C "$APP" pull -q --ff-only; run
+check "pull manual previo (sin .commit): compila" '[ $RC -eq 0 ] && [ "$(id .next)" = new ]'
 
 rm -rf "$ROOT"
 echo; [ "$FAILS" = 0 ] && echo "TODO OK" || { echo "$FAILS comprobaciones fallaron"; exit 1; }

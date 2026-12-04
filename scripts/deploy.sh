@@ -6,7 +6,8 @@
 # Todo se escribe en .deploy.log; en la terminal solo salen las líneas [deploy].
 #
 # Variables (todas opcionales): APP_DIR, DEPLOY_LOCK, DEPLOY_LOG, APP_NAME, HEALTH_BASE, NEXT_BUILD_DIR (.next-*), HEALTH_TRIES,
-# HEALTH_DELAY, SCHEMA_APPLIED=1 (confirma que el db push manual ya se hizo), DEPS_OK=1 (confirma deploy con cambio de dependencias).
+# HEALTH_DELAY, SCHEMA_APPLIED=1 (confirma que el db push manual ya se hizo), DEPS_OK=1 (confirma deploy con cambio de dependencias),
+# FORCE=1 (recompila aunque no haya commits nuevos, p. ej. tras cambiar una variable NEXT_PUBLIC_*).
 set -Eeuo pipefail
 
 APP_DIR="${APP_DIR:-/var/www/activopos}"
@@ -42,7 +43,11 @@ restore_generated() {
 restore_code() {
   git merge --abort >/dev/null 2>&1
   restore_generated
-  git reset --keep "$PREV" && npm install --legacy-peer-deps && npx prisma generate
+  git reset --keep "$PREV" || return 1
+  local rc=0
+  { npm install --legacy-peer-deps && npx prisma generate; } || rc=1
+  restore_generated || rc=1   # npm install vuelve a ensuciar package-lock.json: el árbol debe quedar limpio
+  return "$rc"
 }
 
 restore_build() {
@@ -111,7 +116,7 @@ main() {
   trap cleanup EXIT
   trap 'exit 130' INT TERM HUP
 
-  local branch dirty pending
+  local branch dirty pending built
   branch="$(git rev-parse --abbrev-ref HEAD)"
   [ "$branch" = main ] || die "la rama actual es '$branch': el deploy solo corre en main"
   dirty="$(git status --porcelain --untracked-files=no)"
@@ -121,8 +126,9 @@ main() {
 
   git fetch origin
   pending="$(git rev-list --count HEAD..origin/main)"
-  if [ "$pending" = 0 ]; then
-    log "nada que desplegar: origin/main no trae commits nuevos"
+  built="$(cat .next/.commit 2>/dev/null || true)"   # commit desde el que se compiló lo que está sirviendo
+  if [ "$pending" = 0 ] && [ "$built" = "$PREV" ] && [ "${FORCE:-0}" != 1 ]; then
+    log "nada que desplegar: origin/main no trae commits nuevos y .next ya es de este commit (FORCE=1 para recompilar)"
     STAGE=done
     exit 0
   fi
@@ -143,6 +149,7 @@ main() {
   NEXT_DIST_DIR="$BUILD_DIR" npm run build
   [ -f "$BUILD_DIR/BUILD_ID" ] || die "el build no produjo $BUILD_DIR/BUILD_ID"
   restore_generated
+  git rev-parse HEAD > "$BUILD_DIR/.commit"   # viaja con la carpeta en el intercambio (y en el rollback)
 
   rm -rf .next-prev .next-failed
   echo "$PREV" > .deploy-prev   # solo aquí: siempre corresponde al .next-prev que se crea a continuación

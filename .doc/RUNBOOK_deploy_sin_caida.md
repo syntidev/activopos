@@ -7,7 +7,8 @@
 
 1. Abre su log (`/var/www/activopos/.deploy.log`) y toma el lock `/var/lock/activopos-deploy.lock` (pausa el cron `activopos-healthcheck.sh`).
 2. Aborta si la rama no es `main` o si hay cambios locales en archivos versionados (los sin versionar no cuentan). Anota el commit actual.
-3. `git fetch`. Si `origin/main` no trae commits nuevos, sale con "nada que desplegar" sin tocar `.next` ni `.next-prev`. Se detiene antes
+3. `git fetch`. Si `origin/main` no trae commits nuevos **y** `.next/.commit` (el commit desde el que se compiló) es el actual, sale con
+   "nada que desplegar" sin tocar `.next` ni `.next-prev`. Se detiene antes
    del merge si cambió `schema.prisma` o `package.json` / `package-lock.json` (ver abajo). Luego `git merge origin/main --no-ff`,
    `npm install --legacy-peer-deps`, `npx prisma generate`.
 4. Compila en `.next-build` (`NEXT_DIST_DIR`). **`.next` no se toca**: el sitio sigue sirviendo.
@@ -61,7 +62,19 @@ modificado por un deploy antiguo), revisar con `git diff` y, solo si no hay nada
 
 Variables opcionales: `APP_DIR`, `DEPLOY_LOCK`, `DEPLOY_LOG`, `APP_NAME`, `HEALTH_BASE`, `NEXT_BUILD_DIR` (debe empezar por `.next-`; con un
 nombre distinto de `.next-build` hay que agregarlo al `include` de `tsconfig.deploy.json`), `HEALTH_TRIES` (30), `HEALTH_DELAY` (2),
-`SCHEMA_APPLIED`, `DEPS_OK`.
+`SCHEMA_APPLIED`, `DEPS_OK`, `FORCE`.
+
+## Recompilar sin commits nuevos (`FORCE=1`)
+
+Las variables `NEXT_PUBLIC_*` quedan fijadas **en el build**: tras cambiar una en `.env.production` no hay commit nuevo y el script diría
+"nada que desplegar". Forzar:
+
+```bash
+FORCE=1 bash scripts/deploy.sh
+```
+
+Si `.next/.commit` no existe o no coincide con el commit actual (primer uso, `git pull` a mano, `npm run build` a mano), el script compila
+sin necesidad de `FORCE`. En ese caso las guardas de schema y dependencias no ven cambios ya traídos por el `pull`: revisarlos a mano.
 
 ## Cuando cambian las dependencias (`package.json` / `package-lock.json`)
 
@@ -108,6 +121,9 @@ rm -rf .next-failed
 mv .next .next-failed && mv .next-prev .next
 git reset --keep "$(cat .deploy-prev)"
 npm install --legacy-peer-deps && npx prisma generate
+# npm install reescribe package-lock.json: restaurarlo DESPUÉS, o el próximo deploy aborta por cambios locales
+for f in package-lock.json tsconfig.json tsconfig.deploy.json; do git diff --quiet HEAD -- "$f" || git show "HEAD:$f" > "$f"; done
+git status --porcelain --untracked-files=no                         # debe salir vacío
 pm2 reload activopos
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3003/
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3003/planes

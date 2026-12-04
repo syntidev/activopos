@@ -1,21 +1,35 @@
-import { Fraunces, DM_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 
 // Mismo sistema tipográfico que la landing (src/app/(marketing)/layout.tsx): Fraunces
 // display + DM Sans body. El login es "hijo de la landing", no un estilo aparte.
-const fraunces = Fraunces({
-  subsets: ['latin'],
+const fraunces = localFont({
+  src: [
+    { path: '../../fonts/fraunces-latin.woff2', weight: '400', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '700', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '800', style: 'normal' },
+    { path: '../../fonts/fraunces-latin.woff2', weight: '900', style: 'normal' },
+  ],
   variable: '--font-display',
-  weight: ['400', '600', '700', '800', '900'],
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-Fraunces-Fallback'],
 })
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
+const dmSans = localFont({
+  src: [
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '300', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '400', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '500', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../fonts/dm-sans-latin.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-sans',
-  weight: ['300', '400', '500', '600', '700'],
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-DM-Sans-Fallback'],
 })
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {

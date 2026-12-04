@@ -4,7 +4,7 @@ import { identityMetadata, identityViewport } from '@/lib/web-identity'
 import { Ga4 } from '@/components/catalog/CatalogSeo'
 import { CatalogLinksProvider } from '@/components/catalog/CatalogLinks'
 import { currentCustomDomain, isCleanFor } from '@/lib/catalog-links-server'
-import { Cormorant_Garamond, Fraunces, Instrument_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 import { CartProvider } from '@/app/catalogo-premium/[slug]/CartContext'
 import { ConfirmProvider } from '@/context/ConfirmContext'
 import { getCartaBusiness } from '@/lib/carta/load'
@@ -13,9 +13,43 @@ import { cx } from './util'
 import styles from './carta.module.css'
 
 // Pares de fuentes de los presets (tokens --carta-font-*): Brasa = Fraunces + Instrument Sans; Noche = Cormorant Garamond + Instrument Sans.
-const fraunces = Fraunces({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-carta-fraunces', display: 'swap' })
-const cormorant = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], style: ['normal', 'italic'], variable: '--font-carta-cormorant', display: 'swap' })
-const sans = Instrument_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-carta-sans', display: 'swap' })
+const fraunces = localFont({
+  src: [
+    { path: '../../../fonts/fraunces-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../../fonts/fraunces-latin.woff2', weight: '700', style: 'normal' },
+    { path: '../../../fonts/fraunces-latin.woff2', weight: '800', style: 'normal' },
+  ],
+  variable: '--font-carta-fraunces',
+  display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-Fraunces-Fallback'],
+})
+const cormorant = localFont({
+  src: [
+    { path: '../../../fonts/cormorant-garamond-latin.woff2', weight: '500', style: 'normal' },
+    { path: '../../../fonts/cormorant-garamond-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../../fonts/cormorant-garamond-latin.woff2', weight: '700', style: 'normal' },
+    { path: '../../../fonts/cormorant-garamond-latin-italic.woff2', weight: '500', style: 'italic' },
+    { path: '../../../fonts/cormorant-garamond-latin-italic.woff2', weight: '600', style: 'italic' },
+    { path: '../../../fonts/cormorant-garamond-latin-italic.woff2', weight: '700', style: 'italic' },
+  ],
+  variable: '--font-carta-cormorant',
+  display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-Cormorant-Garamond-Fallback'],
+})
+const sans = localFont({
+  src: [
+    { path: '../../../fonts/instrument-sans-latin.woff2', weight: '400', style: 'normal' },
+    { path: '../../../fonts/instrument-sans-latin.woff2', weight: '500', style: 'normal' },
+    { path: '../../../fonts/instrument-sans-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../../fonts/instrument-sans-latin.woff2', weight: '700', style: 'normal' },
+  ],
+  variable: '--font-carta-sans',
+  display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['GF-Instrument-Sans-Fallback'],
+})
 
 interface CartaLayoutProps {
   children: ReactNode

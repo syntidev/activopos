@@ -1,0 +1,8 @@
+/* Caras de reserva con las métricas EXACTAS que generaba next/font/google (adjustFontFallback). next/font/local las calcula distinto desde el
+   archivo y eso mueve subpíxeles (los glifos fuera del subset latin, p. ej. la flecha U+2192, los pinta la reserva). */
+@font-face { font-family: GF-Cormorant-Garamond-Fallback; src: local("Times New Roman"); ascent-override: 95.27%; descent-override: 29.59%; line-gap-override: 0%; size-adjust: 96.98%; }
+@font-face { font-family: GF-DM-Sans-Fallback; src: local("Arial"); ascent-override: 94.90%; descent-override: 29.66%; line-gap-override: 0%; size-adjust: 104.53%; }
+@font-face { font-family: GF-Fraunces-Fallback; src: local("Times New Roman"); ascent-override: 84.71%; descent-override: 22.09%; line-gap-override: 0%; size-adjust: 115.45%; }
+@font-face { font-family: GF-IBM-Plex-Mono-Fallback; src: local("Arial"); ascent-override: 76.16%; descent-override: 20.43%; line-gap-override: 0%; size-adjust: 134.59%; }
+@font-face { font-family: GF-Instrument-Sans-Fallback; src: local("Arial"); ascent-override: 94.42%; descent-override: 24.33%; line-gap-override: 0%; size-adjust: 102.74%; }
+@font-face { font-family: GF-Inter-Fallback; src: local("Arial"); ascent-override: 90.49%; descent-override: 22.56%; line-gap-override: 0%; size-adjust: 107.06%; }

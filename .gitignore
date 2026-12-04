@@ -11,6 +11,9 @@
 
 # next.js
 /.next/
+/.next-*/
+/.deploy-prev
+/.deploy.log
 /out/
 
 # production

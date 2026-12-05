@@ -1,6 +1,7 @@
 import type { prisma } from '@/lib/prisma'
 import { findBarcodeConflict } from '@/lib/product-barcodes'
 import { createStockAdjustment } from '@/lib/stock-adjust'
+import type { Genero } from '@/lib/genero'
 
 type Client = Pick<typeof prisma, 'product' | 'inventoryEntry'>
 
@@ -20,6 +21,7 @@ export interface SimpleProductInput {
   barcode: string
   categoryId: number
   subcategory: string | null
+  gender?: Genero | null
   priceUsd: number
   wholesaleUsd: number | null
   quantity: number
@@ -39,6 +41,7 @@ export async function createSimpleProduct(client: Client, input: SimpleProductIn
       barcode:             input.barcode,
       category_id:         input.categoryId,
       subcategory:         input.subcategory,
+      gender:              input.gender ?? null,
       product_type:        'simple',
       sale_mode:           'unit',
       unit_label:          'und',

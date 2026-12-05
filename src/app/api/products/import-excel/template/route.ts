@@ -17,6 +17,7 @@ export async function GET() {
       'precio_divisa_usd', 'precio_divisa_kg_usd', 'ubicacion', 'notas',
       'variante_tipo', 'variante_valor',
       'descripcion', 'marca', 'sku_variante', 'codigo_barras_variante',
+      'Género',
     ]
 
     // Las filas de ejemplo van en la hoja "Productos" para que se vean al abrir
@@ -26,19 +27,19 @@ export async function GET() {
     const example = [
       'EJEMPLO', 'Arepa con Pollo', '', 'AREPA-001', 3.50, 1.50, 50, 'Alimentos',
       'simple', 'unidad', 'und', '', '', 'Mostrador', 'Producto estrella del negocio', '', '',
-      'Arepa rellena de pollo con queso', '', '', '',
+      'Arepa rellena de pollo con queso', '', '', '', '',
     ]
     // Producto con variantes: una fila por talla/color, mismo nombre; el stock de
     // cada fila es el de esa variante.
     const exampleVariantS = [
       'EJEMPLO', 'Franela Deportiva', '', '', 12, 6, 10, 'Ropa',
       'simple', 'unidad', 'und', '', '', '', '', 'talla', 'S',
-      'Franela de entrenamiento', '', 'FRA-DEP-S', '7591234500011',
+      'Franela de entrenamiento', '', 'FRA-DEP-S', '7591234500011', 'Unisex',
     ]
     const exampleVariantM = [
       'EJEMPLO', 'Franela Deportiva', '', '', 12, 6, 8, 'Ropa',
       'simple', 'unidad', 'und', '', '', '', '', 'talla', 'M',
-      'Franela de entrenamiento', '', 'FRA-DEP-M', '7591234500028',
+      'Franela de entrenamiento', '', 'FRA-DEP-M', '7591234500028', 'Unisex',
     ]
     const ws = XLSX.utils.aoa_to_sheet([headers, example, exampleVariantS, exampleVariantM])
 
@@ -69,6 +70,7 @@ export async function GET() {
       { wch: 14 }, // marca
       { wch: 18 }, // sku_variante
       { wch: 22 }, // codigo_barras_variante
+      { wch: 10 }, // Género
     ]
 
     const guide = [
@@ -94,6 +96,7 @@ export async function GET() {
       ['marca', 'No', 'Nombre de una marca que ya exista en Configuración > Marcas (no se crean solas). Si no existe, la fila se rechaza.', 'Safetti'],
       ['sku_variante', 'No', 'Texto, máx 50 — el SKU de ESA variante (el "sku" de arriba es el del producto). Solo en filas de variante.', 'FRA-DEP-M'],
       ['codigo_barras_variante', 'No', 'Texto, máx 50 — el código de barras de ESA variante; el POS lo encuentra al escanear y abre esa talla. No puede repetirse entre variantes ni productos.', '7591234500028'],
+      ['Género', 'No', 'Hombre | Mujer | Unisex | Niños. Vacío = producto nuevo sin clasificar; en una actualización no se modifica.', 'Mujer'],
       [],
       ['Cómo llenar la plantilla'],
       ['1. Borra la fila de ejemplo (la que dice EJEMPLO en la columna "id").'],

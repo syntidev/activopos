@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx'
 import { revalidateCatalogCache } from '@/lib/catalog'
 import { canonizarTalla, esTallaCanonica } from '@/lib/talla-canonica'
 import { releaseInactiveCategoryName } from '@/lib/categories'
+import { normalizarGenero } from '@/lib/genero'
 import {
   VALID_PRODUCT_TYPES, VALID_SALE_MODES, VARIANT_TIPOS, planImport, summarizePlan,
 } from '@/lib/product-import-plan'
@@ -206,12 +207,19 @@ function validateRow(
     return { error: { row: rowNum, message: '"sku_variante" / "codigo_barras_variante" solo aplican a una fila de variante (con variante_valor)' } }
   }
 
+  // Género: vacío o sin columna = undefined (alta: sin clasificar; actualización: no se toca).
+  const genderRaw = toString(raw['Género'] ?? raw['género'] ?? raw['genero'] ?? raw['Genero'] ?? '')
+  const gender = genderRaw ? normalizarGenero(genderRaw) : undefined
+  if (gender === null) {
+    return { error: { row: rowNum, message: `"Género" inválido: "${genderRaw}" — usa: Hombre, Mujer, Unisex o Niños (o déjalo vacío)` } }
+  }
+
   return {
     valid: {
       row: rowNum, id, name, barcode, sku, price_usd: price, cost_usd: cost, stock, category,
       product_type, sale_mode, unit_label,
       wholesale_price_usd, wholesale_price_per_kg_usd, location, notes,
-      description, brand,
+      description, brand, gender,
       variant_tipo: variantTipo as VariantTipo | null, variant_valor: variantValor,
       variant_sku, variant_barcode,
     },
@@ -300,7 +308,7 @@ export async function POST(req: NextRequest) {
         id: true, name: true, barcode: true, sku: true, product_type: true, sale_mode: true,
         base_unit_label: true, price_per_unit_usd: true, price_per_kg_usd: true,
         cost_per_unit_usd: true, wholesale_price_usd: true, wholesale_price_per_kg_usd: true,
-        location: true, notes: true, active: true, has_variants: true, description: true,
+        location: true, notes: true, active: true, has_variants: true, description: true, gender: true,
         category: { select: { name: true } },
         brand: { select: { name: true } },
         variants: { where: { is_active: true }, select: { id: true, tipo: true, valor: true, stock: true, sku: true, barcode: true } },
@@ -325,7 +333,7 @@ export async function POST(req: NextRequest) {
     wholesale_price_usd: num(p.wholesale_price_usd),
     wholesale_price_per_kg_usd: num(p.wholesale_price_per_kg_usd),
     location: p.location, notes: p.notes, active: p.active, has_variants: p.has_variants,
-    description: p.description, brand: p.brand?.name ?? null,
+    description: p.description, brand: p.brand?.name ?? null, gender: p.gender,
     net_stock: netStock.get(p.id) ?? 0,
     variants: p.variants,
   }))
@@ -393,6 +401,7 @@ export async function POST(req: NextRequest) {
     notes:                      r.notes,
     // Columnas opcionales: solo se escriben si el archivo las trae (undefined = no tocar).
     ...(r.description !== undefined && { description: r.description }),
+    ...(r.gender !== undefined && { gender: r.gender }),
     ...(r.brand !== undefined && { brand_id: r.brand ? brandIds.get(r.brand.toLowerCase()) ?? null : null }),
   })
 

@@ -1,6 +1,7 @@
 'use client'
 
 
+import { GENEROS, GENERO_LABEL } from '@/lib/genero'
 import { confirmAction } from '@/context/ConfirmContext'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useScrollLock } from '@/hooks/useScrollLock'
@@ -69,6 +70,8 @@ export interface ProductFormData {
   variantCombinations?: Array<{ combination_key: string; stock: number; precio_extra: number }>
   badge: string
   subcategory: string
+  /** '' = sin clasificar (se envía como null). */
+  gender: string
   isFeatured: boolean
   isFixedPrice: boolean
   financingExcluded?: boolean
@@ -111,6 +114,7 @@ export interface EditableProduct {
   variants?: ProductVariantInput[]
   badge?: string | null
   subcategory?: string | null
+  gender?: string | null
   is_featured?: boolean
   is_fixed_price?: boolean
   product_type?: 'simple' | 'combo' | 'fabricable'
@@ -324,6 +328,7 @@ export function ProductModal({
   const [newVarStock, setNewVarStock] = useState('0')
   const [badge, setBadge]             = useState('none')
   const [subcategory, setSubcategory] = useState('')
+  const [gender, setGender]           = useState('')
   const [isFeatured, setIsFeatured]   = useState(false)
   const [selectedPresetGroup, setSelectedPresetGroup] = useState<string | null>(null)
 
@@ -396,7 +401,7 @@ export function ProductModal({
       setCatalogVisibility('hidden'); setAvailability('in_stock')
       setHasVariants(false); setVariants([])
       setNewVarName(''); setNewVarExtra('')
-      setBadge('none'); setSubcategory(''); setIsFeatured(false)
+      setBadge('none'); setSubcategory(''); setGender(''); setIsFeatured(false)
       setDbVariants([]); setShowVarForm(false); setEditingVar(null)
       return
     }
@@ -438,6 +443,7 @@ export function ProductModal({
 
       setBadge(editProduct.badge ?? 'none')
       setSubcategory(editProduct.subcategory ?? '')
+      setGender(editProduct.gender ?? '')
       setIsFeatured(editProduct.is_featured ?? false)
       setIsFixedPrice(editProduct.is_fixed_price ?? false)
       setStockInitial(String(editProduct.stock_quantity ?? 0))
@@ -696,6 +702,7 @@ export function ProductModal({
         variants,
         badge,
         subcategory:  subcategory.trim(),
+        gender,
         isFeatured,
         isFixedPrice,
       })
@@ -1049,6 +1056,15 @@ export function ProductModal({
                       onChange={(e) => setSubcategory(e.target.value)}
                       maxLength={60}
                     />
+                  </div>
+
+                  {/* ── Género ── */}
+                  <div className={mStyles.formGroup}>
+                    <label className={mStyles.label} htmlFor="pm-gender">Género</label>
+                    <select id="pm-gender" className={mStyles.select} value={gender} onChange={(e) => setGender(e.target.value)}>
+                      <option value="">Sin clasificar</option>
+                      {GENEROS.map((g) => <option key={g} value={g}>{GENERO_LABEL[g]}</option>)}
+                    </select>
                   </div>
 
                   {/* ── Badge ── */}

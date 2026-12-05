@@ -35,6 +35,7 @@ import type { RenderableLandingSection } from '@/lib/landing-sections'
 import { capitalize, currencyVisibility, categoryBadgeColor, getConsultarWaUrl, getInitials, fmtBs } from './catalogUtils'
 import { subcategoryChips, subcategoryKey } from '@/lib/subcategory'
 import { deportesDeProductos, parseDeportes, plano } from '@/lib/catalog-deportes'
+import { GENERO_FILTROS, GENERO_LABEL, generoCoincide, isGenero, type GeneroFiltro } from '@/lib/genero'
 import { matchesWords, NO_SYNONYMS, type SynonymGroups } from '@/lib/search-synonyms'
 import { hasSizeQuery } from '@/lib/product-search'
 import { track, trackSearch } from '@/lib/pulso-client'
@@ -84,6 +85,8 @@ export interface CatalogProduct {
   stockHidden:       boolean
   badge:             string | null
   subcategory:       string | null
+  /** products.gender; null = sin clasificar. */
+  gender:            string | null
   isFeatured:        boolean
   catalogVisibility: 'visible' | 'on_request' | 'hidden'
   availability:      'in_stock' | 'low_stock' | 'out_of_stock' | 'discontinued'
@@ -256,18 +259,25 @@ export function CatalogoGrid({
     for (const p of products) for (const d of parseDeportes(p.description)) map.set(d.slug, (map.get(d.slug) ?? 0) + 1)
     return map
   }, [products])
+  // Género (products.gender). Sin ningún producto clasificado no se muestra nada ni se aplica ?genero. En vitrina de marca no aplica.
+  const hayGenero = useMemo(() => !vitrina && products.some(p => isGenero(p.gender)), [products, vitrina])
+  const [genero, setGenero] = useState<GeneroFiltro | null>(() => (hayGenero ? urlInit.genero : null))
+  const generoCounts = useMemo(
+    () => new Map(GENERO_FILTROS.map(g => [g, products.filter(p => generoCoincide(p.gender, g)).length])),
+    [products],
+  )
   // Texto buscable por producto (nombre + categoría + descripción), sin tildes ni mayúsculas.
   const searchText = useMemo(
     () => new Map(products.map(p => [p.id, plano(`${p.name} ${p.categoryName ?? ''} ${p.description ?? ''}`)])),
     [products],
   )
 
-  // La ÚLTIMA acción del usuario manda: el buscador y los filtros (categoría, subcategoría, marca, "¿Qué practicas?") no se combinan.
+  // La ÚLTIMA acción del usuario manda: el buscador y los filtros (categoría, subcategoría, marca, "¿Qué practicas?", género) no se combinan.
   // Escribir en el buscador limpia los filtros; tocar un filtro limpia el texto.
   const onSearchInput = (v: string): void => {
     setQuery(v)
     if (!v.trim()) return
-    setActiveCategory(null); setActiveSub(null); setDeporte(null); setFilterCategories([]); setFilterBrands([]); setFilterTallas([])
+    setActiveCategory(null); setActiveSub(null); setDeporte(null); setGenero(null); setFilterCategories([]); setFilterBrands([]); setFilterTallas([])
   }
 
   const [selectedProduct, setSelectedProduct] = useState<CatalogProduct | null>(null)
@@ -333,7 +343,7 @@ export function CatalogoGrid({
 
   useCatalogUrlSync(
     {
-      buscar: query, categoria: activeCategory, sub: activeSub, deporte, talla: filterTallas, cats: filterCategories,
+      buscar: query, categoria: activeCategory, sub: activeSub, deporte, genero, talla: filterTallas, cats: filterCategories,
       // En la vitrina de una marca la marca ya va en la ruta.
       marca: vitrina ? [] : brands.filter(b => filterBrands.includes(b.name)).map(b => b.id),
       precio: activePriceRange, orden, pagina: Math.ceil(visibleCount / PAGE_SIZE),
@@ -341,6 +351,7 @@ export function CatalogoGrid({
     (s: CatalogUrlState) => {
       setQuery(s.buscar); setActiveCategory(validCategory(s.categoria)); setActiveSub(validSub(validCategory(s.categoria), s.sub))
       setDeporte(s.deporte && deportes.some(d => d.slug === s.deporte) ? s.deporte : null)
+      setGenero(hayGenero ? s.genero : null)
       setFilterTallas(s.talla); setFilterCategories(s.cats); setFilterBrands(brandNames(s.marca))
       setActivePriceRange(s.precio); setOrden(s.orden); setVisibleCount(s.pagina * PAGE_SIZE)
     },
@@ -509,6 +520,8 @@ export function CatalogoGrid({
       result = result.filter(p => parseDeportes(p.description).some(d => d.slug === deporte))
     }
 
+    if (genero) result = result.filter(p => generoCoincide(p.gender, genero))
+
     if (activeCategory === FEATURED_KEY) {
       result = result.filter(p => p.isFeatured)
     } else if (activeCategory) {
@@ -533,10 +546,10 @@ export function CatalogoGrid({
     }
 
     return sortCatalog(result, orden)
-  }, [products, brands, query, serverHits, searchText, searchSynonyms, deporte, activeCategory, activeSub, filterCategories, filterBrands, filterTallas, activePriceRange, orden])
+  }, [products, brands, query, serverHits, searchText, searchSynonyms, deporte, genero, activeCategory, activeSub, filterCategories, filterBrands, filterTallas, activePriceRange, orden])
 
   // Reset paginación al CAMBIAR filtro o búsqueda — no al montar: la página que viene en la URL se respeta.
-  const filtersKey = JSON.stringify([activeCategory, activeSub, query, deporte, activePriceRange, filterCategories, filterBrands, filterTallas, orden])
+  const filtersKey = JSON.stringify([activeCategory, activeSub, query, deporte, genero, activePriceRange, filterCategories, filterBrands, filterTallas, orden])
   const lastFiltersKey = useRef(filtersKey)
   useEffect(() => {
     if (lastFiltersKey.current === filtersKey) return
@@ -576,7 +589,7 @@ export function CatalogoGrid({
   // ── Modo browse: vitrina apilada por categoría con scroll-spy ──
   // Activo solo sin filtro de categoría real, precio ni búsqueda; Destacados y
   // subcategorías siguen usando el grid filtrado único de arriba.
-  const browseMode = activeCategory === null && !query.trim() && !activePriceRange && !deporte
+  const browseMode = activeCategory === null && !query.trim() && !activePriceRange && !deporte && !genero
     && filterCategories.length === 0 && filterBrands.length === 0 && filterTallas.length === 0 && !orden
 
   const ORPHAN_KEY = '__otros__'
@@ -850,7 +863,7 @@ export function CatalogoGrid({
     : []
 
   const clearFilters = (): void => {
-    setQuery(''); setActiveCategory(null); setActiveSub(null); setDeporte(null)
+    setQuery(''); setActiveCategory(null); setActiveSub(null); setDeporte(null); setGenero(null)
     setFilterCategories([]); setFilterTallas([]); setActivePriceRange(null); setOrden('')
     if (!vitrina) setFilterBrands([])
   }
@@ -1112,6 +1125,25 @@ export function CatalogoGrid({
               {visible.length} producto{visible.length !== 1 ? 's' : ''}
             </span>
           </div>
+          {hayGenero && (
+            <div className={styles.deporteBlock} role="group" aria-label="Género">
+              <p className={styles.deporteTitle}>Género</p>
+              <div className={styles.deporteRow}>
+                {GENERO_FILTROS.map(g => (
+                  <button
+                    key={g}
+                    type="button"
+                    aria-pressed={genero === g}
+                    className={`${styles.deporteChip} ${genero === g ? styles.deporteChipActive : ''}`}
+                    onClick={() => { setQuery(''); setGenero(genero === g ? null : g) }}
+                  >
+                    {GENERO_LABEL[g]}
+                    <span className={styles.categoryTabCount}>{generoCounts.get(g) ?? 0}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {deportes.length > 0 && (
             <div className={styles.deporteBlock} role="group" aria-label="¿Qué practicas?">
               <p className={styles.deporteTitle}>¿Qué practicas?</p>
@@ -1436,6 +1468,7 @@ export function CatalogoGrid({
             ...(activeCategory ? [{ key: 'cat', label: activeCategory === FEATURED_KEY ? 'Destacados' : activeCategory, onRemove: () => { setActiveCategory(null); setActiveSub(null) } }] : []),
             ...(activeSub ? [{ key: 'sub', label: activeSub, onRemove: () => setActiveSub(null) }] : []),
             ...(deporte ? [{ key: 'dep', label: deporte, onRemove: () => setDeporte(null) }] : []),
+            ...(genero ? [{ key: 'gen', label: GENERO_LABEL[genero], onRemove: () => setGenero(null) }] : []),
             ...filterCategories.map(c => ({ key: `c-${c}`, label: c, onRemove: () => setFilterCategories(prev => prev.filter(x => x !== c)) })),
             ...(vitrina ? [] : filterBrands.map(b => ({ key: `m-${b}`, label: b, onRemove: () => setFilterBrands(prev => prev.filter(x => x !== b)) }))),
             ...filterTallas.map(t => ({ key: `t-${t}`, label: `Talla ${t}`, onRemove: () => setFilterTallas(prev => prev.filter(x => x !== t)) })),

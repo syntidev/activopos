@@ -155,6 +155,7 @@ export default async function CatalogoProductosPage({ params, searchParams }: Pa
       outOfStock:        isOutOfStock({ sale_mode: p.sale_mode, has_variants: p.has_variants, variants: p.variants, net_stock: netQty ?? null }),
       badge:             p.badge ?? null,
       subcategory:       p.subcategory ?? null,
+      gender:            p.gender,
       isFeatured:        p.is_featured,
       catalogVisibility: p.catalog_visibility ?? 'visible',
       availability:      computeAvailability({

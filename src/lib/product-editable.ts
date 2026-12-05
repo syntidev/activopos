@@ -25,6 +25,7 @@ export interface ApiProductDetail {
   images?: string | string[] | null
   badge?: string | null
   subcategory?: string | null
+  gender?: string | null
   is_featured?: boolean
   is_fixed_price?: boolean
   cost_unknown?: boolean
@@ -79,6 +80,7 @@ export function toEditable(p: ApiProductDetail): EditableProduct {
     images:             parseImages(p.images),
     badge:              p.badge,
     subcategory:        p.subcategory,
+    gender:             p.gender,
     is_featured:        p.is_featured,
     is_fixed_price:     p.is_fixed_price,
     cost_unknown:       p.cost_unknown,

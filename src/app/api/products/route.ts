@@ -5,6 +5,7 @@ import { getActiveRate } from '@/lib/bcv'
 import { revalidateCatalogCache } from '@/lib/catalog'
 import { z } from 'zod'
 import { cleanSubcategory } from '@/lib/subcategory'
+import { GENEROS } from '@/lib/genero'
 import { findBarcodeConflict } from '@/lib/product-barcodes'
 import { matchVariant, parseSearch, productSearchWhere } from '@/lib/product-search'
 
@@ -44,6 +45,7 @@ const productSchema = z.object({
   badge:              z.enum(['none', 'popular', 'nuevo', 'promo', 'recomendado']).default('none'),
   subcategory:        z.string().max(60).nullable().optional()
     .transform(v => (v == null ? v : cleanSubcategory(v) || null)),
+  gender:             z.enum(GENEROS).nullable().optional(),
   is_featured:        z.boolean().default(false),
   is_fixed_price:     z.boolean().default(false),
   financing_eligible: z.boolean().default(false),
@@ -327,6 +329,7 @@ export async function POST(req: NextRequest) {
         is_favorite:        data.is_favorite,
         badge:              data.badge,
         subcategory:        data.subcategory        ?? null,
+        gender:             data.gender             ?? null,
         is_featured:        data.is_featured,
         is_fixed_price:     data.is_fixed_price,
         financing_eligible: data.financing_eligible,

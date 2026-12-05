@@ -6,6 +6,7 @@ import {
   Box, Scale, Wrench, Boxes, Search, ScanBarcode,
   Calculator, MapPin,
 } from 'lucide-react'
+import { GENEROS, GENERO_LABEL } from '@/lib/genero'
 import { UNIDADES, type ProductKind, type useProductForm } from '@/hooks/useProductForm'
 import { categoryRequiresVariant } from '@/lib/variantPresets'
 import { VariantEditor } from './VariantEditor'
@@ -412,6 +413,14 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
               onChange={(e) => f.setSubcategory(e.target.value)}
               maxLength={60}
             />
+          </div>
+
+          <div className={m.formGroup}>
+            <label className={m.label} htmlFor="np-gender">Género</label>
+            <select id="np-gender" className={m.select} value={f.gender} onChange={(e) => f.setGender(e.target.value)}>
+              <option value="">Sin clasificar</option>
+              {GENEROS.map((g) => <option key={g} value={g}>{GENERO_LABEL[g]}</option>)}
+            </select>
           </div>
 
           <div className={m.formGroup}>

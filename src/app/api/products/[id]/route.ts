@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { createStockAdjustment, getNetStock } from '@/lib/stock-adjust'
 import { z } from 'zod'
 import { cleanSubcategory } from '@/lib/subcategory'
+import { GENEROS } from '@/lib/genero'
 import { Prisma } from '@prisma/client'
 import { logError } from '@/lib/safe-log'
 import { CARTA_ALLERGENS, CARTA_TAGS } from '@/lib/carta/vocab'
@@ -42,6 +43,7 @@ const patchSchema = z.object({
   badge:              z.enum(['none', 'popular', 'nuevo', 'promo', 'recomendado']).nullable().optional(),
   subcategory:        z.string().max(60).nullable().optional()
     .transform(v => (v == null ? v : cleanSubcategory(v) || null)),
+  gender:             z.enum(GENEROS).nullable().optional(),
   is_featured:        z.boolean().optional(),
   // Carta: etiquetas y alérgenos (vocabulario cerrado) y "agotado hoy" (true = hoy, false = quitar).
   carta_tags:         z.array(z.enum(CARTA_TAGS)).max(CARTA_TAGS.length).nullable().optional(),

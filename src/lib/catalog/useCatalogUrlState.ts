@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { GENERO_FILTROS, type GeneroFiltro } from '@/lib/genero'
 
 /**
  * Estado del catálogo público en la URL, compartido por las tres plantillas. Filtrar usa replaceState (no apila historial); la URL
@@ -24,6 +25,7 @@ export interface CatalogUrlState {
   categoria: string | null
   sub:       string | null
   deporte:   string | null
+  genero:    GeneroFiltro | null
   talla:     string[]
   /** Categorías del panel de filtros (multi). */
   cats:      string[]
@@ -47,6 +49,7 @@ export function parseCatalogParams(sp: { get(k: string): string | null; getAll(k
     categoria: text(sp.get('categoria')) || null,
     sub:       text(sp.get('sub')) || null,
     deporte:   text(sp.get('deporte')) || null,
+    genero:    GENERO_FILTROS.find(g => g === sp.get('genero')) ?? null,
     talla:     sp.getAll('talla').map(t => clip(t, 12)).slice(0, 8),
     cats:      sp.getAll('cat').map(c => clip(c)).slice(0, 20),
     marca:     sp.getAll('marca').filter(m => /^\d{1,9}$/.test(m)).map(Number).slice(0, 20),
@@ -68,6 +71,7 @@ function writeParams(url: URL, state: Partial<CatalogUrlState>): void {
   if (state.categoria !== undefined) set('categoria', one(state.categoria))
   if (state.sub !== undefined)       set('sub', one(state.sub))
   if (state.deporte !== undefined)   set('deporte', one(state.deporte))
+  if (state.genero !== undefined)    set('genero', one(state.genero))
   if (state.talla !== undefined)     set('talla', state.talla)
   if (state.cats !== undefined)      set('cat', state.cats)
   if (state.marca !== undefined)     set('marca', state.marca.map(String))

@@ -80,6 +80,7 @@ interface Product {
   images?: string[] | null
   badge?: string | null
   subcategory?: string | null
+  gender?: string | null
   is_featured?: boolean
   is_fixed_price?: boolean
   cost_unknown?: boolean
@@ -344,6 +345,7 @@ export default function ProductosPage() {
         images:             data.images,
         badge:              data.badge || 'none',
         subcategory:        data.subcategory || null,
+        gender:             data.gender || null,
         is_featured:        data.isFeatured,
         is_fixed_price:     data.isFixedPrice,
         cost_unknown:       data.costUnknown,
@@ -617,6 +619,7 @@ export default function ProductosPage() {
       images:             product.images ?? [],
       badge:              product.badge,
       subcategory:        product.subcategory,
+      gender:             product.gender,
       is_featured:        product.is_featured,
       is_fixed_price:     product.is_fixed_price,
       cost_unknown:       product.cost_unknown,

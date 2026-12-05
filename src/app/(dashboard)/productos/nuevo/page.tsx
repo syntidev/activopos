@@ -128,6 +128,7 @@ function NuevoProductoForm() {
         images:             data.images,
         badge:              data.badge || 'none',
         subcategory:        data.subcategory || null,
+        gender:             data.gender || null,
         is_featured:        data.isFeatured,
         is_fixed_price:     data.isFixedPrice,
         financing_excluded: data.financingExcluded,

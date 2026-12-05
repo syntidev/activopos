@@ -210,6 +210,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
   const [combinations, setCombinations]       = useState<Array<{ key: string; stock: string; extra: string }>>([])
   const [badge, setBadge]                   = useState('none')
   const [subcategory, setSubcategory]       = useState('')
+  const [gender, setGender]                 = useState('')
   const [isFeatured, setIsFeatured]         = useState(false)
 
   /* ── Variantes en DB (solo productos existentes) ── */
@@ -338,6 +339,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
 
     setBadge(src.badge ?? 'none')
     setSubcategory(src.subcategory ?? '')
+    setGender(src.gender ?? '')
     setIsFeatured(src.is_featured ?? false)
     // Al editar, el precio guardado se muestra tal cual: nada se recalcula salvo que el usuario active "Calcular con el sistema".
     setIsFixedPrice(true)
@@ -738,6 +740,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
           : undefined,
         badge,
         subcategory: subcategory.trim(),
+        gender,
         isFeatured,
         isFixedPrice,
         financingExcluded,
@@ -766,7 +769,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
     stockInitial, stockAlertThreshold, showWholesale, wholesalePriceUsd,
     wholesalePricePerKgUsd, location, productNotes, images, isAvailable,
     catalogVisibility, availability, hasVariants, rows, combineVariants,
-    dim1Values, dim2Values, combinations, badge, subcategory, isFeatured,
+    dim1Values, dim2Values, combinations, badge, subcategory, gender, isFeatured,
     components, financingExcluded,
   })
   const initialSnapshotRef = useRef<string | null>(null)
@@ -803,7 +806,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
     catalogVisibility, setCatalogVisibility,
     availability, setAvailability,
     showCatalogUpgrade, setShowCatalogUpgrade, hasCatalogPlan,
-    badge, setBadge, subcategory, setSubcategory, isFeatured, setIsFeatured,
+    badge, setBadge, subcategory, setSubcategory, gender, setGender, isFeatured, setIsFeatured,
     financingExcluded, setFinancingExcluded, financingBadgeOn,
     // tabla de variantes
     hasVariants, setHasVariants, rows, loadingDbVars, sizeTypeId, setSizeTypeId,

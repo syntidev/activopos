@@ -586,6 +586,7 @@ model Product {
   active                     Boolean           @default(true)
   badge                      String?           @default("none")
   subcategory                String?
+  gender                     String?           @db.VarChar(10)
   is_featured                Boolean           @default(false)
   is_fixed_price             Boolean           @default(false)
   sort_order                 Int               @default(0)

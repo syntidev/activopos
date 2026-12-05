@@ -47,6 +47,8 @@ export interface ImportRow {
   // sin estas columnas, no borran descripciones, marcas ni códigos de variante). null = viene vacía.
   description:  string | null | undefined
   brand:        string | null | undefined
+  // undefined = sin columna o celda vacía: no se toca.
+  gender?:      string
   // Ambos null = producto simple; ambos con valor = fila de variante.
   variant_tipo:  VariantTipo | null
   variant_valor: string | null
@@ -78,6 +80,7 @@ export interface ExistingProduct {
   description:  string | null
   // Nombre de la marca (tabla brands), o null si el producto no tiene.
   brand:        string | null
+  gender?:      string | null
   active:       boolean
   has_variants: boolean
   // Neto de inventory_entries del padre, SIN clamp (puede ser negativo).
@@ -152,6 +155,7 @@ function diffProduct(ex: ExistingProduct, r: ImportRow): FieldChange[] {
     ['notas',                   ex.notes,                      r.notes],
     ['descripcion',             ex.description,                r.description],
     ['marca',                   ex.brand,                      r.brand],
+    ['genero',                  ex.gender ?? null,             r.gender],
   ]
   return pairs
     // undefined = la columna no viene en el archivo: no hay nada que comparar ni cambiar.

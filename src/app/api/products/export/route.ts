@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import * as XLSX from 'xlsx'
+import { GENERO_LABEL, isGenero } from '@/lib/genero'
 
 // Exporta el catálogo en el MISMO orden de columnas que el template de import
 // (import-excel/template). Round-trip: exportar → editar en Excel → reimportar
@@ -45,6 +46,7 @@ export async function GET() {
       'precio_divisa_usd', 'precio_divisa_kg_usd', 'ubicacion', 'notas',
       'variante_tipo', 'variante_valor',
       'descripcion', 'marca', 'sku_variante', 'codigo_barras_variante',
+      'Género',
     ]
 
     const rows = products.flatMap(p => {
@@ -78,14 +80,15 @@ export async function GET() {
       // import agrupa por producto y concilia variante por variante.
       const description = p.description ?? ''
       const brand = p.brand?.name ?? ''
+      const genero = isGenero(p.gender) ? GENERO_LABEL[p.gender] : ''
       if (p.has_variants && p.variants.length > 0) {
         return p.variants.map(v => {
-          const row: (string | number)[] = [...base, v.tipo, v.valor, description, brand, v.sku ?? '', v.barcode ?? '']
+          const row: (string | number)[] = [...base, v.tipo, v.valor, description, brand, v.sku ?? '', v.barcode ?? '', genero]
           row[6] = v.stock
           return row
         })
       }
-      return [[...base, '', '', description, brand, '', '']]
+      return [[...base, '', '', description, brand, '', '', genero]]
     })
 
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
@@ -93,7 +96,7 @@ export async function GET() {
       { wch:  6 }, { wch: 25 }, { wch: 16 }, { wch: 14 }, { wch: 12 }, { wch: 12 },
       { wch:  8 }, { wch: 18 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 20 },
       { wch: 24 }, { wch: 22 }, { wch: 24 }, { wch: 14 }, { wch: 16 },
-      { wch: 36 }, { wch: 14 }, { wch: 18 }, { wch: 22 },
+      { wch: 36 }, { wch: 14 }, { wch: 18 }, { wch: 22 }, { wch: 10 },
     ]
 
     const wb = XLSX.utils.book_new()

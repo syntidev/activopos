@@ -12,7 +12,7 @@
 
 .dot { fill: var(--rs-floor-dot); }
 .resA { fill: var(--rs-card); }
-.resB { fill: var(--rs-navy-soft); }
+.resDot { fill: var(--rs-res-edge); }
 .dirtyA { fill: var(--rs-dirty-a); }
 .dirtyB { fill: var(--rs-dirty-b); }
 
@@ -42,20 +42,27 @@
 .num { font-size: 0.62px; font-weight: 700; fill: var(--rs-ink); pointer-events: none; }
 .numSm { font-size: 0.4px; font-weight: 700; fill: var(--rs-ink); pointer-events: none; }
 .sub { font-size: 0.27px; font-weight: 600; fill: var(--rs-muted); pointer-events: none; }
+.word { font-size: 0.27px; font-weight: 700; fill: var(--rs-ink-2); pointer-events: none; }
 
 .libre .body { fill: var(--rs-card); }
 
 .ocupada .body { fill: var(--rs-navy); stroke: var(--rs-navy); }
 .ocupada .num, .ocupada .numSm { fill: var(--rs-on-accent); }
 .ocupada .sub { fill: var(--rs-navy-tint); }
+.ocupada .word, .por_cobrar .word, .listo .word { fill: var(--rs-on-accent); }
 .ocupada .chair { fill: var(--rs-navy-chair); }
 
 .por_cobrar .body { fill: var(--rs-amber); stroke: var(--rs-amber); }
 .por_cobrar .num, .por_cobrar .numSm, .por_cobrar .sub { fill: var(--rs-on-accent); }
 .por_cobrar .chair { fill: var(--rs-amber-chair); }
 
-.reservada .body { fill: url(#rs-res); stroke: var(--rs-res-edge); stroke-dasharray: 4 3; }
-.reservada .sub { fill: var(--rs-navy-2); }
+.listo .body { fill: var(--rs-green); stroke: var(--rs-green); }
+.listo .num, .listo .numSm, .listo .sub { fill: var(--rs-on-accent); }
+.listo .chair { fill: var(--rs-green-chair); }
+
+.reservada .body { fill: url(#rs-res); stroke: var(--rs-res-edge); stroke-width: 2.5px; stroke-dasharray: 0.1 5; stroke-linecap: round; }
+.reservada .sub, .reservada .word, .reservada .num { fill: var(--rs-navy-2); }
+.reservada .sub, .reservada .word, .reservada .num { paint-order: stroke; stroke: var(--rs-card); stroke-width: 0.14px; stroke-linejoin: round; }
 
 .por_limpiar .body { fill: url(#rs-dirty); }
 .por_limpiar .num, .por_limpiar .numSm { fill: var(--rs-muted); }
@@ -95,4 +102,6 @@
 
 /* Plato listo en cocina: el mesonero lo ve desde el plano sin abrir la cuenta. */
 .ready circle { fill: var(--rs-green); stroke: var(--rs-card); stroke-width: 0.12px; }
+.listo .ready circle { fill: var(--rs-card); stroke: var(--rs-green); }
+.listo .ready text { fill: var(--rs-green); }
 .ready text { fill: var(--rs-on-accent); font: 700 0.62px var(--rs-mono); }

@@ -131,6 +131,27 @@ export function chairBoxes(w: number, h: number, capacity: number, shape: Dining
   return out
 }
 
+/** A dónde vuelve la flecha de la cuenta: el salón, en el área donde estaba la mesa. */
+export const salonHref = (areaId: number | null): string => (areaId ? `/restaurante/mesas?area=${areaId}` : '/restaurante/mesas')
+
+const STATUS_WORD: Record<TableStatus, string> = { libre: 'Libre', ocupada: 'Ocupada', por_cobrar: 'Por cobrar', reservada: 'Reservada', por_limpiar: 'Por limpiar' }
+
+/** ¿Cocina tiene platos listos esperando al mesonero en una mesa ocupada? Es un estado propio: verde con contador. */
+export const isListo = (table: Pick<DiningTableDTO, 'status' | 'ready_items'>): boolean => table.status === 'ocupada' && table.ready_items > 0
+
+/** Palabra corta del estado: el color nunca va solo. "Listo" gana cuando hay platos esperando. */
+export function tableWord(table: Pick<DiningTableDTO, 'status' | 'ready_items'>): string {
+  if (isListo(table)) return `Listo ×${table.ready_items}`
+  if (table.status === 'por_cobrar' && table.ready_items > 0) return `Por cobrar · Listo ×${table.ready_items}`
+  return STATUS_WORD[table.status]
+}
+
+/** Cuenta abierta sin ningún pedido desde hace más de `minutes` minutos (se abrió y nadie pidió nada). */
+export function isEmptyForLong(table: Pick<DiningTableDTO, 'account_id' | 'account_items' | 'account_opened_at'>, minutes = 30, now: number = Date.now()): boolean {
+  if (table.account_id === null || table.account_items > 0 || !table.account_opened_at) return false
+  return now - new Date(table.account_opened_at).getTime() > minutes * 60_000
+}
+
 /** Etiqueta corta bajo el número de mesa en el plano y en las fichas. */
 export function statusLabel(
   status: TableStatus,

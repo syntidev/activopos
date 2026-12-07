@@ -63,7 +63,7 @@ export const modifierPatchSchema = modifierBase.partial().extend({ active: z.boo
 /* ── Serialización ── */
 
 export const ACCOUNT_INCLUDE = {
-  table:  { select: { label: true, area: { select: { name: true } } } },
+  table:  { select: { label: true, area_id: true, area: { select: { name: true } } } },
   waiter: { select: { name: true } },
   items:  { orderBy: { id: 'asc' } },
   table_sales: {
@@ -99,7 +99,7 @@ function toItem(i: AccountRow['items'][number], billed: ReadonlyMap<number, numb
 function toSummary(o: Omit<AccountRow, 'items' | 'table_sales' | 'joined_tables'>): AccountSummaryDTO {
   return {
     id: o.id, order_number: o.order_number, table_id: o.table_id, table_label: o.table?.label ?? null,
-    area_name: o.table?.area.name ?? null, status: (o.account_status ?? 'open') as AccountStatus, guests: o.guests,
+    area_id: o.table?.area_id ?? null, area_name: o.table?.area.name ?? null, status: (o.account_status ?? 'open') as AccountStatus, guests: o.guests,
     waiter_name: o.waiter?.name ?? null, client_name: o.client_name,
     total_usd: Number(o.total_usd), total_bs: Number(o.total_bs), opened_at: o.opened_at ? o.opened_at.toISOString() : null,
   }
@@ -338,6 +338,47 @@ export async function voidDraftItem(
     })
     await recalcTotals(tx, order.id, Number(order.rate_used))
     await tx.tableEvent.create({ data: { business_id: businessId, order_id: order.id, table_id: order.table_id, type: 'void_item', from_value: item.product_name.slice(0, 60), reason: reason ?? null, user_id: userId } })
+  })
+}
+
+/* ── Cancelar la cuenta (mesa abierta por error): la cuenta queda anulada y la mesa libre ── */
+
+export const cancelAccountSchema = z.object({ motivo: z.string().trim().max(120).optional() })
+
+/**
+ * Cancela una cuenta de mesa. Sin pedidos enviados a cocina: quien la abrió o un admin. Con pedidos enviados: solo un admin y con motivo
+ * (esos ítems pasan a `void` y la cocina los ve tachados). Con cobros (ventas no canceladas) no se cancela: se anula primero la venta.
+ */
+export async function cancelAccount(
+  db: TenantPrisma, businessId: number, user: { id: number; role: string }, orderId: number, motivo: string | undefined,
+): Promise<void> {
+  const isAdmin = user.role === 'admin' || user.role === 'super_admin'
+  const reason = motivo || undefined
+  await db.$transaction(async (tx: Tx) => {
+    const order = await lockOpenOrder(tx, businessId, orderId)
+    const sales = await tx.sale.count({ where: { table_order_id: order.id, status: { not: 'cancelled' } } })
+    if (sales > 0) throw new AccountError(409, 'Esta cuenta ya tiene pagos. Anula primero la venta desde Ventas.')
+
+    const live = await tx.orderItem.findMany({ where: { order_id: order.id, OR: [{ kds_status: null }, { kds_status: { not: 'void' } }] }, select: { id: true, kds_status: true } })
+    const sent = live.filter(i => (i.kds_status ?? 'draft') !== 'draft')
+    if (sent.some(i => i.kds_status === 'served')) throw new AccountError(422, 'Ya se sirvieron platos en esta mesa: no se puede cancelar. Cóbrala.')
+    if (sent.length > 0) {
+      if (!isAdmin) throw new AccountError(403, 'Esta mesa ya mandó pedidos a cocina. Solo un administrador puede cancelarla.')
+      if (!reason) throw new AccountError(422, 'Escribe por qué se cancela: esta mesa ya mandó pedidos a cocina.')
+    } else if (!isAdmin) {
+      const opened = await tx.tableEvent.findFirst({ where: { business_id: businessId, order_id: order.id, type: 'open', user_id: user.id }, select: { id: true } })
+      if (!opened) throw new AccountError(403, 'Solo quien abrió la mesa o un administrador puede cancelarla.')
+    }
+
+    const now = new Date()
+    if (live.length > 0) {
+      await tx.orderItem.updateMany({
+        where: { id: { in: live.map(i => i.id) } },
+        data:  { kds_status: 'void', void_by: user.id, void_reason: reason ?? 'Mesa cancelada', kds_updated_at: now },
+      })
+    }
+    await tx.order.update({ where: { id: order.id }, data: { account_status: 'void', status: 'cancelled', total_usd: 0, total_bs: 0, closed_at: now, bill_requested_at: null } })
+    await tx.tableEvent.create({ data: { business_id: businessId, order_id: order.id, table_id: order.table_id, type: 'void_order', reason: reason ?? null, user_id: user.id } })
   })
 }
 

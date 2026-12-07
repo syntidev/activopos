@@ -278,6 +278,8 @@ export async function serveItem(db: TenantPrisma, businessId: number, orderId: n
 /* ── Tablero ── */
 
 const OVERLAP_MS = 2_000
+/** Cuánto se sigue mostrando en cocina una mesa cancelada (sus platos salen tachados). */
+const VOID_VISIBLE_MS = 10 * 60_000
 const BOARD_LIMIT = 300
 const CHANGED_LIMIT = 100
 
@@ -309,7 +311,8 @@ export async function loadBoard(db: TenantPrisma, businessId: number, access: Kd
 
   const live: Prisma.OrderItemWhereInput = {
     station_id: { in: targets },
-    order:      { business_id: businessId, origin: 'table', account_status: { in: [...OPEN_ACCOUNT_STATUSES] } },
+    // Una mesa cancelada sigue visible un rato: la cocina ve sus platos tachados y deja de prepararlos.
+    order:      { business_id: businessId, origin: 'table', OR: [{ account_status: { in: [...OPEN_ACCOUNT_STATUSES] } }, { account_status: 'void', closed_at: { gte: new Date(Date.now() - VOID_VISIBLE_MS) } }] },
     OR:         [{ kds_status: { in: ['sent', 'preparing', 'ready'] } }, { kds_status: 'void', sent_at: { not: null }, served_at: null }],
   }
 

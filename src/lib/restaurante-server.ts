@@ -143,7 +143,7 @@ export const OPEN_ACCOUNT_STATUSES = ['open', 'bill_requested'] as const
 
 interface OpenAccountRow { id: number; table_id: number | null; account_status: string | null; total_usd: Prisma.Decimal; total_bs: Prisma.Decimal; opened_at: Date | null }
 
-export function serializeTable(row: TableRow, account: OpenAccountRow | null = null, readyItems = 0, unbilledAlert = false): DiningTableDTO {
+export function serializeTable(row: TableRow, account: OpenAccountRow | null = null, readyItems = 0, unbilledAlert = false, accountItems = 0): DiningTableDTO {
   const st = account?.account_status
   const ref: OpenAccountRef | null = st === 'open' || st === 'bill_requested' ? { account_status: st } : null
   return {
@@ -158,6 +158,7 @@ export function serializeTable(row: TableRow, account: OpenAccountRow | null = n
     account_total_bs:  account ? Number(account.total_bs) : null,
     account_opened_at: account?.opened_at ? account.opened_at.toISOString() : null,
     ready_items: readyItems,
+    account_items: accountItems,
     unbilled_alert: unbilledAlert,
   }
 }
@@ -197,13 +198,19 @@ export async function serializeTables(db: TenantPrisma, rows: readonly TableRow[
   // Una mesa unida ("juntar") figura ocupada con la cuenta de la mesa principal.
   const byTable = new Map<number | null, (typeof accounts)[number]>()
   for (const a of accounts) { byTable.set(a.table_id, a); for (const j of a.joined_tables) byTable.set(j.table_id, a) }
-  const ready = accounts.length === 0 ? [] : await db.orderItem.groupBy({
-    by: ['order_id'], where: { order_id: { in: accounts.map(a => a.id) }, kds_status: 'ready' }, _count: { _all: true },
+  // Una sola consulta: ítems vivos (no anulados) de cada cuenta por estado. De ahí salen los listos y si la cuenta está vacía.
+  const live = accounts.length === 0 ? [] : await db.orderItem.groupBy({
+    by: ['order_id', 'kds_status'], where: { order_id: { in: accounts.map(a => a.id) }, OR: [{ kds_status: null }, { kds_status: { not: 'void' } }] }, _count: { _all: true },
   })
-  const readyByOrder = new Map(ready.map(g => [g.order_id, g._count._all]))
+  const readyByOrder = new Map<number, number>()
+  const itemsByOrder = new Map<number, number>()
+  for (const g of live) {
+    itemsByOrder.set(g.order_id, (itemsByOrder.get(g.order_id) ?? 0) + g._count._all)
+    if (g.kds_status === 'ready') readyByOrder.set(g.order_id, g._count._all)
+  }
   const dirty = rows.filter(r => r.cleaning_pending && !byTable.has(r.id)).map(r => r.id)
   const alerts = dirty.length > 0 ? await unbilledClosedTables(db, dirty) : new Set<number>()
-  return rows.map(r => { const a = byTable.get(r.id) ?? null; return serializeTable(r, a, a ? readyByOrder.get(a.id) ?? 0 : 0, alerts.has(r.id)) })
+  return rows.map(r => { const a = byTable.get(r.id) ?? null; return serializeTable(r, a, a ? readyByOrder.get(a.id) ?? 0 : 0, alerts.has(r.id), a ? itemsByOrder.get(a.id) ?? 0 : 0) })
 }
 
 export function serializeElement(row: Prisma.FloorElementGetPayload<object>): FloorElementDTO {

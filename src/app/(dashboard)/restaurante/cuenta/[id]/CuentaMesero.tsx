@@ -6,9 +6,10 @@ import { ChevronLeft, Plus, Send, Trash2 } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { confirmAction } from '@/context/ConfirmContext'
 import { callApi } from '@/lib/restaurante-client'
-import { elapsedLabel, formatBs, formatUsd } from '@/lib/restaurante'
+import { elapsedLabel, formatBs, formatUsd, salonHref } from '@/lib/restaurante'
 import type { AccountDTO, AccountItemDTO, ItemKdsStatus } from '@/types/restaurante'
 import { AccionesCuenta } from './AccionesCuenta'
+import { CancelarMesa } from './CancelarMesa'
 import { CobroMesa } from './CobroMesa'
 import { SelectorProducto } from './SelectorProducto'
 import styles from './cuenta.module.css'
@@ -29,6 +30,7 @@ export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: Account
   const [busyItem, setBusyItem] = useState<number | null>(null)
   const [sending, setSending] = useState(false)
   const [charging, setCharging] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
 
   // El estado de cocina (preparando, listo) llega por sondeo; sin polling el mesonero no se enteraría de que un plato salió.
   const accountId = initial.id
@@ -84,7 +86,7 @@ export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: Account
     <div className={styles.root}>
       <header className={styles.top}>
         <div className={styles.topRow}>
-          <Link href="/restaurante/mesas" className={styles.back} aria-label="Volver al salón"><ChevronLeft size={24} aria-hidden="true" /></Link>
+          <Link href={salonHref(account.area_id)} className={styles.back} aria-label="Volver al salón"><ChevronLeft size={24} aria-hidden="true" /></Link>
           <h1 className={styles.title}>Mesa {account.table_label}<small>{account.area_name}</small></h1>
           <span className={`${styles.pill} ${pay ? styles.pillPay : ''}`}>{closed ? 'Cerrada' : pay ? 'Por cobrar' : 'Ocupada'}</span>
         </div>
@@ -100,8 +102,12 @@ export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: Account
       <div className={styles.body}>
         {account.items.length === 0 && (
           <div className={`${styles.card} ${styles.empty}`}>
-            <p className={styles.emptyTitle}>La cuenta está vacía</p>
-            <p className={styles.tip}>Agrega el primer ítem con el botón de abajo.</p>
+            <p className={styles.emptyTitle}>Esta mesa todavía no tiene pedidos</p>
+            <p className={styles.tip}>Agrega lo que pidió el cliente, o cancela la mesa si se abrió por error.</p>
+            <div className={styles.emptyActs}>
+              <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={closed} onClick={() => setAdding(true)}>Agregar el primer plato</button>
+              <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={closed} onClick={() => setCancelling(true)}>Cancelar esta mesa</button>
+            </div>
           </div>
         )}
 
@@ -162,7 +168,7 @@ export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: Account
             </ul>
           </section>
         )}
-        <AccionesCuenta account={account} isAdmin={isAdmin} canCharge={canCharge} onCharge={() => setCharging(true)} onAccount={setAccount} />
+        <AccionesCuenta account={account} isAdmin={isAdmin} canCharge={canCharge} onCharge={() => setCharging(true)} onCancel={() => setCancelling(true)} onAccount={setAccount} />
         <p className={styles.tip}>Los montos se calculan en el servidor con el precio vigente del producto. Lo enviado a cocina solo lo anula un administrador.</p>
       </div>
 
@@ -176,6 +182,8 @@ export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: Account
       </div>
 
       {canCharge && <CobroMesa open={charging} account={account} onClose={() => setCharging(false)} onAccount={setAccount} />}
+
+      <CancelarMesa open={cancelling} account={account} onClose={() => setCancelling(false)} />
 
       <SelectorProducto open={adding} accountId={account.id} onClose={() => setAdding(false)} onAdded={acc => { setAccount(acc); setAdding(false) }} />
     </div>

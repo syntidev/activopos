@@ -1,5 +1,5 @@
 import type { KeyboardEvent, PointerEvent, Ref } from 'react'
-import { chairBoxes, renderedSize, statusLabel } from '@/lib/restaurante'
+import { chairBoxes, isListo, renderedSize, statusLabel, tableWord } from '@/lib/restaurante'
 import type { DiningTableDTO, FloorElementDTO, FloorKind, TableStatus } from '@/types/restaurante'
 import styles from './plano.module.css'
 
@@ -67,7 +67,7 @@ export function PlanoSalon({
         </pattern>
         <pattern id="rs-res" width="0.34" height="0.34" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="0.34" height="0.34" className={styles.resA} />
-          <rect width="0.17" height="0.34" className={styles.resB} />
+          <circle cx="0.17" cy="0.17" r="0.045" className={styles.resDot} />
         </pattern>
         <pattern id="rs-dirty" width="0.34" height="0.34" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="0.34" height="0.34" className={styles.dirtyA} />
@@ -108,11 +108,14 @@ export function PlanoSalon({
         const s = renderedSize(t.width, t.height, t.rotation)
         const stool = t.shape === 'stool'
         const sub = stool ? '' : statusLabel(t.status, t)
+        const word = stool ? '' : tableWord(t)
+        // Mesa alta: número, palabra del estado y detalle (tiempo o monto). Mesa baja: número y palabra.
+        const tall = s.h >= 2
         const pulse = t.status === 'por_cobrar'
         return (
           <g
             key={`t${t.id}`}
-            className={`${styles.table} ${styles[t.status]} ${dimmed?.has(t.id) ? styles.dim : ''} ${isSel('table', t.id) ? styles.selected : ''}`}
+            className={`${styles.table} ${styles[isListo(t) ? 'listo' : t.status]} ${dimmed?.has(t.id) ? styles.dim : ''} ${isSel('table', t.id) ? styles.selected : ''}`}
             transform={`translate(${t.pos_x} ${t.pos_y})`}
             role="button"
             tabIndex={0}
@@ -135,14 +138,15 @@ export function PlanoSalon({
               {t.shape === 'rect'
                 ? <rect className={styles.body} width={s.w} height={s.h} rx={0.34} />
                 : <ellipse className={styles.body} cx={s.w / 2} cy={s.h / 2} rx={s.w / 2} ry={s.h / 2} />}
-              <text className={stool ? styles.numSm : styles.num} x={s.w / 2} y={sub ? s.h / 2 - 0.12 : s.h / 2} textAnchor="middle" dominantBaseline="middle">{t.label}</text>
+              <text className={stool ? styles.numSm : styles.num} x={s.w / 2} y={word ? s.h / 2 - (tall ? 0.3 : 0.12) : s.h / 2} textAnchor="middle" dominantBaseline="middle">{t.label}</text>
               {t.ready_items > 0 && (
                 <g className={styles.ready} aria-hidden="true">
                   <circle cx={s.w - 0.1} cy={0.1} r={0.55} />
                   <text x={s.w - 0.1} y={0.12} textAnchor="middle" dominantBaseline="middle">{t.ready_items}</text>
                 </g>
               )}
-              {sub && <text className={styles.sub} x={s.w / 2} y={s.h / 2 + 0.42} textAnchor="middle" dominantBaseline="middle">{sub}</text>}
+              {word && <text className={styles.word} x={s.w / 2} y={s.h / 2 + (tall ? 0.22 : 0.42)} textAnchor="middle" dominantBaseline="middle">{word}</text>}
+              {tall && sub && <text className={styles.sub} x={s.w / 2} y={s.h / 2 + 0.52} textAnchor="middle" dominantBaseline="middle">{sub}</text>}
             </g>
           </g>
         )

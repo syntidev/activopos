@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation'
 import { PencilRuler, Search, Settings2 } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { callApi, reloadSalon } from '@/lib/restaurante-client'
-import { elapsedLabel, formatBs, formatUsd, matchesTableSearch, searchTokens, statusLabel } from '@/lib/restaurante'
+import { confirmAction } from '@/context/ConfirmContext'
+import { elapsedLabel, formatBs, formatUsd, isEmptyForLong, isListo, matchesTableSearch, searchTokens, statusLabel, tableWord } from '@/lib/restaurante'
 import type { DiningTableDTO, SalonSnapshot, TableStatus } from '@/types/restaurante'
 import { EditorPlano } from './EditorPlano'
 import { MesaDetalle, type OpenAccountBody } from './MesaDetalle'
@@ -21,9 +22,12 @@ interface SalonViewProps {
   currentUserId: number
   /** admin y cajero escogen mesonero; el mesonero siempre abre a su nombre. */
   canPickWaiter: boolean
+  /** Área donde estaba la mesa al volver de una cuenta (?area=). */
+  initialAreaId?: number | null
 }
 
 const LEGEND: readonly TableStatus[] = ['libre', 'ocupada', 'por_cobrar', 'reservada', 'por_limpiar']
+const LEGEND_TEXT: Record<TableStatus, string> = { libre: 'Libre', ocupada: 'Ocupada', por_cobrar: 'Por cobrar', reservada: 'Reservada', por_limpiar: 'Por limpiar' }
 
 function byLabel(a: DiningTableDTO, b: DiningTableDTO): number {
   return a.label.localeCompare(b.label, 'es', { numeric: true })
@@ -32,11 +36,11 @@ function byLabel(a: DiningTableDTO, b: DiningTableDTO): number {
 /** Salón en vivo: zonas, búsqueda, plano (escritorio) o fichas (móvil) y cola "Para hacer ahora". */
 const TABLES_POLL_MS = 5_000
 
-export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWaiter }: SalonViewProps) {
+export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWaiter, initialAreaId = null }: SalonViewProps) {
   const { toast } = useToast()
   const router = useRouter()
   const [snap, setSnap] = useState<SalonSnapshot>(initial)
-  const [areaId, setAreaId] = useState<number | null>(null)
+  const [areaId, setAreaId] = useState<number | null>(initialAreaId)
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -96,7 +100,7 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
     const res = await callApi<{ table: DiningTableDTO }>(`/api/restaurante/mesas/${id}`, 'PATCH', body)
     if (!res.ok) { toast(res.error, 'error'); return false }
     // El PATCH devuelve la mesa sin su cuenta: se conserva la que ya traíamos.
-    setSnap(s => ({ ...s, tables: s.tables.map(t => (t.id === id ? { ...res.data.table, account_id: t.account_id, account_total_usd: t.account_total_usd, account_total_bs: t.account_total_bs, account_opened_at: t.account_opened_at, ready_items: t.ready_items } : t)) }))
+    setSnap(s => ({ ...s, tables: s.tables.map(t => (t.id === id ? { ...res.data.table, account_id: t.account_id, account_total_usd: t.account_total_usd, account_total_bs: t.account_total_bs, account_opened_at: t.account_opened_at, ready_items: t.ready_items, account_items: t.account_items } : t)) }))
     toast(`Mesa ${res.data.table.label} actualizada`, 'success')
     return true
   }, [toast])
@@ -121,6 +125,18 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
     if (again.ok) setSnap(again.data)
     return false
   }, [router, toast])
+
+  /** Mesa abierta sin pedidos: se cancela desde la cola, sin entrar a la cuenta. */
+  const cancelEmpty = useCallback(async (t: DiningTableDTO): Promise<void> => {
+    if (t.account_id === null) return
+    const ok = await confirmAction({ title: `Cancelar la mesa ${t.label}`, message: 'Esta mesa se cancela y queda libre. No se cobra nada.', confirmLabel: 'Sí, cancelar mesa' })
+    if (!ok) return
+    const res = await callApi<{ ok: true }>(`/api/restaurante/cuentas/${t.account_id}/cancelar`, 'POST', {})
+    if (!res.ok) { toast(res.error, 'error'); return }
+    toast(`Mesa ${t.label} cancelada`, 'success')
+    const again = await reloadSalon()
+    if (again.ok) setSnap(again.data)
+  }, [toast])
 
   const afterSave = useCallback(async (): Promise<void> => {
     const res = await reloadSalon()
@@ -224,10 +240,11 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
                     {visibleTables.map(t => (
                       <li key={t.id}>
                         <button
-                          type="button" className={`${styles.tile} ${styles[`tile_${t.status}`]}`} onClick={() => pickTable(t.id)}
-                          aria-label={`Mesa ${t.label}, ${t.capacity} ${t.capacity === 1 ? 'persona' : 'personas'}, ${STATUS_TEXT[t.status]}`}
+                          type="button" className={`${styles.tile} ${styles[`tile_${isListo(t) ? 'listo' : t.status}`]}`} onClick={() => pickTable(t.id)}
+                          aria-label={`Mesa ${t.label}, ${t.capacity} ${t.capacity === 1 ? 'persona' : 'personas'}, ${isListo(t) ? 'con platos listos' : STATUS_TEXT[t.status]}`}
                         >
                           <span className={styles.tileNum}>{t.label}</span>
+                          <span className={styles.tileWord}>{tableWord(t)}</span>
                           <span className={styles.tileSub}>{statusLabel(t.status, t)}</span>
                         </button>
                       </li>
@@ -238,8 +255,9 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
               )}
               <ul className={styles.legend} aria-label="Leyenda de estados">
                 {LEGEND.map(s => (
-                  <li key={s}><i className={`${styles.sw} ${styles[`sw_${s}`]}`} aria-hidden="true" />{STATUS_TEXT[s].charAt(0).toUpperCase() + STATUS_TEXT[s].slice(1)}</li>
+                  <li key={s}><i className={`${styles.sw} ${styles[`sw_${s}`]}`} aria-hidden="true" />{LEGEND_TEXT[s]}</li>
                 ))}
+                <li><i className={`${styles.sw} ${styles.sw_listo}`} aria-hidden="true" />Con platos listos</li>
               </ul>
             </section>
 
@@ -251,7 +269,7 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
                   <span className={styles.actTag}>{t.label}</span>
                   <div className={styles.actText}>
                     <p className={styles.actTitle}>
-                      {t.account_id !== null ? 'Cuenta abierta' : t.status === 'por_limpiar' ? (t.unbilled_alert ? 'Limpiar mesa · revisar cobro' : 'Limpiar mesa') : `Reservada · ${t.reserved_for ?? ''}`}
+                      {t.account_id !== null ? (isEmptyForLong(t) ? 'Sin pedidos' : 'Cuenta abierta') : t.status === 'por_limpiar' ? (t.unbilled_alert ? 'Limpiar mesa · revisar cobro' : 'Limpiar mesa') : `Reservada · ${t.reserved_for ?? ''}`}
                     </p>
                     <p className={styles.actSub}>
                       {t.area_name}
@@ -262,7 +280,12 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
                     )}
                   </div>
                   {t.account_id !== null
-                    ? <button type="button" className={styles.actGo} onClick={() => pickTable(t.id)}>Abrir</button>
+                    ? (
+                      <div className={styles.actBtns}>
+                        <button type="button" className={styles.actGo} onClick={() => pickTable(t.id)}>Abrir</button>
+                        {isEmptyForLong(t) && <button type="button" className={`${styles.actGo} ${styles.actGoDanger}`} onClick={() => { void cancelEmpty(t) }}>Cancelar</button>}
+                      </div>
+                    )
                     : t.status === 'por_limpiar'
                       ? <button type="button" className={styles.actGo} onClick={() => patchTable(t.id, { cleaning_pending: false })}>Lista</button>
                       : <button type="button" className={styles.actGo} onClick={() => setDetailId(t.id)}>Ver</button>}

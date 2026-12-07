@@ -1,0 +1,843 @@
+{
+ "375|01-salon-salon": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "INPUT:Buscar mesa 232x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|02-salon-terraza": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "INPUT:Buscar mesa 232x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|03-editor-plano": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|04-detalle-mesa-reservada": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "INPUT:Buscar mesa 232x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|05-abrir-cuenta": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "INPUT:Buscar mesa 232x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|06-cuenta-mesonero": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|07-agregar-item": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "INPUT:Buscar producto 279x19"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|08-agregar-item-modificadores": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|09-cuenta-por-cobrar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|10-pre-cuenta-cobrar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|11-dividir": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|12-transferir": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|13-juntar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|14-cuenta-vacia": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|15-cancelar-mesa": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|16-config-salon": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "INPUT:Buscar mesa 191x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|17-config-modificadores": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|18-config-estaciones": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|19-kds": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "375|20-reportes": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|01-salon-salon": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|02-salon-terraza": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|03-editor-plano": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|04-detalle-mesa-reservada": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|05-abrir-cuenta": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|06-cuenta-mesonero": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|07-agregar-item": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "INPUT:Buscar producto 440x19"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|08-agregar-item-modificadores": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|09-cuenta-por-cobrar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|10-pre-cuenta-cobrar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|11-dividir": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|12-transferir": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|13-juntar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|14-cuenta-vacia": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|15-cancelar-mesa": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|16-config-salon": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44",
+   "INPUT:Buscar mesa 168x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|17-config-modificadores": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|18-config-estaciones": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44",
+   "INPUT:Buscar producto 228x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|19-kds": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "768|20-reportes": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:Caja abierta — ir a caja para cerrar 28x44"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|01-salon-salon": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|02-salon-terraza": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|03-editor-plano": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|04-detalle-mesa-reservada": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|05-abrir-cuenta": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|06-cuenta-mesonero": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|07-agregar-item": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "INPUT:Buscar producto 440x19"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|08-agregar-item-modificadores": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|09-cuenta-por-cobrar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|10-pre-cuenta-cobrar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|11-dividir": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|12-transferir": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|13-juntar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|14-cuenta-vacia": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|15-cancelar-mesa": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|16-config-salon": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar mesa 168x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|17-config-modificadores": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|18-config-estaciones": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar producto 228x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|19-kds": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "1024|20-reportes": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|01-salon-salon": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|02-salon-terraza": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|03-editor-plano": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|04-detalle-mesa-reservada": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|05-abrir-cuenta": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "INPUT:Buscar mesa 201x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|06-cuenta-mesonero": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|07-agregar-item": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "INPUT:Buscar producto 440x19"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|08-agregar-item-modificadores": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|09-cuenta-por-cobrar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|10-pre-cuenta-cobrar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|11-dividir": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|12-transferir": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|13-juntar": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|14-cuenta-vacia": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|15-cancelar-mesa": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|16-config-salon": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar mesa 168x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|17-config-modificadores": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|18-config-estaciones": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32",
+   "INPUT:Buscar producto 228x18"
+  ],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|19-kds": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [],
+  "clipped": [],
+  "vertical": []
+ },
+ "1280|20-reportes": {
+  "overflowDoc": false,
+  "wide": [],
+  "small": [
+   "A:Saltar al contenido 158x37",
+   "BUTTON:INVENTARIO 220x29",
+   "BUTTON:FINANZAS 220x29",
+   "BUTTON:SALÓN Y MESAS 220x29",
+   "BUTTON:Tasa manual: 36,50 bolívares por dólar.  152x32",
+   "BUTTON:Caja abierta — ir a Gestión de Caja 114x32"
+  ],
+  "clipped": [],
+  "vertical": []
+ }
+}

@@ -173,9 +173,9 @@ export function EstacionesRuteo() {
           <h3 id="rs-ruteo" className={styles.cardTitle}>Ruteo por categoría</h3>
           <ul className={styles.list}>
             {routing.categories.map(c => (
-              <li key={c.id} className={styles.row}>
-                <span className={styles.rowMain}>{c.name}</span>
-                <select className={styles.input} aria-label={`Estación de ${c.name}`} value={c.station_id ?? 0}
+              <li key={c.id} className={styles.routeRow}>
+                <span className={styles.routeName}>{c.name}</span>
+                <select className={`${styles.input} ${styles.routeSel}`} aria-label={`Estación de ${c.name}`} value={c.station_id ?? 0}
                   onChange={e => { void route({ category_id: c.id, station_id: Number(e.target.value) || null }) }}>
                   <option value={0}>{c.requires_preparation ? `Por defecto${defaultName ? ` (${defaultName})` : ''}` : 'No pasa por cocina'}</option>
                   {active.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}

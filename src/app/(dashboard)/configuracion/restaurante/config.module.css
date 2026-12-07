@@ -15,8 +15,7 @@
 .input { composes: input from '../../restaurante/mesas/salon.module.css'; }
 .search { composes: search from '../../restaurante/mesas/salon.module.css'; }
 
-.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-4); align-items: start; }
 
 .card { background: var(--rs-card); border-radius: var(--rs-radio); box-shadow: var(--rs-sombra); padding: 14px 18px; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .cardTitle { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
@@ -76,3 +75,15 @@
 .stack { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4, 16px); }
 .plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .plain legend { padding: 0; margin-bottom: 6px; font: 600 13px var(--rs-ui); color: var(--rs-ink-2); }
+
+/* Ruteo por categoría: en escritorio una fila; en móvil cada categoría es una tarjeta (nombre arriba, selector y casilla a ancho completo). */
+.routeRow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--rs-line); }
+.routeRow:last-child { border-bottom: 0; }
+.routeName { flex: 1 1 160px; min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.routeSel { flex: 1 1 220px; width: auto; min-width: 0; }
+@media (max-width: 639px) {
+  .routeRow { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-2); padding: 12px 14px; margin-bottom: var(--space-2); background: var(--rs-field); border-bottom: 0; border-radius: var(--rs-radio-ctl); }
+  .routeRow:last-child { margin-bottom: 0; }
+  .routeName { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .routeSel { flex: none; width: 100%; background: var(--rs-card); }
+}

@@ -8,10 +8,10 @@ import type { AccountDTO, AccountSummaryDTO, DiningTableDTO } from '@/types/rest
 import styles from './cobro.module.css'
 
 type Dialog = 'transferir' | 'juntar' | null
-interface Props { account: AccountDTO; isAdmin: boolean; canCharge: boolean; onCharge: () => void; onCancel: () => void; onAccount: (a: AccountDTO) => void }
+interface Props { account: AccountDTO; isAdmin: boolean; canCharge: boolean; canCancel: boolean; onCharge: () => void; onCancel: () => void; onAccount: (a: AccountDTO) => void }
 
 /** Pedir cuenta, cobrar, juntar, transferir y reabrir. Cada acción la valida el servidor; aquí solo se ofrecen las que aplican. */
-export function AccionesCuenta({ account, isAdmin, canCharge, onCharge, onCancel, onAccount }: Props) {
+export function AccionesCuenta({ account, isAdmin, canCharge, canCancel, onCharge, onCancel, onAccount }: Props) {
   const { toast } = useToast()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [busy, setBusy] = useState(false)
@@ -24,8 +24,6 @@ export function AccionesCuenta({ account, isAdmin, canCharge, onCharge, onCancel
   const hasDraft = live.some(i => i.kds_status === 'draft')
   const hasSales = account.sales.length > 0
   const hasPending = account.sales.some(s => s.status === 'pending')
-  // Con pedidos ya mandados a cocina solo un administrador cancela la mesa; el mesonero no ve un botón que no puede usar.
-  const sentToKitchen = live.some(i => i.kds_status !== 'draft')
 
   async function run(url: string, body?: Record<string, unknown>, ok?: string): Promise<boolean> {
     setBusy(true)
@@ -81,7 +79,7 @@ export function AccionesCuenta({ account, isAdmin, canCharge, onCharge, onCancel
       {canCharge && canBill && <button type="button" className={`${styles.act} ${styles.actPay}`} onClick={onCharge}>Cobrar</button>}
       {open && !hasSales && <button type="button" className={styles.act} onClick={() => { void show('transferir') }}>Transferir mesa</button>}
       {open && !hasSales && <button type="button" className={styles.act} onClick={() => { void show('juntar') }}>Juntar cuentas</button>}
-      {open && !hasSales && (isAdmin || !sentToKitchen) && <button type="button" className={`${styles.act} ${styles.actDanger}`} disabled={busy} onClick={onCancel}>Cancelar mesa</button>}
+      {open && !hasSales && canCancel && <button type="button" className={`${styles.act} ${styles.actDanger}`} disabled={busy} onClick={onCancel}>Cancelar mesa</button>}
       {isAdmin && (account.status === 'closed' || (open && hasPending)) && <button type="button" className={`${styles.act} ${styles.actDanger}`} disabled={busy} onClick={() => { void reopen() }}>Reabrir cuenta</button>}
 
       <Modal open={dialog !== null} onClose={() => setDialog(null)} title={dialog === 'transferir' ? 'Transferir a otra mesa' : 'Juntar con otra cuenta'} size="sm">

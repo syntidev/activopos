@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Modal, useToast } from '@/components/ui'
 import { callApi } from '@/lib/restaurante-client'
-import { salonHref } from '@/lib/restaurante'
+import { reachedKitchen, salonHref } from '@/lib/restaurante'
 import type { AccountDTO } from '@/types/restaurante'
 import styles from './cobro.module.css'
 
@@ -18,7 +18,7 @@ export function CancelarMesa({ open, account, onClose }: Props) {
   const { toast } = useToast()
   const [motivo, setMotivo] = useState('')
   const [busy, setBusy] = useState(false)
-  const sent = account.items.some(i => i.kds_status !== 'draft' && i.kds_status !== 'void')
+  const sent = account.items.some(reachedKitchen)
 
   async function confirm(): Promise<void> {
     setBusy(true)

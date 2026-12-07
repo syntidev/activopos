@@ -6,7 +6,7 @@ import { ChevronLeft, Plus, Send, Trash2 } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { confirmAction } from '@/context/ConfirmContext'
 import { callApi } from '@/lib/restaurante-client'
-import { elapsedLabel, formatBs, formatUsd, salonHref } from '@/lib/restaurante'
+import { canCancelAccount, elapsedLabel, formatBs, formatUsd, salonHref } from '@/lib/restaurante'
 import type { AccountDTO, AccountItemDTO, ItemKdsStatus } from '@/types/restaurante'
 import { AccionesCuenta } from './AccionesCuenta'
 import { CancelarMesa } from './CancelarMesa'
@@ -23,7 +23,7 @@ const STATUS_LABEL: Record<ItemKdsStatus, string> = { draft: 'Borrador', sent: '
 const qtyLabel = (n: number): string => String(Number(n.toFixed(3)))
 
 /** Cuenta de mesa del mesonero (móvil primero): ítems por curso, modificadores, notas y total en USD y Bs. */
-export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: AccountDTO; canCharge: boolean; isAdmin: boolean }) {
+export function CuentaMesero({ initial, userId, canCharge, isAdmin }: { initial: AccountDTO; userId: number; canCharge: boolean; isAdmin: boolean }) {
   const { toast } = useToast()
   const [account, setAccount] = useState<AccountDTO>(initial)
   const [adding, setAdding] = useState(false)
@@ -31,6 +31,7 @@ export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: Account
   const [sending, setSending] = useState(false)
   const [charging, setCharging] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const canCancel = canCancelAccount(account, { id: userId, isAdmin })
 
   // El estado de cocina (preparando, listo) llega por sondeo; sin polling el mesonero no se enteraría de que un plato salió.
   const accountId = initial.id
@@ -106,7 +107,7 @@ export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: Account
             <p className={styles.tip}>Agrega lo que pidió el cliente, o cancela la mesa si se abrió por error.</p>
             <div className={styles.emptyActs}>
               <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={closed} onClick={() => setAdding(true)}>Agregar el primer plato</button>
-              <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={closed} onClick={() => setCancelling(true)}>Cancelar esta mesa</button>
+              {canCancel && <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={closed} onClick={() => setCancelling(true)}>Cancelar esta mesa</button>}
             </div>
           </div>
         )}
@@ -168,7 +169,7 @@ export function CuentaMesero({ initial, canCharge, isAdmin }: { initial: Account
             </ul>
           </section>
         )}
-        <AccionesCuenta account={account} isAdmin={isAdmin} canCharge={canCharge} onCharge={() => setCharging(true)} onCancel={() => setCancelling(true)} onAccount={setAccount} />
+        <AccionesCuenta account={account} isAdmin={isAdmin} canCharge={canCharge} onCharge={() => setCharging(true)} canCancel={canCancel} onCancel={() => setCancelling(true)} onAccount={setAccount} />
         <p className={styles.tip}>Los montos se calculan en el servidor con el precio vigente del producto. Lo enviado a cocina solo lo anula un administrador.</p>
       </div>
 

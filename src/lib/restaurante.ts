@@ -1,4 +1,4 @@
-import type { DiningTableDTO, OpenAccountRef, TableStatus } from '@/types/restaurante'
+import type { AccountDTO, AccountItemDTO, DiningTableDTO, OpenAccountRef, TableStatus } from '@/types/restaurante'
 
 /**
  * Módulo Restaurante — lógica PURA (sin Prisma ni next/server), segura para el cliente.
@@ -129,6 +129,17 @@ export function chairBoxes(w: number, h: number, capacity: number, shape: Dining
   col(left, -CHAIR_GAP - CHAIR_SHORT)
   col(right, w + CHAIR_GAP)
   return out
+}
+
+/** ¿La cocina ya tiene este ítem? Los ítems sin estación (directos a listo) nunca pasaron por cocina; los servidos sí cuentan. */
+export const reachedKitchen = (i: Pick<AccountItemDTO, 'kds_status' | 'station_id'>): boolean =>
+  i.kds_status === 'served' || (i.kds_status !== 'draft' && i.kds_status !== 'void' && i.station_id !== null)
+
+/** Espejo de cancelAccount (el servidor decide): admin siempre; el dueño solo si la cocina no tiene nada. Sin mesonero asignado se ofrece y el servidor valida. */
+export function canCancelAccount(account: Pick<AccountDTO, 'waiter_id' | 'items'>, user: { id: number; isAdmin: boolean }): boolean {
+  if (user.isAdmin) return true
+  const isOwner = account.waiter_id === null || account.waiter_id === user.id
+  return isOwner && !account.items.some(reachedKitchen)
 }
 
 /** A dónde vuelve la flecha de la cuenta: el salón, en el área donde estaba la mesa. */

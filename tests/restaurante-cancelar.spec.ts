@@ -3,7 +3,8 @@ import { BASE, ensureBusiness, ensureUser, login, seedCarta, sql, type CartaSeed
 
 /**
  * Restaurante · Lote 1 — cancelar una cuenta de mesa (POST /api/restaurante/cuentas/[id]/cancelar).
- * Reglas: vacía o solo borradores → quien la abrió o un admin; con pedidos enviados → solo admin y con motivo; con cobros → 409.
+ * Reglas: sin pedidos en cocina → el mesonero asignado (o quien la abrió si no hay) o un admin; con pedidos en cocina → solo admin y con motivo;
+ * ítem servido → 422; con cobros → 409; cocina → 403; otro negocio → 404. Los ítems directos (sin estación) no cuentan como enviados.
  */
 
 test.use({ storageState: { cookies: [], origins: [] }, baseURL: BASE })
@@ -11,6 +12,7 @@ test.describe.configure({ mode: 'serial' })
 
 let A = 0
 let admin = 0, cashier = 0, waiter = 0, waiter2 = 0, cook = 0
+let B = 0, adminB = 0
 let carta: CartaSeed
 let area = 0
 const tables: number[] = []
@@ -41,6 +43,8 @@ test.beforeAll(() => {
   waiter2 = ensureUser(A, 'waiter', 'Jose C')
   cook = ensureUser(A, 'kitchen', 'Cocina Cancelar')
   carta = seedCarta(A)
+  B = ensureBusiness('zzkds-d', true)
+  adminB = ensureUser(B, 'admin', 'Admin Otro')
   if (!Number(sql(`SELECT COUNT(*) FROM payment_methods WHERE business_id=${A} AND name='ZZ Efectivo USD'`))) {
     sql(`INSERT INTO payment_methods (business_id,name,type,is_active,is_financing) VALUES (${A},'ZZ Efectivo USD','cash',1,0)`)
   }
@@ -85,7 +89,7 @@ test('otro mesonero no cancela una mesa ajena; un administrador sí', async ({ p
   await as(page, 'waiter', waiter2)
   const denied = await cancel(page, id)
   expect(denied.status()).toBe(403)
-  expect(((await body(denied)).error as string)).toContain('Solo quien abrió la mesa')
+  expect(((await body(denied)).error as string)).toContain('Solo el mesonero de esta mesa')
   await as(page, 'admin', admin)
   expect((await cancel(page, id)).status()).toBe(200)
 })
@@ -118,4 +122,64 @@ test('con cobros no se cancela: mensaje claro', async ({ page }) => {
   const r = await cancel(page, id, { motivo: 'prueba' })
   expect(r.status()).toBe(409)
   expect((await body(r)).error).toBe('Esta cuenta ya tiene pagos. Anula primero la venta desde Ventas.')
+})
+
+test('cocina (kitchen) no cancela: 403', async ({ page }) => {
+  const id = await openAccount(page, tables[0])
+  await as(page, 'kitchen', cook)
+  expect((await cancel(page, id)).status()).toBe(403)
+  await as(page, 'admin', admin)
+  expect((await cancel(page, id)).status()).toBe(200)
+})
+
+test('mesa transferida: cancela el mesonero nuevo, no el anterior', async ({ page }) => {
+  const id = await openAccount(page, tables[0])            // la abre y atiende "waiter"
+  await as(page, 'admin', admin)
+  expect((await call(page, 'POST', `/api/restaurante/cuentas/${id}/transferir`, { waiter_id: waiter2 })).status()).toBe(200)
+  await as(page, 'waiter', waiter)                         // quien la abrió, ya no es suya
+  const denied = await cancel(page, id)
+  expect(denied.status()).toBe(403)
+  expect(((await body(denied)).error as string)).toContain('Solo el mesonero de esta mesa')
+  await as(page, 'waiter', waiter2)
+  expect((await cancel(page, id)).status()).toBe(200)
+  expect(await tableStatus(page, tables[0])).toBe('libre')
+})
+
+test('ítem servido: 422 aunque sea admin', async ({ page }) => {
+  const id = await openAccount(page, tables[1])
+  expect((await addItem(page, id)).status()).toBe(201)
+  expect((await call(page, 'POST', `/api/restaurante/cuentas/${id}/enviar`, {})).status()).toBe(200)
+  sql(`UPDATE order_items SET kds_status='served', served_at=UTC_TIMESTAMP(3) WHERE order_id=${id}`)
+  await as(page, 'admin', admin)
+  const r = await cancel(page, id, { motivo: 'prueba' })
+  expect(r.status()).toBe(422)
+  expect(((await body(r)).error as string)).toContain('Ya se sirvieron platos')
+  expect(sql(`SELECT account_status FROM orders WHERE id=${id}`)).toBe('open')
+  expect(await tableStatus(page, tables[1])).toBe('ocupada')
+})
+
+test('cuenta de otro negocio: 404 y no se toca', async ({ page }) => {
+  const id = await openAccount(page, tables[2])
+  await login(page.context(), B, 'admin', adminB)
+  expect((await cancel(page, id, { motivo: 'x' })).status()).toBe(404)
+  expect(sql(`SELECT account_status FROM orders WHERE id=${id}`)).toBe('open')
+  await as(page, 'admin', admin)
+  expect((await cancel(page, id)).status()).toBe(200)
+})
+
+test('ítem directo (sin estación, pasa a listo): no cuenta como enviado, el mesonero cancela', async ({ page }) => {
+  await as(page, 'admin', admin)
+  const route = (prep: boolean): Promise<APIResponse> => call(page, 'PUT', '/api/restaurante/ruteo', { category_id: carta.categoryId, station_id: null, requires_preparation: prep })
+  expect((await route(false)).status()).toBe(200)
+  try {
+    const id = await openAccount(page, tables[0])
+    expect((await call(page, 'POST', `/api/restaurante/cuentas/${id}/items`, { product_id: carta.cerveza, quantity: 1 })).status()).toBe(201)
+    expect((await call(page, 'POST', `/api/restaurante/cuentas/${id}/enviar`, {})).status()).toBe(200)
+    expect(sql(`SELECT CONCAT(kds_status,'|',IFNULL(station_id,'null')) FROM order_items WHERE order_id=${id}`)).toBe('ready|null')
+    expect((await cancel(page, id)).status()).toBe(200)
+    expect(sql(`SELECT kds_status FROM order_items WHERE order_id=${id}`)).toBe('void')
+  } finally {
+    await as(page, 'admin', admin)
+    expect((await route(true)).status()).toBe(200)
+  }
 })

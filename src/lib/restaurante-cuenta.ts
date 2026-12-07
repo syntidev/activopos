@@ -91,7 +91,7 @@ function toItem(i: AccountRow['items'][number], billed: ReadonlyMap<number, numb
   return {
     id: i.id, product_id: i.product_id, product_name: i.product_name, quantity: Number(i.quantity),
     price_per_unit_usd: Number(i.price_per_unit_usd), subtotal_usd: Number(i.subtotal_usd),
-    note: i.note, modifiers: parseModifiers(i.modifiers), course: i.course,
+    note: i.note, modifiers: parseModifiers(i.modifiers), course: i.course, station_id: i.station_id,
     kds_status: (i.kds_status ?? 'draft') as ItemKdsStatus, void_reason: i.void_reason, billed_quantity: billed.get(i.id) ?? 0,
   }
 }
@@ -237,11 +237,11 @@ export async function assertNotBilled(tx: Tx, orderId: number): Promise<void> {
 }
 
 /** Cuenta editable (open o bill_requested) del negocio, con su fila bloqueada. 404 si no existe; 409 si ya está cerrada. */
-export async function lockOpenOrder(tx: Tx, businessId: number, orderId: number): Promise<{ id: number; account_status: string | null; rate_used: Prisma.Decimal; price_mode: string; table_id: number | null }> {
+export async function lockOpenOrder(tx: Tx, businessId: number, orderId: number): Promise<{ id: number; account_status: string | null; rate_used: Prisma.Decimal; price_mode: string; table_id: number | null; waiter_id: number | null }> {
   await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} AND business_id = ${businessId} FOR UPDATE`
   const order = await tx.order.findFirst({
     where: { id: orderId, business_id: businessId, origin: 'table' },
-    select: { id: true, account_status: true, rate_used: true, price_mode: true, table_id: true },
+    select: { id: true, account_status: true, rate_used: true, price_mode: true, table_id: true, waiter_id: true },
   })
   if (!order) throw new AccountError(404, 'Cuenta no encontrada')
   if (order.account_status !== 'open' && order.account_status !== 'bill_requested') throw new AccountError(409, 'La cuenta ya está cerrada')
@@ -346,8 +346,9 @@ export async function voidDraftItem(
 export const cancelAccountSchema = z.object({ motivo: z.string().trim().max(120).optional() })
 
 /**
- * Cancela una cuenta de mesa. Sin pedidos enviados a cocina: quien la abrió o un admin. Con pedidos enviados: solo un admin y con motivo
- * (esos ítems pasan a `void` y la cocina los ve tachados). Con cobros (ventas no canceladas) no se cancela: se anula primero la venta.
+ * Cancela una cuenta de mesa. Sin pedidos enviados a cocina: el mesonero asignado (o, si no hay, quien la abrió) o un admin. Con pedidos
+ * enviados a cocina: solo un admin y con motivo (esos ítems pasan a `void` y la cocina los ve tachados). Los ítems sin estación que pasan
+ * directo a listo no pasaron por cocina: no cuentan como enviados. Con cobros (ventas no canceladas) no se cancela: se anula primero la venta.
  */
 export async function cancelAccount(
   db: TenantPrisma, businessId: number, user: { id: number; role: string }, orderId: number, motivo: string | undefined,
@@ -359,15 +360,18 @@ export async function cancelAccount(
     const sales = await tx.sale.count({ where: { table_order_id: order.id, status: { not: 'cancelled' } } })
     if (sales > 0) throw new AccountError(409, 'Esta cuenta ya tiene pagos. Anula primero la venta desde Ventas.')
 
-    const live = await tx.orderItem.findMany({ where: { order_id: order.id, OR: [{ kds_status: null }, { kds_status: { not: 'void' } }] }, select: { id: true, kds_status: true } })
-    const sent = live.filter(i => (i.kds_status ?? 'draft') !== 'draft')
-    if (sent.some(i => i.kds_status === 'served')) throw new AccountError(422, 'Ya se sirvieron platos en esta mesa: no se puede cancelar. Cóbrala.')
+    const live = await tx.orderItem.findMany({ where: { order_id: order.id, OR: [{ kds_status: null }, { kds_status: { not: 'void' } }] }, select: { id: true, kds_status: true, station_id: true } })
+    if (live.some(i => i.kds_status === 'served')) throw new AccountError(422, 'Ya se sirvieron platos en esta mesa: no se puede cancelar. Cóbrala.')
+    const sent = live.filter(i => i.station_id !== null && (i.kds_status ?? 'draft') !== 'draft')
     if (sent.length > 0) {
       if (!isAdmin) throw new AccountError(403, 'Esta mesa ya mandó pedidos a cocina. Solo un administrador puede cancelarla.')
       if (!reason) throw new AccountError(422, 'Escribe por qué se cancela: esta mesa ya mandó pedidos a cocina.')
     } else if (!isAdmin) {
-      const opened = await tx.tableEvent.findFirst({ where: { business_id: businessId, order_id: order.id, type: 'open', user_id: user.id }, select: { id: true } })
-      if (!opened) throw new AccountError(403, 'Solo quien abrió la mesa o un administrador puede cancelarla.')
+      // Dueño = mesonero asignado; sin asignado (cuenta vieja) vale quien la abrió. Mismo criterio que transferir/juntar.
+      const isOwner = order.waiter_id !== null
+        ? order.waiter_id === user.id
+        : (await tx.tableEvent.findFirst({ where: { business_id: businessId, order_id: order.id, type: 'open', user_id: user.id }, select: { id: true } })) !== null
+      if (!isOwner) throw new AccountError(403, 'Solo el mesonero de esta mesa o un administrador puede cancelarla.')
     }
 
     const now = new Date()

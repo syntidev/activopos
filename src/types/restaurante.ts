@@ -99,6 +99,8 @@ export interface AccountItemDTO {
   note:               string | null
   modifiers:          ItemModifierDTO[]
   course:             number
+  /** Estación de cocina a la que se mandó; null = ítem directo (sin estación), nunca pasó por cocina. */
+  station_id:         number | null
   kds_status:         ItemKdsStatus
   void_reason:        string | null
   /** Cantidad ya cubierta por ventas de la cuenta (no canceladas). Lo que falta cobrar = quantity - billed_quantity. */

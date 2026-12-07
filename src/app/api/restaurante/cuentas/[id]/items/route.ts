@@ -6,7 +6,7 @@ interface Ctx { params: { id: string } }
 
 /**
  * POST /api/restaurante/cuentas/[id]/items — agrega un ítem borrador.
- * El cuerpo solo trae producto, cantidad, ids de modificadores, nota y curso. El precio lo calcula el servidor:
+ * El cuerpo solo trae producto, variante (obligatoria si el producto tiene variantes activas), cantidad, ids de modificadores, nota y curso. El precio lo calcula el servidor:
  * un price_per_unit_usd (o cualquier precio) en el cuerpo se descarta.
  */
 export async function POST(req: NextRequest, { params }: Ctx) {
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const b = parsed.data
 
     await addItem(db, session.businessId, orderId, session.userId, {
-      productId: b.product_id, quantity: b.quantity, modifierIds: b.modifier_ids ?? [], note: b.note?.trim() || null, course: b.course ?? 1,
+      productId: b.product_id, variantId: b.variant_id ?? null, quantity: b.quantity, modifierIds: b.modifier_ids ?? [], note: b.note?.trim() || null, course: b.course ?? 1,
     })
     return NextResponse.json({ ok: true, account: await loadAccount(db, orderId) }, { status: 201 })
   } catch (err) {

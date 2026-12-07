@@ -347,7 +347,7 @@ export async function loadBoard(db: TenantPrisma, businessId: number, access: Kd
     const fired = new Set(fires.filter(f => f.order_id === it.order_id).map(f => Number(f.to_value)))
     const held = heldIds(pending.filter(p => p.order_id === it.order_id), fired).has(it.id)
     const dto: KdsItemDTO = {
-      id: it.id, quantity: Number(it.quantity), product_name: it.product_name, modifiers: parseMods(it.modifiers), note: it.note, course: it.course,
+      id: it.id, quantity: Number(it.quantity), product_name: it.variant_label ? `${it.product_name} · ${it.variant_label}` : it.product_name, modifiers: parseMods(it.modifiers), note: it.note, course: it.course,
       status: (it.kds_status ?? 'sent') as ItemKdsStatus, held, void_reason: it.void_reason,
     }
     const sentAt = it.sent_at ? it.sent_at.toISOString() : serverTime

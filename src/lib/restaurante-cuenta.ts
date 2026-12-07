@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { getActiveRate } from '@/lib/bcv'
-import { resolveLinePrice } from '@/lib/pricing'
+import { resolveLinePrice, VARIANT_PRICING_SELECT } from '@/lib/pricing'
 import { parseSearch, productSearchWhere } from '@/lib/product-search'
 import type { TenantPrisma } from '@/lib/prisma-tenant'
 import { AccountError, OPEN_ACCOUNT_STATUSES } from '@/lib/restaurante-server'
@@ -38,6 +38,7 @@ export const openAccountSchema = z.object({
 export const addItemSchema = z.object({
   product_id:   z.number().int().positive(),
   quantity:     z.number().positive().max(999),
+  variant_id:   z.number().int().positive().optional(),
   modifier_ids: z.array(z.number().int().positive()).max(30).optional(),
   note:         z.string().trim().max(120).nullish(),
   course:       z.number().int().min(1).max(3).optional(),
@@ -91,7 +92,7 @@ function toItem(i: AccountRow['items'][number], billed: ReadonlyMap<number, numb
   return {
     id: i.id, product_id: i.product_id, product_name: i.product_name, quantity: Number(i.quantity),
     price_per_unit_usd: Number(i.price_per_unit_usd), subtotal_usd: Number(i.subtotal_usd),
-    note: i.note, modifiers: parseModifiers(i.modifiers), course: i.course, station_id: i.station_id,
+    note: i.note, variant_label: i.variant_label, modifiers: parseModifiers(i.modifiers), course: i.course, station_id: i.station_id,
     kds_status: (i.kds_status ?? 'draft') as ItemKdsStatus, void_reason: i.void_reason, billed_quantity: billed.get(i.id) ?? 0,
   }
 }
@@ -250,7 +251,7 @@ export async function lockOpenOrder(tx: Tx, businessId: number, orderId: number)
 
 /* ── Agregar ítem ── */
 
-export interface AddItemInput { productId: number; quantity: number; modifierIds: number[]; note: string | null; course: number }
+export interface AddItemInput { productId: number; variantId: number | null; quantity: number; modifierIds: number[]; note: string | null; course: number }
 
 /**
  * Agrega un ítem borrador. PRECIO: base del producto (resolveLinePrice, el mismo de /api/orders) + extras de los modificadores
@@ -263,16 +264,22 @@ export async function addItem(db: TenantPrisma, businessId: number, orderId: num
 
     const product = await tx.product.findFirst({
       where: { id: input.productId, business_id: businessId, active: true },
-      select: { id: true, name: true, sale_mode: true, category_id: true, price_per_unit_usd: true, price_per_kg_usd: true, wholesale_price_usd: true, wholesale_price_per_kg_usd: true },
+      select: { id: true, name: true, sale_mode: true, category_id: true, price_per_unit_usd: true, price_per_kg_usd: true, wholesale_price_usd: true, wholesale_price_per_kg_usd: true,
+                // Las variantes se leen por el producto (ya validado contra el negocio): una variante ajena nunca aparece aquí.
+                variants: { where: { is_active: true }, select: { id: true, valor: true, ...VARIANT_PRICING_SELECT } } },
     })
     if (!product) throw new AccountError(404, 'Producto no encontrado o inactivo')
+    // Con variantes activas hay que elegir una; una variante que no es de este producto (o está inactiva) no sirve.
+    const variant = input.variantId === null ? undefined : product.variants.find(v => v.id === input.variantId)
+    if (product.variants.length > 0 && input.variantId === null) throw new AccountError(422, 'Elige el tamaño o presentación')
+    if (input.variantId !== null && !variant) throw new AccountError(422, 'La variante no es válida para este producto')
 
     if (!DECIMAL_MODES.has(product.sale_mode) && !Number.isInteger(input.quantity)) {
       throw new AccountError(422, 'Este producto se vende por unidad: la cantidad debe ser un número entero')
     }
     if (Math.round(input.quantity * 1000) / 1000 !== input.quantity) throw new AccountError(422, 'Máximo 3 decimales en la cantidad')
 
-    const base = resolveLinePrice(product, undefined, { mode: order.price_mode === 'divisa' ? 'divisa' : 'bcv', saleMode: product.sale_mode })
+    const base = resolveLinePrice(product, variant, { mode: order.price_mode === 'divisa' ? 'divisa' : 'bcv', saleMode: product.sale_mode })
     if (!(base.price > 0)) throw new AccountError(422, 'El producto no tiene precio configurado')
 
     // Modificadores aplicables: del negocio, activos y para todo el negocio, esta categoría o este producto.
@@ -297,7 +304,7 @@ export async function addItem(db: TenantPrisma, businessId: number, orderId: num
     const unit = round4(base.price + extras)
     await tx.orderItem.create({
       data: {
-        order_id: order.id, product_id: product.id, product_name: product.name, quantity: input.quantity,
+        order_id: order.id, product_id: product.id, product_name: product.name, variant_id: variant?.id ?? null, variant_label: variant?.valor ?? null, quantity: input.quantity,
         price_per_unit_usd: unit, subtotal_usd: round2(input.quantity * unit), price_source: base.source,
         note: input.note ?? null,
         modifiers: chosen.map(m => ({ group: m.group_name ?? '', option: m.name, price_usd: Number(m.price_usd) })),
@@ -413,6 +420,7 @@ export async function loadCatalog(db: TenantPrisma, businessId: number, q: strin
       select: {
         id: true, name: true, sale_mode: true, category_id: true, category: { select: { name: true } },
         price_per_unit_usd: true, price_per_kg_usd: true, wholesale_price_usd: true, wholesale_price_per_kg_usd: true,
+        variants: { where: { is_active: true }, orderBy: { id: 'asc' }, select: { id: true, valor: true, stock: true, ...VARIANT_PRICING_SELECT } },
       },
     }),
   ])
@@ -422,6 +430,7 @@ export async function loadCatalog(db: TenantPrisma, businessId: number, q: strin
     products: rows.map(p => ({
       id: p.id, name: p.name, sale_mode: p.sale_mode, category_id: p.category_id, category_name: p.category?.name ?? null,
       price_usd: resolveLinePrice(p, undefined, { mode: 'bcv', saleMode: p.sale_mode }).price,
+      variants: p.variants.map(v => ({ id: v.id, label: v.valor, price_usd: resolveLinePrice(p, v, { mode: 'bcv', saleMode: p.sale_mode }).price, stock: v.stock })),
       modifiers: all.filter(m => (m.product_id === null && m.category_id === null) || m.product_id === p.id || (p.category_id !== null && m.category_id === p.category_id)),
     })),
   }

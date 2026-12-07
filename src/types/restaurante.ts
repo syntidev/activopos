@@ -97,6 +97,8 @@ export interface AccountItemDTO {
   price_per_unit_usd: number
   subtotal_usd:       number
   note:               string | null
+  /** Variante elegida (tamaño o presentación), ej. «200gr». null = producto sin variantes. */
+  variant_label:      string | null
   modifiers:          ItemModifierDTO[]
   course:             number
   /** Estación de cocina a la que se mandó; null = ítem directo (sin estación), nunca pasó por cocina. */
@@ -162,7 +164,15 @@ export interface ModifierDTO {
   scope_label?: string
 }
 
-/** Producto tal como lo ve el mesonero: precio de venta y modificadores. Nunca costos. */
+/** Variante activa de un producto (tamaño o presentación). El precio ya incluye el extra de la variante. Nunca costos. */
+export interface CatalogVariantDTO {
+  id:        number
+  label:     string
+  price_usd: number
+  stock:     number
+}
+
+/** Producto tal como lo ve el mesonero: precio de venta, variantes y modificadores. Nunca costos. */
 export interface CatalogProductDTO {
   id:            number
   name:          string
@@ -170,6 +180,8 @@ export interface CatalogProductDTO {
   sale_mode:     string
   category_id:   number | null
   category_name: string | null
+  /** Variantes activas; si hay alguna, elegir una es obligatorio. */
+  variants:      CatalogVariantDTO[]
   modifiers:     ModifierDTO[]
 }
 

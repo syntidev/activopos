@@ -5,7 +5,7 @@ import { ChevronLeft, Minus, Plus, Search, X } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { callApi } from '@/lib/restaurante-client'
 import { formatBs, formatUsd } from '@/lib/restaurante'
-import type { AccountDTO, CatalogDTO, CatalogProductDTO, ModifierDTO } from '@/types/restaurante'
+import type { AccountDTO, CatalogDTO, CatalogProductDTO, CatalogVariantDTO, ModifierDTO } from '@/types/restaurante'
 import styles from './cuenta.module.css'
 
 interface SelectorProductoProps {
@@ -20,6 +20,9 @@ const COURSES: ReadonlyArray<{ value: number; label: string }> = [
 ]
 const DECIMAL_MODES = new Set(['weight', 'length', 'volume'])
 const NOTE_MAX = 120
+
+/** Precio que se muestra en la lista: con variantes, el de la más barata. */
+const fromPrice = (p: CatalogProductDTO): number => (p.variants.length > 0 ? Math.min(...p.variants.map(v => v.price_usd)) : p.price_usd)
 
 /** Opciones de un producto agrupadas por group_name (las sueltas van cada una por su lado). */
 function groupModifiers(mods: readonly ModifierDTO[]): Array<{ name: string | null; required: boolean; options: ModifierDTO[] }> {
@@ -47,6 +50,7 @@ export function SelectorProducto({ open, accountId, onClose, onAdded }: Selector
   const [product, setProduct] = useState<CatalogProductDTO | null>(null)
   const [qty, setQty] = useState('1')
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set())
+  const [variantId, setVariantId] = useState<number | null>(null)
   const [note, setNote] = useState('')
   const [course, setCourse] = useState(1)
   const [busy, setBusy] = useState(false)
@@ -79,12 +83,16 @@ export function SelectorProducto({ open, accountId, onClose, onAdded }: Selector
   const quantity = Number(qty.replace(',', '.'))
   const groups = useMemo(() => (product ? groupModifiers(product.modifiers) : []), [product])
   const extras = product ? product.modifiers.filter(m => picked.has(m.id)).reduce((s, m) => s + m.price_usd, 0) : 0
-  const unit = product ? product.price_usd + extras : 0
+  const variants = product?.variants ?? []
+  const variant = variants.find(v => v.id === variantId)
+  // Con variantes, el precio sale de la variante elegida (el servidor lo recalcula igual).
+  const unit = product ? (variants.length > 0 ? variant?.price_usd ?? 0 : product.price_usd) + extras : 0
   const total = Math.round(unit * (Number.isFinite(quantity) ? quantity : 0) * 100) / 100
   const rate = catalog?.rate ?? 0
 
   /** Falta elegir una opción de un grupo obligatorio. */
   const missing = groups.find(g => g.required && !g.options.some(o => picked.has(o.id)))
+  const needsVariant = variants.length > 0 && !variant
   const qtyOk = Number.isFinite(quantity) && quantity > 0 && (decimal || Number.isInteger(quantity))
 
   function choose(p: CatalogProductDTO): void {
@@ -95,7 +103,11 @@ export function SelectorProducto({ open, accountId, onClose, onAdded }: Selector
     setError(null)
     // Los modificadores sueltos obligatorios ya vienen marcados.
     setPicked(new Set(p.modifiers.filter(m => m.required && m.group_name === null).map(m => m.id)))
+    setVariantId(null)
   }
+
+  /** Sin stock no se puede cobrar después (el cobro descuenta de la variante); un servicio con tamaños no lleva inventario. */
+  const soldOut = (v: CatalogVariantDTO): boolean => v.stock <= 0 && product?.sale_mode !== 'service'
 
   function toggle(g: { name: string | null; required: boolean; options: ModifierDTO[] }, m: ModifierDTO): void {
     setPicked(prev => {
@@ -111,15 +123,15 @@ export function SelectorProducto({ open, accountId, onClose, onAdded }: Selector
   }
 
   async function add(): Promise<void> {
-    if (!product || busy || missing || !qtyOk) return
+    if (!product || busy || missing || needsVariant || !qtyOk) return
     setBusy(true)
     setError(null)
     const res = await callApi<{ account: AccountDTO }>(`/api/restaurante/cuentas/${accountId}/items`, 'POST', {
-      product_id: product.id, quantity, modifier_ids: Array.from(picked), note: note.trim() || undefined, course,
+      product_id: product.id, ...(variant ? { variant_id: variant.id } : {}), quantity, modifier_ids: Array.from(picked), note: note.trim() || undefined, course,
     })
     setBusy(false)
     if (!res.ok) { setError(res.error); return }
-    toast(`${product.name} agregado`, 'success')
+    toast(`${product.name}${variant ? ` · ${variant.label}` : ''} agregado`, 'success')
     onAdded(res.data.account)
   }
 
@@ -155,7 +167,7 @@ export function SelectorProducto({ open, accountId, onClose, onAdded }: Selector
                 <li key={p.id}>
                   <button type="button" className={styles.prod} onClick={() => choose(p)}>
                     <span><b>{p.name}</b>{p.category_name && <small>{p.category_name}</small>}</span>
-                    <span className={styles.amt}>{formatUsd(p.price_usd)}<small>{formatBs(p.price_usd * rate)}</small></span>
+                    <span className={styles.amt}>{p.variants.length > 0 ? 'desde ' : ''}{formatUsd(fromPrice(p))}<small>{formatBs(fromPrice(p) * rate)}</small></span>
                   </button>
                 </li>
               ))}
@@ -164,6 +176,22 @@ export function SelectorProducto({ open, accountId, onClose, onAdded }: Selector
         ) : (
           <>
             <div className={styles.sheetBody}>
+              {variants.length > 0 && (
+                <div className={styles.field}><span id="rs-variante">Elige el tamaño o presentación (obligatorio)</span>
+                  <div className={styles.variants} role="radiogroup" aria-labelledby="rs-variante">
+                    {variants.map(v => (
+                      <button
+                        key={v.id} type="button" role="radio" aria-checked={variantId === v.id} disabled={soldOut(v)}
+                        className={`${styles.variantBtn} ${variantId === v.id ? styles.variantOn : ''}`} onClick={() => setVariantId(v.id)}
+                      >
+                        <b>{v.label}</b>
+                        <span>{soldOut(v) ? 'Agotada' : formatUsd(v.price_usd)}</span>
+                        {!soldOut(v) && <small>{formatBs(v.price_usd * rate)}</small>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className={styles.field}><span id="rs-cantidad">Cantidad</span>
                 {decimal ? (
                   <input className={styles.input} inputMode="decimal" value={qty} onChange={e => setQty(e.target.value.replace(/[^\d.,]/g, ''))} aria-labelledby="rs-cantidad" />
@@ -208,11 +236,12 @@ export function SelectorProducto({ open, accountId, onClose, onAdded }: Selector
                 <textarea className={styles.textarea} value={note} maxLength={NOTE_MAX} onChange={e => setNote(e.target.value)} placeholder="Sin cebolla, bien cocido…" />
                 <span className={styles.counter}>{note.length}/{NOTE_MAX}</span>
               </label>
+              {needsVariant && <p className={styles.tip}>Elige el tamaño o presentación para poder agregar.</p>}
               {missing && <p className={styles.tip}>Elige una opción de «{missing.name}» para poder agregar.</p>}
               {error && <p className={styles.error} role="alert">{error}</p>}
             </div>
             <div className={styles.sheetFoot}>
-              <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || !!missing || !qtyOk} onClick={() => { void add() }}>
+              <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || !!missing || needsVariant || !qtyOk} onClick={() => { void add() }}>
                 Agregar · {formatUsd(total)} / {formatBs(total * rate)}
               </button>
             </div>

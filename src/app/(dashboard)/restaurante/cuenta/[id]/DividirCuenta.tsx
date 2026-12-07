@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { formatBs, formatUsd } from '@/lib/restaurante'
+import { formatBs, formatUsd, itemLabel } from '@/lib/restaurante'
 import type { AccountDTO } from '@/types/restaurante'
 import { pendingUsd } from './PreCuenta'
 import styles from './cobro.module.css'
@@ -46,8 +46,8 @@ export function DividirCuenta({ account, busy, onConfirm }: Props) {
           <ul className={styles.preLines}>
             {rows.map(i => (
               <li key={i.id} className={styles.splitLine}>
-                <span className={styles.preName}>{Number((i.quantity - i.billed_quantity).toFixed(3))}× {i.product_name}</span>
-                <select className={styles.select} aria-label={`Subcuenta de ${i.product_name}`} value={assign[i.id]} onChange={e => setAssign(a => ({ ...a, [i.id]: Number(e.target.value) }))}>
+                <span className={styles.preName}>{Number((i.quantity - i.billed_quantity).toFixed(3))}× {itemLabel(i)}</span>
+                <select className={styles.select} aria-label={`Subcuenta de ${itemLabel(i)}`} value={assign[i.id]} onChange={e => setAssign(a => ({ ...a, [i.id]: Number(e.target.value) }))}>
                   {Array.from({ length: MAX_GROUPS }, (_, g) => <option key={g} value={g}>Subcuenta {g + 1}</option>)}
                 </select>
               </li>

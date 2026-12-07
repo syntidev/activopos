@@ -57,7 +57,7 @@ async function lock(tx: Tx, businessId: number, orderId: number, statuses: reado
   return o
 }
 
-interface Line { id: number; product_id: number; product_name: string; unit: number; quantity: number; billed: number; billedSub: number; remaining: number; subtotal: number; modifiers: Prisma.JsonValue | null; draft: boolean }
+interface Line { id: number; product_id: number; variant_id: number | null; product_name: string; unit: number; quantity: number; billed: number; billedSub: number; remaining: number; subtotal: number; modifiers: Prisma.JsonValue | null; draft: boolean }
 
 /** Líneas vivas de la cuenta con lo que ya cubren las ventas no canceladas. */
 async function lines(tx: Tx, orderId: number): Promise<Line[]> {
@@ -69,7 +69,7 @@ async function lines(tx: Tx, orderId: number): Promise<Line[]> {
   return items.map(i => {
     const q = Number(i.quantity)
     const b = byItem.get(i.id) ?? 0
-    return { id: i.id, product_id: i.product_id, product_name: i.product_name, unit: Number(i.price_per_unit_usd), quantity: q, billed: b, billedSub: bySub.get(i.id) ?? 0, remaining: r3(q - b), subtotal: Number(i.subtotal_usd), modifiers: i.modifiers, draft: (i.kds_status ?? 'draft') === 'draft' }
+    return { id: i.id, product_id: i.product_id, variant_id: i.variant_id, product_name: i.product_name, unit: Number(i.price_per_unit_usd), quantity: q, billed: b, billedSub: bySub.get(i.id) ?? 0, remaining: r3(q - b), subtotal: Number(i.subtotal_usd), modifiers: i.modifiers, draft: (i.kds_status ?? 'draft') === 'draft' }
   })
 }
 
@@ -135,7 +135,8 @@ async function saleRows(tx: Tx, businessId: number, wanted: Wanted, rate: number
     if (!p) throw new AccountError(409, `El producto «${line.product_name}» ya no existe`)
     const subtotal = sub
     return {
-      product_id: line.product_id, product_name: `${line.product_name}${modsText(line.modifiers)}`.slice(0, 120),
+      // El recibo ya une la etiqueta de la variante (ticket-data la lee por variant_id): el nombre no la repite.
+      product_id: line.product_id, variant_id: line.variant_id, product_name: `${line.product_name}${modsText(line.modifiers)}`.slice(0, 120),
       sale_mode: p.sale_mode, unit_label: p.base_unit_label ?? 'und', quantity: qty, price_per_unit_usd: line.unit,
       cost_per_unit_usd: p.cost_per_unit_usd != null ? Number(p.cost_per_unit_usd) : null,
       subtotal_usd: subtotal, subtotal_bs: r2(subtotal * rate), rate_used: rate, discount_usd: 0, order_item_id: line.id,

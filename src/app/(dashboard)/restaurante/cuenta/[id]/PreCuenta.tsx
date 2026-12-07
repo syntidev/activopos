@@ -1,6 +1,6 @@
 'use client'
 
-import { formatBs, formatUsd } from '@/lib/restaurante'
+import { formatBs, formatUsd, itemLabel } from '@/lib/restaurante'
 import type { AccountDTO } from '@/types/restaurante'
 import styles from './cobro.module.css'
 
@@ -24,7 +24,7 @@ export function PreCuenta({ account }: { account: AccountDTO }) {
           return (
             <li key={i.id} className={styles.preLine}>
               <span className={styles.preQty}>{qty}×</span>
-              <span className={styles.preName}>{i.product_name}{i.modifiers.length > 0 && <small>{i.modifiers.map(m => m.option).join(' · ')}</small>}</span>
+              <span className={styles.preName}>{itemLabel(i)}{i.modifiers.length > 0 && <small>{i.modifiers.map(m => m.option).join(' · ')}</small>}</span>
               <span className={styles.preAmt}>{formatUsd(usd)}<small>{formatBs(usd * account.rate_used)}</small></span>
             </li>
           )

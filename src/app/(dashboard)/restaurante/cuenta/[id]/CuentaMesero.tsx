@@ -6,7 +6,7 @@ import { ChevronLeft, Plus, Send, Trash2 } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { confirmAction } from '@/context/ConfirmContext'
 import { callApi } from '@/lib/restaurante-client'
-import { canCancelAccount, elapsedLabel, formatBs, formatUsd, salonHref } from '@/lib/restaurante'
+import { canCancelAccount, elapsedLabel, formatBs, formatUsd, itemLabel, salonHref } from '@/lib/restaurante'
 import type { AccountDTO, AccountItemDTO, ItemKdsStatus } from '@/types/restaurante'
 import { AccionesCuenta } from './AccionesCuenta'
 import { CancelarMesa } from './CancelarMesa'
@@ -71,7 +71,7 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin }: { initial:
   async function remove(item: AccountItemDTO): Promise<void> {
     const ok = await confirmAction({
       title: 'Quitar ítem',
-      message: `Se quita «${item.product_name}» de la cuenta. Todavía no se envió a cocina.`,
+      message: `Se quita «${itemLabel(item)}» de la cuenta. Todavía no se envió a cocina.`,
       confirmLabel: 'Quitar ítem',
     })
     if (!ok) return
@@ -126,7 +126,7 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin }: { initial:
                   <li key={item.id} className={`${styles.line} ${voided ? styles.lineVoid : ''}`}>
                     <span className={styles.qty}>{qtyLabel(item.quantity)}×</span>
                     <div>
-                      <div className={styles.nm}>{item.product_name}</div>
+                      <div className={styles.nm}>{itemLabel(item)}</div>
                       {item.modifiers.length > 0 && <p className={styles.mod}>{item.modifiers.map(x => x.option).join(' · ')}</p>}
                       {item.note && <p className={styles.note}>{item.note}</p>}
                       <span className={`${styles.tag} ${voided ? styles.tagVoid : ''}`}>{voided ? `Anulado${item.void_reason ? ` · ${item.void_reason}` : ''}` : STATUS_LABEL[item.kds_status]}</span>
@@ -137,7 +137,7 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin }: { initial:
                       )}
                       {item.kds_status === 'draft' && (
                         <div>
-                          <button type="button" className={styles.remove} disabled={busyItem === item.id} onClick={() => { void remove(item) }} aria-label={`Quitar ${item.product_name}`}>
+                          <button type="button" className={styles.remove} disabled={busyItem === item.id} onClick={() => { void remove(item) }} aria-label={`Quitar ${itemLabel(item)}`}>
                             <Trash2 size={16} aria-hidden="true" />Quitar
                           </button>
                         </div>

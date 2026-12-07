@@ -59,6 +59,7 @@ export function ensureBusiness(slug: Slug, restaurante: boolean): number {
   // /pay deja movimientos de inventario de los productos de prueba (FK RESTRICT): fuera antes de borrar los productos.
   sql(`DELETE ie FROM inventory_entries ie JOIN products p ON p.id=ie.product_id WHERE p.business_id=${id} AND p.name LIKE 'ZZ %'`)
   sql(`DELETE FROM product_modifiers WHERE business_id=${id}`)
+  sql(`DELETE pv FROM product_variants pv JOIN products p ON p.id=pv.product_id WHERE p.business_id=${id} AND p.name LIKE 'ZZ %'`)
   sql(`DELETE FROM products WHERE business_id=${id} AND name LIKE 'ZZ %'`)
   sql(`DELETE FROM categories WHERE business_id=${id} AND name LIKE 'ZZ %'`)
   sql(`DELETE us FROM user_stations us JOIN prep_stations ps ON ps.id=us.station_id WHERE ps.business_id=${id}`)

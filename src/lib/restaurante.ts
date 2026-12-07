@@ -142,6 +142,9 @@ export function canCancelAccount(account: Pick<AccountDTO, 'waiter_id' | 'items'
   return isOwner && !account.items.some(reachedKitchen)
 }
 
+/** Nombre de una línea con su variante: «Ceviche de Cochino · 200gr». */
+export const itemLabel = (item: { product_name: string; variant_label: string | null }): string => (item.variant_label ? `${item.product_name} · ${item.variant_label}` : item.product_name)
+
 /** A dónde vuelve la flecha de la cuenta: el salón, en el área donde estaba la mesa. */
 export const salonHref = (areaId: number | null): string => (areaId ? `/restaurante/mesas?area=${areaId}` : '/restaurante/mesas')
 

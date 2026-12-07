@@ -6,7 +6,7 @@ import { CobroModal } from '@/components/pos/CobroModal'
 import type { SaleItemForPanel } from '@/components/pos/SuccessTicketPanel'
 import type { PaymentInput, SaleResult } from '@/lib/pos'
 import { callApi } from '@/lib/restaurante-client'
-import { formatBs, formatUsd } from '@/lib/restaurante'
+import { formatBs, formatUsd, itemLabel } from '@/lib/restaurante'
 import type { AccountDTO, AccountItemDTO } from '@/types/restaurante'
 import { DividirCuenta, type SplitChoice } from './DividirCuenta'
 import { PreCuenta, pendingUsd } from './PreCuenta'
@@ -23,7 +23,7 @@ type Step = 'resumen' | 'dividir' | 'cobro' | 'propina'
 interface Props { open: boolean; account: AccountDTO; onClose: () => void; onAccount: (a: AccountDTO) => void }
 
 const left = (i: AccountItemDTO): number => Number((i.quantity - i.billed_quantity).toFixed(3))
-const toPanel = (i: AccountItemDTO, qty: number): SaleItemForPanel => ({ name: i.product_name, qty, price_usd: i.price_per_unit_usd })
+const toPanel = (i: AccountItemDTO, qty: number): SaleItemForPanel => ({ name: itemLabel(i), qty, price_usd: i.price_per_unit_usd })
 
 /** Ítems de cada venta creada, para el comprobante: lo elegido por subcuenta, o todo lo pendiente. */
 function panelItems(account: AccountDTO, choice: SplitChoice | null, count: number): SaleItemForPanel[][] {

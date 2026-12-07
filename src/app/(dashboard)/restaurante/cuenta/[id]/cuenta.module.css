@@ -54,6 +54,8 @@
 .tip { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--rs-ink-2); }
 .empty { padding: var(--space-6) var(--space-4); text-align: center; display: flex; flex-direction: column; gap: 6px; }
 .emptyTitle { margin: 0; font-size: 16px; font-weight: 600; }
+.emptyActs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.emptyActs .btn { min-height: 48px; flex: 1 1 200px; }
 
 /* ── Barra inferior ── */
 .bar { position: sticky; bottom: 0; background: var(--rs-card); box-shadow: 0 -2px 8px color-mix(in srgb, var(--rs-ink) 10%, transparent); padding: 10px 16px; display: flex; gap: 8px; }

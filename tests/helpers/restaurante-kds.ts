@@ -14,6 +14,8 @@ const ENV_FILE = path.join(__dirname, '..', '..', '.env')
 export const CAPTURAS = path.join(__dirname, '..', '..', '.doc', 'restaurante')
 
 export function envValue(key: string): string {
+  // El entorno manda sobre .env (así el spec apunta a la base temporal con la que se levantó el servidor).
+  if (process.env[key]) return process.env[key] as string
   const line = readFileSync(ENV_FILE, 'utf8').split(/\r?\n/).find(l => l.startsWith(`${key}=`))
   if (!line) throw new Error(`${key} no está en .env`)
   return line.slice(key.length + 1).trim().replace(/^["']|["']$/g, '')
@@ -22,7 +24,7 @@ export function envValue(key: string): string {
 const DB = (envValue('DATABASE_URL').match(/\/([^/?]+)(\?|$)/) ?? [])[1] ?? ''
 
 export function sql(query: string): string {
-  if (DB !== 'activopos_kds') throw new Error(`Estos specs solo corren contra activopos_kds (la base del .env es "${DB}")`)
+  if (DB !== 'activopos_kds' && DB !== 'activopos_rest_tmp') throw new Error(`Estos specs solo corren contra activopos_kds o activopos_rest_tmp (la base del .env es "${DB}")`)
   return execFileSync('mysql', ['-uroot', '-h127.0.0.1', '--default-character-set=utf8mb4', '-N', '-B', DB, '-e', query], { encoding: 'utf8' }).trim()
 }
 

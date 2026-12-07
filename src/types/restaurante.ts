@@ -51,6 +51,8 @@ export interface DiningTableDTO {
   account_opened_at: string | null
   /** Ítems de la cuenta que cocina marcó listos y nadie sirvió todavía (R3). */
   ready_items:       number
+  /** Ítems vivos (no anulados) de la cuenta abierta; 0 = cuenta sin pedidos. */
+  account_items:     number
   /** Alerta (no cambia estados): la última cuenta cerrada de esta mesa por limpiar tiene ítems sin cobrar (p. ej. se anuló una venta pagada). */
   unbilled_alert:    boolean
 }
@@ -97,6 +99,8 @@ export interface AccountItemDTO {
   note:               string | null
   modifiers:          ItemModifierDTO[]
   course:             number
+  /** Estación de cocina a la que se mandó; null = ítem directo (sin estación), nunca pasó por cocina. */
+  station_id:         number | null
   kds_status:         ItemKdsStatus
   void_reason:        string | null
   /** Cantidad ya cubierta por ventas de la cuenta (no canceladas). Lo que falta cobrar = quantity - billed_quantity. */
@@ -120,6 +124,7 @@ export interface AccountSummaryDTO {
   order_number: string
   table_id:     number | null
   table_label:  string | null
+  area_id:      number | null
   area_name:    string | null
   status:       AccountStatus
   guests:       number | null

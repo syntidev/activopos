@@ -86,17 +86,21 @@
 @media (min-width: 760px) { .planWide { display: block; } .tiles { display: none; } }
 
 .tile {
-  position: relative; width: 100%; min-height: 92px; padding: var(--space-3); text-align: left; cursor: pointer;
+  position: relative; width: 100%; min-height: 104px; padding: var(--space-3); text-align: left; cursor: pointer;
   display: flex; flex-direction: column; justify-content: space-between;
   background: var(--rs-card); border: 1.5px solid var(--rs-table-edge); border-radius: 14px; color: var(--rs-ink);
   transition: transform var(--rs-t-press) var(--rs-ease);
 }
 .tile:active { transform: scale(0.97); }
 .tileNum { font: 700 24px/1 var(--rs-mono); }
-.tileSub { font: 600 11.5px var(--rs-mono); color: var(--rs-muted); }
+.tileWord { font: 700 13px var(--rs-ui); color: var(--rs-ink-2); }
+.tileSub { font: 600 12px var(--rs-mono); color: var(--rs-muted); }
 .tile_libre { background: var(--rs-card); }
 .tile_ocupada { background: var(--rs-navy); border-color: var(--rs-navy); color: var(--rs-on-accent); }
 .tile_ocupada .tileSub { color: var(--rs-navy-tint); }
+.tile_ocupada .tileWord, .tile_por_cobrar .tileWord, .tile_listo .tileWord { color: var(--rs-on-accent); }
+.tile_listo { background: var(--rs-green); border-color: var(--rs-green); color: var(--rs-on-accent); }
+.tile_listo .tileSub { color: var(--rs-on-accent); }
 .tile_por_cobrar { background: var(--rs-amber); border-color: var(--rs-amber); color: var(--rs-on-accent); }
 .tile_por_cobrar .tileSub { color: var(--rs-on-accent); }
 .tile_por_cobrar::before {
@@ -104,10 +108,10 @@
   border: 2px solid var(--rs-amber); opacity: 0.5; animation: anillo var(--rs-pulso) ease-out infinite;
 }
 .tile_reservada {
-  border-style: dashed; border-color: var(--rs-res-edge);
-  background: repeating-linear-gradient(135deg, var(--rs-card) 0 6px, var(--rs-navy-soft) 6px 12px);
+  border-width: 3px; border-style: dotted; border-color: var(--rs-res-edge);
+  background: radial-gradient(circle, var(--rs-res-edge) 1.2px, transparent 1.6px) 0 0 / 10px 10px, var(--rs-card);
 }
-.tile_reservada .tileSub { color: var(--rs-navy-2); }
+.tile_reservada .tileWord, .tile_reservada .tileSub { color: var(--rs-navy-2); align-self: flex-start; padding: 0 5px; border-radius: 4px; background: var(--rs-card); }
 .tile_por_limpiar { background: repeating-linear-gradient(135deg, var(--rs-dirty-a) 0 6px, var(--rs-dirty-b) 6px 12px); }
 .tile_por_limpiar .tileNum { color: var(--rs-muted); }
 @keyframes anillo { 0% { transform: scale(0.94); opacity: 0.6; } 100% { transform: scale(1.1); opacity: 0; } }
@@ -118,7 +122,8 @@
 .sw_libre { background: var(--rs-card); }
 .sw_ocupada { background: var(--rs-navy); border-color: var(--rs-navy); }
 .sw_por_cobrar { background: var(--rs-amber); border-color: var(--rs-amber); }
-.sw_reservada { border-style: dashed; border-color: var(--rs-res-edge); background: repeating-linear-gradient(135deg, var(--rs-card) 0 3px, var(--rs-navy-soft) 3px 6px); }
+.sw_reservada { border-style: dotted; border-width: 2px; border-color: var(--rs-res-edge); background: radial-gradient(circle, var(--rs-res-edge) 1px, transparent 1.4px) 0 0 / 5px 5px, var(--rs-card); }
+.sw_listo { background: var(--rs-green); border-color: var(--rs-green); }
 .sw_por_limpiar { background: repeating-linear-gradient(135deg, var(--rs-dirty-a) 0 3px, var(--rs-dirty-b) 3px 6px); }
 
 /* ── Cola "Para hacer ahora" ── */
@@ -133,11 +138,14 @@
 .actTitle { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .actSub { margin: 2px 0 0; font-size: 12.5px; color: var(--rs-ink-2); }
 .actGo {
-  min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--rs-radio-ctl); cursor: pointer;
+  min-height: 48px; padding: 0 14px; border: 0; border-radius: var(--rs-radio-ctl); cursor: pointer;
   background: var(--rs-navy); color: var(--rs-on-accent); font: 600 13px var(--rs-ui);
   transition: transform var(--rs-t-press) var(--rs-ease);
 }
 .actGo:active { transform: scale(0.97); }
+.actBtns { display: flex; flex-direction: column; gap: 8px; }
+.actGoDanger { background: var(--rs-card); color: var(--rs-red); box-shadow: inset 0 0 0 1.5px var(--rs-red); }
+.actGo:focus-visible { outline: var(--rs-anillo) solid var(--rs-navy-2); outline-offset: 2px; }
 .act_reservada .actTag { background: var(--rs-navy-soft); color: var(--rs-navy); }
 .act_por_limpiar .actTag { background: var(--rs-dirty-b); color: var(--rs-ink-2); }
 .act_por_limpiar .actGo { background: var(--rs-card); color: var(--rs-ink-2); box-shadow: inset 0 0 0 1.5px var(--rs-line); }

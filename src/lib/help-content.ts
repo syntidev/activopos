@@ -885,32 +885,49 @@ export const helpContent = {
   },
 
   /* ── Restaurante ──────────────────────────────────────── */
+  // Lenguaje llano, como si se lo explicaras a alguien que nunca usó un sistema. Cada guía: pasos de una línea.
   restaurante: {
     title: MODULE_DISPLAY.restaurante,
     steps: [
       {
-        title: 'Arma tu salón',
-        body:  `En Configuración → ${MODULE_DISPLAY.restaurante} crea las áreas y las mesas (puedes hacerlas en lote) y acomódalas en el plano. Cada mesa muestra su estado: libre, ocupada, por cobrar o por limpiar.`,
+        title: 'Abrir una mesa',
+        body:  '1. Entra a Salón y toca la mesa libre.\n2. Pon cuántas personas son.\n3. Toca Abrir cuenta.',
       },
       {
-        title: 'Abre la mesa y toma el pedido',
-        body:  'El mesonero toca la mesa, indica los comensales y abre la cuenta. Agrega ítems con sus modificadores (sin cebolla, extra queso) y envíalos a cocina: cada plato llega a la estación que le toca.',
+        title: 'Tomar el pedido',
+        body:  '1. En la cuenta, toca Agregar ítem.\n2. Busca el plato y elige cantidad, tamaño y extras.\n3. Toca Agregar. Repite con cada plato.',
       },
       {
-        title: 'Cocina trabaja su pantalla',
-        body:  'Cada cocinero ve solo las comandas de su estación. Empezar, Listo y Deshacer (30 segundos). Si una comanda pasa del tiempo ámbar o rojo, el encabezado cambia de color. El mesonero ve en el plano cuántos platos están listos para servir.',
+        title: 'Enviar a cocina',
+        body:  '1. Cuando el cliente termine de pedir, toca Enviar a cocina.\n2. Cada plato llega solo a la pantalla que le toca.\nSi no puedes enviar, falta crear un punto de preparación.',
       },
       {
-        title: 'Pide la cuenta',
-        body:  'Cuando la mesa termina, el mesonero toca Pedir cuenta. El cajero ve la pre-cuenta con los montos en USD y Bs, y cobra con el mismo cobro del punto de venta.',
+        title: 'Saber que un plato está listo',
+        body:  '1. En el Salón, la mesa se pone verde y dice Listo.\n2. Abre la cuenta y lleva el plato.\n3. Toca Marcar servido.',
       },
       {
-        title: 'Divide y cobra',
-        body:  'Puedes cobrar todo junto, dividir por ítems en varias subcuentas o en partes iguales (hasta 10 pagos por venta). La cuenta se cierra cuando todo está pagado y la mesa queda por limpiar hasta que marques Mesa lista.',
+        title: 'Cobrar',
+        body:  '1. Toca Pedir cuenta cuando la mesa termine.\n2. El cajero toca Cobrar y ve el total en dólares y bolívares.\n3. Elige cómo paga y confirma. Si dejan propina, se anota después del pago.',
       },
       {
-        title: 'Propinas y reportes',
-        body:  'La propina se registra aparte del total: no cambia tus ventas netas. La de efectivo suma al efectivo esperado de caja; la de tarjeta no. En Reportes ves ventas por mesonero y área, rotación, tiempos por estación y propinas, y puedes exportar CSV o PDF.',
+        title: 'Dividir la cuenta',
+        body:  '1. Toca Cobrar y luego Dividir.\n2. Elige partes iguales o reparte los platos entre las personas.\n3. Cobra cada parte.',
+      },
+      {
+        title: 'Cancelar una mesa',
+        body:  '1. Abre la cuenta y toca Cancelar mesa.\n2. Confirma: la mesa queda libre y no se cobra nada.\nSi ya mandaste pedidos a cocina, solo un administrador puede cancelarla y debe escribir el motivo.',
+      },
+      {
+        title: 'Juntar y cambiar mesa',
+        body:  '1. Para juntar dos mesas, abre una cuenta y toca Juntar cuentas.\n2. Para pasar la cuenta a otra mesa, toca Transferir mesa y elige la nueva.\nNo se puede si la cuenta ya tiene pagos.',
+      },
+      {
+        title: 'Preparar la cocina',
+        body:  `1. En Configuración → ${MODULE_DISPLAY.restaurante} → Puntos de preparación, crea Cocina, Barra o los que uses.\n2. En «¿A dónde va cada categoría?», elige el punto de cada categoría y marca «Hay que prepararlo».\n3. Marca quién cocina en cada punto.`,
+      },
+      {
+        title: 'Crear mesoneros',
+        body:  '1. Entra a Usuarios y toca Nuevo usuario.\n2. Pon su nombre y elige el rol Mesonero (o Cocina).\n3. Guárdalo y dale su correo y su clave.',
       },
     ],
     faqs: [
@@ -920,23 +937,61 @@ export const helpContent = {
       },
       { q: KDS_FAQ_PREGUNTA, a: kdsFaqRespuesta() },
       {
-        q: '¿El mesonero puede cobrar?',
-        a: 'No. El mesonero abre mesas, agrega y envía ítems, sirve y pide la cuenta. El cobro es del cajero o del administrador.',
+        q: '¿Por dónde empiezo?',
+        a: 'En Salón, arriba, sale la guía «Para empezar a usar el salón» con 5 pasos. Se marcan solos cuando los haces. Cuando estén todos, la guía se esconde y la puedes ver otra vez con «Ver guía».',
       },
       {
-        q: '¿Qué pasa si me equivoco con un ítem ya enviado a cocina?',
+        q: '¿El mesonero puede cobrar?',
+        a: 'No. El mesonero abre mesas, agrega y envía pedidos, sirve y pide la cuenta. El cobro es del cajero o del administrador.',
+      },
+      {
+        q: '¿Qué pasa si me equivoco con un plato que ya fue a cocina?',
         a: 'Solo un administrador lo anula. En la pantalla de cocina aparece tachado y el cocinero toca Visto.',
       },
       {
-        q: '¿Puedo juntar dos mesas o pasar la cuenta a otra?',
-        a: 'Sí: Juntar cuentas y Transferir mesa, mientras la cuenta no tenga cobros. Quedan registrados en la bitácora de la mesa.',
-      },
-      {
         q: '¿Se cobró mal una cuenta, qué hago?',
-        a: 'Un administrador puede reabrirla. Si ya hay ventas pagadas, primero se anulan en el punto de venta (eso devuelve el inventario) y luego se reabre.',
+        a: 'Un administrador puede reabrirla. Si ya hay ventas pagadas, primero se anulan en Ventas (así se devuelve el inventario) y luego se reabre.',
       },
     ],
-    tip: `Si el internet se cae, la pantalla de cocina avisa SIN CONEXIÓN y guarda hasta ${KDS_COLA_MAX} acciones para enviarlas cuando vuelva.`,
+    tip: 'Si algo no te deja avanzar, la pantalla te dice qué falta y te lleva a donde se arregla.',
+  },
+
+  /* ── Cocina (KDS) ─────────────────────────────────────── */
+  kds: {
+    title: 'Pantalla de cocina',
+    steps: [
+      {
+        title: 'Qué es cada columna',
+        body:  'Nuevas: pedidos que acaban de llegar.\nEn preparación: los que ya empezaste.\nAtrasadas: se pasaron del tiempo.\nListas: ya salieron.',
+      },
+      {
+        title: 'Qué significa cada color',
+        body:  'Normal: va bien de tiempo.\nAmarillo: ya se está tardando.\nRojo: se pasó del tiempo, atiéndelo primero.\nGris: espera a que salga el curso anterior.\nTachado: el pedido se anuló; toca Visto.',
+      },
+      {
+        title: 'Marcar un plato como listo',
+        body:  '1. Toca Empezar cuando lo empieces a preparar.\n2. Toca Listo cuando salga.\n3. Si te equivocas, toca Deshacer (tienes unos segundos).',
+      },
+      {
+        title: 'Activar el sonido',
+        body:  '1. Toca el botón SONIDO arriba hasta que diga ON.\n2. Sonará un aviso cada vez que llegue un pedido nuevo.\nEl navegador pide un toque en la pantalla antes de dejar sonar.',
+      },
+    ],
+    faqs: [
+      {
+        q: '¿Por qué no veo ningún pedido?',
+        a: 'Puede que no haya pedidos todavía, o que tu usuario no tenga asignado este punto de preparación. Pídele al administrador que lo revise en Configuración.',
+      },
+      {
+        q: '¿Qué hago si dice SIN CONEXIÓN?',
+        a: 'Sigue trabajando: lo que marques se guarda y se envía solo cuando vuelva el internet.',
+      },
+      {
+        q: '¿Puedo ver varios puntos a la vez?',
+        a: 'Sí: toca el nombre de cada punto, o «Todas» para verlos juntos.',
+      },
+    ],
+    tip: `Si se cae el internet, la pantalla avisa SIN CONEXIÓN y guarda hasta ${KDS_COLA_MAX} acciones para enviarlas cuando vuelva.`,
   },
 
 } satisfies Record<string, HelpContent>

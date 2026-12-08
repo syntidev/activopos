@@ -14,15 +14,15 @@ let admin = 0, cashier = 0, waiter = 0, cook = 0
 let carta: CartaSeed
 const tables: number[] = []
 let pmUsd = 0
-let ceviche = 0, camiseta = 0
+let ceviche = 0, camiseta = 0, servicio = 0, barril = 0
 const v: Record<string, number> = {}
 
 type Json = Record<string, unknown>
 const call = (page: Page, method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, data?: Json): Promise<APIResponse> => page.request.fetch(`${BASE}${url}`, { method, data })
 const body = async (r: APIResponse): Promise<Json> => (await r.json()) as Json
 const as = (page: Page, role: 'admin' | 'cashier' | 'waiter' | 'kitchen', uid: number): ReturnType<typeof login> => login(page.context(), A, role, uid)
-const newProduct = (name: string, base: number): number => {
-  sql(`INSERT INTO products (business_id,category_id,name,sale_mode,price_per_unit_usd,cost_per_unit_usd,active,updated_at) VALUES (${A},${carta.categoryId},'${name}','unit',${base},1,1,NOW(3))`)
+const newProduct = (name: string, base: number, mode: 'unit' | 'service' = 'unit'): number => {
+  sql(`INSERT INTO products (business_id,category_id,name,sale_mode,price_per_unit_usd,cost_per_unit_usd,active,updated_at) VALUES (${A},${carta.categoryId},'${name}','${mode}',${base},1,1,NOW(3))`)
   return Number(sql(`SELECT id FROM products WHERE business_id=${A} AND name='${name}'`))
 }
 const newVariant = (product: number, valor: string, cols: { price?: number; extra?: number; stock: number; active?: boolean }): number => {
@@ -56,6 +56,11 @@ test.beforeAll(() => {
   v.c400 = newVariant(ceviche, '400gr', { price: 26, stock: 5, active: false })
   camiseta = newProduct('ZZ Camiseta', 10)
   v.camM = newVariant(camiseta, 'M', { extra: 2, stock: 3 })
+  // Stock 0 a propósito: el servicio no lleva inventario (se vende igual); el producto de unidad sí (se agota).
+  servicio = newProduct('ZZ Clase de cocina', 10, 'service')
+  v.clase = newVariant(servicio, 'Grupal', { price: 10, stock: 0 })
+  barril = newProduct('ZZ Cerveza de barril', 4)
+  v.barril = newVariant(barril, '1 litro', { price: 4, stock: 0 })
   if (!Number(sql(`SELECT COUNT(*) FROM payment_methods WHERE business_id=${A} AND name='ZZ Efectivo USD'`))) {
     sql(`INSERT INTO payment_methods (business_id,name,type,is_active,is_financing) VALUES (${A},'ZZ Efectivo USD','cash',1,0)`)
   }
@@ -132,4 +137,32 @@ test('cocina ve «Ceviche de Cochino · 200gr» y el cobro descuenta el stock de
   // El recibo une la etiqueta por variant_id (no se repite en el nombre).
   const ticket = await body(await call(page, 'GET', `/api/sales/${sale.id}/ticket-data`))
   expect(JSON.stringify(ticket)).toContain('"variant_label":"200gr"')
+})
+
+test('stock 0: el servicio no lleva inventario (se vende) y el producto con inventario se agota (mismo criterio del POS)', async ({ page }) => {
+  await as(page, 'waiter', waiter)
+  const flags = async (q: string): Promise<boolean> => ((await body(await call(page, 'GET', `/api/restaurante/productos?q=${encodeURIComponent(q)}`))).products as Array<{ tracks_stock: boolean }>)[0].tracks_stock
+  expect(await flags('Clase de cocina')).toBe(false)
+  expect(await flags('Cerveza de barril')).toBe(true)
+  expect(await flags('Ceviche')).toBe(true)
+
+  // En pantalla: la variante en 0 del servicio se puede elegir y agregar; la del producto con inventario sale "Agotada" y deshabilitada.
+  const id = await openAccount(page)
+  await page.goto(`/restaurante/cuenta/${id}`)
+  const dlg = page.getByRole('dialog')
+  await page.getByRole('button', { name: /^Agregar ítem/ }).click()
+  await dlg.getByRole('searchbox', { name: 'Buscar producto' }).fill('Clase de cocina')
+  await dlg.getByRole('button', { name: /Clase de cocina/ }).click()
+  const grupal = dlg.getByRole('radio', { name: /Grupal/ })
+  await expect(grupal).toBeEnabled()
+  await grupal.click()
+  await dlg.getByRole('button', { name: /^Agregar ·/ }).click()
+  await expect(page.getByText('Clase de cocina · Grupal').first()).toBeVisible({ timeout: 10_000 })
+
+  await page.getByRole('button', { name: /^Agregar ítem/ }).click()
+  await dlg.getByRole('searchbox', { name: 'Buscar producto' }).fill('Cerveza de barril')
+  await dlg.getByRole('button', { name: /Cerveza de barril/ }).click()
+  const litro = dlg.getByRole('radio', { name: /1 litro/ })
+  await expect(litro).toBeDisabled()
+  await expect(litro).toContainText('Agotada')
 })

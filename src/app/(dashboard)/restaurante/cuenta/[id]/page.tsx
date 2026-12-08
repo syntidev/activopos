@@ -23,5 +23,7 @@ export default async function CuentaPage({ params }: { params: { id: string } })
     if (err instanceof AccountError) notFound()
     throw err
   }
-  return <CuentaMesero initial={account} userId={session.userId} canCharge={session.role !== 'waiter'} isAdmin={session.role === 'admin' || session.role === 'super_admin'} />
+  // Sin ningún punto de preparación no hay a dónde mandar los pedidos: la pantalla lo avisa y lleva a crearlo.
+  const hasStations = (await db.prepStation.count({ where: { active: true } })) > 0
+  return <CuentaMesero initial={account} hasStations={hasStations} userId={session.userId} canCharge={session.role !== 'waiter'} isAdmin={session.role === 'admin' || session.role === 'super_admin'} />
 }

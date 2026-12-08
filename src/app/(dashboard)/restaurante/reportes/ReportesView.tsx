@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { Download, FileText } from 'lucide-react'
 import { HelpButton } from '@/components/help/HelpButton'
 import { businessDateKey, shiftDateKey } from '@/lib/business-day'
@@ -110,12 +111,12 @@ export function ReportesView() {
           </section>
 
           <div className={styles.grid}>
-            <SalesList title="Ventas por mesonero" rows={r.net_sales.by_waiter} empty="Sin ventas de mesa en este período." />
-            <SalesList title="Ventas por área" rows={r.net_sales.by_area} empty="Sin ventas de mesa en este período." />
+            <SalesList title="Ventas por mesonero" rows={r.net_sales.by_waiter} empty="Todavía no hay ventas de mesa en estas fechas. Cambia las fechas o cobra una mesa." />
+            <SalesList title="Ventas por área" rows={r.net_sales.by_area} empty="Todavía no hay ventas de mesa en estas fechas. Cambia las fechas o cobra una mesa." />
 
             <section className={styles.card} aria-label="Propinas por mesonero">
               <h2 className={styles.cardTitle}>Propinas por mesonero</h2>
-              {r.tips.by_waiter.length === 0 ? <p className={styles.empty}>Sin propinas en este período.</p> : (
+              {r.tips.by_waiter.length === 0 ? <p className={styles.empty}>Todavía no hay propinas en estas fechas. Se anotan después de cobrar una mesa.</p> : (
                 <ul className={styles.list}>
                   {r.tips.by_waiter.map(t => (
                     <li key={`${t.id}`} className={styles.row}>
@@ -128,9 +129,14 @@ export function ReportesView() {
               )}
             </section>
 
-            <section className={styles.card} aria-label="Tiempos por estación">
-              <h2 className={styles.cardTitle}>Tiempos por estación</h2>
-              {r.stations.length === 0 ? <p className={styles.empty}>No hay estaciones configuradas.</p> : (
+            <section className={styles.card} aria-label="Tiempos por punto de preparación">
+              <h2 className={styles.cardTitle}>Tiempos por punto de preparación</h2>
+              {r.stations.length === 0 ? (
+                <div className={styles.empty}>
+                  <p>Todavía no tienes puntos de preparación. Créalos para medir cuánto tarda cada uno.</p>
+                  <Link href="/configuracion?tab=restaurante&sec=puntos" className={styles.btn}>Crear puntos de preparación</Link>
+                </div>
+              ) : (
                 <ul className={styles.list}>
                   {r.stations.map(s => (
                     <li key={s.id} className={styles.row}>
@@ -144,12 +150,12 @@ export function ReportesView() {
                   ))}
                 </ul>
               )}
-              <p className={styles.hint}>p50 = la mitad se despacha en ese tiempo o menos; p90 = nueve de cada diez.</p>
+              <p className={styles.hint}>Cada tiempo se muestra así: «lo típico / lo lento». Lo típico es lo que tarda la mitad de los pedidos o menos; lo lento, lo que tardan nueve de cada diez o menos.</p>
             </section>
 
             <section className={styles.card} aria-label="Rotación por área">
               <h2 className={styles.cardTitle}>Rotación por área</h2>
-              {r.rotation.by_area.length === 0 ? <p className={styles.empty}>Sin cuentas cerradas en este período.</p> : (
+              {r.rotation.by_area.length === 0 ? <p className={styles.empty}>Todavía no hay cuentas cerradas en estas fechas. Cambia el período o cobra una mesa para verlas aquí.</p> : (
                 <ul className={styles.list}>
                   {r.rotation.by_area.map(a => (
                     <li key={a.area} className={styles.row}>

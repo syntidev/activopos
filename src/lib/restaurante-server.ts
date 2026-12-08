@@ -289,7 +289,7 @@ export function handleRestauranteError(err: unknown, context: string): NextRespo
   if (code === 'P2002') return NextResponse.json({ error: 'Ya existe un registro con ese nombre' }, { status: 409 })
   if (code === 'P2025') return NextResponse.json({ error: 'No encontrado' }, { status: 404 })
   console.error(`[restaurante] ${context} falló:`, err)
-  return NextResponse.json({ error: 'Error del servidor' }, { status: 500 })
+  return NextResponse.json({ error: 'Algo salió mal. Intenta de nuevo.' }, { status: 500 })
 }
 
 /**

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, Plus, Send, Trash2 } from 'lucide-react'
+import { HelpButton } from '@/components/help/HelpButton'
 import { useToast } from '@/components/ui'
 import { confirmAction } from '@/context/ConfirmContext'
 import { callApi } from '@/lib/restaurante-client'
@@ -18,12 +19,12 @@ import cobro from './cobro.module.css'
 const COURSE_NAME: Record<number, string> = { 1: 'Entrada', 2: 'Fondo', 3: 'Postre' }
 
 const POLL_MS = 4_000
-const STATUS_LABEL: Record<ItemKdsStatus, string> = { draft: 'Borrador', sent: 'En cocina', preparing: 'Preparando', ready: 'Listo para servir', served: 'Servido', void: 'Anulado' }
+const STATUS_LABEL: Record<ItemKdsStatus, string> = { draft: 'Sin enviar', sent: 'En cocina', preparing: 'Preparando', ready: 'Listo para servir', served: 'Servido', void: 'Anulado' }
 
 const qtyLabel = (n: number): string => String(Number(n.toFixed(3)))
 
 /** Cuenta de mesa del mesonero (móvil primero): ítems por curso, modificadores, notas y total en USD y Bs. */
-export function CuentaMesero({ initial, userId, canCharge, isAdmin }: { initial: AccountDTO; userId: number; canCharge: boolean; isAdmin: boolean }) {
+export function CuentaMesero({ initial, userId, canCharge, isAdmin, hasStations }: { initial: AccountDTO; userId: number; canCharge: boolean; isAdmin: boolean; hasStations: boolean }) {
   const { toast } = useToast()
   const [account, setAccount] = useState<AccountDTO>(initial)
   const [adding, setAdding] = useState(false)
@@ -101,6 +102,12 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin }: { initial:
       </header>
 
       <div className={styles.body}>
+        {!hasStations && drafts > 0 && (
+          <section className={`${styles.card} ${styles.warn}`} role="alert" aria-label="Falta un punto de preparación">
+            <p className={styles.emptyTitle}>Todavía no hay a dónde enviar. Crea un punto de preparación (Cocina, Barra…){isAdmin ? '' : '. Pídele a un administrador que lo cree.'}</p>
+            {isAdmin && <Link href="/configuracion?tab=restaurante&sec=puntos" className={`${styles.btn} ${styles.btnPrimary}`}>Crear un punto de preparación</Link>}
+          </section>
+        )}
         {account.items.length === 0 && (
           <div className={`${styles.card} ${styles.empty}`}>
             <p className={styles.emptyTitle}>Esta mesa todavía no tiene pedidos</p>
@@ -170,19 +177,21 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin }: { initial:
           </section>
         )}
         <AccionesCuenta account={account} isAdmin={isAdmin} canCharge={canCharge} onCharge={() => setCharging(true)} canCancel={canCancel} onCancel={() => setCancelling(true)} onAccount={setAccount} />
-        <p className={styles.tip}>Los montos se calculan en el servidor con el precio vigente del producto. Lo enviado a cocina solo lo anula un administrador.</p>
+        <p className={styles.tip}>Lo que ya se mandó a cocina solo lo puede anular un administrador.</p>
       </div>
 
       <div className={styles.bar}>
         <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={closed || account.sales.length > 0} onClick={() => setAdding(true)}>
           <Plus size={18} aria-hidden="true" />Agregar ítem
         </button>
-        <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={drafts === 0 || sending} onClick={() => { void send() }}>
+        <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={drafts === 0 || sending || !hasStations} onClick={() => { void send() }}>
           <Send size={18} aria-hidden="true" />{drafts > 0 ? `Enviar a cocina (${drafts})` : 'Enviar a cocina'}
         </button>
       </div>
 
       {canCharge && <CobroMesa open={charging} account={account} onClose={() => setCharging(false)} onAccount={setAccount} />}
+
+      <HelpButton module="restaurante" lifted />
 
       <CancelarMesa open={cancelling} account={account} onClose={() => setCancelling(false)} />
 

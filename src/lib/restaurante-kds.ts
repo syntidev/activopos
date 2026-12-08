@@ -35,7 +35,7 @@ export async function requireKdsAccess(): Promise<KdsAccess | NextResponse> {
 }
 
 function assertStation(access: KdsAccess, stationId: number): void {
-  if (access.stationIds !== 'all' && !access.stationIds.includes(stationId)) throw new AccountError(403, 'Esa estación no está asignada a tu usuario')
+  if (access.stationIds !== 'all' && !access.stationIds.includes(stationId)) throw new AccountError(403, 'Ese punto de preparación no está asignado a tu usuario')
 }
 
 /* ── Esquemas (Zod 4) ── */
@@ -103,7 +103,7 @@ export async function resolveStationId(tx: Tx, businessId: number, r: RoutingInp
     return null
   }
   const def = await tx.prepStation.findFirst({ where: { business_id: businessId, is_default: true, active: true }, select: { id: true } })
-  if (!def) throw new AccountError(422, 'Configura una estación por defecto en Configuración › Restaurante › Estaciones y ruteo')
+  if (!def) throw new AccountError(422, 'Todavía no hay a dónde enviar. Crea un punto de preparación en Configuración › Restaurante › Puntos de preparación.')
   return def.id
 }
 
@@ -197,7 +197,7 @@ export async function fireCourse(db: TenantPrisma, businessId: number, userId: n
     // Un cocinero solo dispara cursos que esperan en SUS estaciones.
     if (stations !== 'all') {
       const mine = await tx.orderItem.count({ where: { order_id: order.id, course, kds_status: 'sent', station_id: { in: stations } } })
-      if (mine === 0) throw new AccountError(403, 'Ese curso no espera en ninguna de tus estaciones')
+      if (mine === 0) throw new AccountError(403, 'Ese curso no espera en ninguno de tus puntos de preparación')
     }
     const waiting = await tx.orderItem.count({ where: { order_id: order.id, course, kds_status: 'sent' } })
     if (waiting === 0) throw new AccountError(422, `No hay ítems del curso ${course} esperando en cocina`)
@@ -305,7 +305,7 @@ export async function loadBoard(db: TenantPrisma, businessId: number, access: Kd
     orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
   })
   const allowed = stationRows.map(s => s.id)
-  if (station !== 'todas' && !allowed.includes(station)) throw new AccountError(403, 'Esa estación no está asignada a tu usuario')
+  if (station !== 'todas' && !allowed.includes(station)) throw new AccountError(403, 'Ese punto de preparación no está asignado a tu usuario')
   const targets = station === 'todas' ? allowed : [station]
   const serverTime = new Date(Date.now() - OVERLAP_MS).toISOString()
 

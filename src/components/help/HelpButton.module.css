@@ -45,3 +45,6 @@
     right: 16px;
   }
 }
+
+/* Pantallas con barra de acciones fija al pie: el botón queda por encima de ella. */
+.helpBtn.lifted { bottom: 92px; }

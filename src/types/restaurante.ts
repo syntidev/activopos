@@ -182,6 +182,8 @@ export interface CatalogProductDTO {
   category_name: string | null
   /** Variantes activas; si hay alguna, elegir una es obligatorio. */
   variants:      CatalogVariantDTO[]
+  /** ¿El producto lleva inventario? Con false (servicios) una variante en 0 se vende igual. Mismo criterio del POS (tracksStock). */
+  tracks_stock:  boolean
   modifiers:     ModifierDTO[]
 }
 
@@ -189,6 +191,15 @@ export interface CatalogDTO {
   rate:       number
   categories: Array<{ id: number; name: string }>
   products:   CatalogProductDTO[]
+}
+
+/** Pasos de la guía "Para empezar a usar el salón": true = ya hecho, según los datos reales del negocio. */
+export interface GuideDTO {
+  areas_tables: boolean
+  stations:     boolean
+  routing:      boolean
+  users:        boolean
+  test_order:   boolean
 }
 
 /* ── Estaciones, ruteo y KDS (R3) ── */

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import Link from 'next/link'
 import { Search, Trash2 } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { confirmAction } from '@/context/ConfirmContext'
@@ -12,7 +13,7 @@ interface KitchenUser { id: number; name: string }
 const DEFAULT_WARN = 10
 const DEFAULT_CRITICAL = 20
 
-/** Estación editable: guarda nombre y umbrales con el botón, y los cocineros al marcarlos. */
+/** Punto de preparación editable: guarda nombre y umbrales con el botón, y los cocineros al marcarlos. */
 function StationCard({ station, kitchen, onChanged }: { station: StationDTO; kitchen: readonly KitchenUser[]; onChanged: () => Promise<void> }) {
   const { toast } = useToast()
   const [name, setName] = useState(station.name)
@@ -32,38 +33,38 @@ function StationCard({ station, kitchen, onChanged }: { station: StationDTO; kit
   async function remove(): Promise<void> {
     const ok = await confirmAction({
       title: `Eliminar «${station.name}»`,
-      message: 'Si tiene categorías, productos o comandas asignadas, solo se desactiva. Las comandas ya enviadas conservan su estación.',
-      confirmLabel: 'Eliminar estación',
+      message: 'Si ya tiene categorías, productos o pedidos asignados, solo se apaga y no se borra. Los pedidos que ya salieron siguen donde estaban.',
+      confirmLabel: 'Eliminar',
     })
     if (!ok) return
     const res = await callApi<{ deactivated: boolean }>(`/api/restaurante/estaciones/${station.id}`, 'DELETE')
     if (!res.ok) { toast(res.error, 'error'); return }
-    toast(res.data.deactivated ? 'Estación desactivada' : 'Estación eliminada', 'success')
+    toast(res.data.deactivated ? 'Punto de preparación apagado' : 'Punto de preparación eliminado', 'success')
     await onChanged()
   }
 
   return (
-    <li className={`${styles.card} ${station.active ? '' : styles.rowOff}`} aria-label={`Estación ${station.name}`}>
+    <li className={`${styles.card} ${station.active ? '' : styles.rowOff}`} aria-label={`Punto de preparación ${station.name}`}>
       <div className={styles.inline}>
         <label className={styles.field}><span>Nombre</span>
           <input className={styles.input} value={name} onChange={e => setName(e.target.value)} maxLength={60} />
         </label>
-        <label className={styles.field}><span>Ámbar (min)</span>
+        <label className={styles.field}><span>Aviso amarillo (min)</span>
           <input className={styles.input} inputMode="numeric" value={warn} onChange={e => setWarn(e.target.value.replace(/\D/g, ''))} />
         </label>
-        <label className={styles.field}><span>Rojo (min)</span>
+        <label className={styles.field}><span>Aviso rojo (min)</span>
           <input className={styles.input} inputMode="numeric" value={critical} onChange={e => setCritical(e.target.value.replace(/\D/g, ''))} />
         </label>
         <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!dirty || name.trim() === ''}
-          onClick={() => { void patch({ name: name.trim(), warn_min: Number(warn), critical_min: Number(critical) }, 'Estación guardada') }}>Guardar</button>
+          onClick={() => { void patch({ name: name.trim(), warn_min: Number(warn), critical_min: Number(critical) }, 'Punto guardado') }}>Guardar</button>
       </div>
       <div className={styles.inline}>
         {station.is_default
-          ? <span className={styles.badge}>Por defecto</span>
-          : <button type="button" className={styles.btn} onClick={() => { void patch({ is_default: true }, 'Estación por defecto actualizada') }}>Marcar por defecto</button>}
+          ? <span className={styles.badge}>Recibe el resto</span>
+          : <button type="button" className={styles.btn} onClick={() => { void patch({ is_default: true }, 'Listo: este punto recibe lo que no tenga otro') }}>Que reciba el resto</button>}
         {!station.is_default && (
-          <button type="button" className={styles.btn} onClick={() => { void patch({ active: !station.active }, station.active ? 'Estación desactivada' : 'Estación activada') }}>
-            {station.active ? 'Desactivar' : 'Activar'}
+          <button type="button" className={styles.btn} onClick={() => { void patch({ active: !station.active }, station.active ? 'Punto de preparación apagado' : 'Punto de preparación encendido') }}>
+            {station.active ? 'Apagar' : 'Encender'}
           </button>
         )}
         {!station.is_default && (
@@ -71,8 +72,13 @@ function StationCard({ station, kitchen, onChanged }: { station: StationDTO; kit
         )}
       </div>
       <fieldset className={styles.plain}>
-        <legend>Cocineros de esta estación</legend>
-        {kitchen.length === 0 && <p className={styles.hint}>No hay usuarios con rol Cocinero. Créalos en Usuarios.</p>}
+        <legend>Quién cocina en este punto</legend>
+        {kitchen.length === 0 && (
+          <>
+            <p className={styles.hint}>Todavía no tienes usuarios de cocina. Créalos para poder asignarlos aquí.</p>
+            <Link href="/usuarios" className={styles.btn}>Crear usuarios</Link>
+          </>
+        )}
         {kitchen.map(u => (
           <label key={u.id} className={styles.checkRow}>
             <input type="checkbox" checked={assigned.has(u.id)}
@@ -85,7 +91,7 @@ function StationCard({ station, kitchen, onChanged }: { station: StationDTO; kit
   )
 }
 
-/** Configuración › Restaurante › Estaciones y ruteo: dónde se prepara cada cosa y cuánto se tolera esperar. */
+/** Configuración › Restaurante › Puntos de preparación: dónde se prepara cada cosa y cuánto se tolera esperar. */
 export function EstacionesRuteo() {
   const { toast } = useToast()
   const [stations, setStations] = useState<StationDTO[] | null>(null)
@@ -144,45 +150,56 @@ export function EstacionesRuteo() {
 
   return (
     <div className={styles.root}>
-      <header className={styles.head}><h2 className={styles.title}>Estaciones y ruteo</h2></header>
-      <p className={styles.hint}>Cada ítem que se envía va a la estación de su producto; si no tiene, a la de su categoría; si tampoco, a la estación por defecto{defaultName ? ` (${defaultName})` : ''}. Cambiar el ruteo no mueve lo que ya está en cocina.</p>
+      <header className={styles.head}><h2 className={styles.title}>Puntos de preparación</h2></header>
+      <p className={styles.hint}>Cada plato que se envía va al punto de preparación de su producto; si no tiene, al de su categoría; si tampoco, al que recibe el resto{defaultName ? ` (${defaultName})` : ''}. Cambiar esto no mueve lo que ya está en cocina.</p>
 
       <form className={styles.card} onSubmit={create} aria-labelledby="rs-est-nueva">
-        <h3 id="rs-est-nueva" className={styles.cardTitle}>Nueva estación</h3>
+        <h3 id="rs-est-nueva" className={styles.cardTitle}>Nuevo punto de preparación</h3>
         <div className={styles.inline}>
           <label className={styles.field}><span>Nombre</span>
-            <input className={styles.input} value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder="Barra" autoComplete="off" />
+            <input id="rs-est-nombre" className={styles.input} value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder="Cocina, Barra…" autoComplete="off" />
           </label>
-          <label className={styles.field}><span>Ámbar (min)</span>
+          <label className={styles.field}><span>Aviso amarillo (min)</span>
             <input className={styles.input} inputMode="numeric" value={warn} onChange={e => setWarn(e.target.value.replace(/\D/g, ''))} />
           </label>
-          <label className={styles.field}><span>Rojo (min)</span>
+          <label className={styles.field}><span>Aviso rojo (min)</span>
             <input className={styles.input} inputMode="numeric" value={critical} onChange={e => setCritical(e.target.value.replace(/\D/g, ''))} />
           </label>
-          <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || name.trim() === ''}>Crear estación</button>
+          <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || name.trim() === ''}>Crear punto</button>
         </div>
       </form>
 
-      {stations !== null && stations.length === 0 && <p className={styles.hint}>Todavía no hay estaciones. La primera que crees queda como estación por defecto.</p>}
+      {stations !== null && stations.length === 0 && (
+        <div className={styles.card}>
+          <p className={styles.hint}>Todavía no tienes puntos de preparación. Crea el primero (Cocina, Barra…): recibirá todo lo que no tenga otro punto.</p>
+          <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => document.getElementById('rs-est-nombre')?.focus()}>Crear el primero</button>
+        </div>
+      )}
       <ul className={styles.stack}>
         {(stations ?? []).map(s => <StationCard key={`${s.id}:${s.name}:${s.warn_min}:${s.critical_min}:${(s.users ?? []).length}`} station={s} kitchen={kitchen} onChanged={load} />)}
       </ul>
 
       {routing !== null && (
         <section className={styles.card} aria-labelledby="rs-ruteo">
-          <h3 id="rs-ruteo" className={styles.cardTitle}>Ruteo por categoría</h3>
+          <h3 id="rs-ruteo" className={styles.cardTitle}>¿A dónde va cada categoría?</h3>
+          {routing.categories.length === 0 && (
+            <>
+              <p className={styles.hint}>Todavía no tienes categorías de productos. Créalas para decidir a dónde va cada una.</p>
+              <Link href="/productos" className={styles.btn}>Ir a Productos</Link>
+            </>
+          )}
           <ul className={styles.list}>
             {routing.categories.map(c => (
               <li key={c.id} className={styles.routeRow}>
                 <span className={styles.routeName}>{c.name}</span>
-                <select className={`${styles.input} ${styles.routeSel}`} aria-label={`Estación de ${c.name}`} value={c.station_id ?? 0}
+                <select className={`${styles.input} ${styles.routeSel}`} aria-label={`Punto de preparación de ${c.name}`} value={c.station_id ?? 0}
                   onChange={e => { void route({ category_id: c.id, station_id: Number(e.target.value) || null }) }}>
-                  <option value={0}>{c.requires_preparation ? `Por defecto${defaultName ? ` (${defaultName})` : ''}` : 'No pasa por cocina'}</option>
+                  <option value={0}>{c.requires_preparation ? `El que recibe el resto${defaultName ? ` (${defaultName})` : ''}` : 'No va a cocina'}</option>
                   {active.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
                 <label className={styles.checkRow}>
                   <input type="checkbox" checked={c.requires_preparation} onChange={e => { void route({ category_id: c.id, station_id: c.station_id, requires_preparation: e.target.checked }) }} />
-                  <span>Requiere preparación</span>
+                  <span>Hay que prepararlo</span>
                 </label>
               </li>
             ))}
@@ -193,12 +210,12 @@ export function EstacionesRuteo() {
       {routing !== null && (
         <section className={styles.card} aria-labelledby="rs-ruteo-prod">
           <h3 id="rs-ruteo-prod" className={styles.cardTitle}>Excepciones por producto</h3>
-          <p className={styles.hint}>Un producto con estación propia ignora la de su categoría.</p>
+          <p className={styles.hint}>Un producto con punto de preparación propio ignora el de su categoría.</p>
           <ul className={styles.list}>
             {routing.overrides.map(p => (
               <li key={p.id} className={styles.row}>
                 <span className={styles.rowMain}>{p.name}</span>
-                <span className={styles.rowDetail}>{active.find(s => s.id === p.station_id)?.name ?? 'Estación inactiva'}</span>
+                <span className={styles.rowDetail}>{active.find(s => s.id === p.station_id)?.name ?? 'Punto apagado'}</span>
                 <button type="button" className={styles.btn} onClick={() => { void route({ product_id: p.id, station_id: null }) }}>Quitar</button>
               </li>
             ))}
@@ -207,8 +224,8 @@ export function EstacionesRuteo() {
             <label className={styles.search}><Search size={16} aria-hidden="true" />
               <input type="search" value={productQ} onChange={e => setProductQ(e.target.value)} placeholder="Buscar producto" aria-label="Buscar producto" maxLength={60} autoComplete="off" />
             </label>
-            <select className={styles.input} aria-label="Estación del producto" value={productStation} onChange={e => setProductStation(Number(e.target.value))}>
-              <option value={0}>Elige una estación</option>
+            <select className={styles.input} aria-label="Punto de preparación del producto" value={productStation} onChange={e => setProductStation(Number(e.target.value))}>
+              <option value={0}>Elige un punto de preparación</option>
               {active.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>

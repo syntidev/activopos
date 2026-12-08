@@ -85,6 +85,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, changed: true, restaurante_enabled: enabled, modules_enabled: nextModules })
   } catch (err) {
     console.error('[restaurante] POST /api/restaurante/activacion falló:', err)
-    return NextResponse.json({ error: 'Error del servidor' }, { status: 500 })
+    return NextResponse.json({ error: 'Algo salió mal. Intenta de nuevo.' }, { status: 500 })
   }
 }

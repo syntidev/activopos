@@ -106,8 +106,8 @@ export function SelectorProducto({ open, accountId, onClose, onAdded }: Selector
     setVariantId(null)
   }
 
-  /** Sin stock no se puede cobrar después (el cobro descuenta de la variante); un servicio con tamaños no lleva inventario. */
-  const soldOut = (v: CatalogVariantDTO): boolean => v.stock <= 0 && product?.sale_mode !== 'service'
+  /** Solo se agota lo que lleva inventario (mismo criterio del POS: tracksStock); un servicio con tamaños se vende aunque la variante esté en 0. */
+  const soldOut = (v: CatalogVariantDTO): boolean => product?.tracks_stock === true && v.stock <= 0
 
   function toggle(g: { name: string | null; required: boolean; options: ModifierDTO[] }, m: ModifierDTO): void {
     setPicked(prev => {

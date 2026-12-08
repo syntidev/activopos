@@ -98,7 +98,10 @@ export function ConfigRestaurante({ initial }: { initial: SalonSnapshot }) {
         <section className={styles.card} aria-labelledby="rs-areas">
           <h2 id="rs-areas" className={styles.cardTitle}>Áreas</h2>
           {snap.areas.length === 0 ? (
-            <p className={styles.hint}>Todavía no tienes áreas. Crea la primera: Salón, Terraza, Barra…</p>
+            <>
+              <p className={styles.hint}>Todavía no tienes áreas. Crea la primera: Salón, Terraza, Barra…</p>
+              <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => document.getElementById('rs-area-nombre')?.focus()}>Crear la primera área</button>
+            </>
           ) : (
             <ul className={styles.list}>
               {snap.areas.map(a => (
@@ -113,7 +116,7 @@ export function ConfigRestaurante({ initial }: { initial: SalonSnapshot }) {
           )}
           <form className={styles.inline} onSubmit={createArea}>
             <label className={styles.field}><span>Nueva área</span>
-              <input className={styles.input} value={newArea} onChange={e => setNewArea(e.target.value)} maxLength={60} placeholder="Terraza" autoComplete="off" />
+              <input id="rs-area-nombre" className={styles.input} value={newArea} onChange={e => setNewArea(e.target.value)} maxLength={60} placeholder="Terraza" autoComplete="off" />
             </label>
             <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || newArea.trim().length === 0}>Crear área</button>
           </form>
@@ -122,7 +125,7 @@ export function ConfigRestaurante({ initial }: { initial: SalonSnapshot }) {
         <form className={styles.card} onSubmit={createBatch} aria-labelledby="rs-lote">
           <h2 id="rs-lote" className={styles.cardTitle}>Crear mesas en lote</h2>
           {snap.areas.length === 0 ? (
-            <p className={styles.hint}>Primero crea un área.</p>
+            <p className={styles.hint}>Primero crea un área (arriba, en «Nueva área») y luego aquí le pones las mesas.</p>
           ) : (
             <>
               <div className={styles.grid3}>
@@ -168,7 +171,7 @@ export function ConfigRestaurante({ initial }: { initial: SalonSnapshot }) {
           </label>
         </div>
         {tables.length === 0 ? (
-          <p className={styles.hint}>{snap.tables.length === 0 ? 'Aún no hay mesas. Créalas en lote arriba.' : 'Ninguna mesa coincide con la búsqueda.'}</p>
+          <p className={styles.hint}>{snap.tables.length === 0 ? 'Todavía no hay mesas. Créalas de una vez en «Crear mesas en lote».' : 'Ninguna mesa coincide con la búsqueda.'}</p>
         ) : (
           <ul className={styles.list}>
             {tables.map(t => (

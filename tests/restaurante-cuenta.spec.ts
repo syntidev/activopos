@@ -259,7 +259,7 @@ for (const vp of [{ w: 375, h: 812, who: 'waiter' as const }, { w: 1280, h: 800,
 
     await expect(page.getByLabel('Total de la cuenta')).toContainText('$36.00')
     await expect(page.getByText('bien fría').first()).toBeVisible()
-    const cerveza = page.getByRole('listitem').filter({ hasText: 'ZZ Cerveza Polar' }).filter({ hasText: 'Borrador' })
+    const cerveza = page.getByRole('listitem').filter({ hasText: 'ZZ Cerveza Polar' }).filter({ hasText: 'Sin enviar' })
     await expect(cerveza).toContainText('2×')
 
     // Quitar el borrador con confirmación.

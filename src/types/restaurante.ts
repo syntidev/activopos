@@ -191,6 +191,15 @@ export interface CatalogDTO {
   products:   CatalogProductDTO[]
 }
 
+/** Pasos de la guía "Para empezar a usar el salón": true = ya hecho, según los datos reales del negocio. */
+export interface GuideDTO {
+  areas_tables: boolean
+  stations:     boolean
+  routing:      boolean
+  users:        boolean
+  test_order:   boolean
+}
+
 /* ── Estaciones, ruteo y KDS (R3) ── */
 
 export interface StationDTO {

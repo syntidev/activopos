@@ -26,7 +26,7 @@ interface RestauranteModuloCardProps {
 const ENABLES = [
   'Plano del salón: áreas, mesas y su disposición',
   'Roles de mesonero y cocinero para tu equipo',
-  'Estaciones de preparación, cuando estén disponibles',
+  'Puntos de preparación (cocina, barra…) con su pantalla',
 ]
 
 /** Tarjeta de Configuración › Módulos: activa o desactiva el módulo Restaurante con confirmación. Solo admin. */
@@ -103,7 +103,7 @@ export function RestauranteModuloCard({ enabled, kdsEnabled, currentPlan, entitl
             </button>
           </div>
         </div>
-        <p className={cfg.optModuleDesc}>Plano de mesas, cuentas del mesonero y estaciones de cocina para restaurantes, bares y cafeterías.</p>
+        <p className={cfg.optModuleDesc}>Plano de mesas, cuentas del mesonero y pantalla de cocina para restaurantes, bares y cafeterías.</p>
         {locked && (
           <p className={styles.upgrade} data-testid="mod-upgrade-restaurante">
             Disponible en el plan {PLAN_DISPLAY.operacion}.{' '}

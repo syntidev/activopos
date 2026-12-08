@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { HelpButton } from '@/components/help/HelpButton'
 import { useToast, ToastProvider } from '@/components/ui/Toast'
 import { playBeep } from '@/lib/audio'
 import { callApi } from '@/lib/restaurante-client'
@@ -261,13 +262,18 @@ function Board({ isAdmin }: Props) {
   if (loaded && stations.length === 0) {
     return (
       <section className={styles.root} aria-label="KDS">
-        <div className={styles.empty}><b>Sin estaciones</b>{isAdmin ? 'Crea una en Configuración › Restaurante › Estaciones y ruteo.' : 'Pide a un administrador que te asigne una estación.'}</div>
+        <div className={styles.empty}>
+          <b>Todavía no hay puntos de preparación</b>
+          {isAdmin ? 'Crea el primero (Cocina, Barra…) para que los pedidos lleguen a esta pantalla.' : 'Pídele a un administrador que te asigne un punto de preparación.'}
+          {isAdmin && <Link className={styles.chip} href="/configuracion?tab=restaurante&sec=puntos">Crear un punto de preparación</Link>}
+        </div>
+        <HelpButton module="kds" />
       </section>
     )
   }
 
   return (
-    <section className={styles.root} aria-label="KDS por estación">
+    <section className={styles.root} aria-label="Pantalla de cocina">
       {!online && <div className={styles.offline} role="alert">SIN CONEXIÓN · reintentando{queue.length > 0 ? ` · ${queue.length} ${queue.length === 1 ? 'acción' : 'acciones'} en cola` : ''}</div>}
       <div className={styles.bar}>
         <h2 className={styles.title}>{current?.name ?? 'Cocina'}</h2>
@@ -310,7 +316,8 @@ function Board({ isAdmin }: Props) {
         ))}
       </div>
 
-      {current && <div className={styles.foot}><span>Umbrales {current.name}: ámbar {current.warn_min} min · rojo {current.critical_min} min</span></div>}
+      <HelpButton module="kds" />
+      {current && <div className={styles.foot}><span>{current.name}: aviso amarillo a los {current.warn_min} min · aviso rojo a los {current.critical_min} min</span></div>}
     </section>
   )
 }

@@ -25,6 +25,8 @@
 
 .error { margin: 0; padding: 10px 14px; border-radius: var(--rs-radio-ctl); background: var(--rs-card); color: var(--rs-red); box-shadow: inset 0 0 0 1.5px var(--rs-red); font: 600 14px var(--rs-ui); }
 .empty { margin: 0; padding: 14px 0; color: var(--rs-muted); font: 500 14px var(--rs-ui); }
+.empty p { margin: 0 0 10px; }
+.empty .btn { min-height: 48px; }
 .hint { margin: 10px 0 0; font: 500 12px/1.45 var(--rs-ui); color: var(--rs-muted); }
 
 .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

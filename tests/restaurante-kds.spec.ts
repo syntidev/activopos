@@ -308,8 +308,8 @@ test('capturas · KDS 1280 y 375, sin conexión, config y cuenta', async ({ page
   await login(context, A, 'admin', admin)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/configuracion?tab=restaurante')
-  await page.getByRole('button', { name: 'Estaciones y ruteo' }).click()
-  await expect(page.getByRole('heading', { name: 'Ruteo por categoría' })).toBeVisible({ timeout: 8_000 })
+  await page.getByRole('button', { name: 'Puntos de preparación' }).click()
+  await expect(page.getByRole('heading', { name: '¿A dónde va cada categoría?' })).toBeVisible({ timeout: 8_000 })
   await page.screenshot({ path: path.join(R3, 'config-estaciones-1280.png'), fullPage: true })
 
   await login(context, A, 'waiter', waiter)

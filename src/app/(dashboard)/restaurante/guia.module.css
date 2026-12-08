@@ -1,0 +1,37 @@
+/* Guía "Para empezar a usar el salón". Valores: tokens --rs-* (tokens.css). */
+
+.card { background: var(--rs-card); color: var(--rs-ink); font-family: var(--rs-ui); border-radius: var(--rs-radio); box-shadow: var(--rs-sombra); padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.count { font: 700 14px var(--rs-mono); color: var(--rs-navy); background: var(--rs-navy-soft); border-radius: var(--radius-full); padding: 4px 12px; }
+.head .ghost { margin-left: auto; }
+.ok { margin: 0; font-size: 16px; font-weight: 600; color: var(--rs-green); }
+
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.step { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: 12px 0; border-top: 1px solid var(--rs-line); }
+.step:first-child { border-top: 0; }
+.mark { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 700 16px var(--rs-mono); color: var(--rs-navy); box-shadow: inset 0 0 0 2px var(--rs-navy); }
+.stepDone .mark { background: var(--rs-green); color: var(--rs-on-accent); box-shadow: none; }
+.text { font-size: 16px; line-height: 1.4; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.stepDone .text { color: var(--rs-ink-2); font-weight: 500; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.go, .ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; padding: 0 18px;
+  border: 0; border-radius: var(--rs-radio-ctl); font: 700 15px var(--rs-ui); text-decoration: none; cursor: pointer; white-space: normal; text-align: center;
+  transition: transform var(--rs-t-press) var(--rs-ease), background var(--rs-t-ui) var(--rs-ease);
+}
+.go { background: var(--rs-navy); color: var(--rs-on-accent); }
+.ghost { background: var(--rs-card); color: var(--rs-navy); box-shadow: inset 0 0 0 2px var(--rs-navy); }
+.go:active, .ghost:active { transform: scale(0.97); }
+.go:focus-visible, .ghost:focus-visible { outline: var(--rs-anillo) solid var(--rs-navy-2); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .go:hover { background: var(--rs-navy-2); } }
+
+.reopen { display: flex; }
+
+@media (max-width: 639px) {
+  .card { padding: var(--space-4); }
+  .step { grid-template-columns: 40px minmax(0, 1fr); }
+  .step .go, .step .ghost { grid-column: 1 / -1; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .go, .ghost { transition: none; } }

@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { PencilRuler, Search, Settings2 } from 'lucide-react'
+import { HelpButton } from '@/components/help/HelpButton'
 import { useToast } from '@/components/ui'
 import { callApi, reloadSalon } from '@/lib/restaurante-client'
 import { confirmAction } from '@/context/ConfirmContext'
 import { elapsedLabel, formatBs, formatUsd, isEmptyForLong, isListo, matchesTableSearch, searchTokens, statusLabel, tableWord } from '@/lib/restaurante'
 import type { DiningTableDTO, SalonSnapshot, TableStatus } from '@/types/restaurante'
+import { GuiaPrimerosPasos } from '../GuiaPrimerosPasos'
 import { EditorPlano } from './EditorPlano'
 import { MesaDetalle, type OpenAccountBody } from './MesaDetalle'
 import { PlanoSalon, STATUS_TEXT } from './PlanoSalon'
@@ -155,11 +157,13 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
     return (
       <div className={styles.root}>
         <h1 className={styles.title}>Salón</h1>
+        {isAdmin && <GuiaPrimerosPasos />}
         <div className={styles.empty}>
-          <p className={styles.emptyTitle}>Aún no hay áreas ni mesas</p>
-          <p className={styles.emptyText}>Crea tu primera área (Salón, Terraza, Barra…) y sus mesas en la configuración del módulo.</p>
-          {isAdmin && <Link href="/configuracion?tab=restaurante" className={`${styles.btn} ${styles.btnPrimary}`}>Configurar áreas y mesas</Link>}
+          <p className={styles.emptyTitle}>Todavía no hay mesas</p>
+          <p className={styles.emptyText}>{isAdmin ? 'Crea tu primera área (Salón, Terraza, Barra…) y sus mesas.' : 'Pídele a un administrador que cree las áreas y las mesas del local.'}</p>
+          {isAdmin && <Link href="/configuracion?tab=restaurante&sec=salon" className={`${styles.btn} ${styles.btnPrimary}`}>Crear áreas y mesas</Link>}
         </div>
+        <HelpButton module="restaurante" />
       </div>
     )
   }
@@ -203,6 +207,8 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
         </div>
       </header>
 
+      {isAdmin && !editing && <GuiaPrimerosPasos />}
+
       {editing && area ? (
         <EditorPlano
           key={area.id} area={area}
@@ -225,8 +231,9 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
             <section className={styles.planCard} aria-label={`Plano de ${area?.name ?? 'salón'}`}>
               {areaTables.length === 0 && areaElements.length === 0 ? (
                 <div className={styles.empty}>
-                  <p className={styles.emptyTitle}>{area?.name} no tiene mesas</p>
-                  {isAdmin && <p className={styles.emptyText}>Créalas en lote desde Configurar y acomódalas con Editar plano.</p>}
+                  <p className={styles.emptyTitle}>{area?.name} todavía no tiene mesas</p>
+                  <p className={styles.emptyText}>{isAdmin ? 'Créalas de una vez desde Configurar y luego acomódalas en el plano.' : 'Pídele a un administrador que cree las mesas de esta área.'}</p>
+                  {isAdmin && <Link href="/configuracion?tab=restaurante&sec=salon" className={`${styles.btn} ${styles.btnPrimary}`}>Crear mesas</Link>}
                 </div>
               ) : (
                 <>
@@ -250,7 +257,12 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
                       </li>
                     ))}
                   </ul>
-                  {tokens.length > 0 && visibleTables.length === 0 && <p className={styles.emptyText}>Ninguna mesa coincide con “{query.trim()}”.</p>}
+                  {tokens.length > 0 && visibleTables.length === 0 && (
+                    <div className={styles.empty}>
+                      <p className={styles.emptyText}>Ninguna mesa coincide con “{query.trim()}”.</p>
+                      <button type="button" className={styles.btn} onClick={() => setQuery('')}>Quitar la búsqueda</button>
+                    </div>
+                  )}
                 </>
               )}
               <ul className={styles.legend} aria-label="Leyenda de estados">
@@ -263,7 +275,7 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
 
             <aside className={styles.queue} aria-labelledby="rs-cola">
               <h2 id="rs-cola" className={styles.qHead}>Para hacer ahora</h2>
-              {queue.length === 0 && <p className={styles.emptyText}>Nada pendiente por ahora.</p>}
+              {queue.length === 0 && <p className={styles.emptyText}>No hay mesas abiertas. Toca una mesa libre para abrir su cuenta.</p>}
               {queue.map(t => (
                 <div key={t.id} className={`${styles.act} ${styles[`act_${t.status}`]}`}>
                   <span className={styles.actTag}>{t.label}</span>
@@ -296,6 +308,7 @@ export function SalonView({ initial, isAdmin, waiters, currentUserId, canPickWai
         </>
       )}
 
+      <HelpButton module="restaurante" />
       <MesaDetalle
         key={detail?.id ?? 'none'} table={detail} onClose={() => setDetailId(null)} onPatch={patchTable}
         waiters={waiters} currentUserId={currentUserId} canPickWaiter={canPickWaiter} onOpenAccount={openAccount}

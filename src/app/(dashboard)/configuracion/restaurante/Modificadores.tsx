@@ -100,7 +100,7 @@ export function Modificadores() {
         <h3 id="rs-mod-nuevo" className={styles.cardTitle}>Nuevo modificador</h3>
         <div className={styles.grid3}>
           <label className={styles.field}><span>Nombre</span>
-            <input className={styles.input} value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder="Extra queso" autoComplete="off" />
+            <input id="rs-mod-nombre" className={styles.input} value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder="Extra queso" autoComplete="off" />
           </label>
           <label className={styles.field}><span>Grupo (opcional)</span>
             <input className={styles.input} value={group} onChange={e => setGroup(e.target.value)} maxLength={60} placeholder="Extras" autoComplete="off" />
@@ -147,7 +147,7 @@ export function Modificadores() {
           <span>Obligatorio: hay que elegir una opción de su grupo para poder agregar el ítem</span>
         </label>
         <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || !valid}>Agregar modificador</button>
-        <p className={styles.hint}>El precio extra se suma al del producto en cada cuenta; el servidor lo calcula, nunca el teléfono del mesonero.</p>
+        <p className={styles.hint}>El precio extra se suma al precio del producto en cada cuenta.</p>
       </form>
 
       <section className={styles.card} aria-labelledby="rs-mod-lista">
@@ -155,7 +155,10 @@ export function Modificadores() {
         {list === null ? (
           <p className={styles.hint}>Cargando…</p>
         ) : list.length === 0 ? (
-          <p className={styles.hint}>Aún no hay modificadores. Crea el primero arriba.</p>
+          <>
+            <p className={styles.hint}>Todavía no tienes modificadores (sin cebolla, extra queso…). Crea el primero para ofrecerlo al tomar el pedido.</p>
+            <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => document.getElementById('rs-mod-nombre')?.focus()}>Crear el primero</button>
+          </>
         ) : (
           <ul className={styles.list}>
             {list.map(m => (

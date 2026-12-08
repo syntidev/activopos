@@ -13,8 +13,11 @@ export const metadata = {
 
 interface ConfiguracionPageProps {
   /** ?tab=restaurante abre esa pestaña (lo usa el menú lateral › Restaurante › Configurar). */
-  searchParams?: { tab?: string }
+  searchParams?: { tab?: string; sec?: string }
 }
+
+/** Secciones de Configurar › Restaurante a las que se puede entrar con ?sec= (solo valores de esta lista). */
+const SECTIONS = ['salon', 'modificadores', 'puntos', 'categorias'] as const
 
 export default async function ConfiguracionPage({ searchParams }: ConfiguracionPageProps) {
   const session = await getSession()
@@ -52,6 +55,7 @@ export default async function ConfiguracionPage({ searchParams }: ConfiguracionP
       salon={salon}
       restauranteFontClass={restauranteEnabled ? rsFontClasses : ''}
       initialTab={searchParams?.tab}
+      initialSection={SECTIONS.find(x => x === searchParams?.sec)}
     />
   )
 }

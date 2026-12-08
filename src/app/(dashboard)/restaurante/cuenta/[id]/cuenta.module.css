@@ -27,7 +27,7 @@
 .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font: 500 12px var(--rs-mono); color: var(--rs-ink-2); }
 
 /* ── Cuerpo ── */
-.body { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.body { padding: 12px 16px 72px; /* deja libre la zona del botón de ayuda que flota sobre la barra de abajo */ display: flex; flex-direction: column; gap: 12px; flex: 1; }
 .card { background: var(--rs-card); border-radius: var(--rs-radio); box-shadow: var(--rs-sombra); padding: 12px 14px; }
 .course { display: flex; justify-content: space-between; align-items: center; margin: 0 0 2px; padding-bottom: 6px; border-bottom: 1.5px dashed var(--rs-line); font: 600 12px var(--rs-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rs-ink-2); }
 .course span:last-child { letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--rs-muted); }
@@ -54,6 +54,9 @@
 .tip { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--rs-ink-2); }
 .empty { padding: var(--space-6) var(--space-4); text-align: center; display: flex; flex-direction: column; gap: 6px; }
 .emptyTitle { margin: 0; font-size: 16px; font-weight: 600; }
+.warn .emptyTitle { color: var(--rs-ink); }
+.warn { background: var(--rs-amber-bg); display: flex; flex-direction: column; gap: 10px; }
+.warn .btn { min-height: 48px; align-self: flex-start; text-decoration: none; }
 .emptyActs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 .emptyActs .btn { min-height: 48px; flex: 1 1 200px; }
 

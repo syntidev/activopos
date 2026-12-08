@@ -44,6 +44,7 @@ import { TabCarta }           from './tabs/TabCarta'
 import { TabIdentidadWeb }    from './tabs/TabIdentidadWeb'
 import { TabSeoAnalitica }    from './tabs/TabSeoAnalitica'
 import { TabRestaurante }     from './tabs/TabRestaurante'
+import type { ConfigSection } from '../restaurante/GuiaPrimerosPasos'
 import type { SalonSnapshot } from '@/types/restaurante'
 import { MODULE_DISPLAY } from '@/lib/plan-limits'
 
@@ -102,6 +103,8 @@ interface ConfiguracionViewProps {
   restauranteFontClass: string
   /** ?tab=restaurante abre esa pestaña al entrar. */
   initialTab?: string
+  /** ?sec= abre esa sección dentro de la pestaña Restaurante. */
+  initialSection?: ConfigSection
 }
 
 const KIT_TAB: Tab = { key: 'kit200k', label: 'Kit 200K', Icon: Ticket }
@@ -116,7 +119,7 @@ const SEO_TAB: Tab = { key: 'seo', label: 'SEO y Analítica', Icon: BarChart3 }
 
 export function ConfiguracionView({
   session, landingSectionsEnabled, identidadEnabled, kitEnabled, isCarta,
-  restauranteEnabled, salon, restauranteFontClass, initialTab,
+  restauranteEnabled, salon, restauranteFontClass, initialTab, initialSection,
 }: ConfiguracionViewProps) {
   const startTab: TabKey | null = initialTab === 'restaurante' && restauranteEnabled ? 'restaurante' : null
   const [activeTab, setActiveTab] = useState<TabKey>(startTab ?? 'general')
@@ -199,7 +202,7 @@ export function ConfiguracionView({
         {activeTab === 'identidad'   && identidadEnabled       && <TabIdentidadWeb businessId={session.businessId} />}
         {activeTab === 'seo'         && identidadEnabled       && <TabSeoAnalitica businessId={session.businessId} />}
         {activeTab === 'kit200k'     && kitEnabled            && <TabKit200k     businessId={session.businessId} />}
-        {activeTab === 'restaurante' && restauranteEnabled && salon && <TabRestaurante initial={salon} fontClass={restauranteFontClass} />}
+        {activeTab === 'restaurante' && restauranteEnabled && salon && <TabRestaurante initial={salon} fontClass={restauranteFontClass} initialSection={initialSection} />}
         {activeTab === 'modulos'        && (
           <TabModulos
             businessId={session.businessId}
@@ -216,7 +219,7 @@ export function ConfiguracionView({
           />
         )}
       </main>
-      <HelpButton module="configuracion" />
+      <HelpButton module={activeTab === 'restaurante' ? 'restaurante' : 'configuracion'} />
     </div>
   )
 }

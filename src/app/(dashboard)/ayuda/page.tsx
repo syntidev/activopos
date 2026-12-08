@@ -28,6 +28,8 @@ import {
   ShoppingBag,
   TrendingUp,
   Sparkles,
+  UtensilsCrossed,
+  ChefHat,
 } from 'lucide-react'
 import { ToastProvider, useToast } from '@/components/ui/Toast'
 import { HelpModal } from '@/components/help/HelpModal'
@@ -125,6 +127,18 @@ const HELP_CARDS: HelpCard[] = [
     keywords: ['tu dia', 'resumen', 'ia', 'producto estrella', 'resumen diario'],
   },
   {
+    icon: UtensilsCrossed,
+    title: 'Salón y mesas',
+    description: 'Abrir mesas, tomar pedidos, cobrar, dividir la cuenta y preparar la cocina.',
+    keywords: ['restaurante', 'salon', 'mesa', 'mesas', 'mesonero', 'cuenta de mesa', 'propina', 'dividir cuenta', 'cancelar mesa'],
+  },
+  {
+    icon: ChefHat,
+    title: 'Pantalla de cocina',
+    description: 'Qué significa cada color, cómo marcar un plato listo y cómo activar el sonido.',
+    keywords: ['kds', 'cocina', 'comanda', 'comandas', 'pantalla de cocina', 'listo', 'sonido'],
+  },
+  {
     icon: Truck,
     title: 'Proveedores',
     description: 'Registro y búsqueda de tus proveedores.',
@@ -174,6 +188,8 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
   'Compras':          'compras',
   'Usuarios':         'usuarios',
   'Configuración':  'configuracion',
+  'Salón y mesas':  'restaurante',
+  'Pantalla de cocina': 'kds',
 }
 
 /* ── Chatbot local fallback ── */

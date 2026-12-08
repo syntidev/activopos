@@ -1,0 +1,35 @@
+/* Botón "Cambiar de usuario" siempre visible, para pantallas sin encabezado propio. Área táctil ≥ 48 px. */
+.switch {
+  position: fixed;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--mkt-navy);
+  background: var(--mkt-card);
+  border: 2px solid var(--mkt-border);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-card-brand-hover);
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.switch:active { transform: scale(0.97); }
+.switch:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switch { transition: none; } }
+
+/* "Cambiar de usuario" en el encabezado del salón y la cocina: botón claro, de 48 px, con borde (sin depender de hover). */
+.headerSwitch {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--mkt-navy);
+  border: 2px solid var(--mkt-border);
+  background: var(--mkt-card);
+}

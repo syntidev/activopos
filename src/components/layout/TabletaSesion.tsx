@@ -1,0 +1,55 @@
+'use client'
+
+import { useCallback, useEffect, useRef } from 'react'
+import { UserRound } from 'lucide-react'
+import styles from './TabletaSesion.module.css'
+
+const MS_PER_MIN = 60_000
+const STATUS_EVERY_MS = MS_PER_MIN
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const
+
+interface TabletaSesionProps {
+  /** Minutos sin tocar la pantalla antes de volver a la lista de nombres. */
+  idleMinutes: number
+  /** true = muestra el botón "Cambiar de usuario" flotante (las pantallas sin encabezado propio, como la caja). */
+  floating?: boolean
+}
+
+/** Cierra la sesión y vuelve a la lista de nombres de la tableta. Navegación completa: la lista se pide de nuevo. */
+export async function leaveTablet(): Promise<void> {
+  try { await fetch('/api/auth/logout', { method: 'POST' }) } finally { window.location.assign('/login') }
+}
+
+/**
+ * Sesión abierta con PIN en una tableta del local: cierra por inactividad y cuando la tableta se revoca.
+ * No dibuja nada salvo, si se pide, el botón siempre visible "Cambiar de usuario".
+ */
+export function TabletaSesion({ idleMinutes, floating = false }: TabletaSesionProps) {
+  const timer = useRef<number | null>(null)
+
+  const arm = useCallback((): void => {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => { void leaveTablet() }, idleMinutes * MS_PER_MIN)
+  }, [idleMinutes])
+
+  useEffect(() => {
+    arm()
+    ACTIVITY_EVENTS.forEach(ev => window.addEventListener(ev, arm, { passive: true }))
+    const poll = window.setInterval(() => {
+      fetch('/api/auth/tableta/estado').then(r => { if (r.status === 401) window.location.assign('/login') }).catch(() => {})
+    }, STATUS_EVERY_MS)
+    return () => {
+      if (timer.current !== null) window.clearTimeout(timer.current)
+      ACTIVITY_EVENTS.forEach(ev => window.removeEventListener(ev, arm))
+      window.clearInterval(poll)
+    }
+  }, [arm])
+
+  if (!floating) return null
+  return (
+    <button type="button" className={styles.switch} onClick={() => void leaveTablet()}>
+      <UserRound size={20} aria-hidden="true" />
+      Cambiar de usuario
+    </button>
+  )
+}

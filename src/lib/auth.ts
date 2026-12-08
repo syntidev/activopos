@@ -18,6 +18,8 @@ export interface SessionPayload {
   name: string
   onboardingCompleted?: boolean
   modulesEnabled?: string
+  /** Solo en sesiones abiertas con PIN en una tableta del local (Lote 4): permite el cierre por inactividad. */
+  tabletId?: number
 }
 
 export async function signToken(payload: SessionPayload): Promise<string> {

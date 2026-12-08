@@ -1,0 +1,347 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { expect, test, type APIResponse, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { BASE, CAPTURAS, ensureBusiness, ensureUser, login, sql } from './helpers/restaurante-kds'
+
+/**
+ * Restaurante · Lote 4 — tableta compartida con PIN: registro y revocación de tabletas, PIN solo con hash, bloqueo de 5 intentos
+ * guardado en la base, lista de nombres solo en una tableta registrada (404 fuera), mismos roles del middleware, entrada por
+ * nombre y PIN en pantalla, cierre por inactividad y capturas en 4 viewports. Solo activopos_kds / activopos_rest_tmp.
+ */
+
+test.use({ storageState: { cookies: [], origins: [] }, baseURL: BASE })
+test.describe.configure({ mode: 'serial' })
+
+const SHOTS = path.join(CAPTURAS, '..', 'restaurante-operable', 'lote-4')
+const STATE_FILE = path.join(SHOTS, '.tableta.json')
+const VIEWPORTS = [{ w: 375, h: 812 }, { w: 768, h: 1024 }, { w: 1024, h: 768 }, { w: 1280, h: 800 }] as const
+const PIN_WAITER = '4821'
+const PIN_COOK = '7305'
+const PIN_CASHIER = '1960'
+const TABLET_COOKIE = 'activopos_tablet'
+type Cookie = Awaited<ReturnType<BrowserContext['storageState']>>['cookies'][number]
+
+let A = 0
+let B = 0
+let admin = 0, waiter = 0, cook = 0, cashier = 0, otherWaiter = 0
+let tabletId = 0
+
+type Json = Record<string, unknown>
+const call = (ctx: BrowserContext, method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, data?: Json): Promise<APIResponse> => ctx.request.fetch(`${BASE}${url}`, { method, data })
+const json = async <T>(r: APIResponse): Promise<T> => (await r.json()) as T
+const enter = (ctx: BrowserContext, userId: number, pin: string): Promise<APIResponse> => call(ctx, 'POST', '/api/auth/tableta/entrar', { user_id: userId, pin })
+const attempts = (uid: number): string => sql(`SELECT CONCAT(failed_count,'|',IF(locked_until IS NULL,'libre','bloqueado')) FROM restaurante_tablet_attempts WHERE user_id=${uid} AND tablet_id=${tabletId}`)
+
+async function adminContext(browser: Browser): Promise<BrowserContext> {
+  const ctx = await browser.newContext()
+  await login(ctx, A, 'admin', admin)
+  return ctx
+}
+
+/** Contexto nuevo con SOLO la cookie de la tableta (sin sesión): lo que tiene un equipo registrado antes de que alguien entre. */
+async function tabletContext(browser: Browser, viewport?: { width: number; height: number }): Promise<BrowserContext> {
+  const cookies = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) as Cookie[]
+  return browser.newContext({ storageState: { cookies, origins: [] }, ...(viewport ? { viewport } : {}) })
+}
+
+async function noOverflow(page: Page): Promise<void> {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(over).toBeLessThanOrEqual(1)
+}
+
+/** Registra una tableta como administrador y guarda su cookie para los demás tests. */
+async function registerTablet(browser: Browser, idle: number): Promise<{ boss: BrowserContext; res: APIResponse }> {
+  const boss = await adminContext(browser)
+  const res = await call(boss, 'POST', '/api/restaurante/tabletas', { name: 'Tableta salón', idle_minutes: idle })
+  expect(res.status()).toBe(201)
+  tabletId = (await json<{ tablet: { id: number } }>(res)).tablet.id
+  const cookies = (await boss.storageState()).cookies.filter(c => c.name === TABLET_COOKIE)
+  expect(cookies).toHaveLength(1)
+  fs.writeFileSync(STATE_FILE, JSON.stringify(cookies))
+  return { boss, res }
+}
+
+test.beforeAll(() => {
+  A = ensureBusiness('zzkds-e', true)
+  B = ensureBusiness('zzkds-d', true)
+  admin = ensureUser(A, 'admin', 'Admin Tab')
+  waiter = ensureUser(A, 'waiter', 'Mesonero Tab')
+  cook = ensureUser(A, 'kitchen', 'Cocina Tab')
+  cashier = ensureUser(A, 'cashier', 'Caja Tab')
+  otherWaiter = ensureUser(B, 'waiter', 'Mesonero Ajeno')
+  sql(`UPDATE users SET is_active=1 WHERE business_id IN (${A},${B})`)
+  sql(`UPDATE businesses SET restaurante_enabled=1, active=1, subscription_active=1 WHERE id IN (${A},${B})`)
+  sql(`DELETE FROM restaurante_tablets WHERE business_id IN (${A},${B})`)
+  sql(`DELETE FROM restaurante_user_pins WHERE business_id IN (${A},${B})`)
+  fs.mkdirSync(SHOTS, { recursive: true })
+})
+
+test('solo el administrador registra tabletas y asigna PIN; el PIN solo se guarda con hash', async ({ browser }) => {
+  const staff = await browser.newContext()
+  await login(staff, A, 'waiter', waiter)
+  expect((await call(staff, 'POST', '/api/restaurante/tabletas', { name: 'Salón' })).status()).toBe(403)
+  expect((await call(staff, 'PUT', '/api/restaurante/tabletas/pin', { user_id: waiter, pin: PIN_WAITER })).status()).toBe(403)
+  await staff.close()
+
+  const early = await adminContext(browser)
+  expect((await call(early, 'POST', '/api/restaurante/tabletas', { name: '' })).status()).toBe(400)
+  await early.close()
+
+  const { boss, res } = await registerTablet(browser, 1)
+  const cookie = res.headersArray().find(h => h.name.toLowerCase() === 'set-cookie' && h.value.startsWith(TABLET_COOKIE))?.value ?? ''
+  expect(cookie).toMatch(/HttpOnly/i)
+  expect(cookie).toMatch(/Secure/i)
+  expect(cookie).toMatch(/SameSite=Lax/i)
+  // en la base solo hay la huella (sha256 = 64 hex), nunca el token
+  const token = /^activopos_tablet=([^;]+)/.exec(cookie)?.[1] ?? ''
+  expect(token.length).toBeGreaterThan(30)
+  expect(sql(`SELECT token_hash FROM restaurante_tablets WHERE id=${tabletId}`)).toMatch(/^[0-9a-f]{64}$/)
+  expect(sql(`SELECT COUNT(*) FROM restaurante_tablets WHERE token_hash='${token}'`)).toBe('0')
+
+  for (const bad of ['123', '12345', 'abcd', '12a4', '']) {
+    expect((await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: waiter, pin: bad })).status(), `PIN "${bad}"`).toBe(400)
+  }
+  expect((await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: admin, pin: '1111' })).status()).toBe(404) // el administrador no entra con PIN
+  expect((await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: otherWaiter, pin: '1111' })).status()).toBe(404) // usuario de otro negocio
+  for (const [uid, pin] of [[waiter, PIN_WAITER], [cook, PIN_COOK], [cashier, PIN_CASHIER]] as const) {
+    expect((await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: uid, pin })).status()).toBe(200)
+    const hash = sql(`SELECT pin_hash FROM restaurante_user_pins WHERE user_id=${uid}`)
+    expect(hash).toMatch(/^\$2[aby]\$/)
+    expect(hash).not.toContain(pin)
+  }
+  const text = await (await call(boss, 'GET', '/api/restaurante/tabletas/pin')).text()
+  expect(text).not.toMatch(/pin_hash|\$2[aby]\$/)
+  expect(JSON.parse(text)).toMatchObject({ user_ids: expect.arrayContaining([waiter, cook, cashier]) })
+  const tabletsText = await (await call(boss, 'GET', '/api/restaurante/tabletas')).text()
+  expect(tabletsText).not.toMatch(/token/)
+  expect(JSON.parse(tabletsText).tablets[0]).toMatchObject({ name: 'Tableta salón', current: true })
+  await boss.close()
+})
+
+test('la lista de nombres solo existe en una tableta registrada: fuera de ella es 404', async ({ browser }) => {
+  const stranger = await browser.newContext()
+  expect((await call(stranger, 'GET', '/api/auth/tableta/usuarios')).status()).toBe(404)
+  await stranger.addCookies([{ name: TABLET_COOKIE, value: 'inventado-0123456789-inventado-0123456789', url: BASE }])
+  expect((await call(stranger, 'GET', '/api/auth/tableta/usuarios')).status()).toBe(404)
+  expect((await enter(stranger, waiter, PIN_WAITER)).status()).toBe(404) // tampoco se puede probar PIN
+  await stranger.close()
+
+  // un administrador con sesión, pero en un equipo que no es tableta, tampoco la ve
+  const boss = await adminContext(browser)
+  expect((await call(boss, 'GET', '/api/auth/tableta/usuarios')).status()).toBe(404)
+  await boss.close()
+
+  const tablet = await tabletContext(browser)
+  const res = await call(tablet, 'GET', '/api/auth/tableta/usuarios')
+  expect(res.status()).toBe(200)
+  const body = await res.text()
+  const data = JSON.parse(body) as { users: Array<{ id: number; name: string; role: string }> }
+  expect(data.users.map(u => u.id).sort()).toEqual([waiter, cook, cashier].sort())
+  expect(data.users.every(u => Object.keys(u).sort().join() === 'id,name,role')).toBe(true) // sin correo, sin hash
+  expect(body).not.toMatch(/@zzkds\.test|password|pin/i)
+  await tablet.close()
+})
+
+test('5 intentos fallidos bloquean 5 minutos, guardado en la base; el PIN correcto no abre mientras dure', async ({ browser }) => {
+  const tablet = await tabletContext(browser)
+  const other = ensureUser(A, 'waiter', 'Mesonero Dos')
+  const boss = await adminContext(browser)
+  await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: other, pin: '2468' })
+  await boss.close()
+
+  for (let i = 1; i <= 4; i++) expect((await enter(tablet, waiter, '0000')).status(), `intento ${i}`).toBe(401)
+  expect(attempts(waiter)).toBe('4|libre')
+  const fifth = await enter(tablet, waiter, '0000')
+  expect(fifth.status()).toBe(429)
+  expect((await json<{ locked_minutes: number }>(fifth)).locked_minutes).toBe(5)
+  expect(attempts(waiter)).toMatch(/^5\|bloqueado$/)
+  expect(Number(sql(`SELECT TIMESTAMPDIFF(MINUTE, NOW(3), locked_until) FROM restaurante_tablet_attempts WHERE user_id=${waiter}`))).toBeGreaterThanOrEqual(4)
+
+  const correct = await enter(tablet, waiter, PIN_WAITER)
+  expect(correct.status()).toBe(429) // ni con el PIN correcto
+  expect(JSON.stringify(correct.headersArray())).not.toContain('activopos_session')
+
+  // el bloqueo es de ESE usuario en ESA tableta: otro usuario entra normal
+  expect((await enter(tablet, other, '2468')).status()).toBe(200)
+
+  // pasado el tiempo (se adelanta el reloj en la base), el PIN correcto vuelve a abrir y el contador se reinicia
+  sql(`UPDATE restaurante_tablet_attempts SET locked_until=DATE_SUB(NOW(3), INTERVAL 1 MINUTE) WHERE user_id=${waiter}`)
+  const ok = await enter(tablet, waiter, PIN_WAITER)
+  expect(ok.status()).toBe(200)
+  expect(attempts(waiter)).toBe('0|libre')
+  const okBody = await ok.text()
+  expect(okBody).not.toContain(PIN_WAITER)
+  expect(JSON.parse(okBody)).toMatchObject({ ok: true, home: '/restaurante/mesas' })
+  await tablet.close()
+})
+
+test('el administrador levanta un bloqueo reasignando el PIN; usuario de otro negocio o sin PIN no entra', async ({ browser }) => {
+  const tablet = await tabletContext(browser)
+  const boss = await adminContext(browser)
+  for (let i = 0; i < 5; i++) await enter(tablet, cook, '9999')
+  expect(attempts(cook)).toMatch(/bloqueado/)
+  expect((await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: cook, pin: PIN_COOK })).status()).toBe(200)
+  expect(sql(`SELECT COUNT(*) FROM restaurante_tablet_attempts WHERE user_id=${cook}`)).toBe('0')
+  expect((await enter(tablet, cook, PIN_COOK)).status()).toBe(200)
+
+  // la tableta es de UN negocio: un usuario de otro negocio (aunque tenga PIN) no entra por ella
+  sql(`INSERT INTO restaurante_user_pins (business_id,user_id,pin_hash,updated_at) VALUES (${B},${otherWaiter},'$2a$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ012',NOW(3)) ON DUPLICATE KEY UPDATE updated_at=NOW(3)`)
+  expect((await enter(tablet, otherWaiter, PIN_WAITER)).status()).toBe(401)
+  expect(sql(`SELECT COUNT(*) FROM restaurante_tablet_attempts WHERE user_id=${otherWaiter}`)).toBe('0')
+  expect((await enter(tablet, admin, '1111')).status()).toBe(401) // el administrador nunca entra con PIN
+  sql(`DELETE FROM restaurante_user_pins WHERE user_id=${otherWaiter}`)
+  await boss.close()
+  await tablet.close()
+})
+
+test('la sesión por PIN respeta los roles de siempre: el mesonero no ve Finanzas aunque escriba la URL', async ({ browser }) => {
+  const tablet = await tabletContext(browser)
+  expect((await enter(tablet, waiter, PIN_WAITER)).status()).toBe(200)
+  const page = await tablet.newPage()
+  for (const url of ['/finanzas', '/configuracion', '/usuarios', '/pos']) {
+    await page.goto(url)
+    await expect(page, url).toHaveURL(/\/restaurante\/mesas/)
+  }
+  expect((await call(tablet, 'GET', '/api/restaurante/estaciones')).status()).toBe(403)
+  expect((await call(tablet, 'GET', '/api/finanzas/resumen')).status()).toBe(403)
+  expect((await call(tablet, 'POST', '/api/restaurante/tabletas', { name: 'Intruso' })).status()).toBe(403)
+  expect((await call(tablet, 'PUT', '/api/restaurante/tabletas/pin', { user_id: waiter, pin: '0001' })).status()).toBe(403)
+  await tablet.close()
+
+  const kitchen = await tabletContext(browser)
+  expect((await enter(kitchen, cook, PIN_COOK)).status()).toBe(200)
+  const kp = await kitchen.newPage()
+  await kp.goto('/finanzas')
+  await expect(kp).toHaveURL(/\/kds/)
+  await kitchen.close()
+
+  const till = await tabletContext(browser)
+  const entered = await enter(till, cashier, PIN_CASHIER)
+  expect(entered.status()).toBe(200)
+  expect(JSON.parse(await entered.text())).toMatchObject({ home: '/pos' })
+  const cp = await till.newPage()
+  await cp.goto('/finanzas')
+  await expect(cp).toHaveURL(/\/pos/) // la caja sigue sin finanzas
+  await till.close()
+})
+
+test('el login con correo y contraseña sigue igual: fuera de una tableta sale el formulario de siempre', async ({ browser }) => {
+  const plain = await browser.newContext()
+  const page = await plain.newPage()
+  await page.goto('/login')
+  await expect(page.getByLabel('Correo electrónico')).toBeVisible()
+  await expect(page.getByLabel('Contraseña', { exact: true })).toBeVisible()
+  expect((await call(plain, 'POST', '/api/auth/login', { email: 'nadie@zzkds.test', password: 'xxxxxx' })).status()).toBe(401)
+  await plain.close()
+
+  const tablet = await tabletContext(browser)
+  const tp = await tablet.newPage()
+  await tp.goto('/login?correo=1') // en la tableta, el enlace "Entrar con correo" lleva al formulario normal
+  await expect(tp.getByLabel('Correo electrónico')).toBeVisible()
+  await tablet.close()
+})
+
+test('en pantalla: nombre, PIN, entra directo; "Cambiar de usuario" siempre visible; cierre por inactividad', async ({ browser }) => {
+  const tablet = await tabletContext(browser)
+  const page = await tablet.newPage()
+  await page.clock.install()
+  await page.goto('/login')
+  await expect(page.getByRole('heading', { name: '¿Quién eres?' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Mesonero Tab/ })).toBeVisible()
+  await expect(page.getByText('Admin Tab')).toHaveCount(0)
+  await page.getByRole('button', { name: /Mesonero Tab/ }).click()
+  await expect(page.getByText('Escribe tu PIN de 4 números')).toBeVisible()
+  for (const d of '0000') await page.getByRole('button', { name: d, exact: true }).click()
+  await expect(page.locator('section [role=alert]')).toContainText('PIN incorrecto')
+  for (const d of PIN_WAITER) await page.getByRole('button', { name: d, exact: true }).click()
+  await expect(page).toHaveURL(/\/restaurante\/mesas/)
+  const switcher = page.getByRole('button', { name: 'Cambiar de usuario' })
+  await expect(switcher).toBeVisible()
+  expect((await switcher.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+
+  await switcher.click()
+  await expect(page.getByRole('heading', { name: '¿Quién eres?' })).toBeVisible()
+
+  // otra vez dentro y sin tocar nada: la tableta tiene 1 minuto de inactividad
+  await page.getByRole('button', { name: /Mesonero Tab/ }).click()
+  for (const d of PIN_WAITER) await page.getByRole('button', { name: d, exact: true }).click()
+  await expect(page).toHaveURL(/\/restaurante\/mesas/)
+  await page.clock.fastForward('01:10')
+  await expect(page.getByRole('heading', { name: '¿Quién eres?' })).toBeVisible({ timeout: 15_000 })
+  await tablet.close()
+})
+
+test('revocar la tableta: su cookie deja de servir (404) y las sesiones abiertas se cierran', async ({ browser }) => {
+  const tablet = await tabletContext(browser)
+  expect((await enter(tablet, waiter, PIN_WAITER)).status()).toBe(200)
+  expect((await call(tablet, 'GET', '/api/auth/tableta/estado')).status()).toBe(200)
+
+  const boss = await adminContext(browser)
+  expect((await call(boss, 'PATCH', `/api/restaurante/tabletas/${tabletId}`, { idle_minutes: 7 })).status()).toBe(200)
+  expect((await call(boss, 'PATCH', `/api/restaurante/tabletas/${tabletId}`, { idle_minutes: 0 })).status()).toBe(400)
+  expect((await call(boss, 'DELETE', `/api/restaurante/tabletas/${tabletId}`)).status()).toBe(200)
+  expect((await call(boss, 'DELETE', `/api/restaurante/tabletas/${tabletId}`)).status()).toBe(404)
+  await boss.close()
+
+  expect((await call(tablet, 'GET', '/api/auth/tableta/usuarios')).status()).toBe(404)
+  expect((await enter(tablet, cook, PIN_COOK)).status()).toBe(404)
+  const open = await tablet.newPage() // la sesión por PIN que seguía abierta ya no entra al salón (se revisa en el servidor)
+  await open.goto('/restaurante/mesas')
+  await expect(open).toHaveURL(/\/login/)
+  const estado = await call(tablet, 'GET', '/api/auth/tableta/estado')
+  expect(estado.status()).toBe(401)
+  expect((await json<{ ok: boolean }>(estado)).ok).toBe(false) // la sesión ya se cerró en el salto al salón
+  await tablet.close()
+
+  // otro negocio no puede tocar una tableta ajena
+  const rival = await browser.newContext()
+  await login(rival, B, 'admin', 1)
+  expect((await call(rival, 'DELETE', `/api/restaurante/tabletas/${tabletId}`)).status()).toBe(404)
+  await rival.close()
+})
+
+test('capturas: nombres, teclado, salón con "Cambiar de usuario", panel de tabletas y PIN en Usuarios (375, 768, 1024, 1280)', async ({ browser }) => {
+  test.setTimeout(120_000) // 4 viewports × 5 pantallas
+  const { boss } = await registerTablet(browser, 5) // la anterior se revocó
+  await login(boss, A, 'admin', admin)
+
+  for (const v of VIEWPORTS) {
+    const size = { width: v.w, height: v.h }
+    const tablet = await tabletContext(browser, size)
+    const page = await tablet.newPage()
+    await page.goto('/login')
+    await expect(page.getByRole('heading', { name: '¿Quién eres?' })).toBeVisible()
+    await noOverflow(page)
+    await page.screenshot({ path: path.join(SHOTS, `nombres-${v.w}.png`) })
+    await page.getByRole('button', { name: /Mesonero Tab/ }).click()
+    await page.getByRole('button', { name: '4', exact: true }).click()
+    await page.getByRole('button', { name: '8', exact: true }).click()
+    await noOverflow(page)
+    await page.screenshot({ path: path.join(SHOTS, `teclado-${v.w}.png`) })
+    await page.getByRole('button', { name: 'Atrás' }).click()
+    await page.getByRole('button', { name: /Mesonero Tab/ }).click()
+    for (const d of PIN_WAITER) await page.getByRole('button', { name: d, exact: true }).click()
+    await expect(page).toHaveURL(/\/restaurante\/mesas/)
+    await expect(page.getByRole('button', { name: 'Cambiar de usuario' })).toBeVisible()
+    await noOverflow(page)
+    await page.screenshot({ path: path.join(SHOTS, `salon-${v.w}.png`) })
+    await tablet.close()
+
+    const bossPage = await boss.newPage()
+    await bossPage.setViewportSize(size)
+    await bossPage.goto('/configuracion?tab=restaurante')
+    await bossPage.getByRole('button', { name: 'Tabletas', exact: true }).click()
+    await expect(bossPage.getByText('Tableta salón').first()).toBeVisible()
+    await bossPage.getByRole('heading', { name: 'Tabletas del local' }).evaluate(el => el.scrollIntoView({ block: 'start' }))
+    await noOverflow(bossPage)
+    await bossPage.screenshot({ path: path.join(SHOTS, `config-tabletas-${v.w}.png`) })
+    await bossPage.goto('/usuarios')
+    await bossPage.getByRole('button', { name: /el PIN de Mesonero Tab/ }).click()
+    await expect(bossPage.getByLabel('PIN de 4 números')).toBeVisible()
+    await bossPage.waitForTimeout(700) // que termine de aparecer el cuadro antes de la captura
+    await bossPage.screenshot({ path: path.join(SHOTS, `usuarios-pin-${v.w}.png`) })
+    await bossPage.close()
+  }
+  await boss.close()
+  fs.rmSync(STATE_FILE, { force: true })
+})

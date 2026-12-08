@@ -314,3 +314,9 @@ export interface RestauranteReportDTO {
   /** Propinas: SIEMPRE aparte de net_sales. */
   tips:      { total: ReportMoneyDTO; cash: ReportMoneyDTO; other: ReportMoneyDTO; by_waiter: ReportTipRowDTO[] }
 }
+
+/** Lote 4: persona que sale en la pantalla de inicio de una tableta del local (solo nombre y rol; nunca correo ni PIN). */
+export interface TabletUserDTO { id: number; name: string; role: 'waiter' | 'kitchen' | 'cashier' }
+
+/** Lote 4: tableta del local en el panel del administrador (sin su token). */
+export interface TabletDTO { id: number; name: string; idle_minutes: number; created_at: string; last_used_at: string | null; current: boolean }

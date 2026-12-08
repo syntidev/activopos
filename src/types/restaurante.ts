@@ -182,6 +182,8 @@ export interface CatalogProductDTO {
   category_name: string | null
   /** Variantes activas; si hay alguna, elegir una es obligatorio. */
   variants:      CatalogVariantDTO[]
+  /** ¿El producto lleva inventario? Con false (servicios) una variante en 0 se vende igual. Mismo criterio del POS (tracksStock). */
+  tracks_stock:  boolean
   modifiers:     ModifierDTO[]
 }
 

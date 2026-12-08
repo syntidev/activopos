@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { getActiveRate } from '@/lib/bcv'
+import { tracksStock } from '@/lib/catalog'
 import { resolveLinePrice, VARIANT_PRICING_SELECT } from '@/lib/pricing'
 import { parseSearch, productSearchWhere } from '@/lib/product-search'
 import type { TenantPrisma } from '@/lib/prisma-tenant'
@@ -430,6 +431,7 @@ export async function loadCatalog(db: TenantPrisma, businessId: number, q: strin
     products: rows.map(p => ({
       id: p.id, name: p.name, sale_mode: p.sale_mode, category_id: p.category_id, category_name: p.category?.name ?? null,
       price_usd: resolveLinePrice(p, undefined, { mode: 'bcv', saleMode: p.sale_mode }).price,
+      tracks_stock: tracksStock(p.sale_mode),
       variants: p.variants.map(v => ({ id: v.id, label: v.valor, price_usd: resolveLinePrice(p, v, { mode: 'bcv', saleMode: p.sale_mode }).price, stock: v.stock })),
       modifiers: all.filter(m => (m.product_id === null && m.category_id === null) || m.product_id === p.id || (p.category_id !== null && m.category_id === p.category_id)),
     })),

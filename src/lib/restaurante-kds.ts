@@ -24,12 +24,12 @@ export interface KdsAccess {
   stationIds: number[] | 'all'
 }
 
-/** Puerta del KDS: flag del negocio (404) y rol cocinero (sus estaciones) o administrador (todas). Nadie más (403). */
+/** Puerta del KDS: flag del negocio (404) y rol cocinero (sus estaciones), administrador o caja (todas, para el tablero Despacho). Nadie más (403). */
 export async function requireKdsAccess(): Promise<KdsAccess | NextResponse> {
   const { session, db } = await getAuthenticatedTenant()
   const denied = await guardRestaurante(session.businessId)
   if (denied) return denied
-  if (session.role === 'admin' || session.role === 'super_admin') return { session, db, stationIds: 'all' }
+  if (session.role === 'admin' || session.role === 'super_admin' || session.role === 'cashier') return { session, db, stationIds: 'all' }
   if (session.role === 'kitchen') return { session, db, stationIds: await stationIdsOfUser(db, session.businessId, session.userId) }
   return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
 }
@@ -48,6 +48,8 @@ export const stationCreateSchema = z.object({
   critical_min: minutes.optional(),
   is_default:   z.boolean().optional(),
   sort_order:   z.number().int().min(0).max(999).optional(),
+  display_mode: z.enum(['texto', 'visual']).optional(),
+  voice_enabled: z.boolean().optional(),
 })
 export const stationPatchSchema = stationCreateSchema.partial()
   .extend({ active: z.boolean().optional(), user_ids: z.array(z.number().int().positive()).max(50).optional() })
@@ -59,7 +61,7 @@ export function assertThresholds(warn: number, critical: number): void {
 }
 
 export const sendSchema = z.object({ course: z.number().int().min(1).max(3).optional() })
-export const kdsActionSchema = z.object({ action: z.enum(['iniciar', 'listo', 'deshacer', 'visto']), scope: z.enum(['item', 'comanda']).optional() })
+export const kdsActionSchema = z.object({ action: z.enum(['iniciar', 'listo', 'deshacer', 'visto', 'entregado']), scope: z.enum(['item', 'comanda']).optional() })
 export const fireSchema = z.object({ order_id: z.number().int().positive(), course: z.number().int().min(2).max(3) })
 export const routingSchema = z.union([
   z.object({ category_id: z.number().int().positive(), station_id: z.number().int().positive().nullable(), requires_preparation: z.boolean().optional() }),
@@ -69,7 +71,8 @@ export const routingSchema = z.union([
 /* ── Estaciones ── */
 
 export function toStation(s: Prisma.PrepStationGetPayload<object>, extra: { users?: StationDTO['users']; open_tickets?: number } = {}): StationDTO {
-  return { id: s.id, name: s.name, color: s.color, warn_min: s.warn_min, critical_min: s.critical_min, is_default: s.is_default, sort_order: s.sort_order, active: s.active, ...extra }
+  return { id: s.id, name: s.name, color: s.color, warn_min: s.warn_min, critical_min: s.critical_min, is_default: s.is_default, sort_order: s.sort_order, active: s.active,
+    display_mode: s.display_mode === 'visual' ? 'visual' : 'texto', voice_enabled: s.voice_enabled, ...extra }
 }
 
 /** Comandas vivas (enviadas, en preparación o listas sin servir) de una estación. Con alguna, la estación no se desactiva ni se elimina. */
@@ -216,7 +219,7 @@ const UNDO_WINDOW_MS = 30_000
  * STALE: otra pantalla se adelantó y la actual solo se refresca (sin duplicar el cambio).
  */
 export async function advanceItem(
-  db: TenantPrisma, businessId: number, access: KdsAccess, itemId: number, action: 'iniciar' | 'listo' | 'deshacer' | 'visto', scope: 'item' | 'comanda',
+  db: TenantPrisma, businessId: number, access: KdsAccess, itemId: number, action: 'iniciar' | 'listo' | 'deshacer' | 'visto' | 'entregado', scope: 'item' | 'comanda',
 ): Promise<{ order_id: number; changed: number }> {
   const first = await db.orderItem.findFirst({ where: { id: itemId, order: { business_id: businessId, origin: 'table' } }, select: { id: true, order_id: true, station_id: true } })
   if (!first || first.station_id === null) throw new AccountError(404, 'Ítem no encontrado')
@@ -251,6 +254,10 @@ export async function advanceItem(
         changed++
       } else if (action === 'deshacer' && it.kds_status === 'ready' && age <= UNDO_WINDOW_MS) {
         await tx.orderItem.update({ where: { id: it.id }, data: { kds_status: 'preparing', ready_at: null, kds_updated_at: now } })
+        changed++
+      } else if (action === 'entregado' && it.kds_status === 'ready') {
+        // Despacho (caja): entrega el plato listo sin que el mesonero lo marque; igual que serveItem.
+        await tx.orderItem.update({ where: { id: it.id }, data: { kds_status: 'served', served_at: now, kds_updated_at: now } })
         changed++
       } else if (action === 'visto' && it.kds_status === 'void' && it.sent_at !== null && it.served_at === null) {
         // Para un ítem anulado, served_at guarda cuándo cocina confirmó "Visto" (deja de salir en la pantalla).
@@ -293,6 +300,16 @@ function parseMods(json: Prisma.JsonValue | null): ItemModifierDTO[] {
     }
   }
   return out
+}
+
+/** Primera foto del producto. Solo rutas propias (/uploads/…): nunca una URL externa en la pantalla de cocina. */
+export function firstImage(raw: string | null): string | null {
+  if (!raw) return null
+  try {
+    const list: unknown = JSON.parse(raw)
+    const first = Array.isArray(list) ? list.find((x): x is string => typeof x === 'string') : undefined
+    return first !== undefined && first.startsWith('/uploads/') ? first : null
+  } catch { return null }
 }
 
 /**
@@ -341,6 +358,11 @@ export async function loadBoard(db: TenantPrisma, businessId: number, access: Kd
     db.tableEvent.findMany({ where: { order_id: { in: orderIds }, type: 'fire' }, select: { order_id: true, to_value: true } }),
   ])
 
+  // Foto y categoría del producto para el modo visual (una sola consulta; el KDS nunca lleva precios).
+  const productIds = Array.from(new Set(items.map(i => i.product_id)))
+  const products = productIds.length === 0 ? [] : await db.product.findMany({ where: { id: { in: productIds } }, select: { id: true, images: true, category: { select: { name: true, color: true } } } })
+  const productById = new Map(products.map(p => [p.id, p]))
+
   const tickets = new Map<string, KdsTicketDTO>()
   for (const it of items) {
     const key = `${it.order_id}:${it.station_id}`
@@ -349,6 +371,7 @@ export async function loadBoard(db: TenantPrisma, businessId: number, access: Kd
     const dto: KdsItemDTO = {
       id: it.id, quantity: Number(it.quantity), product_name: it.variant_label ? `${it.product_name} · ${it.variant_label}` : it.product_name, modifiers: parseMods(it.modifiers), note: it.note, course: it.course,
       status: (it.kds_status ?? 'sent') as ItemKdsStatus, held, void_reason: it.void_reason,
+      image: firstImage(productById.get(it.product_id)?.images ?? null), category_name: productById.get(it.product_id)?.category?.name ?? null, category_color: productById.get(it.product_id)?.category?.color ?? null,
     }
     const sentAt = it.sent_at ? it.sent_at.toISOString() : serverTime
     const t = tickets.get(key)

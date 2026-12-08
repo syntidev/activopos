@@ -204,6 +204,8 @@ export interface GuideDTO {
 
 /* ── Estaciones, ruteo y KDS (R3) ── */
 
+export type StationDisplayMode = 'texto' | 'visual'
+
 export interface StationDTO {
   id:           number
   name:         string
@@ -213,6 +215,10 @@ export interface StationDTO {
   is_default:   boolean
   sort_order:   number
   active:       boolean
+  /** 'texto' = comanda de siempre; 'visual' = foto, cantidad grande y botón Listo (para quien no lee). */
+  display_mode: StationDisplayMode
+  /** Anuncia en voz alta lo nuevo que llega a este punto. */
+  voice_enabled: boolean
   /** Cocineros asignados (solo en el listado de configuración). */
   users?:       Array<{ id: number; name: string }>
   /** Comandas activas en la estación (solo en las pestañas del KDS). */
@@ -230,6 +236,11 @@ export interface KdsItemDTO {
   /** Curso 2+ que espera a que termine el anterior (o a que lo disparen). */
   held:        boolean
   void_reason: string | null
+  /** Primera foto del producto (ruta /uploads/…); null si no tiene. */
+  image:       string | null
+  /** Categoría del producto, para el ícono de respaldo del modo visual. */
+  category_name: string | null
+  category_color: string | null
 }
 
 /** Una comanda = los ítems de UNA estación de UNA cuenta. Sin precios. */

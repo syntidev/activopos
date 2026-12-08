@@ -1310,3 +1310,22 @@
   --rs-k-hold:        0.5;
   --rs-k-done:        0.6;
 }
+
+/* Restaurante — KDS modo visual y voz (Lote 3): borde por tiempo, avatares de producto sin foto y etiquetas de modificador. */
+[data-restaurante] {
+  --rs-k-vis-ok:     #3FCB78;
+  --rs-k-vis-warn:   #F0A020;
+  --rs-k-vis-late:   var(--rs-red);
+  --rs-k-av-1:       #1F5FBF;
+  --rs-k-av-2:       #127A3E;
+  --rs-k-av-3:       #A04A00;
+  --rs-k-av-4:       #7A2E9E;
+  --rs-k-av-5:       #B0243E;
+  --rs-k-av-6:       #3F5566;
+  --rs-k-mod-no-bg:  #FFD9D5;
+  --rs-k-mod-no-ink: #8A1410;
+  --rs-k-mod-yes-bg: #CDEFD9;
+  --rs-k-mod-yes-ink:#0C5A2C;
+  --rs-k-mod-ot-bg:  #FFE2A8;
+  --rs-k-mod-ot-ink: #6B4200;
+}

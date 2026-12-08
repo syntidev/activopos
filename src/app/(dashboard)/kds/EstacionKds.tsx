@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { Volume2 } from 'lucide-react'
 import { HelpButton } from '@/components/help/HelpButton'
 import { useToast, ToastProvider } from '@/components/ui/Toast'
 import { playBeep } from '@/lib/audio'
 import { callApi } from '@/lib/restaurante-client'
+import { pickSpanishVoice, speak, spokenTicket, voiceSupported } from '@/lib/voz'
 import type { KdsBoardDTO, KdsItemDTO, KdsTicketDTO, StationDTO } from '@/types/restaurante'
+import { columnOf, clock, liveItems, shownMs, type Action, type Column, type TicketProps } from './comanda'
+import { TicketVisual } from './TicketVisual'
 import styles from './estacion.module.css'
 
 /* ── Constantes ── */
@@ -19,11 +23,13 @@ const BEEP_HZ = 880
 const BEEP_MS = 180
 const SOUND_KEY = 'rs-kds-sound'
 const OFFLINE_PREFIX = 'Sin conexión'
+/** Si el equipo no entrega su lista de voces en este tiempo, se avisa que no habla. */
+const VOICES_WAIT_MS = 2_500
+const VOICE_ON_TEXT = 'Voz activada'
 
-type Column = 'nuevas' | 'prep' | 'atrasadas' | 'listas'
-type Action = 'iniciar' | 'listo' | 'deshacer' | 'visto'
 type Outcome = 'ok' | 'stale' | 'offline' | 'error'
 interface QueuedAction { itemId: number; action: Action }
+type VoiceState = 'cargando' | 'si' | 'no'
 
 const COLUMN_LABEL: Record<Column, string> = { nuevas: 'Nuevas', prep: 'En preparación', atrasadas: 'Atrasadas', listas: 'Listas' }
 const COLUMNS: readonly Column[] = ['nuevas', 'prep', 'atrasadas', 'listas']
@@ -32,28 +38,6 @@ const MOBILE_TABS: ReadonlyArray<{ id: MobileTab; label: string }> = [{ id: 'nue
 const EMPTY_TEXT: Record<Column, string> = { nuevas: 'Sin comandas nuevas', prep: 'Nada en preparación', atrasadas: '', listas: 'Nada listo todavía' }
 
 /* ── Helpers puros ── */
-
-const liveItems = (t: KdsTicketDTO): KdsItemDTO[] => t.items.filter(i => i.status !== 'void')
-
-function elapsedMs(t: KdsTicketDTO, now: number): number { return Math.max(0, now - new Date(t.sent_at).getTime()) }
-
-/** Comanda lista: el tiempo que tardó (envío → listo), fijo. Sin ready_at registrado, cae al reloj corrido. */
-function shownMs(t: KdsTicketDTO, column: Column, now: number): number {
-  if (column === 'listas' && t.ready_at) return Math.max(0, new Date(t.ready_at).getTime() - new Date(t.sent_at).getTime())
-  return elapsedMs(t, now)
-}
-
-function clock(ms: number): string {
-  const total = Math.floor(ms / 1000)
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-}
-
-function columnOf(t: KdsTicketDTO, station: StationDTO | undefined, now: number): Column {
-  const items = liveItems(t)
-  if (items.length > 0 && items.every(i => i.status === 'ready')) return 'listas'
-  if (station && elapsedMs(t, now) >= station.critical_min * 60_000) return 'atrasadas'
-  return items.some(i => i.status === 'preparing') ? 'prep' : 'nuevas'
-}
 
 const tabOf = (c: Column): MobileTab => (c === 'atrasadas' ? 'prep' : c)
 
@@ -64,19 +48,9 @@ function matches(t: KdsTicketDTO, q: string): boolean {
 
 const ticketKey = (t: KdsTicketDTO): string => `${t.order_id}:${t.station_id}`
 
-/* ── Comanda ── */
+/* ── Comanda de texto ── */
 
-interface TicketProps {
-  ticket: KdsTicketDTO
-  column: Column
-  station: StationDTO | undefined
-  now: number
-  queued: boolean
-  onAct: (item: KdsItemDTO, action: Action) => void
-  onFire: (orderId: number, course: number) => void
-}
-
-function Ticket({ ticket, column, station, now, queued, onAct, onFire }: TicketProps) {
+function Ticket({ ticket, column, station, now, queued, dispatch, canRepeat, onAct, onFire, onRepeat }: TicketProps) {
   const ms = shownMs(ticket, column, now)
   const warn = station !== undefined && column !== 'listas' && ms >= station.warn_min * 60_000
   const cls = [styles.tk, column === 'atrasadas' ? styles.late : warn ? styles.warn : '', column === 'listas' ? styles.done : ''].filter(Boolean).join(' ')
@@ -117,8 +91,12 @@ function Ticket({ ticket, column, station, now, queued, onAct, onFire }: TicketP
 
       {column === 'listas' ? (
         <>
-          <p className={styles.notified}>Avisado al mesonero</p>
-          {readyOne && <div className={styles.actions}><button type="button" className={`${styles.bump} ${styles.bumpGhost}`} onClick={() => onAct(readyOne, 'deshacer')}>Deshacer</button></div>}
+          {!dispatch && <p className={styles.notified}>Avisado al mesonero</p>}
+          <div className={styles.actions}>
+            {dispatch && readyOne && <button type="button" className={styles.bump} onClick={() => onAct(readyOne, 'entregado')}>Entregado</button>}
+            {readyOne && <button type="button" className={`${styles.bump} ${styles.bumpGhost}`} onClick={() => onAct(readyOne, 'deshacer')}>Deshacer</button>}
+            {canRepeat && <button type="button" className={`${styles.bump} ${styles.bumpGhost} ${styles.bumpSide}`} onClick={() => onRepeat(ticket)}>Repetir</button>}
+          </div>
         </>
       ) : (
         <div className={styles.actions}>
@@ -126,6 +104,7 @@ function Ticket({ ticket, column, station, now, queued, onAct, onFire }: TicketP
           {preparing && <button type="button" className={styles.bump} onClick={() => onAct(preparing, 'listo')}>Listo</button>}
           {preparing && !startable && <button type="button" className={`${styles.bump} ${styles.bumpGhost} ${styles.bumpSide}`} onClick={() => onAct(preparing, 'deshacer')}>Deshacer</button>}
           {voided && <button type="button" className={`${styles.bump} ${styles.bumpGhost} ${styles.bumpSide}`} onClick={() => onAct(voided, 'visto')}>Visto</button>}
+          {canRepeat && <button type="button" className={`${styles.bump} ${styles.bumpGhost} ${styles.bumpSide}`} onClick={() => onRepeat(ticket)}>Repetir</button>}
         </div>
       )}
     </article>
@@ -134,16 +113,22 @@ function Ticket({ ticket, column, station, now, queued, onAct, onFire }: TicketP
 
 /* ── Tablero ── */
 
-interface Props { isAdmin: boolean }
+interface Props {
+  isAdmin: boolean
+  /** Despacho (caja): todas las comandas de todos los puntos, con "Listo" y "Entregado". */
+  dispatch?: boolean
+}
 
-function Board({ isAdmin }: Props) {
+function Board({ isAdmin, dispatch = false }: Props) {
   const { toast } = useToast()
   const [stations, setStations] = useState<StationDTO[]>([])
   const [tickets, setTickets] = useState<KdsTicketDTO[]>([])
-  const [sel, setSel] = useState<number | 'todas' | null>(null)
+  const [sel, setSel] = useState<number | 'todas' | null>(dispatch ? 'todas' : null)
   const [tab, setTab] = useState<MobileTab>('nuevas')
   const [query, setQuery] = useState('')
   const [sound, setSound] = useState(false)
+  const [audioOn, setAudioOn] = useState(false)
+  const [voiceState, setVoiceState] = useState<VoiceState>('cargando')
   const [online, setOnline] = useState(true)
   const [loaded, setLoaded] = useState(false)
   const [lastOk, setLastOk] = useState<number | null>(null)
@@ -152,12 +137,32 @@ function Board({ isAdmin }: Props) {
 
   const cursor = useRef<string | null>(null)
   const known = useRef<Set<string> | null>(null)
+  const knownItems = useRef<Set<number> | null>(null)
+  const ticketsRef = useRef<KdsTicketDTO[]>([])
+  const selRef = useRef<number | 'todas' | null>(dispatch ? 'todas' : null)
   const soundRef = useRef(false)
+  const audioRef = useRef(false)
+  const voiceRef = useRef<SpeechSynthesisVoice | null>(null)
   const queueRef = useRef<QueuedAction[]>([])
   const inFlight = useRef(false)
 
   useEffect(() => {
     try { if (window.localStorage.getItem(SOUND_KEY) === '1') { setSound(true); soundRef.current = true } } catch { /* sin almacenamiento: queda apagado */ }
+  }, [])
+
+  // Voces del equipo: llegan de forma asíncrona. Si en un rato no hay ninguna en español, se avisa en pantalla.
+  useEffect(() => {
+    if (!voiceSupported()) { setVoiceState('no'); return }
+    const load = () => {
+      const list = window.speechSynthesis.getVoices()
+      if (list.length === 0) return
+      voiceRef.current = pickSpanishVoice(list)
+      setVoiceState(voiceRef.current ? 'si' : 'no')
+    }
+    load()
+    window.speechSynthesis.addEventListener('voiceschanged', load)
+    const wait = window.setTimeout(() => setVoiceState(v => (v === 'cargando' ? 'no' : v)), VOICES_WAIT_MS)
+    return () => { window.speechSynthesis.removeEventListener('voiceschanged', load); window.clearTimeout(wait) }
   }, [])
 
   const setQueueBoth = (next: QueuedAction[]) => { queueRef.current = next; setQueue(next) }
@@ -193,16 +198,32 @@ function Board({ isAdmin }: Props) {
       if (b.refresh_full) { cursor.current = null; window.setTimeout(() => void poll(true), 0); return } // demasiados cambios: tablero completo
       cursor.current = b.server_time
       setOnline(true); setLastOk(Date.now()); setLoaded(true); setStations(b.stations)
+      if (selRef.current === null) selRef.current = b.stations[0]?.id ?? 'todas'
       setSel(cur => cur ?? (b.stations[0]?.id ?? 'todas'))
-      setTickets(prev => {
-        const changed = b.changed
-        const next = changed === null ? b.tickets : [...prev.filter(t => !changed.includes(t.order_id)), ...b.tickets]
-        const keys = new Set(next.map(ticketKey))
-        const fresh = known.current !== null && next.some(t => !known.current?.has(ticketKey(t)) && t.items.some(i => i.status === 'sent'))
-        if (fresh && soundRef.current) playBeep(BEEP_HZ, BEEP_MS)
-        known.current = keys
-        return next
-      })
+
+      const prev = ticketsRef.current
+      const changed = b.changed
+      const next = changed === null ? b.tickets : [...prev.filter(t => !changed.includes(t.order_id)), ...b.tickets]
+      ticketsRef.current = next
+      setTickets(next)
+
+      const keys = new Set(next.map(ticketKey))
+      const fresh = known.current !== null && next.some(t => !known.current?.has(ticketKey(t)) && t.items.some(i => i.status === 'sent'))
+      known.current = keys
+
+      // Voz: solo en un punto con voz y mirando ESE punto (en "Todas" / Despacho no habla). Dice solo lo que llegó nuevo, una vez.
+      const here = selRef.current
+      const speaking = typeof here === 'number' && audioRef.current && b.stations.some(s => s.id === here && s.voice_enabled)
+      const seen = knownItems.current
+      knownItems.current = new Set(next.flatMap(t => t.items.filter(i => !i.held).map(i => i.id)))
+      if (speaking && seen !== null) {
+        for (const t of next) {
+          if (t.station_id !== here) continue
+          const arrived = t.items.filter(i => i.status === 'sent' && !i.held && !seen.has(i.id))
+          if (arrived.length > 0) speak(spokenTicket(t, arrived), voiceRef.current)
+        }
+      }
+      if (fresh && soundRef.current && !speaking) playBeep(BEEP_HZ, BEEP_MS)
     } finally {
       inFlight.current = false
     }
@@ -217,11 +238,22 @@ function Board({ isAdmin }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- el intervalo se arma una vez; poll solo lee refs y setters estables
   }, [])
 
+  const choose = (next: number | 'todas') => { selRef.current = next; setSel(next) }
+
   const toggleSound = () => {
     const next = !sound
     setSound(next); soundRef.current = next
     try { window.localStorage.setItem(SOUND_KEY, next ? '1' : '0') } catch { /* sin almacenamiento */ }
     if (next) playBeep(BEEP_HZ, BEEP_MS) // también desbloquea el audio del navegador
+  }
+
+  /** El navegador solo deja sonar tras un toque: este toque enciende el sonido y la voz. */
+  const activateAudio = () => {
+    audioRef.current = true; setAudioOn(true)
+    soundRef.current = true; setSound(true)
+    try { window.localStorage.setItem(SOUND_KEY, '1') } catch { /* sin almacenamiento */ }
+    playBeep(BEEP_HZ, BEEP_MS)
+    speak(VOICE_ON_TEXT, voiceRef.current)
   }
 
   const act = useCallback(async (item: KdsItemDTO, action: Action) => {
@@ -236,11 +268,24 @@ function Board({ isAdmin }: Props) {
     void poll(false)
   }, [poll, sendAction, toast])
 
+  /** "Listo" de un solo toque (modo visual): empieza lo que falte y lo termina. Reutiliza las mismas acciones, en el mismo orden. */
+  const finish = useCallback(async (t: KdsTicketDTO) => {
+    const start = t.items.find(i => i.status === 'sent' && !i.held)
+    const prep = t.items.find(i => i.status === 'preparing')
+    if (start) await act(start, 'iniciar')
+    const any = start ?? prep
+    if (any) await act(any, 'listo')
+  }, [act])
+
   const fire = useCallback(async (orderId: number, course: number) => {
     const r = await callApi<{ ok: true }>('/api/restaurante/kds/disparar', 'POST', { order_id: orderId, course })
     if (!r.ok) toast(r.error, 'error')
     void poll(false)
   }, [poll, toast])
+
+  const repeat = useCallback((t: KdsTicketDTO) => {
+    if (!speak(spokenTicket(t, liveItems(t)), voiceRef.current)) toast('Este equipo no tiene voz', 'error')
+  }, [toast])
 
   const stationById = useMemo(() => new Map(stations.map(s => [s.id, s])), [stations])
   const q = query.trim().toLowerCase()
@@ -258,6 +303,8 @@ function Board({ isAdmin }: Props) {
   const stale = !online || secsAgo > STALE_AFTER_S
   const current = typeof sel === 'number' ? stationById.get(sel) : undefined
   const total = stations.reduce((n, s) => n + (s.open_tickets ?? 0), 0)
+  const talks = current?.voice_enabled === true
+  const noVoice = talks && voiceState === 'no'
 
   if (loaded && stations.length === 0) {
     return (
@@ -273,23 +320,35 @@ function Board({ isAdmin }: Props) {
   }
 
   return (
-    <section className={styles.root} aria-label="Pantalla de cocina">
+    <section className={styles.root} aria-label={dispatch ? 'Despacho' : 'Pantalla de cocina'}>
+      {talks && !audioOn && (
+        <div className={styles.unlock} role="dialog" aria-label="Activar sonido y voz">
+          <button type="button" className={styles.unlockBtn} onClick={activateAudio}>
+            <Volume2 size={72} aria-hidden="true" />
+            Toca para activar el sonido y la voz
+          </button>
+          {noVoice && <p className={styles.voiceWarn} role="alert">Este equipo no tiene voz en español. La pantalla funciona, pero no va a hablar. Instala una voz en español en los ajustes de idioma del equipo.</p>}
+        </div>
+      )}
       {!online && <div className={styles.offline} role="alert">SIN CONEXIÓN · reintentando{queue.length > 0 ? ` · ${queue.length} ${queue.length === 1 ? 'acción' : 'acciones'} en cola` : ''}</div>}
+      {noVoice && audioOn && <div className={styles.offline} role="alert">Este equipo no tiene voz en español: la pantalla no va a hablar.</div>}
       <div className={styles.bar}>
-        <h2 className={styles.title}>{current?.name ?? 'Cocina'}</h2>
+        <h2 className={styles.title}>{dispatch ? 'Despacho' : current?.name ?? 'Cocina'}</h2>
         {stations.map(s => (
-          <button key={s.id} type="button" className={`${styles.chip} ${sel === s.id ? styles.chipOn : ''}`} aria-pressed={sel === s.id} onClick={() => setSel(s.id)}>
+          <button key={s.id} type="button" className={`${styles.chip} ${sel === s.id ? styles.chipOn : ''}`} aria-pressed={sel === s.id} onClick={() => choose(s.id)}>
             {s.name}<span className={styles.chipCount}>{s.open_tickets ?? 0}</span>
           </button>
         ))}
         {stations.length > 1 && (
-          <button type="button" className={`${styles.chip} ${sel === 'todas' ? styles.chipOn : ''}`} aria-pressed={sel === 'todas'} onClick={() => setSel('todas')}>
+          <button type="button" className={`${styles.chip} ${sel === 'todas' ? styles.chipOn : ''}`} aria-pressed={sel === 'todas'} onClick={() => choose('todas')}>
             Todas<span className={styles.chipCount}>{total}</span>
           </button>
         )}
         <input className={styles.search} type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Mesa o producto…" aria-label="Buscar mesa o producto" />
         <button type="button" className={`${styles.chip} ${styles.sound}`} aria-pressed={sound} onClick={toggleSound}>SONIDO {sound ? 'ON' : 'OFF'}</button>
         <span className={`${styles.live} ${stale ? styles.liveStale : ''}`} role="status">{stale ? '' : 'EN VIVO · '}hace {secsAgo} s</span>
+        {isAdmin && !dispatch && <Link className={styles.chip} href="/kds?vista=despacho">Despacho</Link>}
+        {isAdmin && dispatch && <Link className={styles.chip} href="/kds">Cocina</Link>}
         {isAdmin && <Link className={styles.chip} href="/kds?vista=pedidos">Pedidos normales</Link>}
       </div>
 
@@ -307,10 +366,16 @@ function Board({ isAdmin }: Props) {
             <div className={styles.colHead}>{COLUMN_LABEL[c]} · {grouped[c].length}</div>
             <div className={styles.col}>
               {grouped[c].length === 0 && c !== 'atrasadas' && <div className={styles.empty}><b>{EMPTY_TEXT[c]}</b></div>}
-              {grouped[c].map(t => (
-                <Ticket key={ticketKey(t)} ticket={t} column={c} station={stationById.get(t.station_id)} now={now}
-                  queued={t.items.some(i => queuedItems.has(i.id))} onAct={(i, a) => void act(i, a)} onFire={(o, k) => void fire(o, k)} />
-              ))}
+              {grouped[c].map(t => {
+                const st = stationById.get(t.station_id)
+                const props: TicketProps = {
+                  ticket: t, column: c, station: st, now, dispatch,
+                  queued: t.items.some(i => queuedItems.has(i.id)),
+                  canRepeat: !dispatch && st?.voice_enabled === true && voiceState === 'si' && sel === t.station_id,
+                  onAct: (i, a) => void act(i, a), onFire: (o, k) => void fire(o, k), onFinish: x => void finish(x), onRepeat: repeat,
+                }
+                return st?.display_mode === 'visual' ? <TicketVisual key={ticketKey(t)} {...props} /> : <Ticket key={ticketKey(t)} {...props} />
+              })}
             </div>
           </div>
         ))}

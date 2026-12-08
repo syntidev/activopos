@@ -38,9 +38,12 @@ export default async function KdsPage({ searchParams }: { searchParams: { vista?
   const restaurante = session !== null && business !== null && canUseRestaurante(business)
   const porEstacion = restaurante && (session.role === 'kitchen' || searchParams.vista !== 'pedidos')
   if (!porEstacion) return <KdsLegacy />
+  // Caja entra directo al Despacho (todas las comandas, con "Listo" y "Entregado"); el administrador lo abre desde la barra.
+  const isAdmin = session.role === 'admin' || session.role === 'super_admin'
+  const dispatch = session.role === 'cashier' || (isAdmin && searchParams.vista === 'despacho')
   return (
     <div data-restaurante="" className={`${ui.variable} ${mono.variable}`}>
-      <EstacionKds isAdmin={session.role !== 'kitchen'} />
+      <EstacionKds isAdmin={isAdmin} dispatch={dispatch} />
     </div>
   )
 }

@@ -161,3 +161,16 @@
 @media (prefers-reduced-motion: reduce) {
   .chip, .bump { transition: none; }
 }
+
+/* Pantalla de inicio de la voz (Lote 3): el navegador solo deja sonar tras un toque. Todo el alto es el botón. */
+.unlock { position: fixed; inset: 0; z-index: 100; background: var(--rs-k-bg); display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 16px; padding: 24px; }
+.unlockBtn {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+  background: var(--rs-k-paper); color: var(--rs-k-paper-ink);
+  border: 0; border-radius: var(--rs-radio);
+  font: 700 36px/1.2 var(--rs-ui); text-align: center; padding: 32px;
+  cursor: pointer;
+}
+.unlockBtn:focus-visible { outline: var(--rs-anillo) solid var(--rs-k-text); outline-offset: 4px; }
+.voiceWarn { margin: 0; background: var(--rs-red); color: var(--rs-on-accent); border-radius: var(--rs-radio-ctl); padding: 16px 20px; font: 600 20px/1.35 var(--rs-ui); }

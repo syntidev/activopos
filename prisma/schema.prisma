@@ -369,6 +369,9 @@ model PrepStation {
   is_default   Boolean @default(false)
   sort_order   Int     @default(0)
   active       Boolean @default(true)
+  // Lote 3 (cocina visual y con voz): 'texto' (comanda de siempre) | 'visual' (foto, cantidad grande, sin leer); voz = anuncia lo nuevo en voz alta.
+  display_mode  String  @default("texto") @db.VarChar(10)
+  voice_enabled Boolean @default(false)
 
   business   Business      @relation(fields: [business_id], references: [id])
   categories Category[]

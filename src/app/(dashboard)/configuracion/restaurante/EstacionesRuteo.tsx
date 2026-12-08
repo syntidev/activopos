@@ -59,6 +59,18 @@ function StationCard({ station, kitchen, onChanged }: { station: StationDTO; kit
           onClick={() => { void patch({ name: name.trim(), warn_min: Number(warn), critical_min: Number(critical) }, 'Punto guardado') }}>Guardar</button>
       </div>
       <div className={styles.inline}>
+        <label className={styles.field}><span>Cómo se ve la pantalla</span>
+          <select className={styles.input} value={station.display_mode} onChange={e => { void patch({ display_mode: e.target.value }, 'Pantalla actualizada') }}>
+            <option value="texto">Con letras (la de siempre)</option>
+            <option value="visual">Con fotos y números grandes</option>
+          </select>
+        </label>
+        <label className={styles.checkRow}>
+          <input type="checkbox" checked={station.voice_enabled} onChange={e => { void patch({ voice_enabled: e.target.checked }, e.target.checked ? 'Esta pantalla hablará los pedidos nuevos' : 'Esta pantalla ya no habla') }} />
+          <span>Decir los pedidos nuevos en voz alta</span>
+        </label>
+      </div>
+      <div className={styles.inline}>
         {station.is_default
           ? <span className={styles.badge}>Recibe el resto</span>
           : <button type="button" className={styles.btn} onClick={() => { void patch({ is_default: true }, 'Listo: este punto recibe lo que no tenga otro') }}>Que reciba el resto</button>}

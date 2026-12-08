@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
 
     const hasAny = (await db.prepStation.count({ where: { active: true } })) > 0
     const created = await db.prepStation.create({
-      data: { business_id: session.businessId, name: d.name, color: d.color ?? null, warn_min: warn, critical_min: critical, sort_order: d.sort_order ?? 0, is_default: false },
+      data: { business_id: session.businessId, name: d.name, color: d.color ?? null, warn_min: warn, critical_min: critical, sort_order: d.sort_order ?? 0, is_default: false,
+        display_mode: d.display_mode ?? 'texto', voice_enabled: d.voice_enabled ?? false },
     })
     if (d.is_default === true || !hasAny) await makeDefault(db, created.id)
     const fresh = await db.prepStation.findFirst({ where: { id: created.id } })

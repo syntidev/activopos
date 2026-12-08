@@ -302,13 +302,17 @@ function parseMods(json: Prisma.JsonValue | null): ItemModifierDTO[] {
   return out
 }
 
-/** Primera foto del producto. Solo rutas propias (/uploads/…): nunca una URL externa en la pantalla de cocina. */
-export function firstImage(raw: string | null): string | null {
+/**
+ * Primera foto del producto. Solo rutas propias: /uploads/… o /storage/tenants/<business_id de la comanda>/… (donde se guardan las fotos
+ * reales). Nunca una URL externa, ni una ruta de otro negocio, ni con ".." o barra invertida para salirse de la carpeta.
+ */
+export function firstImage(raw: string | null, businessId: number): string | null {
   if (!raw) return null
   try {
     const list: unknown = JSON.parse(raw)
     const first = Array.isArray(list) ? list.find((x): x is string => typeof x === 'string') : undefined
-    return first !== undefined && first.startsWith('/uploads/') ? first : null
+    if (first === undefined || first.includes('..') || first.includes('\\')) return null
+    return first.startsWith('/uploads/') || first.startsWith(`/storage/tenants/${businessId}/`) ? first : null
   } catch { return null }
 }
 
@@ -371,7 +375,7 @@ export async function loadBoard(db: TenantPrisma, businessId: number, access: Kd
     const dto: KdsItemDTO = {
       id: it.id, quantity: Number(it.quantity), product_name: it.variant_label ? `${it.product_name} · ${it.variant_label}` : it.product_name, modifiers: parseMods(it.modifiers), note: it.note, course: it.course,
       status: (it.kds_status ?? 'sent') as ItemKdsStatus, held, void_reason: it.void_reason,
-      image: firstImage(productById.get(it.product_id)?.images ?? null), category_name: productById.get(it.product_id)?.category?.name ?? null, category_color: productById.get(it.product_id)?.category?.color ?? null,
+      image: firstImage(productById.get(it.product_id)?.images ?? null, businessId), category_name: productById.get(it.product_id)?.category?.name ?? null, category_color: productById.get(it.product_id)?.category?.color ?? null,
     }
     const sentAt = it.sent_at ? it.sent_at.toISOString() : serverTime
     const t = tickets.get(key)

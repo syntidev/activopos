@@ -219,3 +219,156 @@ test('Configuración: el selector muestra las dos tarjetas y guarda', async ({ p
   await sinDesborde(page)
   await page.screenshot({ path: path.join(OUT, 'config-375x812.png') })
 })
+
+/* ── Botón por tarjeta, efecto de hover y "¿A dónde lleva?" ─────────── */
+
+const PREMIUM = path.join(OUT, 'premium')
+const PRODUCTOS = '/catalogo-premium/zzb-pruebas/productos'
+const ZAPATO = 'ZZB Zapato Trote'
+
+const heroGuardado = (): { tiles: { cta_link?: string }[] } =>
+  JSON.parse(sql(`SELECT config FROM landing_sections WHERE id=${seccionId}`))
+
+test('cada tarjeta con link muestra su botón; sin link no hay botón', async ({ page }) => {
+  fs.mkdirSync(PREMIUM, { recursive: true })
+  await sesion(page)
+  await guardar(page, {
+    ...grilla, cta_text: '',
+    tiles: [{ ...grilla.tiles[0], cta_text: 'Ver cascos' }, grilla.tiles[1]],
+  })
+  for (const t of TAMANOS) {
+    await page.setViewportSize({ width: t.width, height: t.height })
+    await abrir(page)
+    await sinDesborde(page)
+    const links = page.locator('section:has(h1) a')
+    await expect(links).toHaveCount(3)
+    await expect(links.nth(0)).toContainText('Ver más')
+    await expect(links.nth(1)).toContainText('Ver cascos')
+    await expect(links.nth(2)).toContainText('Ver más')
+    // Texto y botón caben enteros dentro de su tarjeta.
+    for (let i = 0; i < 3; i++) {
+      const fuera = await links.nth(i).evaluate(a => {
+        const c = a.getBoundingClientRect()
+        const s = a.querySelector('svg')?.parentElement?.getBoundingClientRect()
+        const h = a.querySelector('h1, h2')?.getBoundingClientRect()
+        return !s || s.left < c.left || s.right > c.right || s.bottom > c.bottom || (h ? h.top < c.top : false)
+      })
+      expect(fuera, `${t.nombre} tarjeta ${i}`).toBe(false)
+    }
+    if (t.width === 375 || t.width === 1280) await page.screenshot({ path: path.join(PREMIUM, `grilla-${t.width}.png`) })
+  }
+
+  // Hover: la tarjeta sube 2 px, la foto crece y la flecha avanza.
+  const tarjeta = page.locator('section:has(h1) a').nth(1)
+  const transforms = () => tarjeta.evaluate(a => [a, a.querySelector('img'), a.querySelector('svg')]
+    .map(el => (el ? getComputedStyle(el).transform : '')))
+  await tarjeta.hover()
+  await expect.poll(transforms).toEqual(['matrix(1, 0, 0, 1, 0, -2)', 'matrix(1.06, 0, 0, 1.06, 0, 0)', 'matrix(1, 0, 0, 1, 4, 0)'])
+  await page.screenshot({ path: path.join(PREMIUM, 'grilla-1280-hover.png') })
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(transforms).toEqual(['none', 'none', 'none'])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+  // Foco por teclado visible.
+  await page.mouse.move(0, 0)
+  await page.locator('section:has(h1) a').nth(0).focus()
+  await page.keyboard.press('Tab')
+  await expect(tarjeta).toBeFocused()
+  await expect(tarjeta).toHaveCSS('outline-color', 'rgb(29, 78, 216)')
+
+  await guardar(page, { ...grilla, cta_link: '', cta_text: '', tiles: [{ ...grilla.tiles[0], cta_link: '' }] })
+  await abrir(page)
+  await expect(page.locator('section:has(h1) a')).toHaveCount(0)
+  await expect(page.locator('section:has(h1)')).not.toContainText('Ver más')
+})
+
+test('"¿A dónde lleva?": cada tipo arma su link y el catálogo filtra', async ({ page }) => {
+  const [catId, categoria] = sql(`SELECT c.id, c.name FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=6684 AND p.business_id=${BIZ}`).split('\t')
+  sql(`UPDATE products SET name='${ZAPATO}', subcategory='Trote', description='Liviano.\nDeportes: Running' WHERE id=6684 AND business_id=${BIZ}`)
+  sql(`UPDATE categories SET active=1 WHERE id=${catId} AND business_id=${BIZ}`)
+  sql(`DELETE FROM brands WHERE business_id=${BIZ}`)
+  sql(`INSERT INTO brands (business_id,name,search_term,\`order\`,visible) VALUES (${BIZ},'ZZB Veloz','Zapato Trote',0,1)`)
+
+  await sesion(page)
+  await guardar(page, grilla)
+  await page.setViewportSize({ width: 1280, height: 900 })
+
+  const abrirFormulario = async () => {
+    await page.goto('/configuracion')
+    await page.getByRole('button', { name: 'Landing', exact: true }).click()
+    await expect(page.getByText('Tarjeta de arriba a la derecha')).toBeVisible()
+    await expect(page.getByLabel('¿A dónde lleva?')).toHaveCount(3)
+  }
+  const selector = () => page.getByLabel('¿A dónde lleva?').nth(1) // tarjeta de arriba
+  const guardarFormulario = async () => {
+    const respuesta = page.waitForResponse(r => r.url().includes(`/api/landing-sections/${seccionId}`) && r.request().method() === 'PATCH')
+    await page.getByRole('button', { name: 'Guardar' }).last().click()
+    expect((await respuesta).status()).toBe(200)
+  }
+
+  const casos: { tipo: string; elegir: () => Promise<void>; link: string; resumen: string; solo: string }[] = [
+    {
+      tipo: 'categoria', link: `${PRODUCTOS}?categoria=${encodeURIComponent(categoria)}&sub=Trote`, resumen: `Lleva a: ${categoria} › Trote`, solo: ZAPATO,
+      elegir: async () => {
+        await page.getByLabel('Categoría', { exact: true }).selectOption(categoria)
+        await page.getByLabel('Subcategoría (opcional)').selectOption('Trote')
+      },
+    },
+    {
+      tipo: 'marca', link: `${PRODUCTOS}?buscar=Zapato%20Trote`, resumen: 'Lleva a: Marca › ZZB Veloz', solo: ZAPATO,
+      elegir: async () => { await page.getByLabel('Marca', { exact: true }).selectOption({ label: 'ZZB Veloz' }) },
+    },
+    {
+      tipo: 'deporte', link: `${PRODUCTOS}?deporte=running`, resumen: 'Lleva a: Deporte › Running', solo: ZAPATO,
+      elegir: async () => {
+        const deporte = page.getByLabel('Deporte', { exact: true })
+        // Solo se ofrecen deportes que tienen productos.
+        await expect(deporte.locator('option')).toHaveText(['Elige un deporte', 'Running'])
+        await deporte.selectOption('running')
+      },
+    },
+    {
+      tipo: 'busqueda', link: `${PRODUCTOS}?buscar=Crispy`, resumen: 'Lleva a: Búsqueda de “Crispy”', solo: 'Crispy',
+      elegir: async () => { await page.getByLabel('Qué buscar').fill('Crispy') },
+    },
+  ]
+
+  for (const caso of casos) {
+    await abrirFormulario()
+    await selector().selectOption(caso.tipo)
+    await caso.elegir()
+    await expect(page.getByText(caso.resumen, { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Probar enlace' }).nth(1)).toHaveAttribute('href', caso.link)
+    await guardarFormulario()
+    expect(heroGuardado().tiles[0].cta_link).toBe(caso.link)
+
+    // Al reabrir, el selector se posiciona solo.
+    await abrirFormulario()
+    await expect(selector()).toHaveValue(caso.tipo)
+
+    await page.goto(caso.link)
+    await expect(page.locator('article h2', { hasText: caso.solo }).first()).toBeVisible()
+    // Solo quedan los que coinciden: el filtro se aplicó.
+    await expect.poll(async () => (await page.locator('article h2').allTextContents()).filter(n => !n.includes(caso.solo))).toEqual([])
+  }
+
+  // La tarjeta de la portada navega al destino guardado.
+  await page.goto(HOME)
+  await page.getByRole('link', { name: /Cascos y protección/ }).click()
+  await expect(page).toHaveURL(/productos\?buscar=Crispy/)
+
+  // Un link escrito a mano se abre como "Link libre".
+  await guardar(page, { ...grilla, tiles: [{ ...grilla.tiles[0], cta_link: `${TIENDA}?t=a-mano` }, grilla.tiles[1]] })
+  await abrirFormulario()
+  await expect(selector()).toHaveValue('libre')
+
+  // El menú nativo no sale en capturas: se despliega como lista solo para la foto.
+  const desplegar = () => selector().evaluate((s: HTMLSelectElement) => { s.size = s.options.length; s.style.height = 'auto'; s.scrollIntoView({ block: 'center' }) })
+  await desplegar()
+  await page.screenshot({ path: path.join(PREMIUM, 'formulario-1280.png') })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await desplegar()
+  await sinDesborde(page)
+  await page.screenshot({ path: path.join(PREMIUM, 'formulario-375.png') })
+})

@@ -83,6 +83,7 @@
    queda sobre la parte oscura (contraste AA aun con foto blanca). */
 .pie {
   position:   absolute;
+  z-index:    2; /* sobre el oscurecido del hover */
   inset:      auto 0 0;
   padding:    var(--space-10) var(--space-4) var(--space-4);
   color:      var(--color-white);
@@ -122,16 +123,41 @@
   line-height:        1.25;
 }
 
+/* Píldora: en la grande a tamaño de toque; en las pequeñas más compacta (la
+   zona tocable es la tarjeta entera). Un texto largo baja de línea. */
 .boton {
   display:       inline-flex;
   align-items:   center;
+  gap:           var(--space-2);
+  max-width:     100%;
   min-height:    var(--touch-min);
   margin-top:    var(--space-3);
-  padding:       0 var(--space-6);
-  border-radius: var(--radius-xs);
+  padding:       var(--space-1) var(--space-5);
+  border-radius: var(--radius-full);
   background:    var(--biz-color, var(--onbike-blue));
   font-size:     var(--text-sm);
   font-weight:   600;
+  line-height:   1.25;
+}
+
+.flecha {
+  flex-shrink: 0;
+  transition:  transform var(--duration-slow) var(--ease-hero);
+}
+
+/* En las pequeñas el degradado es más corto (se ve más foto); el texto sigue
+   empezando donde ya está oscuro del todo. */
+.lado .pie {
+  padding:    var(--space-6) var(--space-3) var(--space-3);
+  background: linear-gradient(180deg, transparent 0, var(--hero-tile-scrim) var(--space-6));
+}
+
+.lado .boton {
+  gap:        var(--space-1);
+  min-height: var(--space-8);
+  margin-top: var(--space-2);
+  padding:    var(--space-1) var(--space-3);
+  font-size:  var(--text-xs);
 }
 
 @media (min-width: 1024px) {
@@ -146,25 +172,58 @@
 
 .link {
   color:      inherit;
-  transition: transform var(--duration-normal) var(--ease-out);
+  transition:
+    transform  var(--duration-slow) var(--ease-hero),
+    box-shadow var(--duration-slow) var(--ease-hero),
+    opacity    var(--duration-normal) var(--ease-out);
 }
 
-.link:active { transform: scale(0.985); }
+/* Oscurecido del hover: una capa aparte, para animar solo opacidad. */
+.link::after {
+  content:        '';
+  position:       absolute;
+  z-index:        1;
+  inset:          40% 0 0;
+  background:     linear-gradient(180deg, transparent, var(--hero-tile-scrim-hover));
+  opacity:        0;
+  pointer-events: none;
+  transition:     opacity var(--duration-slow) var(--ease-out);
+}
+
+.link :is(img, video) { transition: transform var(--duration-hero-zoom) var(--ease-hero); }
 
 .link:focus-visible {
-  outline:        3px solid var(--biz-color, var(--onbike-blue));
+  outline:        3px solid var(--hero-focus-ring);
   outline-offset: 2px;
 }
 
-.link img { transition: transform var(--duration-slow) var(--ease-out); }
-
 @media (hover: hover) and (pointer: fine) {
-  .link:hover img { transform: scale(1.03); }
+  .link:hover {
+    transform:  translateY(-2px);
+    box-shadow: var(--shadow-hero-hover);
+  }
+
+  .link:hover :is(img, video) { transform: scale(1.06); }
+  .link:hover::after          { opacity: 1; }
+  .link:hover .flecha         { transform: translateX(var(--space-1)); }
+}
+
+/* Va después del hover para que la presión también se sienta con el mouse. */
+.link:active {
+  transform:           scale(0.985);
+  transition-duration: var(--duration-fast);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .link,
-  .link img { transition: none; }
+  .link         { transition: opacity var(--duration-normal) var(--ease-out); }
+  .flecha,
+  .link :is(img, video) { transition: none; }
+
+  .link:hover,
   .link:active,
-  .link:hover img { transform: none; }
+  .link:hover :is(img, video),
+  .link:hover .flecha { transform: none; }
+
+  .link:hover  { box-shadow: none; }
+  .link:active { opacity: 0.85; }
 }

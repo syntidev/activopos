@@ -14,6 +14,11 @@ assert.deepEqual(parsed.data, viejo, 'el esquema no debe agregar ni cambiar camp
 const tile = { image_url: img, title: 'Cascos', cta_link: '/x' }
 assert.ok(hero.safeParse({ ...viejo, layout: 'grilla', tiles: [tile, { image_url: '' }] }).success, 'grilla con un hueco sin foto')
 
+// cta_text de las tarjetas: opcional; los guardados sin él siguen pasando.
+const conTexto = hero.safeParse({ ...viejo, layout: 'grilla', tiles: [{ ...tile, cta_text: 'x'.repeat(24) }] })
+assert.ok(conTexto.success, 'tarjeta con texto de botón')
+assert.ok(!hero.safeParse({ ...viejo, tiles: [{ ...tile, cta_text: 'x'.repeat(25) }] }).success, 'texto de botón largo')
+
 for (const [caso, mal] of Object.entries({
   'layout desconocido':   { layout: 'mosaico' },
   'tres tarjetas':        { tiles: [tile, tile, tile] },

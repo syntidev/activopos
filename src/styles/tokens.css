@@ -282,6 +282,12 @@
   --ease-hero:             cubic-bezier(0.23, 1, 0.32, 1);
   --duration-hero-zoom:    600ms;
 
+  /* Portada premium: ritmo vertical y margen lateral comunes a Marcas, Deportes y rieles */
+  --home-section-space: clamp(var(--space-6), 4vw, var(--space-12));
+  --home-gutter:        var(--space-4);
+  --brand-circle:       72px;
+  --brand-col:          112px; /* solo ≥1024 */
+
   --space-0:   0;
   --space-px:  1px;
   --space-0-5: 0.125rem;
@@ -1342,4 +1348,11 @@
   --rs-k-mod-yes-ink:#0C5A2C;
   --rs-k-mod-ot-bg:  #FFE2A8;
   --rs-k-mod-ot-ink: #6B4200;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --home-gutter:  var(--space-6);
+    --brand-circle: 88px;
+  }
 }

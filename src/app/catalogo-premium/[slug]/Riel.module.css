@@ -1,0 +1,55 @@
+.marco {
+  position:  relative;
+  min-width: 0;
+}
+
+/* El padding vertical deja sitio a la elevación y al foco, que overflow recortaría. */
+.pista {
+  display:               grid;
+  grid-auto-flow:        column;
+  overflow-x:            auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type:      x mandatory;
+  scroll-padding-inline: var(--home-gutter);
+  padding:               var(--space-2) var(--home-gutter) var(--space-4);
+  scrollbar-width:       none;
+}
+
+.pista::-webkit-scrollbar { display: none; }
+.pista > * { scroll-snap-align: start; }
+
+.flecha {
+  position:      absolute;
+  top:           calc(50% - var(--touch-min) / 2);
+  display:       none;
+  align-items:   center;
+  justify-content: center;
+  width:         var(--touch-min);
+  height:        var(--touch-min);
+  border:        0;
+  border-radius: var(--radius-full);
+  background:    var(--color-white);
+  color:         var(--color-text-primary);
+  box-shadow:    var(--shadow-card-elevated-hover);
+  cursor:        pointer;
+  transition:
+    transform var(--duration-fast) var(--ease-hero),
+    opacity   var(--duration-normal) var(--ease-out);
+}
+
+.anterior  { left: var(--space-2); }
+.siguiente { right: var(--space-2); }
+
+.flecha:active        { transform: scale(0.96); }
+/* aria-disabled y no disabled: si el teclado llega al extremo, el foco no se pierde. */
+.flecha[aria-disabled='true']                     { opacity: 0; pointer-events: none; }
+.flecha[aria-disabled='true']:focus-visible       { opacity: 0.45; }
+.flecha:focus-visible { outline: 3px solid var(--hero-focus-ring); outline-offset: 2px; }
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .flecha { display: flex; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pista { scroll-behavior: smooth; }
+}

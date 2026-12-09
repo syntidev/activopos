@@ -12,6 +12,7 @@ import { ImgWithFallback } from './ImgWithFallback'
 import { SlideImage, useMobileViewport } from '@/components/catalog/SlideImage'
 import { isVisibleOn, mediaOf } from '@/lib/slide-media'
 import { AnnouncementPopup } from './AnnouncementPopup'
+import { HeroGrilla } from './HeroGrilla'
 import { ProductCard } from './ProductCard'
 import { AdaptiveGrid } from '@/components/ui/AdaptiveGrid'
 import styles from './catalogo.module.css'
@@ -37,7 +38,9 @@ export function LandingSections({ sections, slug, businessId }: Props) {
     <>
       {sections.map(s => {
         switch (s.type) {
-          case 'hero':               return <HeroSection          key={s.id} config={s.config} />
+          case 'hero':               return s.config.layout === 'grilla'
+            ? <HeroGrilla key={s.id} config={s.config} youtubeUrl={s.config.video_url ? youtubeEmbedUrl(s.config.video_url) : null} />
+            : <HeroSection key={s.id} config={s.config} />
           case 'event_slider':       return <EventSlider          key={s.id} config={s.config} />
           case 'community':          return <CommunitySection     key={s.id} config={s.config} />
           case 'story':              return <StorySection         key={s.id} config={s.config} />

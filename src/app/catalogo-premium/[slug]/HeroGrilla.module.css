@@ -1,0 +1,170 @@
+/* Hero en Grilla. Ninguna altura fija: cada tarjeta toma su forma con
+   aspect-ratio. En ≥768 las columnas son 2fr/1fr con la grande en 4:3, así las
+   pequeñas quedan también en ~4:3 y las fotos recomendadas no se recortan.
+   El gap es el mismo de AdaptiveGrid (grilla de productos). */
+
+.grilla {
+  display:               grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap:                   var(--space-3);
+  padding:               var(--space-3);
+  flex-shrink:           0; /* hija de .root (flex column con alto fijo): que no la aplaste */
+}
+
+.tarjeta {
+  position:      relative;
+  display:       block;
+  min-width:     0;
+  min-height:    var(--hero-tile-min);
+  overflow:      hidden;
+  border-radius: var(--radius-lg);
+  background:    var(--hero-tile-bg);
+  isolation:     isolate; /* Safari: respeta el radio al escalar la foto */
+}
+
+.grande { aspect-ratio: 4 / 5; }
+
+/* Teléfono: las pequeñas lado a lado, cuadradas; una sola ocupa la fila. */
+.lado {
+  display:           grid;
+  grid-auto-flow:    column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap:               var(--space-3);
+  min-width:         0;
+}
+
+.lado > .tarjeta { aspect-ratio: 1 / 1; }
+.lado > .tarjeta:only-child { aspect-ratio: 4 / 3; }
+
+@media (min-width: 768px) {
+  .grilla { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .grande { aspect-ratio: 4 / 3; }
+
+  /* Columna derecha: su alto es el de la grande (la grilla la estira). */
+  .lado {
+    grid-auto-flow: row;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .lado > .tarjeta,
+  .lado > .tarjeta:only-child { aspect-ratio: auto; }
+
+  .sola { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 1024px) {
+  .grilla {
+    gap:     var(--space-5);
+    padding: var(--space-5);
+  }
+
+  .lado { gap: var(--space-5); }
+  .sola .grande { aspect-ratio: 16 / 9; }
+}
+
+/* Monitores anchos: un poco más baja para que quepa en pantalla. */
+@media (min-width: 1600px) {
+  .grande { aspect-ratio: 3 / 2; }
+}
+
+/* YouTube no recorta como una foto: el iframe toma el alto de la tarjeta y su
+   ancho sale de 16:9 (ninguna tarjeta es más ancha que eso); lo que sobra a los
+   lados se recorta. Sin esto quedan barras negras en 4:5. Y no se traga el
+   toque: la tarjeta es el link. */
+.tarjeta > iframe.video {
+  height:         100%;
+  min-height:     0;
+  pointer-events: none;
+}
+
+/* ── Texto ─────────────────────────────────────────────────────────── */
+
+/* El degradado vive en el bloque de texto: crece con él y el texto siempre
+   queda sobre la parte oscura (contraste AA aun con foto blanca). */
+.pie {
+  position:   absolute;
+  inset:      auto 0 0;
+  padding:    var(--space-10) var(--space-4) var(--space-4);
+  color:      var(--color-white);
+  background: linear-gradient(180deg, transparent 0, var(--hero-tile-scrim) var(--space-10));
+}
+
+.titulo,
+.subtitulo,
+.tituloChico {
+  display:            -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow:           hidden;
+  overflow-wrap:      anywhere;
+  margin:             0;
+  color:              var(--color-white);
+}
+
+.titulo {
+  -webkit-line-clamp: 3;
+  font-family:        var(--font-display);
+  font-size:          var(--text-2xl);
+  font-weight:        700;
+  line-height:        1.1;
+  text-wrap:          balance;
+}
+
+.subtitulo {
+  -webkit-line-clamp: 2;
+  margin-top:         var(--space-2);
+  font-size:          var(--text-sm);
+}
+
+.tituloChico {
+  -webkit-line-clamp: 2;
+  font-size:          var(--text-sm);
+  font-weight:        600;
+  line-height:        1.25;
+}
+
+.boton {
+  display:       inline-flex;
+  align-items:   center;
+  min-height:    var(--touch-min);
+  margin-top:    var(--space-3);
+  padding:       0 var(--space-6);
+  border-radius: var(--radius-xs);
+  background:    var(--biz-color, var(--onbike-blue));
+  font-size:     var(--text-sm);
+  font-weight:   600;
+}
+
+@media (min-width: 1024px) {
+  .pie         { padding: var(--space-10) var(--space-6) var(--space-6); }
+  .titulo      { font-size: var(--text-3xl); }
+  .subtitulo   { font-size: var(--text-base); }
+  .lado .pie   { padding: var(--space-10) var(--space-4) var(--space-4); }
+  .tituloChico { font-size: var(--text-base); }
+}
+
+/* ── Interacción ───────────────────────────────────────────────────── */
+
+.link {
+  color:      inherit;
+  transition: transform var(--duration-normal) var(--ease-out);
+}
+
+.link:active { transform: scale(0.985); }
+
+.link:focus-visible {
+  outline:        3px solid var(--biz-color, var(--onbike-blue));
+  outline-offset: 2px;
+}
+
+.link img { transition: transform var(--duration-slow) var(--ease-out); }
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover img { transform: scale(1.03); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link,
+  .link img { transition: none; }
+  .link:active,
+  .link:hover img { transform: none; }
+}

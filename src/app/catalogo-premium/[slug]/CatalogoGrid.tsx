@@ -44,6 +44,7 @@ import { normalizePhone } from '@/lib/utils'
 import type { VitrinaContext } from '@/types/vitrina'
 import styles from './catalogo.module.css'
 import { BarraFiltros } from './BarraFiltros'
+import { CategoriasHoja, CategoriasLista, type CategoriaItem } from './CategoriasLista'
 import { TituloTienda, type Miga } from './TituloTienda'
 import { DESTACADOS as FEATURED_KEY, contar, filtrar, type FiltrosTienda } from './facetas'
 import { useHeaderSolid } from '@/components/catalog/useHeaderSolid'
@@ -728,13 +729,6 @@ export function CatalogoGrid({
     if (cat && cat !== FEATURED_KEY) centerChip(cat)
   }
 
-  // En catalogMode='productos' no hay shelves — el grid siempre es plano,
-  // así que un click de categoría debe filtrar (no hay sección a la que scrollear)
-  const handleCatClick = (cat: string | null) => {
-    if (catalogMode === 'productos') { selectCategory(cat); return }
-    scrollToSection(cat)
-  }
-
   // Navegación pura (paradigma food): scrollea a la sección sin filtrar
   const scrollToSection = (cat: string | null) => {
     setActiveCategory(null)
@@ -757,8 +751,6 @@ export function CatalogoGrid({
 
   // Resaltado del tab: en browse sigue al scroll-spy; Destacados es filtro real
   const tabActive = (cat: string | null): boolean => {
-    // /productos no tiene secciones con scroll-spy: el chip activo es el filtro real (como el sidebar).
-    if (catalogMode === 'productos') return activeCategory === cat
     if (cat === FEATURED_KEY) return activeCategory === FEATURED_KEY
     return browseMode && spyCategory === cat
   }
@@ -874,6 +866,31 @@ export function CatalogoGrid({
   // La última miga es la página actual: no lleva a ningún lado.
   const migas = migasBase.map((m, i) => (i === migasBase.length - 1 ? { label: m.label } : m))
 
+  // Lateral y hoja de categorías: cuentan con todo lo demás aplicado, menos categoría y precio (elegir categoría lo limpia).
+  const enCategorias = filtrar(products, filtros, ['categoria', 'sub', 'precio'])
+  const porCategoria = contar(enCategorias, p => (p.categoryName ? [p.categoryName] : []))
+  const subItems = (cat: string) => {
+    const lista = enCategorias.filter(p => p.categoryName === cat)
+    const porSub = contar(lista, p => (p.subcategory ? [subcategoryKey(p.subcategory)] : []))
+    return subcategoryChips(lista.map(p => p.subcategory)).map(c => ({ key: c.key, label: c.label, total: porSub.get(c.key) ?? 0 }))
+  }
+  const destacados = enCategorias.filter(p => p.isFeatured).length
+  const itemsCategorias: CategoriaItem[] = [
+    { key: null, label: 'Todos', total: enCategorias.length },
+    ...(destacados > 0 || activeCategory === FEATURED_KEY ? [{ key: FEATURED_KEY, label: 'Destacados', total: destacados }] : []),
+    ...categories.filter(c => (porCategoria.get(c) ?? 0) > 0 || c === activeCategory).map(c => {
+      const subs = subItems(c)
+      return { key: c, label: nombreCategoria(c), total: porCategoria.get(c) ?? 0, desplegable: subs.length > 0, subs: c === activeCategory ? subs : undefined }
+    }),
+  ]
+  const propsCategorias = {
+    items: itemsCategorias,
+    activa: activeCategory,
+    sub: activeSub,
+    onCategoria: (cat: string | null) => { setActiveSub(null); selectCategory(cat) },
+    onSub: (cat: string, sub: string) => { setQuery(''); setActiveCategory(cat); setActiveSub(sub) },
+  }
+
   const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null, eager?: boolean) => (
     <ProductCard
       key={p.id}
@@ -956,10 +973,12 @@ export function CatalogoGrid({
 
             {catalogMode === 'productos' && <CatalogSearchBar value={query} onChange={onSearchInput} onEnter={onSearchEnter} />}
 
-            {(catalogMode === 'productos' || !browseMode) && (
+            {catalogMode === 'productos' && <CategoriasHoja {...propsCategorias} />}
+
+            {catalogMode === 'home' && !browseMode && (
               <div
                 ref={categoryTrackRef}
-                className={`${styles.categoryTrack} ${catalogMode === 'productos' ? styles.catalogChipsHideDesktop : ''}`}
+                className={styles.categoryTrack}
                 role="tablist"
                 aria-label="Filtrar por categoría"
               >
@@ -967,7 +986,7 @@ export function CatalogoGrid({
                   role="tab"
                   aria-selected={tabActive(null)}
                   className={`${styles.categoryTab} ${tabActive(null) ? styles.categoryTabActive : ''}`}
-                  onClick={() => handleCatClick(null)}
+                  onClick={() => scrollToSection(null)}
                 >
                   Todos
                   <span className={styles.categoryTabCount}>{products.length}</span>
@@ -992,9 +1011,9 @@ export function CatalogoGrid({
                     data-category={cat}
                     aria-selected={tabActive(cat)}
                     className={`${styles.categoryTab} ${tabActive(cat) ? styles.categoryTabActive : ''}`}
-                    onClick={() => handleCatClick(cat)}
+                    onClick={() => scrollToSection(cat)}
                   >
-                    {cat}
+                    {nombreCategoria(cat)}
                     <span className={styles.categoryTabCount}>{categoryCounts.get(cat) ?? 0}</span>
                   </button>
                 ))}
@@ -1038,35 +1057,7 @@ export function CatalogoGrid({
               <Grid size={14} aria-hidden="true" />
               Categorías
             </p>
-            <button
-              type="button"
-              className={`${styles.catalogSidebarItem} ${!activeCategory ? styles.catalogSidebarItemActive : ''}`}
-              onClick={() => selectCategory(null)}
-            >
-              Todos
-              <span className={styles.catalogSidebarCount}>{products.length}</span>
-            </button>
-            {hasFeatured && (
-              <button
-                type="button"
-                className={`${styles.catalogSidebarItem} ${activeCategory === FEATURED_KEY ? styles.catalogSidebarItemActive : ''}`}
-                onClick={() => selectCategory(FEATURED_KEY)}
-              >
-                Destacados
-                <span className={styles.catalogSidebarCount}>{products.filter(p => p.isFeatured).length}</span>
-              </button>
-            )}
-            {categories.map(cat => (
-              <button
-                key={cat}
-                type="button"
-                className={`${styles.catalogSidebarItem} ${activeCategory === cat ? styles.catalogSidebarItemActive : ''}`}
-                onClick={() => selectCategory(cat)}
-              >
-                {cat}
-                <span className={styles.catalogSidebarCount}>{categoryCounts.get(cat) ?? 0}</span>
-              </button>
-            ))}
+            <CategoriasLista {...propsCategorias} />
           </aside>
         )}
 
@@ -1331,7 +1322,7 @@ export function CatalogoGrid({
       )}
 
       {/* ── Subcategory pills — filtran la categoría en contexto ── */}
-      {!searchExpanded && !query && subcategoriesForActive.length > 0 && (
+      {catalogMode === 'home' && !searchExpanded && !query && subcategoriesForActive.length > 0 && (
         <div className={styles.subcatScroll}>
           <div className={styles.subcatTrack} role="group" aria-label="Subcategorías">
             <button

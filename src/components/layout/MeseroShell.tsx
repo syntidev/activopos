@@ -41,7 +41,7 @@ export function MeseroShell({ session, children, variant = 'waiter', tabletIdle 
     <ToastProvider>
       <ConfirmProvider>
         <div className={styles.root}>
-          {tabletIdle !== undefined && <TabletaSesion idleMinutes={tabletIdle} />}
+          {tabletIdle !== undefined && <TabletaSesion idleMinutes={tabletIdle} exemptIdle={variant === 'kitchen'} />}
           <header className={styles.header}>
             <div className={styles.brand}>
               {variant === 'kitchen' ? <ChefHat size={20} aria-hidden="true" /> : <UtensilsCrossed size={20} aria-hidden="true" />}

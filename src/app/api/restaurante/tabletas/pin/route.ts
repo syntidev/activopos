@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { badRequest, handleRestauranteError, readJson, requireRestauranteAccess } from '@/lib/restaurante-server'
-import { hashPin, PIN_ROLES, pinClearSchema, pinSetSchema } from '@/lib/tableta'
+import { hashPin, MAX_LOCKS, PIN_ROLES, pinClearSchema, pinSetSchema } from '@/lib/tableta'
 
 /** El usuario debe ser de este negocio y de salón, cocina o caja. */
 async function pinUser(businessId: number, userId: number): Promise<boolean> {
@@ -9,13 +9,17 @@ async function pinUser(businessId: number, userId: number): Promise<boolean> {
   return user !== null
 }
 
-// GET /api/restaurante/tabletas/pin — ids de usuarios que ya tienen PIN. Nunca el PIN ni su hash.
+// GET /api/restaurante/tabletas/pin — ids de usuarios que ya tienen PIN y de los bloqueados en alguna tableta del local (3 bloqueos seguidos). Nunca el PIN ni su hash.
 export async function GET() {
   try {
     const access = await requireRestauranteAccess('admin')
     if (access instanceof NextResponse) return access
     const rows = await prisma.restauranteUserPin.findMany({ where: { business_id: access.session.businessId }, select: { user_id: true } })
-    return NextResponse.json({ ok: true, user_ids: rows.map(r => r.user_id) })
+    const blocked = await prisma.restauranteTabletAttempt.findMany({
+      where: { lock_count: { gte: MAX_LOCKS }, tablet: { business_id: access.session.businessId, revoked_at: null } },
+      select: { user_id: true },
+    })
+    return NextResponse.json({ ok: true, user_ids: rows.map(r => r.user_id), blocked_user_ids: Array.from(new Set(blocked.map(b => b.user_id))) })
   } catch (err) {
     return handleRestauranteError(err, 'GET /api/restaurante/tabletas/pin')
   }

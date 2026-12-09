@@ -81,6 +81,7 @@ function UsuariosContent() {
 
   // PIN para las tabletas del local (Lote 4): ids con PIN, y el cuadro para asignar o quitar.
   const [pinIds, setPinIds] = useState<ReadonlySet<number>>(new Set())
+  const [blockedIds, setBlockedIds] = useState<ReadonlySet<number>>(new Set())
   const [pinTarget, setPinTarget] = useState<UserRecord | null>(null)
   const [pinValue, setPinValue] = useState('')
   const [pinError, setPinError] = useState('')
@@ -88,8 +89,9 @@ function UsuariosContent() {
   const loadPins = useCallback(async () => {
     const res = await fetch('/api/restaurante/tabletas/pin')
     if (!res.ok) return
-    const j = await res.json() as { user_ids?: number[] }
+    const j = await res.json() as { user_ids?: number[]; blocked_user_ids?: number[] }
     setPinIds(new Set(j.user_ids ?? []))
+    setBlockedIds(new Set(j.blocked_user_ids ?? []))
   }, [])
 
   useEffect(() => { if (restauranteEnabled) void loadPins() }, [restauranteEnabled, loadPins])
@@ -299,6 +301,9 @@ function UsuariosContent() {
                   {restauranteEnabled && isPinRole(u.role) && pinIds.has(u.id) && (
                     <span className={styles.roleBadge}>Con PIN</span>
                   )}
+                  {restauranteEnabled && isPinRole(u.role) && blockedIds.has(u.id) && (
+                    <span className={styles.inactiveBadge}>Bloqueado en tableta</span>
+                  )}
                 </div>
                 <p className={styles.userEmail}>{u.email ?? '—'}</p>
               </div>
@@ -316,10 +321,10 @@ function UsuariosContent() {
                   <button
                     className={styles.actionBtn}
                     onClick={() => { setPinTarget(u); setPinValue(''); setPinError('') }}
-                    aria-label={`${pinIds.has(u.id) ? 'Cambiar' : 'Asignar'} el PIN de ${u.name}`}
+                    aria-label={`${blockedIds.has(u.id) ? 'Reiniciar' : pinIds.has(u.id) ? 'Cambiar' : 'Asignar'} el PIN de ${u.name}`}
                   >
                     <KeyRound size={13} aria-hidden="true" />
-                    PIN
+                    {blockedIds.has(u.id) ? 'Reiniciar PIN' : 'PIN'}
                   </button>
                 )}
                 {u.role === 'cashier' && (

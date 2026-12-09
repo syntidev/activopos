@@ -362,6 +362,60 @@ test('"Registrar este equipo" cierra la sesión del administrador y deja la tabl
   await boss.close()
 })
 
+test('el cierre por inactividad no corre en cocina ni en /kds (Despacho); en las demás pantallas sí', async ({ browser }) => {
+  // la cocina con PIN queda abierta pasado el tiempo de inactividad (la tableta tiene 1 minuto)
+  const kitchenCtx = await tabletContext(browser)
+  expect((await enter(kitchenCtx, cook, PIN_COOK)).status()).toBe(200)
+  const kitchen = await kitchenCtx.newPage()
+  await kitchen.clock.install()
+  await kitchen.goto('/kds')
+  await expect(kitchen).toHaveURL(/\/kds/)
+  await kitchen.clock.fastForward('10:00')
+  await kitchen.waitForTimeout(1500)
+  await expect(kitchen).toHaveURL(/\/kds/)
+  await expect(kitchen.getByRole('button', { name: 'Cambiar de usuario' })).toBeVisible() // el botón sigue a la vista
+  expect((await call(kitchenCtx, 'GET', '/api/auth/tableta/estado')).status()).toBe(200) // la sesión sigue activa en el servidor
+  await kitchenCtx.close()
+
+  // la caja mirando comandas en /kds (Despacho) tampoco se cierra; en /pos sí
+  const cashCtx = await tabletContext(browser)
+  expect((await enter(cashCtx, cashier, PIN_CASHIER)).status()).toBe(200)
+  const dispatch = await cashCtx.newPage()
+  await dispatch.clock.install()
+  await dispatch.goto('/kds')
+  await dispatch.clock.fastForward('10:00')
+  await dispatch.waitForTimeout(1500)
+  await expect(dispatch).toHaveURL(/\/kds/)
+  await expect(dispatch.getByRole('button', { name: 'Cambiar de usuario' })).toBeVisible()
+
+  const till = await cashCtx.newPage()
+  await till.clock.install()
+  await till.goto('/pos')
+  await till.clock.fastForward('10:00')
+  await expect(till.getByRole('heading', { name: '¿Quién eres?' })).toBeVisible({ timeout: 15_000 })
+  await cashCtx.close()
+})
+
+test('Usuarios: el bloqueado en tableta se ve con su etiqueta y "Reiniciar PIN" lo desbloquea', async ({ browser }) => {
+  const boss = await adminContext(browser)
+  const blocked = ensureUser(A, 'waiter', 'Mesonero Tres')
+  await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: blocked, pin: '1357' })
+  sql(`INSERT INTO restaurante_tablet_attempts (tablet_id,user_id,failed_count,locked_until,lock_count) VALUES (${tabletId},${blocked},5,NULL,3) ON DUPLICATE KEY UPDATE failed_count=5, locked_until=NULL, lock_count=3`)
+  const page = await boss.newPage()
+  await page.goto('/usuarios')
+  await expect(page.getByText('Bloqueado en tableta')).toHaveCount(1)
+  const reset = page.getByRole('button', { name: /Reiniciar el PIN de Mesonero Tres/ })
+  await expect(reset).toBeVisible()
+  expect((await reset.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await reset.click()
+  await page.getByLabel('PIN de 4 números').fill('2580')
+  await page.getByRole('button', { name: 'Guardar PIN' }).click()
+  await expect(page.getByText('Bloqueado en tableta')).toHaveCount(0)
+  expect(sql(`SELECT COUNT(*) FROM restaurante_tablet_attempts WHERE user_id=${blocked}`)).toBe('0')
+  await call(boss, 'DELETE', '/api/restaurante/tabletas/pin', { user_id: blocked })
+  await boss.close()
+})
+
 test('guía "Para empezar a usar el salón": a 768 px cada paso se lee en horizontal, no letra por letra', async ({ browser }) => {
   const boss = await adminContext(browser)
   for (const w of [768, 1024, 1280]) {

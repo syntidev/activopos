@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
+import { usePathname } from 'next/navigation'
 import { UserRound } from 'lucide-react'
 import styles from './TabletaSesion.module.css'
 
@@ -13,7 +14,12 @@ interface TabletaSesionProps {
   idleMinutes: number
   /** true = muestra el botón "Cambiar de usuario" flotante (las pantallas sin encabezado propio, como la caja). */
   floating?: boolean
+  /** true = nunca cierra por inactividad (el rol cocina: la pantalla se mira, no se toca). */
+  exemptIdle?: boolean
 }
+
+/** El tablero de cocina y el Despacho de caja (/kds) se miran sin tocar: ahí tampoco se cierra por inactividad. */
+const isKitchenScreen = (path: string): boolean => path === '/kds' || path.startsWith('/kds/')
 
 /**
  * Cierra la sesión y vuelve a la lista de nombres de la tableta. Navegación completa: la lista se pide de nuevo.
@@ -28,8 +34,10 @@ export async function leaveTablet(): Promise<void> {
  * Sesión abierta con PIN en una tableta del local: cierra por inactividad y cuando la tableta se revoca.
  * No dibuja nada salvo, si se pide, el botón siempre visible "Cambiar de usuario".
  */
-export function TabletaSesion({ idleMinutes, floating = false }: TabletaSesionProps) {
+export function TabletaSesion({ idleMinutes, floating = false, exemptIdle = false }: TabletaSesionProps) {
   const timer = useRef<number | null>(null)
+  const pathname = usePathname()
+  const idleOff = exemptIdle || isKitchenScreen(pathname)
 
   const arm = useCallback((): void => {
     if (timer.current !== null) window.clearTimeout(timer.current)
@@ -37,8 +45,10 @@ export function TabletaSesion({ idleMinutes, floating = false }: TabletaSesionPr
   }, [idleMinutes])
 
   useEffect(() => {
-    arm()
-    ACTIVITY_EVENTS.forEach(ev => window.addEventListener(ev, arm, { passive: true, capture: true })) // capture: scroll no burbujea desde los paneles internos
+    if (!idleOff) {
+      arm()
+      ACTIVITY_EVENTS.forEach(ev => window.addEventListener(ev, arm, { passive: true, capture: true })) // capture: scroll no burbujea desde los paneles internos
+    }
     const poll = window.setInterval(() => {
       fetch('/api/auth/tableta/estado').then(r => { if (r.status === 401) window.location.assign('/login') }).catch(() => {})
     }, STATUS_EVERY_MS)
@@ -47,7 +57,7 @@ export function TabletaSesion({ idleMinutes, floating = false }: TabletaSesionPr
       ACTIVITY_EVENTS.forEach(ev => window.removeEventListener(ev, arm, { capture: true }))
       window.clearInterval(poll)
     }
-  }, [arm])
+  }, [arm, idleOff])
 
   if (!floating) return null
   return (

@@ -18,8 +18,8 @@ import styles from './AdaptiveGrid.module.css'
 
 export interface AdaptiveGridProps {
   children:    ReactNode
-  /** Máximo de columnas por breakpoint: móvil (<640), tablet (640-1023), desktop (≥1024). */
-  max?:        { mobile: number; tablet: number; desktop: number }
+  /** Máximo de columnas por breakpoint: móvil (<640), tablet (640-1023), desktop (≥1024) y, opcional, wide (≥1280). */
+  max?:        { mobile: number; tablet: number; desktop: number; wide?: number }
   /** Centra cards de ancho fijo (ej. círculos de categoría) dentro de su celda. */
   centerItems?: boolean
   className?:  string
@@ -35,6 +35,7 @@ export function AdaptiveGrid({ children, max = DEFAULT_MAX, centerItems = false,
     '--ag-m': max.mobile,
     '--ag-t': max.tablet,
     '--ag-d': max.desktop,
+    '--ag-w': max.wide ?? max.desktop,
   } as CSSProperties
   return (
     <div className={[styles.grid, className].filter(Boolean).join(' ')} style={vars}>

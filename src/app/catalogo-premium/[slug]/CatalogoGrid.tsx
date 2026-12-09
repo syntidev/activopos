@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
 import { CatalogAutoLoad } from '@/components/catalog/CatalogAutoLoad'
-import { CatalogListStatus, CatalogNoResults, CatalogStickyBar } from '@/components/catalog/CatalogListExtras'
+import { CatalogListStatus, CatalogNoResults } from '@/components/catalog/CatalogListExtras'
 import { EAGER_CARDS } from '@/lib/catalog/useCatalogUrlState'
 import { PAGE_SIZE, SORT_OPTIONS, sortCatalog, useCatalogScrollRestore, useCatalogUrlSync, useInitialCatalogState, type CatalogSort, type CatalogUrlState } from '@/lib/catalog/useCatalogUrlState'
 import Link from 'next/link'
@@ -32,9 +32,9 @@ import type { CarteleraData } from './cartelera'
 import { MobileTabBar } from './MobileTabBar'
 import { FilterPanel } from './FilterPanel'
 import type { RenderableLandingSection } from '@/lib/landing-sections'
-import { capitalize, currencyVisibility, categoryBadgeColor, getConsultarWaUrl, getInitials, fmtBs } from './catalogUtils'
+import { capitalize, currencyVisibility, categoryBadgeColor, nombreCategoria, getConsultarWaUrl, getInitials, fmtBs } from './catalogUtils'
 import { subcategoryChips, subcategoryKey } from '@/lib/subcategory'
-import { deportesDeProductos, parseDeportes, plano } from '@/lib/catalog-deportes'
+import { MIN_PRODUCTOS_DEPORTE, deportesDeProductos, parseDeportes, plano } from '@/lib/catalog-deportes'
 import { GENERO_FILTROS, GENERO_LABEL, generoCoincide, isGenero, type GeneroFiltro } from '@/lib/genero'
 import { matchesWords, NO_SYNONYMS, type SynonymGroups } from '@/lib/search-synonyms'
 import { hasSizeQuery } from '@/lib/product-search'
@@ -43,6 +43,9 @@ import { DEFAULT_TRUST_STRIP, type TrustItem } from '@/lib/trust-strip'
 import { normalizePhone } from '@/lib/utils'
 import type { VitrinaContext } from '@/types/vitrina'
 import styles from './catalogo.module.css'
+import { BarraFiltros } from './BarraFiltros'
+import { TituloTienda, type Miga } from './TituloTienda'
+import { DESTACADOS as FEATURED_KEY, contar, filtrar, type FiltrosTienda } from './facetas'
 import { useHeaderSolid } from '@/components/catalog/useHeaderSolid'
 import { chipsDeTallas, productoTieneTalla } from './tallas'
 import { DeportesVitrina } from './DeportesVitrina'
@@ -167,7 +170,6 @@ export interface CatalogBrand {
 
 /* ── Helpers ─────────────────────────────────────────────────── */
 
-const FEATURED_KEY = '__destacados__'
 /** Cards de la sección Novedades (grid 4×2 del mockup: 8 productos). */
 const NOVEDADES_COUNT = 8
 /** Novedades rota a diario entre los N ingresos más recientes (con stock y foto). */
@@ -189,6 +191,10 @@ const MINI_BANNERS: { title: string; subtitle: string }[] = [
 ]
 
 /* ── Component ───────────────────────────────────────────────── */
+
+function GrillaTienda({ className, children }: { className?: string; children: ReactNode }) {
+  return <AdaptiveGrid max={{ mobile: 2, tablet: 3, desktop: 3, wide: 4 }} className={className}>{children}</AdaptiveGrid>
+}
 
 export function CatalogoGrid({
   businessId,
@@ -261,18 +267,11 @@ export function CatalogoGrid({
   const [deporte, setDeporte] = useState<string | null>(
     () => (urlInit.deporte && deportes.some(d => d.slug === urlInit.deporte) ? urlInit.deporte : null),
   )
-  const deporteCounts = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const p of products) for (const d of parseDeportes(p.description)) map.set(d.slug, (map.get(d.slug) ?? 0) + 1)
-    return map
-  }, [products])
+  const deporteCounts = useMemo(() => contar(products, p => parseDeportes(p.description).map(d => d.slug)), [products])
+  const deportesPrincipales = deportes.filter(d => (deporteCounts.get(d.slug) ?? 0) >= MIN_PRODUCTOS_DEPORTE)
   // Género (products.gender). Sin ningún producto clasificado no se muestra nada ni se aplica ?genero. En vitrina de marca no aplica.
   const hayGenero = useMemo(() => !vitrina && products.some(p => isGenero(p.gender)), [products, vitrina])
   const [genero, setGenero] = useState<GeneroFiltro | null>(() => (hayGenero ? urlInit.genero : null))
-  const generoCounts = useMemo(
-    () => new Map(GENERO_FILTROS.map(g => [g, products.filter(p => generoCoincide(p.gender, g)).length])),
-    [products],
-  )
   // Texto buscable por producto (nombre + categoría + descripción), sin tildes ni mayúsculas.
   const searchText = useMemo(
     () => new Map(products.map(p => [p.id, plano(`${p.name} ${p.categoryName ?? ''} ${p.description ?? ''}`)])),
@@ -363,14 +362,6 @@ export function CatalogoGrid({
       setActivePriceRange(s.precio); setOrden(s.orden); setVisibleCount(s.pagina * PAGE_SIZE)
     },
   )
-
-  // Tallas (OR entre sí, AND con lo demás). Los chips salen de lo que hay en la categoría/sub activa.
-  const tallaChips = useMemo(() => {
-    const enCat = activeCategory === FEATURED_KEY ? products.filter(p => p.isFeatured)
-      : activeCategory ? products.filter(p => p.categoryName === activeCategory && (!activeSub || (p.subcategory != null && subcategoryKey(p.subcategory) === activeSub)))
-      : products
-    return chipsDeTallas(enCat)
-  }, [products, activeCategory, activeSub])
 
   const closeRef  = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -510,50 +501,26 @@ export function CatalogoGrid({
     }
   }, [searchExpanded])
 
-  // Todos los filtros combinan en AND -- panel de filtros (precio/marca/
-  // categoría múltiple) nunca es mutuamente excluyente con búsqueda/sidebar,
-  // a diferencia del comportamiento anterior (un solo filtro a la vez).
-  const visible = useMemo(() => {
-    let result = products
+  // Búsqueda por palabras: todas deben aparecer (en cualquier orden) en nombre + categoría + descripción.
+  const busqueda = useMemo(() => {
+    if (!plano(query).trim()) return products
+    // Con talla ("XL", "talla 12,5") manda solo el servidor: el filtro local por substring traería "M" dentro de cualquier palabra.
+    const bySize = hasSizeQuery(query)
+    return products.filter(p => serverHits.has(p.id) || (!bySize && matchesWords(searchText.get(p.id) ?? '', query, searchSynonyms)))
+  }, [products, query, serverHits, searchText, searchSynonyms])
 
-    // Búsqueda por palabras: todas deben aparecer (en cualquier orden) en nombre + categoría + descripción.
-    if (plano(query).trim()) {
-      // Con talla ("XL", "talla 12,5") manda solo el servidor: el filtro local por substring traería "M" dentro de cualquier palabra.
-      const bySize = hasSizeQuery(query)
-      result = result.filter(p => serverHits.has(p.id) || (!bySize && matchesWords(searchText.get(p.id) ?? '', query, searchSynonyms)))
-    }
+  const filtros: FiltrosTienda = {
+    deporte, genero, categoria: activeCategory, sub: activeSub, cats: filterCategories,
+    marcas: brands.filter(b => filterBrands.includes(b.name)).map(b => b.id),
+    tallas: filterTallas, precio: activePriceRange,
+  }
 
-    if (deporte) {
-      result = result.filter(p => parseDeportes(p.description).some(d => d.slug === deporte))
-    }
-
-    if (genero) result = result.filter(p => generoCoincide(p.gender, genero))
-
-    if (activeCategory === FEATURED_KEY) {
-      result = result.filter(p => p.isFeatured)
-    } else if (activeCategory) {
-      result = result.filter(p => p.categoryName === activeCategory)
-      if (activeSub) result = result.filter(p => p.subcategory != null && subcategoryKey(p.subcategory) === activeSub)
-    }
-
-    if (filterCategories.length > 0) {
-      result = result.filter(p => p.categoryName != null && filterCategories.includes(p.categoryName))
-    }
-
-    // Marca real: products.brand_id. Un producto sin marca asignada no entra en un filtro de marca.
-    if (filterBrands.length > 0) {
-      const ids = new Set(brands.filter(b => filterBrands.includes(b.name)).map(b => b.id))
-      result = result.filter(p => p.brandId != null && ids.has(p.brandId))
-    }
-
-    if (filterTallas.length > 0) result = result.filter(p => productoTieneTalla(p, filterTallas))
-
-    if (activePriceRange) {
-      result = result.filter(p => p.priceUsd > 0 && p.priceUsd >= activePriceRange.min && p.priceUsd <= activePriceRange.max) // tope inclusivo
-    }
-
-    return sortCatalog(result, orden)
-  }, [products, brands, query, serverHits, searchText, searchSynonyms, deporte, genero, activeCategory, activeSub, filterCategories, filterBrands, filterTallas, activePriceRange, orden])
+  // Todos los filtros combinan en AND (ver facetas.ts).
+  const visible = useMemo(
+    () => sortCatalog(filtrar(busqueda, filtros), orden),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `filtros` se arma con estas mismas piezas
+    [busqueda, brands, deporte, genero, activeCategory, activeSub, filterCategories, filterBrands, filterTallas, activePriceRange, orden],
+  )
 
   // Reset paginación al CAMBIAR filtro o búsqueda — no al montar: la página que viene en la URL se respeta.
   const filtersKey = JSON.stringify([activeCategory, activeSub, query, deporte, genero, activePriceRange, filterCategories, filterBrands, filterTallas, orden])
@@ -869,11 +836,43 @@ export function CatalogoGrid({
     ? selP!.variants.filter(v => v.combination_key!.startsWith(`${selectedDim1}-`))
     : []
 
+  // La Tienda va a 4 columnas desde 1280 y se alinea con el título; el resto usa la grilla de siempre.
+  const Grilla = catalogMode === 'productos' ? GrillaTienda : AdaptiveGrid
+  const claseGrilla = catalogMode === 'productos' ? `${styles.productsGrid} ${styles.tiendaGrid}` : styles.productsGrid
+
   const clearFilters = (): void => {
     setQuery(''); setActiveCategory(null); setActiveSub(null); setDeporte(null); setGenero(null)
     setFilterCategories([]); setFilterTallas([]); setActivePriceRange(null); setOrden('')
     if (!vitrina) setFilterBrands([])
   }
+
+  const porDeporte = contar(filtrar(products, filtros, ['deporte']), p => parseDeportes(p.description).map(d => d.slug))
+  const chipsDeporte = deportes
+    .filter(d => d.slug === deporte || (deportesPrincipales.includes(d) && (porDeporte.get(d.slug) ?? 0) > 0))
+    .map(d => ({ slug: d.slug, label: d.label, total: porDeporte.get(d.slug) ?? 0 }))
+  const elegirDeporte = (slugDeporte: string): void => {
+    if (deporte !== slugDeporte) track({ type: 'deporte_select', deporte: slugDeporte })
+    setQuery('')
+    setDeporte(deporte === slugDeporte ? null : slugDeporte)
+  }
+  const marcasElegidas = vitrina ? [] : filterBrands
+  const filtrosEnPanel = (genero ? 1 : 0) + filterCategories.length + marcasElegidas.length + filterTallas.length + (activePriceRange ? 1 : 0)
+
+  const deporteLabel = deportes.find(d => d.slug === deporte)?.label ?? null
+  const subLabel = activeSub ? subcategoriesForActive.find(c => c.key === activeSub)?.label ?? activeSub : null
+  const categoriaLabel = activeCategory === FEATURED_KEY ? 'Destacados' : activeCategory ? nombreCategoria(activeCategory) : null
+  const partesTitulo = [
+    categoriaLabel, subLabel, ...filterCategories.map(nombreCategoria), deporteLabel,
+    genero ? GENERO_LABEL[genero] : null, ...marcasElegidas, query.trim() ? `“${query.trim()}”` : null,
+  ].filter((x): x is string => !!x)
+  const migasBase: Miga[] = [
+    { label: 'Inicio', href: href() },
+    { label: 'Tienda', onClick: partesTitulo.length > 0 || filtrosEnPanel > 0 ? clearFilters : undefined },
+    ...(categoriaLabel ? [{ label: categoriaLabel, onClick: () => { setActiveSub(null); setDeporte(null); setGenero(null) } }] : []),
+    ...(deporteLabel ? [{ label: deporteLabel }] : []),
+  ]
+  // La última miga es la página actual: no lleva a ningún lado.
+  const migas = migasBase.map((m, i) => (i === migasBase.length - 1 ? { label: m.label } : m))
 
   const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null, eager?: boolean) => (
     <ProductCard
@@ -1086,14 +1085,7 @@ export function CatalogoGrid({
               </div>
             </div>
           ) : (
-            <>
-              <h1 className={styles.catalogPageTitle}>
-                Catálogo de Productos
-              </h1>
-              <p className={styles.catalogPageSubtitle}>
-                Todos los productos disponibles
-              </p>
-            </>
+            <TituloTienda migas={migas} titulo={partesTitulo.join(' · ') || 'Tienda'} total={visible.length} mostrados={paged.length} />
           )}
           <div className={styles.catalogSearchRow}>
             <div className={styles.catalogSearchWrap}>
@@ -1110,77 +1102,12 @@ export function CatalogoGrid({
               />
             </div>
           </div>
-          <div className={styles.catalogMeta}>
-            <button
-              type="button"
-              className={styles.catalogFiltrosBtn}
-              onClick={() => setFilterPanelOpen(true)}
-              aria-expanded={filterPanelOpen}
-            >
-              <SlidersHorizontal size={14} aria-hidden="true" />
-              Filtros
-              {(filterCategories.length + filterBrands.length + filterTallas.length + (activePriceRange ? 1 : 0)) > 0 && (
-                <span className={styles.catalogFiltrosBadge}>
-                  {filterCategories.length + filterBrands.length + filterTallas.length + (activePriceRange ? 1 : 0)}
-                </span>
-              )}
-            </button>
-            <select className={styles.catalogFiltrosBtn} value={orden} onChange={e => setOrden(SORT_OPTIONS.find(o => o.value === e.target.value)?.value ?? '')} aria-label="Ordenar productos" data-testid="catalog-sort">
-              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <span className={styles.catalogCount}>
-              {visible.length} producto{visible.length !== 1 ? 's' : ''}
-            </span>
-          </div>
-          {hayGenero && (
-            <div className={styles.deporteBlock} role="group" aria-label="Género">
-              <p className={styles.deporteTitle}>Género</p>
-              <div className={styles.deporteRow}>
-                {GENERO_FILTROS.map(g => (
-                  <button
-                    key={g}
-                    type="button"
-                    aria-pressed={genero === g}
-                    className={`${styles.deporteChip} ${genero === g ? styles.deporteChipActive : ''}`}
-                    onClick={() => { setQuery(''); setGenero(genero === g ? null : g) }}
-                  >
-                    {GENERO_LABEL[g]}
-                    <span className={styles.categoryTabCount}>{generoCounts.get(g) ?? 0}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {deportes.length > 0 && (
-            <div className={styles.deporteBlock} role="group" aria-label="¿Qué practicas?">
-              <p className={styles.deporteTitle}>¿Qué practicas?</p>
-              <div className={styles.deporteRow}>
-                {deportes.map(d => (
-                  <button
-                    key={d.slug}
-                    type="button"
-                    aria-pressed={deporte === d.slug}
-                    className={`${styles.deporteChip} ${deporte === d.slug ? styles.deporteChipActive : ''}`}
-                    onClick={() => {
-                      if (deporte !== d.slug) track({ type: 'deporte_select', deporte: d.slug })
-                      setQuery('')
-                      setDeporte(deporte === d.slug ? null : d.slug)
-                    }}
-                  >
-                    {d.label}
-                    <span className={styles.categoryTabCount}>{deporteCounts.get(d.slug) ?? 0}</span>
-                  </button>
-                ))}
-                {deporte && (
-                  <button type="button" className={styles.deporteClear} onClick={() => setDeporte(null)}>
-                    <X size={14} aria-hidden="true" />
-                    Quitar deporte
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
+      )}
+
+      {catalogMode === 'productos' && (
+        <BarraFiltros deportes={chipsDeporte} activo={deporte} onDeporte={elegirDeporte} orden={orden} onOrden={setOrden}
+          activos={filtrosEnPanel} panelAbierto={filterPanelOpen} onFiltros={() => setFilterPanelOpen(true)} />
       )}
 
       {/* ── SECCIÓN 1: Hero — único tipo de Landing Section que se pasa acá,
@@ -1288,8 +1215,8 @@ export function CatalogoGrid({
       )}
 
       {/* ── ¿Qué practicas? (home): enlaza a /productos?deporte=<slug>. Solo si algún producto declara deportes. ── */}
-      {catalogMode === 'home' && browseMode && deportes.length > 0 && (
-        <DeportesVitrina slug={slug} deportes={deportes} counts={deporteCounts} fotos={deporteFotos} />
+      {catalogMode === 'home' && browseMode && deportesPrincipales.length > 0 && (
+        <DeportesVitrina slug={slug} deportes={deportesPrincipales} counts={deporteCounts} fotos={deporteFotos} />
       )}
 
       {/* ── SECCIÓN 3: Riel de productos destacados — scroll horizontal
@@ -1431,34 +1358,33 @@ export function CatalogoGrid({
       {/* ── Chips de filtros aplicados — removibles, arriba del grid ── */}
       {catalogMode === 'productos' && (
         <>
-          <CatalogListStatus shown={paged.length} total={visible.length} onClear={clearFilters} chips={[
+          <CatalogListStatus shown={paged.length} total={visible.length} onClear={clearFilters} hideCount={!vitrina} chips={[
             ...(query.trim() ? [{ key: 'q', label: `“${query.trim()}”`, onRemove: () => setQuery('') }] : []),
-            ...(activeCategory ? [{ key: 'cat', label: activeCategory === FEATURED_KEY ? 'Destacados' : activeCategory, onRemove: () => { setActiveCategory(null); setActiveSub(null) } }] : []),
-            ...(activeSub ? [{ key: 'sub', label: activeSub, onRemove: () => setActiveSub(null) }] : []),
-            ...(deporte ? [{ key: 'dep', label: deporte, onRemove: () => setDeporte(null) }] : []),
+            ...(activeCategory ? [{ key: 'cat', label: categoriaLabel ?? activeCategory, onRemove: () => { setActiveCategory(null); setActiveSub(null) } }] : []),
+            ...(activeSub ? [{ key: 'sub', label: subLabel ?? activeSub, onRemove: () => setActiveSub(null) }] : []),
+            ...(deporte ? [{ key: 'dep', label: deporteLabel ?? deporte, onRemove: () => setDeporte(null) }] : []),
             ...(genero ? [{ key: 'gen', label: GENERO_LABEL[genero], onRemove: () => setGenero(null) }] : []),
-            ...filterCategories.map(c => ({ key: `c-${c}`, label: c, onRemove: () => setFilterCategories(prev => prev.filter(x => x !== c)) })),
+            ...filterCategories.map(c => ({ key: `c-${c}`, label: nombreCategoria(c), onRemove: () => setFilterCategories(prev => prev.filter(x => x !== c)) })),
             ...(vitrina ? [] : filterBrands.map(b => ({ key: `m-${b}`, label: b, onRemove: () => setFilterBrands(prev => prev.filter(x => x !== b)) }))),
             ...filterTallas.map(t => ({ key: `t-${t}`, label: `Talla ${t}`, onRemove: () => setFilterTallas(prev => prev.filter(x => x !== t)) })),
             ...(activePriceRange ? [{ key: 'p', label: Number.isFinite(activePriceRange.max) ? `$${activePriceRange.min} - $${activePriceRange.max}` : `Desde $${activePriceRange.min}`, onRemove: () => setActivePriceRange(null) }] : []),
             ...(orden ? [{ key: 'o', label: SORT_OPTIONS.find(o => o.value === orden)?.label ?? orden, onRemove: () => setOrden('') }] : []),
           ]} />
-          <CatalogStickyBar getScroller={getScroller} getAnchor={() => document.querySelector<HTMLElement>(`.${styles.navBar}`)} orden={orden} onOrden={setOrden} onFilters={() => setFilterPanelOpen(true)} />
         </>
       )}
 
       <FilterPanel
         open={filterPanelOpen}
         onClose={() => setFilterPanelOpen(false)}
+        products={products}
+        busqueda={busqueda}
+        filtros={filtros}
         categories={categories}
         brands={brands}
-        selectedCategories={filterCategories}
-        selectedBrands={filterBrands}
-        tallaChips={tallaChips}
-        selectedTallas={filterTallas}
-        priceRange={activePriceRange}
+        hayGenero={hayGenero}
         onApply={(next) => {
-          if (next.categories.length > 0 || next.brands.length > 0 || next.tallas.length > 0) setQuery('')
+          if (next.genero || next.categories.length > 0 || next.brands.length > 0 || next.tallas.length > 0) setQuery('')
+          setGenero(next.genero)
           setFilterTallas(next.tallas)
           setFilterCategories(next.categories)
           setFilterBrands(next.brands)
@@ -1497,10 +1423,10 @@ export function CatalogoGrid({
           </div>
         ) : (
           <>
-            <AdaptiveGrid className={styles.productsGrid} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
+            <Grilla className={claseGrilla} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
               {paged.map((p, i) => renderProductCard(p, i, undefined, i < EAGER_CARDS))}
-            </AdaptiveGrid>
-            <CatalogAutoLoad shown={paged.length} total={visible.length} getRoot={getScroller} onMore={() => setVisibleCount(v => v + PAGE_SIZE)} Grid={AdaptiveGrid} gridClassName={styles.productsGrid} cardClassName={styles.productCard} mediaClassName={styles.productImageWrap} />
+            </Grilla>
+            <CatalogAutoLoad shown={paged.length} total={visible.length} getRoot={getScroller} onMore={() => setVisibleCount(v => v + PAGE_SIZE)} Grid={Grilla} gridClassName={claseGrilla} cardClassName={styles.productCard} mediaClassName={styles.productImageWrap} />
           </>
         )}
       </main>

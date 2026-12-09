@@ -3524,39 +3524,8 @@
   border-color: var(--biz-color, var(--onbike-blue));
 }
 
-.catalogMeta {
-  display:         flex;
-  align-items:     center;
-  justify-content: space-between;
-  margin-top:      var(--space-3);
-}
 
-.catalogFiltrosBtn {
-  display:       flex;
-  align-items:   center;
-  gap:           var(--space-1-5);
-  padding:       var(--space-2) var(--space-3);
-  border:        1.5px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background:    var(--color-white);
-  font-size:     var(--text-sm);
-  color:         var(--color-text-secondary);
-  cursor:        pointer;
-}
 
-.catalogFiltrosBadge {
-  display:         inline-flex;
-  align-items:     center;
-  justify-content: center;
-  min-width:       18px;
-  height:          18px;
-  padding:         0 5px;
-  border-radius:   var(--radius-full);
-  background:      var(--biz-color, var(--onbike-blue));
-  color:           var(--color-white);
-  font-size:       var(--text-2xs);
-  font-weight:     var(--weight-bold);
-}
 
 /* ── PANEL DE FILTROS — precio/marca/categoría (adaptación del patrón
    "Storefront Collection Filter", CSS Modules propios, sin Tailwind) ──── */
@@ -3670,10 +3639,50 @@
   margin:      0;
 }
 
-.filterSectionNote {
-  font-size: var(--text-2xs);
-  color:     var(--color-text-muted);
-  margin:    0;
+/* Género: control segmentado. */
+.filterSegment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+.filterSegmentBtn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--cat-label);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.filterSegmentBtn[aria-pressed='true'] {
+  background: var(--color-white);
+  color: var(--color-text-primary);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-sm);
+}
+.filterSegmentBtn:focus-visible { outline: 2px solid var(--biz-color, var(--onbike-blue)); }
+.filterCount { margin-left: auto; font-size: var(--cat-meta); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.filterSegmentBtn .filterCount { margin-left: 0; }
+
+/* Teléfono: el panel es una hoja desde abajo. */
+@media (max-width: 639px) {
+  .filterPanelOverlay + .filterPanelDrawer {
+    top: auto;
+    max-width: none;
+    max-height: 85dvh;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  }
 }
 
 /* Chips de talla del panel de filtros: EU/ropa, US equivalente y conteo. */
@@ -3761,12 +3770,10 @@
 .cardLink:focus-visible { outline: 2px solid var(--biz-color, var(--color-brand)); outline-offset: -2px; }
 .productCard .addBtnCircle { position: relative; z-index: 9; }
 
-.catalogMeta { flex-wrap: wrap; }
 /* Primera fila: visible desde el HTML del servidor, sin animación de entrada (partía de opacity:0 y retrasaba el LCP). */
 .productCard.productCardEager { animation: none; }
 /* Móvil: "volver arriba" va a la izquierda para no tapar el "+" de la card derecha. */
 @media (max-width: 1023px) { .backTopBtn { right: auto; left: var(--space-3); } }
-.catalogCount { white-space: nowrap; }
 
 /* Búsqueda: en escritorio vive en la barra pegajosa; en móvil la capa a pantalla completa. */
 @media (min-width: 1024px) { .catalogSearchRow { display: none; } }
@@ -3798,11 +3805,6 @@
 }
 .filterApplyBtn:hover { background: color-mix(in srgb, var(--biz-color, var(--onbike-blue)) 85%, black); }
 
-.catalogCount {
-  font-size:   var(--text-sm);
-  color:       var(--color-text-secondary);
-  font-weight: var(--weight-medium);
-}
 
 /* ── CATEGORÍAS EDITORIALES — tiles grandes, no ícono circular ──── */
 
@@ -5401,66 +5403,6 @@ iframe.lsHeroMedia {
   border:        1px solid var(--color-border-subtle);
 }
 
-/* ── ¿QUÉ PRACTICAS? — chips de deporte (/productos y home) ───── */
-
-.deporteBlock { padding: var(--space-3) 0 var(--space-2); }
-
-/* Etiqueta de sección: tamaño de subtítulo y texto principal (no gris chico), en móvil y escritorio. */
-.deporteTitle {
-  margin:      0 0 var(--space-2);
-  font-size:   var(--text-lg);
-  font-weight: var(--weight-semibold);
-  color:       var(--color-text-primary);
-}
-
-/* Todos los chips visibles a la vez (wrap) en cualquier ancho: sin scroll horizontal que esconda deportes. */
-.deporteRow {
-  display:   flex;
-  flex-wrap: wrap;
-  gap:       var(--space-2);
-  padding:   var(--space-1);
-}
-
-.deporteChip,
-.deporteClear {
-  display:       inline-flex;
-  align-items:   center;
-  gap:           var(--space-1-5);
-  flex-shrink:   0;
-  min-height:    var(--touch-min);
-  padding:       0 var(--space-4);
-  border-radius: var(--radius-full);
-  font-size:     var(--text-sm);
-  font-weight:   var(--weight-medium);
-  font-family:   inherit;
-  white-space:   nowrap;
-  cursor:        pointer;
-  text-decoration: none;
-  transition:    background 200ms ease, color 200ms ease, border-color 200ms ease;
-}
-.deporteChip {
-  border:     1.5px solid var(--color-border);
-  background: var(--color-white);
-  color:      var(--color-text-secondary);
-}
-.deporteChip:hover { background: var(--color-surface-2); color: var(--color-text-primary); }
-.deporteChipActive,
-.deporteChipActive:hover {
-  background:   var(--biz-color, var(--onbike-blue));
-  border-color: transparent;
-  color:        var(--color-white);
-  font-weight:  var(--weight-semibold);
-}
-.deporteClear {
-  border:     none;
-  background: none;
-  color:      var(--biz-color, var(--onbike-blue));
-}
-.deporteChip:focus-visible,
-.deporteClear:focus-visible {
-  outline:        2px solid var(--biz-color, var(--onbike-blue));
-  outline-offset: 2px;
-}
 
 /* Checkout sin fricción: aviso de datos recordados en este dispositivo */
 .checkoutMemory { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
@@ -5510,3 +5452,7 @@ iframe.lsHeroMedia {
     padding-bottom: calc(var(--tab-reserva, calc(76px + env(safe-area-inset-bottom, 0px))) + var(--touch-comfy) + var(--space-8));
   }
 }
+
+/* Tienda: la grilla comparte margen con las migas y el título. */
+.tiendaGrid { padding-top: var(--space-3); }
+.productsGrid.tiendaGrid { padding-inline: var(--space-4); max-width: none; }

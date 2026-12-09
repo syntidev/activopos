@@ -53,6 +53,16 @@ export function descripcionSinDeportes(description: string): string {
   return description.split(/\r?\n/).filter(l => !LINEA_DEPORTES.test(l)).join('\n').trim()
 }
 
+/** Un deporte se ofrece (Tienda, portada y menú) solo si el catálogo tiene al menos estos productos. */
+export const MIN_PRODUCTOS_DEPORTE = 3
+
+/** Los deportes que se ofrecen como atajo: los que llegan al mínimo de productos. */
+export function deportesConMinimo(descriptions: Array<string | null | undefined>): Deporte[] {
+  const total = new Map<string, number>()
+  for (const d of descriptions) for (const dep of parseDeportes(d)) total.set(dep.slug, (total.get(dep.slug) ?? 0) + 1)
+  return deportesDeProductos(descriptions).filter(d => (total.get(d.slug) ?? 0) >= MIN_PRODUCTOS_DEPORTE)
+}
+
 /** Deportes únicos de varios productos: orden fijo primero, los demás alfabéticamente. */
 export function deportesDeProductos(descriptions: Array<string | null | undefined>): Deporte[] {
   const all = new Map<string, Deporte>()

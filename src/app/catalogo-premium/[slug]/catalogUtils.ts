@@ -21,6 +21,11 @@ export function currencyVisibility(_c: string): { showUsd: boolean; showBs: bool
   return { showUsd: true, showBs: true }
 }
 
+/** "CASCOS Y LENTES" → "Cascos y lentes". Un nombre que ya mezcla mayúsculas y minúsculas se respeta. */
+export function nombreCategoria(nombre: string): string {
+  return nombre === nombre.toUpperCase() ? nombre.charAt(0) + nombre.slice(1).toLowerCase() : nombre
+}
+
 export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }

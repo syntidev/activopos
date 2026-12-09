@@ -1,6 +1,7 @@
 import { divisaPriceOf } from '@/lib/catalog-divisa'
 import { redirect, notFound } from 'next/navigation'
 import type { Metadata } from 'next'
+import { sinPrecio } from '@/lib/catalog-sin-precio'
 import { prisma } from '@/lib/prisma'
 import { shareMetadata } from '@/lib/og/metadata'
 import { withSeo } from '@/lib/seo'
@@ -84,6 +85,7 @@ async function resolveCollectionGridSections(
     const products: CollectionGridProduct[] = c.products
       .map(pc => pc.product)
       .filter(p => p.active && p.catalog_visibility !== 'hidden')
+      .map(sinPrecio)
       .map(p => {
         const priceUsd = Number(p.price_per_unit_usd ?? p.price_per_kg_usd ?? 0)
         return {
@@ -286,7 +288,7 @@ export default async function CatalogoPage({ params }: PageProps) {
   }
 
   // Serialize products for client component — no Decimal/Date types
-  const catalogProducts: CatalogProduct[] = products.map(p => {
+  const catalogProducts: CatalogProduct[] = products.map(sinPrecio).map(p => {
     const imgs     = parseImages(p.images)
     const priceUsd = Number(p.price_per_unit_usd ?? p.price_per_kg_usd ?? 0)
     const priceBs  = priceUsd > 0 ? priceUsd * rate : null

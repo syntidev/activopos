@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { X, MessageCircle, ShoppingBag, Plus, Minus, CheckCircle, Loader2, MapPin } from 'lucide-react'
-import { useCart } from './CartContext'
+import { useCart, optionsKeyOf } from './CartContext'
+import { normalizePhone } from '@/lib/utils'
 import { track, getPulsoOrderContext } from '@/lib/pulso-client'
 import { fmtUsd, fmtBs, isValidVePhone, currencyVisibility } from './catalogUtils'
 import type { PaymentMethod } from './CatalogoGrid'
@@ -68,7 +69,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
     cart, totalItems, subtotalUsd,
     cartOpen, setCartOpen,
     checkoutOpen, setCheckoutOpen,
-    updateCartQty, clearCart,
+    updateCartQty, removeFromCart, clearCart,
   } = useCart()
 
   const [cName,          setCName]          = useState('')
@@ -122,6 +123,37 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
   const [memoryNotice,   setMemoryNotice]   = useState(false)
 
   const nameRef = useRef<HTMLInputElement>(null)
+  // Productos que se sacaron del carrito guardado porque ahora son "Solo consulta" (o se ocultaron).
+  const [dropped, setDropped] = useState<{ names: string; waUrl: string } | null>(null)
+
+  /** false = se quitó algo (queda el aviso en el carrito). Si no se puede consultar, no toca nada: el pedido igual lo valida el servidor. */
+  const revalidateCart = async (): Promise<boolean> => {
+    if (cart.length === 0) return true
+    try {
+      const ids = Array.from(new Set(cart.map(i => i.product_id))).join(',')
+      const res = await fetch(`/api/catalog/${slug}/cart-check?ids=${ids}`, { cache: 'no-store' })
+      if (!res.ok) return true
+      const { available, phone } = await res.json() as { available: number[]; phone: string }
+      const gone = cart.filter(i => !available.includes(i.product_id))
+      if (gone.length === 0) return true
+      gone.forEach(i => removeFromCart(i.product_id, i.variant_id, i.note, optionsKeyOf(i.options)))
+      const names  = Array.from(new Set(gone.map(i => i.name))).join(', ')
+      const digits = normalizePhone(phone)
+      setDropped({ names, waUrl: digits ? `https://wa.me/${digits}?text=${encodeURIComponent(`Hola, quiero información sobre: ${names}.`)}` : '' })
+      setCheckoutOpen(false)
+      setCartOpen(true)
+      return false
+    } catch {
+      return true
+    }
+  }
+
+  // Cada vez que se abre el carrito o el checkout.
+  useEffect(() => {
+    if (cartOpen || checkoutOpen) void revalidateCart()
+    else setDropped(null) // el aviso se ve una vez: al cerrar el carrito ya está leído
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartOpen, checkoutOpen])
   const selectedMethod = methods.find(m => m.id === methodId) ?? null
 
   const subtotalBs = subtotalUsd * rate
@@ -274,6 +306,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
     setSubmitting(true)
     setCheckoutError(null)
     try {
+      if (!await revalidateCart()) return
       const baseRef = cRef.trim() || 'Sin especificar'
       const referenceWithZone = deliveryType !== 'delivery'
         ? baseRef
@@ -381,6 +414,17 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
           </div>
 
           <div className={styles.drawerItems}>
+            {dropped && (
+              <div className={styles.drawerNotice} role="alert">
+                <p>Quitamos {dropped.names} del carrito: ahora se consulta por WhatsApp.</p>
+                {dropped.waUrl && (
+                  <a href={dropped.waUrl} target="_blank" rel="noopener noreferrer" className={styles.drawerNoticeBtn}>
+                    <MessageCircle size={18} aria-hidden="true" />
+                    Consultar por WhatsApp
+                  </a>
+                )}
+              </div>
+            )}
             {cart.length === 0 ? (
               <div className={styles.drawerEmpty}>
                 <ShoppingBag size={40} strokeWidth={1.25} aria-hidden="true" />

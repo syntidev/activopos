@@ -1,6 +1,7 @@
 import { divisaPriceOf } from '@/lib/catalog-divisa'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
+import { sinPrecio } from '@/lib/catalog-sin-precio'
 import { prisma } from '@/lib/prisma'
 import { parseKitConfig } from '@/lib/kit-config'
 import { getSession } from '@/lib/auth'
@@ -129,7 +130,7 @@ export default async function CatalogoProductosPage({ params, searchParams }: Pa
     )
   }
 
-  const catalogProducts: CatalogProduct[] = products.map(p => {
+  const catalogProducts: CatalogProduct[] = products.map(sinPrecio).map(p => {
     const imgs     = parseImages(p.images)
     const priceUsd = Number(p.price_per_unit_usd ?? p.price_per_kg_usd ?? 0)
     const priceBs  = priceUsd > 0 ? priceUsd * rate : null

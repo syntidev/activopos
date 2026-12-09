@@ -231,6 +231,9 @@
   --sh-btn:             0 8px 18px -6px rgba(11, 79, 204, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   --sh-btn-down:        0 3px 8px -3px rgba(11, 79, 204, 0.5);
   --form-max-width:     1200px;
+  /* Ficha "Solo consulta" en teléfono: alto que necesitan cabecera, nombre, colores, botón fijo y barra. */
+  --consulta-reserva:  460px;
+  --consulta-foto-min: 200px;
   --touch-comfy:        48px;
   --touch-large:        56px;
 

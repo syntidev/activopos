@@ -1,3 +1,4 @@
+import { sinPrecio } from '@/lib/catalog-sin-precio'
 import { prisma } from '@/lib/prisma'
 import { divisaPriceOf } from '@/lib/catalog-divisa'
 
@@ -67,6 +68,7 @@ export async function getCartelera(businessId: number, rate: number, divisaActiv
     .filter(p => p.active && p.catalog_visibility !== 'hidden')
     .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
     .slice(0, CARTELERA_SIZE)
+    .map(sinPrecio)
     .map((p): CarteleraProduct => {
       const priceUsd = Number(p.price_per_unit_usd ?? p.price_per_kg_usd ?? 0)
       return {

@@ -658,7 +658,7 @@ export function ProductoDetalle({
           {/* Solo consulta: sin precio ni carrito, el único camino es preguntar */}
           {onRequest && (consultUrl ? (
             <>
-              <a href={consultUrl} target="_blank" rel="noopener noreferrer" className={styles.btnConsult}>
+              <a href={consultUrl} target="_blank" rel="noopener noreferrer" className={`${styles.btnConsult} ${styles.btnConsultFijo}`}>
                 <MessageCircle size={18} aria-hidden="true" />
                 Pedir información por WhatsApp
               </a>

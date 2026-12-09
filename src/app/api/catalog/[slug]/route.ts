@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { unstable_cache } from 'next/cache'
+import { sinPrecio } from '@/lib/catalog-sin-precio'
 import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
 import { catalogLimiter, getClientIp } from '@/lib/rate-limit'
@@ -141,7 +142,7 @@ export async function GET(
       catalog_title: publicBusiness.catalog_title ?? publicBusiness.name,
       financing:     toPublicFinancing(financingCfg),
     },
-    products: products.map(p => {
+    products: products.map(sinPrecio).map(p => {
       const imgs     = parseImages(p.images)
       const priceUsd = Number(p.price_per_unit_usd ?? p.price_per_kg_usd ?? 0)
       const hideStock = stockDisplayOf(business.settings) === 'status'

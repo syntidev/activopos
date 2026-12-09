@@ -1,0 +1,50 @@
+.encabezado {
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  gap:             var(--space-3);
+  min-height:      var(--touch-min);
+  padding:         0 var(--home-gutter);
+}
+
+.titulo {
+  display:     flex;
+  align-items: center;
+  gap:         var(--space-2);
+  min-width:   0;
+  margin:      0;
+  font-family: var(--font-display);
+  font-size:   var(--text-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  color:       var(--color-text-primary);
+  text-wrap:   balance;
+}
+
+.titulo > svg { flex-shrink: 0; }
+
+.verTodos {
+  display:     inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height:  var(--touch-min);
+  padding:     0;
+  border:      0;
+  background:  none;
+  font:        inherit;
+  font-size:   var(--text-sm);
+  font-weight: 600;
+  color:       var(--biz-color, var(--onbike-blue));
+  text-decoration: none;
+  cursor:      pointer;
+}
+
+.verTodos:focus-visible { outline: 3px solid var(--hero-focus-ring); outline-offset: 2px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .verTodos:hover { text-decoration: underline; }
+}
+
+@media (min-width: 1024px) {
+  .titulo { font-size: var(--text-2xl); }
+}

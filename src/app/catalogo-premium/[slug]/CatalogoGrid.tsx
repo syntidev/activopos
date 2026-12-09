@@ -45,6 +45,10 @@ import type { VitrinaContext } from '@/types/vitrina'
 import styles from './catalogo.module.css'
 import { useHeaderSolid } from '@/components/catalog/useHeaderSolid'
 import { chipsDeTallas, productoTieneTalla } from './tallas'
+import { DeportesVitrina } from './DeportesVitrina'
+import { Riel } from './Riel'
+import { SectionHeader } from './SectionHeader'
+import type { DeporteFoto } from '@/types/deportes'
 
 /* ── Public interfaces ───────────────────────────────────────── */
 
@@ -150,6 +154,8 @@ interface Props {
   trustStrip?:        readonly TrustItem[]
   /** Fecha de negocio YYYY-MM-DD (America/Caracas) calculada en el servidor: semilla de la rotación diaria de Novedades. */
   dayKey?:            string
+  /** Foto de cada deporte para las tarjetas de la portada (propia o automática). */
+  deporteFotos?:      Record<string, DeporteFoto>
 }
 
 export interface CatalogBrand {
@@ -204,6 +210,7 @@ export function CatalogoGrid({
   businessHours,
   businessInstagram,
   catalogMode = 'home',
+  deporteFotos = {},
   initialCategory = null,
   initialSub = null,
   initialQuery = null,
@@ -1255,13 +1262,8 @@ export function CatalogoGrid({
           real + scroll horizontal ya resuelto), solo cambia el orden. ── */}
       {catalogMode === 'home' && browseMode && brands.length > 0 && (
         <section id="marcas" className={styles.brandSection} aria-label="Marcas">
-          <div className={styles.brandHeader}>
-            <span className={styles.brandTitle}>
-              <Tag size={16} aria-hidden="true" />
-              Compra por marca
-            </span>
-          </div>
-          <div className={styles.brandScroll}>
+          <SectionHeader title="Compra por marca" icon={Tag} />
+          <Riel nombre="marcas" className={styles.brandPista}>
             {brands.map(brand => (
               <Link
                 key={brand.name}
@@ -1270,7 +1272,7 @@ export function CatalogoGrid({
               >
                 <span className={styles.brandCardMedia}>
                   {brand.image_url ? (
-                    <img src={brand.image_url} alt="" className={styles.brandCardImg} />
+                    <img src={brand.image_url} alt="" loading="lazy" decoding="async" className={styles.brandCardImg} />
                   ) : (
                     <>
                       <span className={styles.constellationDark} aria-hidden="true" />
@@ -1281,27 +1283,13 @@ export function CatalogoGrid({
                 <span className={styles.brandCardName}>{brand.name}</span>
               </Link>
             ))}
-          </div>
+          </Riel>
         </section>
       )}
 
       {/* ── ¿Qué practicas? (home): enlaza a /productos?deporte=<slug>. Solo si algún producto declara deportes. ── */}
       {catalogMode === 'home' && browseMode && deportes.length > 0 && (
-        <section className={styles.deporteBlockHome} aria-label="¿Qué practicas?">
-          <p className={styles.deporteTitle}>¿Qué practicas?</p>
-          <div className={styles.deporteRow}>
-            {deportes.map(d => (
-              <Link
-                key={d.slug}
-                href={href(`/productos?deporte=${d.slug}`)}
-                className={styles.deporteChip}
-                onClick={() => track({ type: 'deporte_select', deporte: d.slug })}
-              >
-                {d.label}
-              </Link>
-            ))}
-          </div>
-        </section>
+        <DeportesVitrina slug={slug} deportes={deportes} counts={deporteCounts} fotos={deporteFotos} />
       )}
 
       {/* ── SECCIÓN 3: Riel de productos destacados — scroll horizontal
@@ -1310,17 +1298,7 @@ export function CatalogoGrid({
           sección si el catálogo real está vacío, nunca un bloque aislado. ── */}
       {catalogMode === 'home' && browseMode && (
         <section className={styles.featuredSection} data-section="featured" aria-label="Productos destacados">
-          <div className={styles.featuredHeader}>
-            <div className={styles.featuredTitlePill}>
-              <Star size={14} aria-hidden="true" />
-              Productos Destacados
-            </div>
-            {hasFeatured && (
-              <button type="button" className={styles.shelfVerTodos} onClick={() => selectCategory(FEATURED_KEY)}>
-                Ver todos →
-              </button>
-            )}
-          </div>
+          <SectionHeader title="Productos Destacados" icon={Star} onViewAll={hasFeatured ? () => selectCategory(FEATURED_KEY) : undefined} />
           {products.length === 0 ? (
             <div className={styles.empty}>
               <Package className={styles.emptyIcon} size={36} strokeWidth={1.25} aria-hidden="true" />
@@ -1363,21 +1341,11 @@ export function CatalogoGrid({
           métrica de popularidad inventada. ── */}
       {catalogMode === 'home' && browseMode && (
         <section className={styles.featuredSection} aria-label="Productos por categoría">
-          <div className={styles.featuredHeader}>
-            <div className={styles.featuredTitlePill}>
-              <Sparkles size={14} aria-hidden="true" />
-              {topCategorySection ? `Lo más nuevo en ${topCategorySection.name}` : 'Por categoría'}
-            </div>
-            {topCategorySection && (
-              <button
-                type="button"
-                className={styles.shelfVerTodos}
-                onClick={() => router.push(href(`/productos?categoria=${encodeURIComponent(topCategorySection.key)}`))}
-              >
-                Ver todos →
-              </button>
-            )}
-          </div>
+          <SectionHeader
+            title={topCategorySection ? `Lo más nuevo en ${topCategorySection.name}` : 'Por categoría'}
+            icon={Sparkles}
+            allHref={topCategorySection ? href(`/productos?categoria=${encodeURIComponent(topCategorySection.key)}`) : undefined}
+          />
           {!topCategorySection ? (
             <div className={styles.empty}>
               <Package className={styles.emptyIcon} size={36} strokeWidth={1.25} aria-hidden="true" />

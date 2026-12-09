@@ -513,6 +513,21 @@
   display:    block;
 }
 
+/* Fotos de "¿Qué practicas?": misma proporción 3:4 que la tarjeta de la portada. */
+.deporteFotosGrid {
+  display:               grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap:                   var(--space-5);
+}
+
+.deporteFotoBox {
+  composes: imageFieldDropZone;
+  height:   200px;
+  width:    150px;
+}
+
+.deporteFotoImg { composes: imageFieldPreview; }
+
 .imageFieldEmpty {
   display:        flex;
   flex-direction: column;

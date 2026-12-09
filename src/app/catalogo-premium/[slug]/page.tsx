@@ -16,6 +16,7 @@ import { businessDateKey } from '@/lib/business-day'
 import type { CatalogProduct, PaymentMethod } from './CatalogoGrid'
 import { CatalogFooter } from './CatalogFooter'
 import { getCartelera } from './cartelera'
+import { fotosAutomaticas, prepararFotos, readDeporteFotos } from '@/lib/catalog-deportes-fotos'
 import { CONFIG_SCHEMAS, isSectionType } from '@/lib/landing-sections'
 import type { RenderableLandingSection, CollectionGridProduct } from '@/lib/landing-sections'
 import { CATALOG_WHERE_FILTER, computeAvailability, effectiveStock, isOutOfStock, isCatalogLive , stockDisplayOf } from '@/lib/catalog'
@@ -142,6 +143,7 @@ async function getBusiness(slug: string) {
       catalog_cover_path_2: true,
       catalog_cover_path_3: true,
       kit200k_config:       true,
+      catalog_deportes_fotos: true,
       theme_color:   true,
       catalog_plan:            true,
       catalog_template:        true,
@@ -408,6 +410,14 @@ export default async function CatalogoPage({ params }: PageProps) {
     return [s]
   })
 
+  // Tarjetas de "¿Qué practicas?": la foto propia manda sobre la automática. `products` ya excluye los ocultos.
+  const deporteFotos = await prepararFotos({
+    ...fotosAutomaticas(products.map(p => ({
+      description: p.description, images: parseImages(p.images), isFeatured: p.is_featured, createdAt: p.created_at.getTime(),
+    }))),
+    ...readDeporteFotos(business.catalog_deportes_fotos),
+  })
+
   const displayTitle = business.catalog_title ?? business.name
   const location     = [business.city, business.state].filter(Boolean).join(', ')
   const waPhone      = business.phone?.replace(/\D/g, '') ?? ''
@@ -438,6 +448,7 @@ export default async function CatalogoPage({ params }: PageProps) {
         categoryImages={categoryImages}
         landingSections={renderSections}
         cartelera={cartelera}
+        deporteFotos={deporteFotos}
         brands={brandRows}
         showKitLink={(() => { const k = parseKitConfig(business.kit200k_config); return k.activo && k.mostrar_en_header })()}
         slug={params.slug}

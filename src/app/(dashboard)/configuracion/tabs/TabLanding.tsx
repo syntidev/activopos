@@ -30,6 +30,7 @@ const SLOT_LABELS: Record<ProductListSlot, string> = {
 }
 import styles from '../configuracion.module.css'
 import { DestinoField, useDestinos } from './DestinoField'
+import { DeportesFotosCard } from './DeportesFotosCard'
 
 interface Props { businessId: number }
 
@@ -330,6 +331,8 @@ export function TabLanding({ businessId: _b }: Props) {
           </div>
         </div>
       )}
+
+      <DeportesFotosCard />
     </div>
   )
 }

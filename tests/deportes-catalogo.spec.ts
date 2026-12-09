@@ -140,10 +140,10 @@ for (const vp of [{ nombre: '375', width: 375, height: 800 }, { nombre: '1280', 
 // La home la marca como <section> (region) y /productos como group: se localiza por la etiqueta.
 const seccionDeporte = (page: Page) => page.locator('[aria-label="¿Qué practicas?"]')
 
-test('en 375px los 8 chips de deporte caben en pantalla, sin scroll horizontal (home y /productos)', async ({ page }) => {
+// La portada ya no usa chips sino tarjetas deslizables: la cubre portada-deportes.spec.ts.
+test('en 375px los 8 chips de deporte caben en pantalla, sin scroll horizontal (/productos)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   const paginas = [
-    { nombre: 'home', url: `/catalogo-premium/${SLUG}`, chips: (p: Page) => seccionDeporte(p).getByRole('link') },
     { nombre: 'productos', url: PRODUCTOS, chips: (p: Page) => seccionDeporte(p).locator('button[aria-pressed]') },
   ]
   for (const pg of paginas) {

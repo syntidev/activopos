@@ -80,7 +80,7 @@ export async function productJsonLd(slug: string, productId: number): Promise<ob
   const p = await prisma.product.findFirst({
     where: { id: productId, business_id: b.id, active: true, available_in_pos: true, ...CATALOG_WHERE_FILTER },
     select: {
-      name: true, description: true, images: true, sku: true, price_per_unit_usd: true, sale_mode: true, has_variants: true, availability: true,
+      name: true, description: true, images: true, sku: true, price_per_unit_usd: true, sale_mode: true, has_variants: true, availability: true, catalog_visibility: true,
       brand:    { select: { name: true } },
       variants: { where: { is_active: true }, select: { stock: true } },
     },
@@ -91,7 +91,8 @@ export async function productJsonLd(slug: string, productId: number): Promise<ob
     sale_mode: p.sale_mode, has_variants: p.has_variants, variants: p.variants,
     net_stock: Number(stock._sum.quantity ?? 0) - Number(stock._sum.waste ?? 0),
   })
-  const price = p.price_per_unit_usd === null ? null : Number(p.price_per_unit_usd)
+  // "Solo consulta" no publica oferta: el precio no es público.
+  const price = p.catalog_visibility === 'on_request' || p.price_per_unit_usd === null ? null : Number(p.price_per_unit_usd)
   const url = publicUrl(`/c/${slug}/p/${productId}`)
   const data = clean({
     '@context': 'https://schema.org',

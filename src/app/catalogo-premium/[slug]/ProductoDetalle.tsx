@@ -49,7 +49,8 @@ interface RelatedProduct {
   id:       number
   name:     string
   image:    string | null
-  priceUsd: number
+  /** null = "solo consulta": sin precio. */
+  priceUsd: number | null
 }
 
 interface AdjacentProduct {
@@ -65,6 +66,7 @@ interface Props {
   categoryName:  string | null
   subcategory:   string | null
   categoryColor: string | null
+  catalogVisibility: 'visible' | 'on_request' | 'hidden'
   priceUsd:      number
   priceBs:       number | null
   /** Precio Divisa del producto (wholesale_price_usd); null/ausente = sin selector, Full como principal. */
@@ -106,8 +108,9 @@ export function ProductoDetalle({
   priceUsd, priceBs, divisaUsd = null, divisaMethods = [], bsMethods = [], variants, businessName,
   catalogUrl, showKitLink = false, garminGuideHref = null, garminModelName = null, rate, currency, slug, paymentMethods, relatedProducts, prevProduct, nextProduct, businessLogo,
   outOfStock, financing, stockHidden, businessCity, businessDesc, businessPhone, businessInstagram, businessHours,
-  vitrina,
+  vitrina, catalogVisibility,
 }: Props) {
+  const onRequest = catalogVisibility === 'on_request'
   const router = useRouter()
   const href = useCatalogHref(slug)
   // Destinos que en vitrina nunca salen de la marca: "inicio"/volver, fichas hermanas (?vitrina=) y categorías.
@@ -184,6 +187,7 @@ export function ProductoDetalle({
   const questionUrl = questionWaUrl(businessPhone, name, pageUrl)
   const consultUrl = availabilityWaUrl(
     businessPhone, name, selectedVariant ? (selectedVariant.combination_key ?? selectedVariant.valor) : null, pageUrl,
+    onRequest ? 'Hola, quiero información sobre disponibilidad y precio de' : undefined,
   )
   // Precio de venta: base de la conversión a Bs y precio que se muestra y se cobra.
   const effectivePrice   = priceUsd + (selectedVariant?.precio_extra ?? 0)
@@ -505,7 +509,7 @@ export function ProductoDetalle({
 
           <h1 className={styles.productName}>{name}</h1>
 
-          {divisaUsd !== null ? (
+          {onRequest ? null : divisaUsd !== null ? (
             <PrecioDivisa
               divisaUsd={divisaUsd + (selectedVariant?.precio_extra ?? 0)}
               fullUsd={effectivePrice}
@@ -526,7 +530,7 @@ export function ProductoDetalle({
             </div>
           )}
 
-          {divisaUsd === null && (showBs || financing) && (
+          {!onRequest && divisaUsd === null && (showBs || financing) && (
             <div className={styles.infoLine}>
               {showBs && <span className={styles.bcvNote}>Recibimos bolívares a tasa BCV</span>}
               <FinancingNote financing={financing} />
@@ -589,7 +593,8 @@ export function ProductoDetalle({
                   // con variantes parciales debe mostrar el preset completo, no
                   // solo las tallas cargadas.
                   const presetId = g.options.find(v => v.variant_group)?.variant_group ?? null
-                  const preset   = presetId ? PRESET_GROUPS.find(p => p.id === presetId) : null
+                  // En "solo consulta" no se rellenan huecos: no hay "No disponible" que anunciar.
+                  const preset   = presetId && !onRequest ? PRESET_GROUPS.find(p => p.id === presetId) : null
                   const slots: { value: string; variant: CatalogProductVariant | null }[] = preset
                     ? preset.values.map(val => ({ value: val, variant: g.options.find(o => o.valor === val) ?? null }))
                     : g.options.map(v => ({ value: v.valor, variant: v }))
@@ -650,13 +655,26 @@ export function ProductoDetalle({
             </div>
           )}
 
+          {/* Solo consulta: sin precio ni carrito, el único camino es preguntar */}
+          {onRequest && (consultUrl ? (
+            <>
+              <a href={consultUrl} target="_blank" rel="noopener noreferrer" className={styles.btnConsult}>
+                <MessageCircle size={18} aria-hidden="true" />
+                Pedir información por WhatsApp
+              </a>
+              <p className={styles.consultHint}>Te confirmamos disponibilidad y precio por WhatsApp.</p>
+            </>
+          ) : (
+            <div className={styles.consultNote} role="status">Precio a consultar con la tienda</div>
+          ))}
+
           {/* Estado */}
-          {soldOutNow
+          {!onRequest && (soldOutNow
             ? <div className={styles.outOfStockNote} role="status">Agotado</div>
-            : <p className={styles.statusOk} role="status">Disponible</p>}
+            : <p className={styles.statusOk} role="status">Disponible</p>)}
 
           {/* Agotado: consulta por WhatsApp en lugar de comprar (sin teléfono, solo el aviso) */}
-          {soldOutNow && consultUrl && (
+          {!onRequest && soldOutNow && consultUrl && (
             <a
               href={consultUrl}
               target="_blank"
@@ -668,7 +686,7 @@ export function ProductoDetalle({
             </a>
           )}
 
-          {!soldOutNow && (
+          {!onRequest && !soldOutNow && (
             <>
               <div className={styles.buyRow}>
                 <div className={styles.qtyControl}>
@@ -775,7 +793,7 @@ export function ProductoDetalle({
                 </div>
                 <p className={styles.relatedName}>{rp.name}</p>
                 <p className={styles.relatedPrice}>
-                  {fmtUsd(rp.priceUsd)}<br />{fmtBs(rp.priceUsd * rate)}
+                  {rp.priceUsd === null ? 'Consultar precio' : <>{fmtUsd(rp.priceUsd)}<br />{fmtBs(rp.priceUsd * rate)}</>}
                 </p>
               </Link>
             ))}

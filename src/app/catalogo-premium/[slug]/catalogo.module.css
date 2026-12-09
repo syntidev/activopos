@@ -1534,17 +1534,13 @@
 
 .badgeOnRequest {
   position:      absolute;
-  bottom:        0;
-  left:          0;
-  right:         0;
-  display:       flex;
-  justify-content:center;
-  padding:       var(--space-5) var(--space-2) var(--space-2);
-  background:    linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent);
+  top:           var(--space-2);
+  left:          var(--space-2); /* a la derecha chocaría con "cerrar" de la vista rápida */
   font-size:     var(--text-2xs);
   font-weight:   var(--weight-semibold);
-  letter-spacing:0.05em;
-  text-transform:uppercase;
+  padding:       3px var(--space-2);
+  border-radius: var(--radius-full);
+  background:    var(--badge-consult-bg);
   color:         var(--color-white);
 }
 

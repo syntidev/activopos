@@ -190,6 +190,7 @@ export interface CollectionGridProduct {
   priceBs:   number | null
   divisaUsd: number | null
   hasVariants: boolean
+  catalogVisibility: 'visible' | 'on_request' | 'hidden'
 }
 
 // Config enriquecida solo para el renderer (nunca se guarda así en DB): a

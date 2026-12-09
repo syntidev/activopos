@@ -94,6 +94,7 @@ async function resolveCollectionGridSections(
           priceBs:  priceUsd > 0 ? priceUsd * rate : null,
           divisaUsd: divisaActive ? divisaPriceOf(p) : null,
           hasVariants: p.has_variants,
+          catalogVisibility: p.catalog_visibility,
         }
       })
     return [c.id, { name: c.name, products }]
@@ -389,7 +390,7 @@ export default async function CatalogoPage({ params }: PageProps) {
             .slice(0, c.cantidad_maxima ?? 8)
       if (list.length === 0) return []
       return [{ ...s, config: { ...c, products: list.map(p => ({
-        id: p.id, name: p.name, image: p.image, priceUsd: p.priceUsd, priceBs: p.priceBs, divisaUsd: p.divisaUsd ?? null, hasVariants: p.variants.length > 0,
+        id: p.id, name: p.name, image: p.image, priceUsd: p.priceUsd, priceBs: p.priceBs, divisaUsd: p.divisaUsd ?? null, hasVariants: p.variants.length > 0, catalogVisibility: p.catalogVisibility,
       })) } }]
     }
     if (s.type === 'category_list') {

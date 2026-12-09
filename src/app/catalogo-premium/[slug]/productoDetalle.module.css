@@ -556,6 +556,24 @@
 }
 .btnConsult:hover { background: var(--whatsapp-hover); }
 
+/* "Solo consulta": texto de apoyo bajo el botón y aviso cuando no hay teléfono */
+.consultHint {
+  margin:     0;
+  font-size:  var(--text-sm);
+  text-align: center;
+  color:      var(--color-text-secondary);
+}
+
+.consultNote {
+  padding:       var(--space-3) var(--space-4);
+  border:        1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background:    var(--color-surface-2);
+  font-size:     var(--text-sm);
+  font-weight:   var(--weight-semibold);
+  text-align:    center;
+}
+
 
 /* Productos relacionados */
 .relatedSection {

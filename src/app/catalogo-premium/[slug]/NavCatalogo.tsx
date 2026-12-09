@@ -43,15 +43,6 @@ export function EntradasNav({ slug, showKitLink, variante, onElegir }: Props) {
   const aqui = (destino: string): 'page' | undefined =>
     pathname.replace(/\/$/, '') === destino.split(/[?#]/)[0].replace(/\/$/, '') ? 'page' : undefined
 
-  const irAMarcas = (e: MouseEvent<HTMLAnchorElement>): void => {
-    onElegir?.()
-    const target = document.getElementById('marcas')
-    if (!target) return
-    e.preventDefault()
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
-  }
-
   return (
     <>
       <Link href={href()} {...item} aria-current={aqui(href())} onClick={e => { onElegir?.(); irAlInicio(e, href()) }}>Inicio</Link>
@@ -66,7 +57,7 @@ export function EntradasNav({ slug, showKitLink, variante, onElegir }: Props) {
       ) : (
         <Desplegable deportes={deportes} destino={slugDeporte => href(`/productos?deporte=${slugDeporte}`)} />
       ))}
-      {hayMarcas && <Link href={href('#marcas')} {...item} onClick={irAMarcas}>Marcas</Link>}
+      {hayMarcas && <Link href={href('/marcas')} {...item} aria-current={aqui(href('/marcas'))}>Marcas</Link>}
       {showKitLink && <Link href={kitHref} {...item}>200K</Link>}
     </>
   )

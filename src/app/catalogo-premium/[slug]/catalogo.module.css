@@ -5504,3 +5504,11 @@ iframe.lsHeroMedia {
 @media (min-width: 1024px) {
   .categoriasBtn { display: none; }
 }
+
+/* Página Marcas */
+.marcasPagina { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-12); }
+.marcasBuscar { width: 100%; max-width: 360px; min-height: var(--touch-min); margin: 0 0 var(--space-5); padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-2); color: inherit; font: inherit; font-size: var(--text-base); }
+.marcasBuscar:focus-visible { outline: 2px solid var(--biz-color, var(--onbike-blue)); outline-offset: 2px; }
+.marcasTotal { font-size: var(--cat-meta); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.marcasVacio { padding: var(--space-8) 0; text-align: center; color: var(--color-text-secondary); font-size: var(--cat-label); }
+.marcasPagina > :first-child { padding-inline: 0; margin-bottom: var(--space-4); }

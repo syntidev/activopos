@@ -44,6 +44,7 @@ import { normalizePhone } from '@/lib/utils'
 import type { VitrinaContext } from '@/types/vitrina'
 import styles from './catalogo.module.css'
 import { BarraFiltros } from './BarraFiltros'
+import { MarcasLista } from './MarcasLista'
 import { EntradasNav } from './NavCatalogo'
 import { CategoriasHoja, CategoriasLista, type CategoriaItem } from './CategoriasLista'
 import { TituloTienda, type Miga } from './TituloTienda'
@@ -135,7 +136,7 @@ interface Props {
   businessLegalName?: string | null | undefined
   businessRif?:       string | null | undefined
   businessAddress?:   string | null | undefined
-  catalogMode?:       'home' | 'productos'
+  catalogMode?:       'home' | 'productos' | 'marcas'
   initialCategory?:   string | null
   initialSub?:        string | null
   initialQuery?:      string | null
@@ -332,7 +333,11 @@ export function CatalogoGrid({
     } catch { /* sin red: no hace nada */ }
   }
   const onSearchEnter = (e: { key: string; preventDefault: () => void }) => {
-    if (e.key === 'Enter') { e.preventDefault(); settleSearchSoon(); void goToExactMatch() }
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    // En Marcas no hay grilla de productos: Enter lleva los resultados a la Tienda.
+    if (catalogMode === 'marcas') { if (query.trim()) router.push(href(`/productos?buscar=${encodeURIComponent(query.trim())}`)); return }
+    settleSearchSoon(); void goToExactMatch()
   }
   const [variantError,    setVariantError]    = useState(false)
   const [selectedDim1,    setSelectedDim1]    = useState<string | null>(null)
@@ -892,6 +897,8 @@ export function CatalogoGrid({
     onSub: (cat: string, sub: string) => { setQuery(''); setActiveCategory(cat); setActiveSub(sub) },
   }
 
+  const porMarca = contar(products, p => (p.brandId == null ? [] : [p.brandId]))
+
   const renderProductCard = (p: CatalogProduct, i: number, accentColor?: string | null, eager?: boolean) => (
     <ProductCard
       key={p.id}
@@ -972,7 +979,7 @@ export function CatalogoGrid({
               <Search size={18} aria-hidden="true" />
             </button>
 
-            {catalogMode === 'productos' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} />}
+            {catalogMode !== 'home' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} />}
 
             {catalogMode === 'productos' && <CategoriasHoja {...propsCategorias} />}
 
@@ -1373,6 +1380,12 @@ export function CatalogoGrid({
       />
 
       {/* ── Product grid ───────────────────────────────────────── */}
+      {catalogMode === 'marcas' ? (
+        <MarcasLista marcas={brands
+          .map(b => ({ ...b, total: porMarca.get(b.id) ?? 0, href: href(`/productos?marca=${b.id}`) }))
+          .filter(b => b.total > 0)
+          .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))} />
+      ) : (
       <main className={styles.productsSection} data-section="products">
         {products.length === 0 ? (
           <div className={styles.empty}>
@@ -1409,6 +1422,7 @@ export function CatalogoGrid({
           </>
         )}
       </main>
+      )}
       </div>
       </div>
 

@@ -5508,3 +5508,38 @@ iframe.lsHeroMedia {
 @media (min-width: 641px) {
   .lsSlideLayer[data-show='mobile'] { display: none; }
 }
+
+/* Carrito: aviso de productos que pasaron a "Solo consulta" */
+.drawerNotice {
+  display:        flex;
+  flex-direction: column;
+  gap:            var(--space-3);
+  margin:         var(--space-3) var(--space-5);
+  padding:        var(--space-3) var(--space-4);
+  border:         1px solid var(--color-warning);
+  border-radius:  var(--radius-md);
+  font-size:      var(--text-sm);
+  color:          var(--color-text-primary);
+}
+.drawerNotice p { margin: 0; }
+
+.drawerNoticeBtn {
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  gap:             var(--space-2);
+  min-height:      var(--touch-comfy);
+  border-radius:   var(--radius-lg);
+  background:      var(--whatsapp);
+  color:           var(--whatsapp-on);
+  font-weight:     var(--weight-semibold);
+  text-decoration: none;
+}
+.drawerNoticeBtn:hover { background: var(--whatsapp-hover); }
+
+/* Ficha "Solo consulta" en teléfono: el botón fijo no tapa el final de la página. */
+@media (max-width: 767px) {
+  .root.rootConsulta {
+    padding-bottom: calc(var(--tab-reserva, calc(76px + env(safe-area-inset-bottom, 0px))) + var(--touch-comfy) + var(--space-8));
+  }
+}

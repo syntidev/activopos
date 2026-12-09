@@ -225,7 +225,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
   return (
     <div
       data-theme="light"
-      className={`${styles.root} ${styles.rootDetail}`}
+      className={`${styles.root} ${styles.rootDetail} ${onRequest ? styles.rootConsulta : ''}`}
       style={business.theme_color
         ? ({ '--biz-color': business.theme_color } as React.CSSProperties)
         : undefined}

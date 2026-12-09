@@ -730,3 +730,23 @@
   position: absolute;
   inset:    calc((var(--touch-min) - 100%) / -2) 0;
 }
+
+/* Teléfono: el botón de "Solo consulta" queda siempre a la vista, justo encima de la barra inferior
+   (--tab-reserva = alto real de la barra con su safe-area; el respaldo cubre antes de medirla). */
+@media (max-width: 767px) {
+  .btnConsultFijo {
+    position:   fixed;
+    left:       var(--space-3);
+    right:      var(--space-3);
+    bottom:     calc(var(--tab-reserva, calc(76px + env(safe-area-inset-bottom, 0px))) + var(--space-2));
+    z-index:    var(--z-sticky);
+    width:      auto;
+    box-shadow: var(--sh-btn);
+  }
+
+  /* En esa ficha la foto cede alto para que nombre y colores no queden detrás del botón fijo. */
+  .layout:has(.btnConsultFijo) .galleryMain {
+    max-height: max(var(--consulta-foto-min), calc(100svh - var(--consulta-reserva)));
+  }
+  .layout:has(.btnConsultFijo) .galleryMainImg { object-fit: contain; }
+}

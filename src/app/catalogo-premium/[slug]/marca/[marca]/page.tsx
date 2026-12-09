@@ -2,6 +2,7 @@ import { divisaPriceOf } from '@/lib/catalog-divisa'
 import { serverCatalogHref } from '@/lib/catalog-links-server'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
+import { sinPrecio } from '@/lib/catalog-sin-precio'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { getActiveRate } from '@/lib/bcv'
@@ -122,7 +123,7 @@ export default async function VitrinaMarcaPage({ params, searchParams }: PagePro
   }
 
   const hideStock = stockDisplayOf(business.settings) === 'status'
-  const catalogProducts: CatalogProduct[] = products.map(p => {
+  const catalogProducts: CatalogProduct[] = products.map(sinPrecio).map(p => {
     const imgs     = parseImages(p.images)
     const priceUsd = Number(p.price_per_unit_usd ?? p.price_per_kg_usd ?? 0)
     const netQty   = stockMap.get(p.id)

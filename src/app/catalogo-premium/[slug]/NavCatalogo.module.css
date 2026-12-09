@@ -1,0 +1,76 @@
+.link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--cat-label);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+.link:hover { color: var(--color-text-primary); }
+.link:focus-visible { outline: 2px solid var(--biz-color, var(--onbike-blue)); outline-offset: 2px; border-radius: var(--radius-sm); }
+.link[aria-current='page'] { color: var(--color-text-primary); font-weight: var(--weight-semibold); }
+.link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--space-1);
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--biz-color, var(--onbike-blue));
+}
+
+.desplegable { position: relative; display: flex; }
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: calc(var(--space-3) * -1);
+  z-index: var(--z-dropdown);
+  min-width: 200px;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  box-shadow: var(--shadow-lg);
+  transform-origin: top left;
+  animation: abrir 160ms var(--ease-hero);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  color: var(--color-text-primary);
+  font-size: var(--cat-label);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.menuItem:hover { background: color-mix(in srgb, var(--biz-color, var(--onbike-blue)) 8%, transparent); }
+.menuItem:focus-visible { outline: 2px solid var(--biz-color, var(--onbike-blue)); outline-offset: -2px; }
+.menuItem[aria-current='page'] { color: var(--biz-color, var(--onbike-blue)); font-weight: var(--weight-semibold); }
+.menuGrupo { margin: 0; padding: var(--space-2) var(--space-4) 0; color: var(--color-text-secondary); font-size: var(--cat-meta); }
+.menuSub { padding-left: var(--space-6); }
+
+@keyframes abrir {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none; }
+}

@@ -24,7 +24,7 @@ function remember(slug: string, q: string): void {
 }
 
 /** Barra de escritorio (≥1024 px), siempre a la vista; "/" la enfoca. */
-export function CatalogSearchBar({ value, onChange, onEnter }: { value: string; onChange: (v: string) => void; onEnter?: (e: React.KeyboardEvent) => void }) {
+export function CatalogSearchBar({ value, onChange, onEnter, placeholder = 'Buscar productos' }: { value: string; onChange: (v: string) => void; onEnter?: (e: React.KeyboardEvent) => void; placeholder?: string }) {
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -40,14 +40,15 @@ export function CatalogSearchBar({ value, onChange, onEnter }: { value: string; 
   return (
     <label className={styles.bar} data-testid="catalog-search-desktop">
       <Search size={16} aria-hidden="true" />
-      <input ref={ref} type="search" value={value} onChange={e => onChange(e.target.value)} onKeyDown={onEnter} placeholder="Buscar productos" aria-label="Buscar en el catálogo" />
+      <input ref={ref} type="search" value={value} onChange={e => onChange(e.target.value)} onKeyDown={onEnter} placeholder={placeholder} aria-label="Buscar en el catálogo" />
       <kbd className={styles.kbd}>/</kbd>
     </label>
   )
 }
 
 /** Búsqueda móvil a pantalla completa: resultados en vivo (250 ms) y búsquedas recientes de la sesión. */
-export function CatalogSearchOverlay({ slug, value, onChange, hits, onClose }: {
+export function CatalogSearchOverlay({ slug, value, onChange, hits, onClose, placeholder = 'Buscar productos' }: {
+  placeholder?: string
   slug: string; value: string; onChange: (v: string) => void; hits: SearchHit[]; onClose: () => void
 }) {
   const [text, setText] = useState(value)
@@ -81,7 +82,7 @@ export function CatalogSearchOverlay({ slug, value, onChange, hits, onClose }: {
         </button>
         <input className={styles.input} type="search" autoFocus value={text} onChange={e => type(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') close() }}
-          placeholder="Buscar productos" aria-label="Buscar en el catálogo" enterKeyHint="search" />
+          placeholder={placeholder} aria-label="Buscar en el catálogo" enterKeyHint="search" />
       </div>
       <div className={styles.body}>
         {!settled ? (

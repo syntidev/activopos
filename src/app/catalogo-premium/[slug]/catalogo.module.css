@@ -264,18 +264,6 @@
     margin-left: var(--space-9);
   }
 
-  .headerNavLink {
-    font-size: var(--cat-label);
-    font-weight:     var(--weight-medium);
-    color:           var(--color-text-secondary);
-    text-decoration: none;
-    background:      none;
-    border:          none;
-    cursor:          pointer;
-    padding:         var(--space-2) 0;
-    transition:      color var(--transition-fast);
-  }
-  .headerNavLink:hover { color: var(--color-text-primary); }
 
   /* Logo/avatar proporcional al header de 88px (logo 64px, ancho libre según
      la proporción real del archivo, con tope). */
@@ -668,7 +656,7 @@
   /* relative context para el dropdown de categorías */
   align-items:     center;
   gap:             var(--space-1-5);
-  height:          48px;
+  height: var(--catalog-nav-h);
   flex-shrink:     0;
   padding:         0 var(--space-3);
   background:      var(--bar-bg);
@@ -720,7 +708,7 @@
 
 .searchExpandedInput {
   flex:          1;
-  height:        36px;
+  height: var(--touch-min);
   min-width:     0;
   border:        none;
   outline:       none;
@@ -3998,7 +3986,7 @@
 .brandSection {
   flex-shrink:       0;
   padding-top:       var(--home-section-space);
-  scroll-margin-top: calc(var(--header-h) + 56px); /* header + navBar 48px + aire */
+  scroll-margin-top: calc(var(--header-h) + var(--catalog-nav-h) + var(--space-2)); /* header + navBar + aire */
 }
 
 /* Teléfono: cuatro marcas y media, para que se note que desliza. */

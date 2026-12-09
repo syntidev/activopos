@@ -44,6 +44,7 @@ import { normalizePhone } from '@/lib/utils'
 import type { VitrinaContext } from '@/types/vitrina'
 import styles from './catalogo.module.css'
 import { BarraFiltros } from './BarraFiltros'
+import { EntradasNav } from './NavCatalogo'
 import { CategoriasHoja, CategoriasLista, type CategoriaItem } from './CategoriasLista'
 import { TituloTienda, type Miga } from './TituloTienda'
 import { DESTACADOS as FEATURED_KEY, contar, filtrar, type FiltrosTienda } from './facetas'
@@ -275,7 +276,7 @@ export function CatalogoGrid({
   const [genero, setGenero] = useState<GeneroFiltro | null>(() => (hayGenero ? urlInit.genero : null))
   // Texto buscable por producto (nombre + categoría + descripción), sin tildes ni mayúsculas.
   const searchText = useMemo(
-    () => new Map(products.map(p => [p.id, plano(`${p.name} ${p.categoryName ?? ''} ${p.description ?? ''}`)])),
+    () => new Map(products.map(p => [p.id, plano(`${p.name} ${p.brandName ?? ''} ${p.categoryName ?? ''} ${p.description ?? ''}`)])),
     [products],
   )
 
@@ -936,7 +937,7 @@ export function CatalogoGrid({
               onChange={e => onSearchInput(e.target.value)}
               onKeyDown={onSearchEnter}
               onBlur={settleSearchSoon}
-              placeholder="Buscar productos…"
+              placeholder="Buscar productos, marcas o modelos"
               aria-label="Buscar productos"
             />
             <button
@@ -954,7 +955,7 @@ export function CatalogoGrid({
               type="button"
               className={styles.navIconBtn}
               onClick={() => setCatMenuOpen(o => !o)}
-              aria-label="Ver todas las categorías"
+              aria-label="Abrir menú"
               aria-expanded={catMenuOpen}
             >
               <Menu size={18} aria-hidden="true" />
@@ -971,7 +972,7 @@ export function CatalogoGrid({
               <Search size={18} aria-hidden="true" />
             </button>
 
-            {catalogMode === 'productos' && <CatalogSearchBar value={query} onChange={onSearchInput} onEnter={onSearchEnter} />}
+            {catalogMode === 'productos' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} />}
 
             {catalogMode === 'productos' && <CategoriasHoja {...propsCategorias} />}
 
@@ -1024,23 +1025,10 @@ export function CatalogoGrid({
               <>
                 <div className={styles.catMenuBackdrop} onClick={() => setCatMenuOpen(false)} aria-hidden="true" />
                 <div className={styles.catMenuDropdown} role="menu" aria-label="Menú">
-                  <Link
-                    href={vitrina?.href ?? href()}
-                    role="menuitem"
-                    className={styles.catMenuItem}
-                    onClick={() => setCatMenuOpen(false)}
-                  >
-                    Inicio
-                  </Link>
-                  {!vitrina && (
-                    <Link
-                      href={href(`/productos`)}
-                      role="menuitem"
-                      className={styles.catMenuItem}
-                      onClick={() => setCatMenuOpen(false)}
-                    >
-                      Catálogo
-                    </Link>
+                  {vitrina ? (
+                    <Link href={vitrina.href} role="menuitem" className={styles.catMenuItem} onClick={() => setCatMenuOpen(false)}>Inicio</Link>
+                  ) : (
+                    <EntradasNav slug={slug} showKitLink={showKitLink} variante="menu" onElegir={() => setCatMenuOpen(false)} />
                   )}
                 </div>
               </>
@@ -1084,7 +1072,7 @@ export function CatalogoGrid({
               <input
                 type="search"
                 className={styles.catalogSearchInput}
-                placeholder="Buscar productos..."
+                placeholder="Buscar productos, marcas o modelos"
                 value={query}
                 onChange={e => onSearchInput(e.target.value)}
               onKeyDown={onSearchEnter}
@@ -1874,7 +1862,7 @@ export function CatalogoGrid({
 
       {/* ── WhatsApp FAB — solo visible con items en carrito, oculto con overlays abiertos ── */}
       {searchExpanded && (
-        <CatalogSearchOverlay slug={slug} value={query} onChange={onSearchInput} onClose={() => setSearchExpanded(false)}
+        <CatalogSearchOverlay placeholder="Buscar productos, marcas o modelos" slug={slug} value={query} onChange={onSearchInput} onClose={() => setSearchExpanded(false)}
           hits={query.trim() ? visible.map(p => ({ id: p.id, name: p.name, href: productHref(p.id), priceUsd: p.priceUsd, priceBs: p.priceBs })) : []} />
       )}
 

@@ -1751,3 +1751,37 @@
   font-weight: var(--weight-semibold);
   color:       var(--color-text-primary);
 }
+/* ── Hero: selector de formato (Clásico / Grilla) ── */
+.heroLayoutOptions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.heroThumb {
+  display: grid;
+  gap: var(--space-0-5);
+  width: 100%;
+  max-width: 96px;
+  aspect-ratio: 16 / 10;
+}
+
+.heroThumb span {
+  border-radius: var(--radius-xs);
+  background: var(--color-border-strong);
+}
+
+.heroThumbClasico { grid-template-columns: minmax(0, 1fr); }
+
+.heroThumbGrilla {
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.heroThumbGrilla span:first-child { grid-row: span 2; }
+
+.heroSizeHint {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}

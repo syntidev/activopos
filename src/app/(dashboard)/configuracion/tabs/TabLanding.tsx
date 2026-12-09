@@ -18,7 +18,7 @@ import { SECTION_TYPES, PRODUCT_LIST_SLOTS } from '@/lib/landing-sections'
 import type {
   SectionType, HeroConfig, EventSliderConfig, CommunityConfig, StoryConfig, CollectionGridConfig,
   AnnouncementPopupConfig, SlideConfig, CommunityItemConfig, ProductListConfig, CategoryListConfig,
-  ProductListSlot,
+  ProductListSlot, HeroTileConfig,
 } from '@/lib/landing-sections'
 
 const SLOT_LABELS: Record<ProductListSlot, string> = {
@@ -410,15 +410,46 @@ function SectionCard({
 
 /* ── Formularios por tipo — solo campos, sin builder visual ────────────── */
 
+const HERO_LAYOUTS = [
+  { value: 'clasico', label: 'Clásico (una imagen a todo lo ancho)', thumb: 'heroThumbClasico', piezas: 1 },
+  { value: 'grilla',  label: 'Grilla (una grande y dos pequeñas)',   thumb: 'heroThumbGrilla',  piezas: 3 },
+] as const
+const HERO_TILE_LABELS = ['Tarjeta de arriba a la derecha', 'Tarjeta de abajo a la derecha'] as const
+const EMPTY_TILE: HeroTileConfig = { image_url: '', title: '', cta_link: '' }
+
 function HeroForm({ config, onChange }: { config: HeroConfig; onChange: (c: HeroConfig) => void }) {
   const set = <K extends keyof HeroConfig>(k: K) => (v: HeroConfig[K]) => onChange({ ...config, [k]: v })
+  const grilla = config.layout === 'grilla'
+  const tiles = HERO_TILE_LABELS.map((_, i) => config.tiles?.[i] ?? EMPTY_TILE)
+  const setTile = (i: number, patch: Partial<HeroTileConfig>) =>
+    set('tiles')(tiles.map((t, idx) => idx === i ? { ...t, ...patch } : t))
   return (
     <div className={styles.formFields}>
+      <div className={styles.fieldGroup} role="group" aria-label="Formato del hero">
+        <span className={styles.label}>Formato</span>
+        <div className={styles.heroLayoutOptions}>
+          {HERO_LAYOUTS.map(o => {
+            const activo = (config.layout ?? 'clasico') === o.value
+            return (
+              <button key={o.value} type="button" aria-pressed={activo}
+                className={`${styles.segmentCard} ${activo ? styles.segmentCardActive : ''}`}
+                onClick={() => set('layout')(o.value)}>
+                <span className={`${styles.heroThumb} ${styles[o.thumb]}`} aria-hidden="true">
+                  {Array.from({ length: o.piezas }, (_, i) => <span key={i} />)}
+                </span>
+                <span className={styles.segmentCardLabel}>{o.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {grilla && <span className={styles.landingSubCardTitle}>Tarjeta grande (izquierda)</span>}
       <Input label="Título" value={config.title} onChange={e => set('title')(e.target.value)} maxLength={120} />
       <Input label="Subtítulo" value={config.subtitle} onChange={e => set('subtitle')(e.target.value)} maxLength={200} />
       <Input label="Texto del botón" value={config.cta_text} onChange={e => set('cta_text')(e.target.value)} maxLength={40} />
       <Input label="Link del botón" value={config.cta_link} onChange={e => set('cta_link')(e.target.value)} placeholder="/catalogo-premium/mi-slug/productos" maxLength={500} />
-      <ImageField label="Imagen de fondo" value={config.image_url} onChange={v => set('image_url')(v ?? '')} uploadType="landing" compress boxClassName={styles.imageFieldDropZone} imgClassName={styles.imageFieldPreview} labelClassName={styles.label} />
+      <ImageField label={grilla ? 'Imagen de la tarjeta grande' : 'Imagen de fondo'} value={config.image_url} onChange={v => set('image_url')(v ?? '')} uploadType="landing" compress boxClassName={styles.imageFieldDropZone} imgClassName={styles.imageFieldPreview} labelClassName={styles.label} />
+      {grilla && <p className={styles.heroSizeHint}>Tamaño recomendado: 1200 × 900 (horizontal). En el teléfono se ve la parte del centro.</p>}
       <Input
         label="Video (opcional)"
         value={config.video_url ?? ''}
@@ -427,6 +458,17 @@ function HeroForm({ config, onChange }: { config: HeroConfig; onChange: (c: Hero
         hint="Acepta un link de YouTube o un archivo de video directo (.mp4/.webm). Si lo dejas vacío, se muestra la imagen de fondo."
         maxLength={500}
       />
+      {grilla && tiles.map((tile, i) => (
+        <div key={HERO_TILE_LABELS[i]} className={styles.landingSubCard}>
+          <div className={styles.formFields}>
+            <span className={styles.landingSubCardTitle}>{HERO_TILE_LABELS[i]}</span>
+            <ImageField label={i === 0 ? 'Imagen de arriba' : 'Imagen de abajo'} value={tile.image_url} onChange={v => setTile(i, { image_url: v ?? '' })} uploadType="landing" compress removable boxClassName={styles.imageFieldDropZone} imgClassName={styles.imageFieldPreview} labelClassName={styles.label} />
+            <p className={styles.heroSizeHint}>Tamaño recomendado: 800 × 600.</p>
+            <Input label="Título corto" value={tile.title ?? ''} onChange={e => setTile(i, { title: e.target.value })} maxLength={60} />
+            <Input label="Link" value={tile.cta_link ?? ''} onChange={e => setTile(i, { cta_link: e.target.value })} placeholder="/catalogo-premium/mi-slug/productos" maxLength={500} />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

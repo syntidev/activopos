@@ -76,6 +76,14 @@ const CommunityItemSchema = z.object({
   product_tag: trimmed(80),
 }).strict()
 
+// Tarjeta pequeña del hero en Grilla. image_url '' = hueco aún sin foto (conserva
+// su posición arriba/abajo); el renderer la omite.
+const HeroTileSchema = z.object({
+  image_url: z.union([z.literal(''), imagePath()]),
+  title:     optionalText(60).optional(),
+  cta_link:  optionalLink(500).optional(),
+}).strict()
+
 // Un schema estricto por tipo — rechaza cualquier campo no declarado (mismo
 // patrón de whitelisting que catalog/[slug]/order).
 export const CONFIG_SCHEMAS = {
@@ -87,6 +95,9 @@ export const CONFIG_SCHEMAS = {
     cta_link:  optionalLink(500),
     image_url: imagePath(),
     video_url: httpUrl(500).optional(),
+    // Ausente = 'clasico': los heros guardados antes de Grilla no cambian.
+    layout:    z.enum(['clasico', 'grilla']).optional(),
+    tiles:     z.array(HeroTileSchema).max(2).optional(),
   }).strict(),
   event_slider: z.object({
     // Techo subido 5→8 (sprint 2026-09-18): rotar ediciones históricas del
@@ -160,6 +171,7 @@ export function isSectionType(value: string): value is SectionType {
 // Tipos derivados de los schemas — una sola fuente de verdad para el
 // renderer (catálogo público) y el formulario de admin, cero forma duplicada.
 export type HeroConfig               = z.infer<typeof CONFIG_SCHEMAS.hero>
+export type HeroTileConfig           = NonNullable<HeroConfig['tiles']>[number]
 export type EventSliderConfig        = z.infer<typeof CONFIG_SCHEMAS.event_slider>
 export type CommunityConfig          = z.infer<typeof CONFIG_SCHEMAS.community>
 export type StoryConfig              = z.infer<typeof CONFIG_SCHEMAS.story>

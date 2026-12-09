@@ -81,6 +81,7 @@ const CommunityItemSchema = z.object({
 const HeroTileSchema = z.object({
   image_url: z.union([z.literal(''), imagePath()]),
   title:     optionalText(60).optional(),
+  cta_text:  optionalText(24).optional(),
   cta_link:  optionalLink(500).optional(),
 }).strict()
 

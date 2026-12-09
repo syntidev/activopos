@@ -29,6 +29,7 @@ const SLOT_LABELS: Record<ProductListSlot, string> = {
   columna_4:  'Columna final 4',
 }
 import styles from '../configuracion.module.css'
+import { DestinoField, useDestinos } from './DestinoField'
 
 interface Props { businessId: number }
 
@@ -415,7 +416,7 @@ const HERO_LAYOUTS = [
   { value: 'grilla',  label: 'Grilla (una grande y dos pequeñas)',   thumb: 'heroThumbGrilla',  piezas: 3 },
 ] as const
 const HERO_TILE_LABELS = ['Tarjeta de arriba a la derecha', 'Tarjeta de abajo a la derecha'] as const
-const EMPTY_TILE: HeroTileConfig = { image_url: '', title: '', cta_link: '' }
+const EMPTY_TILE: HeroTileConfig = { image_url: '', title: '', cta_text: '', cta_link: '' }
 
 function HeroForm({ config, onChange }: { config: HeroConfig; onChange: (c: HeroConfig) => void }) {
   const set = <K extends keyof HeroConfig>(k: K) => (v: HeroConfig[K]) => onChange({ ...config, [k]: v })
@@ -423,6 +424,7 @@ function HeroForm({ config, onChange }: { config: HeroConfig; onChange: (c: Hero
   const tiles = HERO_TILE_LABELS.map((_, i) => config.tiles?.[i] ?? EMPTY_TILE)
   const setTile = (i: number, patch: Partial<HeroTileConfig>) =>
     set('tiles')(tiles.map((t, idx) => idx === i ? { ...t, ...patch } : t))
+  const destinos = useDestinos(grilla)
   return (
     <div className={styles.formFields}>
       <div className={styles.fieldGroup} role="group" aria-label="Formato del hero">
@@ -446,8 +448,10 @@ function HeroForm({ config, onChange }: { config: HeroConfig; onChange: (c: Hero
       {grilla && <span className={styles.landingSubCardTitle}>Tarjeta grande (izquierda)</span>}
       <Input label="Título" value={config.title} onChange={e => set('title')(e.target.value)} maxLength={120} />
       <Input label="Subtítulo" value={config.subtitle} onChange={e => set('subtitle')(e.target.value)} maxLength={200} />
-      <Input label="Texto del botón" value={config.cta_text} onChange={e => set('cta_text')(e.target.value)} maxLength={40} />
-      <Input label="Link del botón" value={config.cta_link} onChange={e => set('cta_link')(e.target.value)} placeholder="/catalogo-premium/mi-slug/productos" maxLength={500} />
+      <Input label="Texto del botón" value={config.cta_text} onChange={e => set('cta_text')(e.target.value)} placeholder={grilla ? 'Ver más' : undefined} maxLength={40} />
+      {grilla
+        ? <DestinoField data={destinos} value={config.cta_link} onChange={set('cta_link')} />
+        : <Input label="Link del botón" value={config.cta_link} onChange={e => set('cta_link')(e.target.value)} placeholder="/catalogo-premium/mi-slug/productos" maxLength={500} />}
       <ImageField label={grilla ? 'Imagen de la tarjeta grande' : 'Imagen de fondo'} value={config.image_url} onChange={v => set('image_url')(v ?? '')} uploadType="landing" compress boxClassName={styles.imageFieldDropZone} imgClassName={styles.imageFieldPreview} labelClassName={styles.label} />
       {grilla && <p className={styles.heroSizeHint}>Tamaño recomendado: 1200 × 900 (horizontal). En el teléfono se ve la parte del centro.</p>}
       <Input
@@ -465,7 +469,8 @@ function HeroForm({ config, onChange }: { config: HeroConfig; onChange: (c: Hero
             <ImageField label={i === 0 ? 'Imagen de arriba' : 'Imagen de abajo'} value={tile.image_url} onChange={v => setTile(i, { image_url: v ?? '' })} uploadType="landing" compress removable boxClassName={styles.imageFieldDropZone} imgClassName={styles.imageFieldPreview} labelClassName={styles.label} />
             <p className={styles.heroSizeHint}>Tamaño recomendado: 800 × 600.</p>
             <Input label="Título corto" value={tile.title ?? ''} onChange={e => setTile(i, { title: e.target.value })} maxLength={60} />
-            <Input label="Link" value={tile.cta_link ?? ''} onChange={e => setTile(i, { cta_link: e.target.value })} placeholder="/catalogo-premium/mi-slug/productos" maxLength={500} />
+            <Input label="Texto del botón" value={tile.cta_text ?? ''} onChange={e => setTile(i, { cta_text: e.target.value })} placeholder="Ver más" maxLength={24} />
+            <DestinoField data={destinos} value={tile.cta_link ?? ''} onChange={v => setTile(i, { cta_link: v })} />
           </div>
         </div>
       ))}

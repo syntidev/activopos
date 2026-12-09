@@ -272,6 +272,11 @@
   --hero-tile-min:    140px;
   --hero-tile-scrim:  rgba(0, 0, 0, 0.62);
   --hero-tile-bg:     #141414;
+  --hero-tile-scrim-hover: rgba(0, 0, 0, 0.4);
+  --hero-focus-ring:       #1D4ED8; /* 6.7:1 sobre blanco, sin depender del color del negocio */
+  --shadow-hero-hover:     0 14px 28px rgba(0, 0, 0, 0.22), 0 4px 10px rgba(0, 0, 0, 0.14);
+  --ease-hero:             cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-hero-zoom:    600ms;
 
   --space-0:   0;
   --space-px:  1px;

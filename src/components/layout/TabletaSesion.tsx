@@ -15,9 +15,13 @@ interface TabletaSesionProps {
   floating?: boolean
 }
 
-/** Cierra la sesión y vuelve a la lista de nombres de la tableta. Navegación completa: la lista se pide de nuevo. */
+/**
+ * Cierra la sesión y vuelve a la lista de nombres de la tableta. Navegación completa: la lista se pide de nuevo.
+ * Si el cierre falla (sin red), se va por /api/auth/tableta/salir, que borra la sesión por PIN desde el servidor al volver la red.
+ */
 export async function leaveTablet(): Promise<void> {
-  try { await fetch('/api/auth/logout', { method: 'POST' }) } finally { window.location.assign('/login') }
+  const res = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null)
+  window.location.assign(res?.ok ? '/login' : '/api/auth/tableta/salir')
 }
 
 /**
@@ -34,13 +38,13 @@ export function TabletaSesion({ idleMinutes, floating = false }: TabletaSesionPr
 
   useEffect(() => {
     arm()
-    ACTIVITY_EVENTS.forEach(ev => window.addEventListener(ev, arm, { passive: true }))
+    ACTIVITY_EVENTS.forEach(ev => window.addEventListener(ev, arm, { passive: true, capture: true })) // capture: scroll no burbujea desde los paneles internos
     const poll = window.setInterval(() => {
       fetch('/api/auth/tableta/estado').then(r => { if (r.status === 401) window.location.assign('/login') }).catch(() => {})
     }, STATUS_EVERY_MS)
     return () => {
       if (timer.current !== null) window.clearTimeout(timer.current)
-      ACTIVITY_EVENTS.forEach(ev => window.removeEventListener(ev, arm))
+      ACTIVITY_EVENTS.forEach(ev => window.removeEventListener(ev, arm, { capture: true }))
       window.clearInterval(poll)
     }
   }, [arm])

@@ -271,6 +271,119 @@ test('en pantalla: nombre, PIN, entra directo; "Cambiar de usuario" siempre visi
   await tablet.close()
 })
 
+const lockCount = (uid: number): string => sql(`SELECT lock_count FROM restaurante_tablet_attempts WHERE user_id=${uid} AND tablet_id=${tabletId}`)
+const expireLock = (uid: number): void => { sql(`UPDATE restaurante_tablet_attempts SET locked_until=DATE_SUB(NOW(3), INTERVAL 1 MINUTE) WHERE user_id=${uid} AND tablet_id=${tabletId} AND locked_until IS NOT NULL`) }
+
+test('ráfaga de intentos justo cuando vence el bloqueo: un solo reinicio, a lo sumo 5 comparaciones y un solo bloqueo contado', async ({ browser }) => {
+  const tablet = await tabletContext(browser)
+  const boss = await adminContext(browser)
+  const burstUser = ensureUser(A, 'waiter', 'Mesonero Tres')
+  expect((await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: burstUser, pin: '1357' })).status()).toBe(200)
+  // estado justo al vencer: 5 fallos, bloqueo ya pasado, 1 bloqueo seguido
+  sql(`INSERT INTO restaurante_tablet_attempts (tablet_id,user_id,failed_count,locked_until,lock_count) VALUES (${tabletId},${burstUser},5,DATE_SUB(NOW(3), INTERVAL 1 SECOND),1)`)
+
+  const burst = await Promise.all(Array.from({ length: 12 }, () => enter(tablet, burstUser, '0000')))
+  const statuses = burst.map(r => r.status())
+  expect(statuses).not.toContain(200)
+  expect(statuses.filter(s => s === 401).length, 'PIN comparados de más en la ráfaga').toBeLessThanOrEqual(5)
+  expect(statuses.filter(s => s === 401 || s === 429).length).toBe(12)
+  expect(lockCount(burstUser)).toBe('2') // el bloqueo se cuenta una sola vez aunque lleguen 12 a la vez
+  expect(attempts(burstUser)).toMatch(/\|bloqueado$/)
+
+  await call(boss, 'DELETE', '/api/restaurante/tabletas/pin', { user_id: burstUser })
+  await boss.close()
+  await tablet.close()
+})
+
+test('3 bloqueos seguidos dejan al usuario bloqueado en esa tableta hasta que el administrador le reinicie el PIN', async ({ browser }) => {
+  const tablet = await tabletContext(browser)
+  const boss = await adminContext(browser)
+  const blocked = ensureUser(A, 'waiter', 'Mesonero Tres')
+  expect((await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: blocked, pin: '1357' })).status()).toBe(200)
+
+  for (const cycle of [1, 2, 3]) {
+    expireLock(blocked)
+    for (let i = 1; i <= 4; i++) expect((await enter(tablet, blocked, '0000')).status(), `ciclo ${cycle} intento ${i}`).toBe(401)
+    const fifth = await enter(tablet, blocked, '0000')
+    expect(fifth.status(), `ciclo ${cycle}`).toBe(cycle < 3 ? 429 : 423)
+    expect(lockCount(blocked)).toBe(String(cycle))
+    if (cycle === 3) expect(await json<{ error: string; blocked: boolean }>(fifth)).toEqual({ error: 'Este usuario quedó bloqueado. Pídele al encargado que te dé un PIN nuevo.', blocked: true })
+  }
+  // aunque pase el tiempo y aunque escriba el PIN correcto, sigue bloqueado
+  expireLock(blocked)
+  expect((await enter(tablet, blocked, '1357')).status()).toBe(423)
+  expect(attempts(blocked)).toMatch(/^5\|/)
+  // los demás usuarios de la tableta no se afectan
+  expect((await enter(tablet, waiter, PIN_WAITER)).status()).toBe(200)
+
+  // el administrador le reinicia el PIN: borra los intentos y vuelve a entrar
+  expect((await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: blocked, pin: '2580' })).status()).toBe(200)
+  expect(sql(`SELECT COUNT(*) FROM restaurante_tablet_attempts WHERE user_id=${blocked}`)).toBe('0')
+  expect((await enter(tablet, blocked, '2580')).status()).toBe(200)
+  expect(lockCount(blocked)).toBe('0')
+
+  await call(boss, 'DELETE', '/api/restaurante/tabletas/pin', { user_id: blocked })
+  await boss.close()
+  await tablet.close()
+})
+
+test('en pantalla: el usuario bloqueado ve el mensaje del encargado', async ({ browser }) => {
+  const boss = await adminContext(browser)
+  const blocked = ensureUser(A, 'waiter', 'Mesonero Tres')
+  await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: blocked, pin: '1357' })
+  sql(`INSERT INTO restaurante_tablet_attempts (tablet_id,user_id,failed_count,locked_until,lock_count) VALUES (${tabletId},${blocked},0,NULL,2) ON DUPLICATE KEY UPDATE failed_count=0, locked_until=NULL, lock_count=2`)
+  const tablet = await tabletContext(browser)
+  const page = await tablet.newPage()
+  await page.goto('/login')
+  await page.getByRole('button', { name: /Mesonero Tres/ }).click()
+  for (let i = 1; i <= 5; i++) for (const d of '0000') await page.getByRole('button', { name: d, exact: true }).click()
+  await expect(page.locator('section [role=alert]')).toContainText('Este usuario quedó bloqueado. Pídele al encargado que te dé un PIN nuevo.')
+  await call(boss, 'DELETE', '/api/restaurante/tabletas/pin', { user_id: blocked })
+  await boss.close()
+  await tablet.close()
+})
+
+test('"Registrar este equipo" cierra la sesión del administrador y deja la tableta en la pantalla de nombres', async ({ browser }) => {
+  const boss = await adminContext(browser)
+  const page = await boss.newPage()
+  await page.goto('/configuracion?tab=restaurante')
+  await page.getByRole('button', { name: 'Tabletas', exact: true }).click()
+  await page.getByLabel('Nombre de la tableta').fill('Tableta barra')
+  await page.getByRole('button', { name: 'Registrar este equipo' }).click()
+  await expect(page.getByRole('heading', { name: '¿Quién eres?' })).toBeVisible()
+  await expect(page).toHaveURL(/\/login/)
+  await expect(page.getByRole('button', { name: /Mesonero Tab/ })).toBeVisible()
+  const names = (await boss.cookies()).map(c => c.name)
+  expect(names).not.toContain('activopos_session') // la sesión del administrador ya no está
+  expect(names).toContain(TABLET_COOKIE)
+  const denied = await boss.request.fetch(`${BASE}/api/restaurante/tabletas`, { method: 'GET', maxRedirects: 0 })
+  expect(denied.status()).not.toBe(200) // sin sesión no se listan tabletas
+  sql(`UPDATE restaurante_tablets SET revoked_at=NOW(3) WHERE business_id=${A} AND name='Tableta barra'`)
+  await boss.close()
+})
+
+test('guía "Para empezar a usar el salón": a 768 px cada paso se lee en horizontal, no letra por letra', async ({ browser }) => {
+  const boss = await adminContext(browser)
+  for (const w of [768, 1024, 1280]) {
+    const page = await boss.newPage()
+    await page.setViewportSize({ width: w, height: 1024 })
+    await page.goto('/configuracion?tab=restaurante')
+    const guide = page.locator('section[aria-labelledby=rs-guia]')
+    await expect(guide).toBeVisible()
+    const steps = guide.locator('ol > li')
+    for (let i = 0; i < (await steps.count()); i++) {
+      const text = steps.nth(i).locator('> span').nth(1)
+      const box = await text.boundingBox()
+      expect(box?.width ?? 0, `paso ${i + 1} a ${w}px`).toBeGreaterThanOrEqual(200)
+      expect((await text.evaluate(el => el.scrollHeight)), `paso ${i + 1} a ${w}px`).toBeLessThanOrEqual(90) // ≤ 3 líneas
+    }
+    await noOverflow(page)
+    if (w === 768) await guide.screenshot({ path: path.join(SHOTS, 'guia-768.png') })
+    await page.close()
+  }
+  await boss.close()
+})
+
 test('revocar la tableta: su cookie deja de servir (404) y las sesiones abiertas se cierran', async ({ browser }) => {
   const tablet = await tabletContext(browser)
   expect((await enter(tablet, waiter, PIN_WAITER)).status()).toBe(200)

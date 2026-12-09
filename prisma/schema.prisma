@@ -1963,6 +1963,7 @@ model RestauranteTabletAttempt {
   user_id      Int
   failed_count Int       @default(0)
   locked_until DateTime?
+  lock_count   Int       @default(0)
 
   tablet RestauranteTablet @relation(fields: [tablet_id], references: [id], onDelete: Cascade)
 

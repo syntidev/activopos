@@ -23,6 +23,9 @@ export async function POST(req: NextRequest) {
 
     const check = await checkPin(tablet.id, user.id, tablet.business_id, pin)
     if (!check.ok) {
+      if (check.reason === 'blocked') {
+        return NextResponse.json({ error: 'Este usuario quedó bloqueado. Pídele al encargado que te dé un PIN nuevo.', blocked: true }, { status: 423 })
+      }
       if (check.reason === 'locked') {
         return NextResponse.json({ error: `Demasiados intentos. Prueba de nuevo en ${check.minutes} min.`, locked_minutes: check.minutes }, { status: 429 })
       }

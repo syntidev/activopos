@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useToast } from '@/components/ui'
 import { confirmAction } from '@/context/ConfirmContext'
 import { callApi } from '@/lib/restaurante-client'
+import { leaveTablet } from '@/components/layout/TabletaSesion'
 import type { TabletDTO } from '@/types/restaurante'
 import styles from './config.module.css'
 
@@ -33,9 +34,8 @@ export function TabletasLocal() {
     const res = await callApi('/api/restaurante/tabletas', 'POST', { name: name.trim(), idle_minutes: idle })
     setBusy(false)
     if (!res.ok) { toast(res.error, 'error'); return }
-    toast('Listo: este equipo ya es una tableta del local.', 'success')
-    setName('')
-    await load()
+    // El equipo queda como tableta: se cierra la sesión del administrador y pasa directo a la pantalla de nombres.
+    await leaveTablet()
   }
 
   async function setIdleOf(t: TabletDTO, minutes: number): Promise<void> {
@@ -71,6 +71,7 @@ export function TabletasLocal() {
           </label>
           <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || name.trim() === ''}>Registrar este equipo</button>
         </div>
+        <p className={styles.hint}>Al registrarlo se cierra tu sesión en este equipo y queda en la pantalla de nombres.</p>
       </form>
 
       {tablets !== null && tablets.length === 0 && <p className={styles.hint}>Todavía no hay tabletas registradas.</p>}

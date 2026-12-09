@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ChevronDown } from 'lucide-react'
 import { useCatalogHref, useKitHref } from '@/components/catalog/CatalogLinks'
-import { subirAlTope } from '@/components/catalog/useHeaderSolid'
 import type { CatalogNavData } from '@/lib/catalog-nav'
 import styles from './NavCatalogo.module.css'
 
@@ -14,14 +13,6 @@ const NavContext = createContext<CatalogNavData>({ deportes: [], hayMarcas: true
 
 export function CatalogNavProvider({ data, children }: { data: CatalogNavData; children: ReactNode }): JSX.Element {
   return <NavContext.Provider value={data}>{children}</NavContext.Provider>
-}
-
-/** INICIO: si ya estás en la portada, sube al tope; si no, navega con el enlace normal. */
-function irAlInicio(e: MouseEvent<HTMLAnchorElement>, destino: string): void {
-  const url = new URL(destino, window.location.href)
-  if (url.pathname.replace(/\/$/, '') !== window.location.pathname.replace(/\/$/, '')) return
-  e.preventDefault()
-  subirAlTope(e.currentTarget)
 }
 
 interface Props {
@@ -45,7 +36,7 @@ export function EntradasNav({ slug, showKitLink, variante, onElegir }: Props) {
 
   return (
     <>
-      <Link href={href()} {...item} aria-current={aqui(href())} onClick={e => { onElegir?.(); irAlInicio(e, href()) }}>Inicio</Link>
+      <Link href={href()} {...item} aria-current={aqui(href())}>Inicio</Link>
       <Link href={href('/productos')} {...item} aria-current={aqui(href('/productos'))}>Tienda</Link>
       {deportes.length > 0 && (enMenu ? (
         <div role="group" aria-label="Deportes">

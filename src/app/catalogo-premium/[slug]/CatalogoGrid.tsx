@@ -367,6 +367,7 @@ export function CatalogoGrid({
       setGenero(hayGenero ? s.genero : null)
       setFilterTallas(s.talla); setFilterCategories(s.cats); setFilterBrands(brandNames(s.marca))
       setActivePriceRange(s.precio); setOrden(s.orden); setVisibleCount(s.pagina * PAGE_SIZE)
+      setSearchExpanded(false); setCatMenuOpen(false); setFilterPanelOpen(false)
     },
   )
 

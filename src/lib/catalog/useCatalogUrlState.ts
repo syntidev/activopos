@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { GENERO_FILTROS, type GeneroFiltro } from '@/lib/genero'
+import { subirAlTope } from '@/components/catalog/useHeaderSolid'
 
 /**
  * Estado del catálogo público en la URL, compartido por las tres plantillas. Filtrar usa replaceState (no apila historial); la URL
@@ -87,7 +88,26 @@ export function useInitialCatalogState(): CatalogUrlState {
   return initial
 }
 
-/** Refleja el estado en la URL sin apilar historial. `onNavigate` repone el estado si el historial cambia la URL. */
+const NAVEGAR = 'catalogo:navegar'
+const sinBarra = (ruta: string): string => ruta.replace(/\/$/, '')
+
+/**
+ * Enlace a la MISMA ruta del listado ("Inicio" en la portada, "Tienda" en la Tienda, un deporte del menú): el router no remonta
+ * la página y los filtros se quedaban puestos. Aplica la URL destino al estado en pantalla y sube al tope.
+ * `false` = es otra ruta (o un ancla): que navegue normal.
+ */
+export function irEnElListado(destino: string, desde: Element | null): boolean {
+  const url = new URL(destino, window.location.href)
+  if (url.origin !== window.location.origin || url.hash || sinBarra(url.pathname) !== sinBarra(window.location.pathname)) return false
+  const cambia = url.search !== window.location.search
+  window.history[cambia ? 'pushState' : 'replaceState'](null, '', url)
+  // Con filtros que limpiar se sube de golpe: con scroll suave el pie sigue a la vista y el scroll infinito carga otra página.
+  subirAlTope(desde, cambia)
+  window.dispatchEvent(new Event(NAVEGAR))
+  return true
+}
+
+/** Refleja el estado en la URL sin apilar historial. `onNavigate` repone el estado si el historial o un enlace cambian la URL. */
 export function useCatalogUrlSync(state: Partial<CatalogUrlState>, onNavigate?: (s: CatalogUrlState) => void): void {
   const serialized = JSON.stringify(state)
   const stateRef = useRef(state)
@@ -105,8 +125,21 @@ export function useCatalogUrlSync(state: Partial<CatalogUrlState>, onNavigate?: 
 
   useEffect(() => {
     const onPop = (): void => onNavigateRef.current?.(parseCatalogParams(new URLSearchParams(window.location.search)))
+    // En captura: corre antes que next/link, que respeta el preventDefault.
+    const onClick = (e: MouseEvent): void => {
+      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+      const a = e.target instanceof Element ? e.target.closest('a[href]') : null
+      if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return
+      if (irEnElListado(a.href, a)) e.preventDefault()
+    }
     window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
+    window.addEventListener(NAVEGAR, onPop)
+    document.addEventListener('click', onClick, true)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      window.removeEventListener(NAVEGAR, onPop)
+      document.removeEventListener('click', onClick, true)
+    }
   }, [])
 }
 

@@ -280,8 +280,9 @@ por sección.
   contenedor (padding/márgenes). El layout de columnas vive SOLO en el componente.
 - ¿Se necesita otro comportamiento? Se cambia `AdaptiveGrid` (afecta a todo el sitio
   a la vez), nunca se parcha una sección.
-- Única excepción: `CarteleraGrid` (composición fija 1+4 que solo se renderiza con
-  ≥5 productos, así que nunca deja huecos).
+- Excepciones: `CarteleraGrid` (composición fija 1+4 que solo se renderiza con
+  ≥5 productos, así que nunca deja huecos) y las filas de Marcas y "¿Qué practicas?"
+  de la portada premium, que usan fila deslizable (`Riel`) y no `AdaptiveGrid`.
 
 ---
 

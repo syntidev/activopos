@@ -15,6 +15,7 @@ export interface CarteleraProduct {
   priceBs:      number | null
   divisaUsd:    number | null
   hasVariants:  boolean
+  catalogVisibility: 'visible' | 'on_request' | 'hidden'
 }
 
 export interface CarteleraData {
@@ -78,6 +79,7 @@ export async function getCartelera(businessId: number, rate: number, divisaActiv
         priceBs:      priceUsd > 0 ? priceUsd * rate : null,
         divisaUsd:    divisaActive ? divisaPriceOf(p) : null,
         hasVariants:  p.has_variants,
+        catalogVisibility: p.catalog_visibility,
       }
     })
 

@@ -194,6 +194,7 @@
   /* Selector de precio Divisa (catálogo premium): pastillas de pago por tipo, badge Bs y radio del selector */
   --radius-toggle:      10px;
   --badge-bs-bg:        #1E3A8A;
+  --badge-consult-bg:   #1D4ED8; /* "Consultar" en el catálogo; 6.7:1 con blanco */
   --pay-amber-bg:       #FEF3C7;
   --pay-amber-fg:       #92400E;
   --pay-violet-bg:      #EDE9FE;

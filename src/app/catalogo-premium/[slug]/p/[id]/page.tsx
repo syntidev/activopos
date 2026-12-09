@@ -181,7 +181,9 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
   const financing = isFinancingEffective(financingCfg, product) ? toPublicFinancing(financingCfg) : null
 
   const imgs      = parseImages(product.images)
-  const priceUsd     = Number(product.price_per_unit_usd ?? product.price_per_kg_usd ?? 0)
+  // "Solo consulta": ningún precio ni existencia viaja al navegador.
+  const onRequest = product.catalog_visibility === 'on_request'
+  const priceUsd     = onRequest ? 0 : Number(product.price_per_unit_usd ?? product.price_per_kg_usd ?? 0)
   const priceBs      = priceUsd > 0 ? priceUsd * rate : null
   const payMethods   = chipMethods(paymentMethods, business.settings)
   const location  = [business.city, business.state].filter(Boolean).join(', ')
@@ -203,6 +205,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
       price_per_unit_usd: true,
       price_per_kg_usd:   true,
       subcategory:        true,
+      catalog_visibility: true,
     },
     orderBy: { is_featured: 'desc' },
   })
@@ -216,7 +219,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
     id:       rp.id,
     name:     rp.name,
     image:    parseImages(rp.images)[0] ?? null,
-    priceUsd: Number(rp.price_per_unit_usd ?? rp.price_per_kg_usd ?? 0),
+    priceUsd: rp.catalog_visibility === 'on_request' ? null : Number(rp.price_per_unit_usd ?? rp.price_per_kg_usd ?? 0),
   }))
 
   return (
@@ -236,8 +239,9 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
         categoryName={product.category?.name ?? null}
         subcategory={product.subcategory ?? null}
         categoryColor={product.category?.color ?? null}
+        catalogVisibility={product.catalog_visibility}
         priceUsd={priceUsd}
-        divisaUsd={readCobroEffective(business.settings).divisaActive ? divisaPriceOf(product) : null}
+        divisaUsd={!onRequest && readCobroEffective(business.settings).divisaActive ? divisaPriceOf(product) : null}
         divisaMethods={payMethods.divisa}
         bsMethods={payMethods.bs}
         priceBs={priceBs}
@@ -245,9 +249,9 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
           id:              v.id,
           tipo:            v.tipo,
           valor:           v.valor,
-          stock:           hideStock ? null : v.stock,
-          soldOut:         v.stock <= 0,
-          precio_extra:    Number(v.precio_extra),
+          stock:           hideStock || onRequest ? null : v.stock,
+          soldOut:         !onRequest && v.stock <= 0,
+          precio_extra:    onRequest ? 0 : Number(v.precio_extra),
           combination_key: v.combination_key,
           variant_group:   v.variant_group,
           sku:             v.sku,
@@ -265,8 +269,8 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
         prevProduct={prevRaw}
         nextProduct={nextRaw}
         businessLogo={business.logo_path}
-        outOfStock={outOfStock}
-        financing={financing}
+        outOfStock={!onRequest && outOfStock}
+        financing={onRequest ? null : financing}
         stockHidden={hideStock}
         businessCity={location || null}
         businessDesc={business.catalog_desc ?? null}

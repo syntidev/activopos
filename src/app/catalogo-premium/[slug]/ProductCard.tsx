@@ -126,7 +126,7 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
             <span><Archive size={10} aria-hidden="true" />&nbsp;Descontinuado</span>
           </div>
         ) : p.catalogVisibility === 'on_request' ? (
-          <div className={styles.badgeOnRequest} aria-label="Bajo pedido">Consultar</div>
+          <span className={styles.badgeOnRequest}>Consultar</span>
         ) : isOut ? (
           <span className={styles.badgeSinStock}>Sin stock</span>
         ) : p.availability === 'low_stock' ? (

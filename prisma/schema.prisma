@@ -1925,3 +1925,48 @@ model OrderTable {
   @@index([table_id])
   @@map("order_tables")
 }
+
+// Lote 4 (tableta compartida con PIN). Todo se consulta SIEMPRE con business_id explícito.
+// Equipo registrado como "Tableta del local". El token va en cookie httpOnly; aquí solo se guarda su huella (sha256).
+model RestauranteTablet {
+  id           Int       @id @default(autoincrement())
+  business_id  Int
+  name         String    @db.VarChar(80)
+  token_hash   String    @unique @db.VarChar(64)
+  idle_minutes Int       @default(5)
+  created_at   DateTime  @default(now())
+  last_used_at DateTime?
+  revoked_at   DateTime?
+
+  attempts RestauranteTabletAttempt[]
+
+  @@index([business_id])
+  @@map("restaurante_tablets")
+}
+
+// PIN de 4 dígitos por usuario de salón/cocina/caja. Solo el hash (bcrypt); tabla aparte para que ninguna consulta de usuarios lo arrastre.
+model RestauranteUserPin {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  user_id     Int      @unique
+  pin_hash    String   @db.VarChar(255)
+  updated_at  DateTime @updatedAt
+
+  @@index([business_id])
+  @@map("restaurante_user_pins")
+}
+
+// Intentos fallidos por tableta y usuario. El bloqueo vive en la base (PM2 corre en cluster: nada en memoria).
+model RestauranteTabletAttempt {
+  id           Int       @id @default(autoincrement())
+  tablet_id    Int
+  user_id      Int
+  failed_count Int       @default(0)
+  locked_until DateTime?
+  lock_count   Int       @default(0)
+
+  tablet RestauranteTablet @relation(fields: [tablet_id], references: [id], onDelete: Cascade)
+
+  @@unique([tablet_id, user_id])
+  @@map("restaurante_tablet_attempts")
+}

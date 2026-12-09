@@ -1,6 +1,6 @@
 /* Guía "Para empezar a usar el salón". Valores: tokens --rs-* (tokens.css). */
 
-.card { background: var(--rs-card); color: var(--rs-ink); font-family: var(--rs-ui); border-radius: var(--rs-radio); box-shadow: var(--rs-sombra); padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.card { background: var(--rs-card); color: var(--rs-ink); font-family: var(--rs-ui); border-radius: var(--rs-radio); box-shadow: var(--rs-sombra); padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; container-type: inline-size; }
 .head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
 .count { font: 700 14px var(--rs-mono); color: var(--rs-navy); background: var(--rs-navy-soft); border-radius: var(--radius-full); padding: 4px 12px; }
@@ -29,8 +29,9 @@
 
 .reopen { display: flex; }
 
-@media (max-width: 639px) {
-  .card { padding: var(--space-4); }
+@media (max-width: 639px) { .card { padding: var(--space-4); } }
+/* El ancho útil depende del menú lateral, no de la pantalla: el botón pasa a su propia fila según el ancho de la tarjeta. */
+@container (max-width: 639px) {
   .step { grid-template-columns: 40px minmax(0, 1fr); }
   .step .go, .step .ghost { grid-column: 1 / -1; width: 100%; }
 }

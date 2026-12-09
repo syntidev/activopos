@@ -3,7 +3,7 @@
 
 import { confirmAction } from '@/context/ConfirmContext'
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Pencil, Trash2, ShieldCheck, User } from 'lucide-react'
+import { Plus, Pencil, Trash2, ShieldCheck, User, KeyRound } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
@@ -30,6 +30,10 @@ const ROLE_LABEL: Record<UserRole, string> = {
   waiter:      'Mesonero',
   kitchen:     'Cocinero',
 }
+
+const PIN_LENGTH = 4
+/** Roles que pueden entrar con PIN en una tableta del local (Lote 4). */
+const isPinRole = (role: UserRole): boolean => role === 'waiter' || role === 'kitchen' || role === 'cashier'
 
 /* ── Form interfaces ─────────────────────────────────────── */
 
@@ -74,6 +78,57 @@ function UsuariosContent() {
       .catch(() => { /* sin el dato, la opción simplemente no aparece */ })
     return () => { cancelled = true }
   }, [])
+
+  // PIN para las tabletas del local (Lote 4): ids con PIN, y el cuadro para asignar o quitar.
+  const [pinIds, setPinIds] = useState<ReadonlySet<number>>(new Set())
+  const [blockedIds, setBlockedIds] = useState<ReadonlySet<number>>(new Set())
+  const [pinTarget, setPinTarget] = useState<UserRecord | null>(null)
+  const [pinValue, setPinValue] = useState('')
+  const [pinError, setPinError] = useState('')
+
+  const loadPins = useCallback(async () => {
+    const res = await fetch('/api/restaurante/tabletas/pin')
+    if (!res.ok) return
+    const j = await res.json() as { user_ids?: number[]; blocked_user_ids?: number[] }
+    setPinIds(new Set(j.user_ids ?? []))
+    setBlockedIds(new Set(j.blocked_user_ids ?? []))
+  }, [])
+
+  useEffect(() => { if (restauranteEnabled) void loadPins() }, [restauranteEnabled, loadPins])
+
+  async function savePin(e: React.FormEvent) {
+    e.preventDefault()
+    if (!pinTarget) return
+    if (pinValue.length !== PIN_LENGTH) { setPinError('El PIN son 4 números'); return }
+    setSubmitting(true)
+    setPinError('')
+    try {
+      const res = await fetch('/api/restaurante/tabletas/pin', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: pinTarget.id, pin: pinValue }) })
+      if (!res.ok) { const j = await res.json().catch(() => ({})) as { error?: string }; setPinError(j.error ?? 'No se pudo guardar el PIN'); return }
+      toast(`PIN de ${pinTarget.name} guardado`, 'success')
+      setPinTarget(null)
+      await loadPins()
+    } catch {
+      setPinError('Error de conexión')
+    } finally {
+      setPinValue('')
+      setSubmitting(false)
+    }
+  }
+
+  async function removePin() {
+    if (!pinTarget) return
+    setSubmitting(true)
+    try {
+      const res = await fetch('/api/restaurante/tabletas/pin', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: pinTarget.id }) })
+      if (!res.ok) { setPinError('No se pudo quitar el PIN'); return }
+      toast(`PIN de ${pinTarget.name} quitado`, 'success')
+      setPinTarget(null)
+      await loadPins()
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   // New user modal
   const [showNew,  setShowNew]  = useState(false)
@@ -243,6 +298,12 @@ function UsuariosContent() {
                   {!u.is_active && (
                     <span className={styles.inactiveBadge}>Inactivo</span>
                   )}
+                  {restauranteEnabled && isPinRole(u.role) && pinIds.has(u.id) && (
+                    <span className={styles.roleBadge}>Con PIN</span>
+                  )}
+                  {restauranteEnabled && isPinRole(u.role) && blockedIds.has(u.id) && (
+                    <span className={styles.inactiveBadge}>Bloqueado en tableta</span>
+                  )}
                 </div>
                 <p className={styles.userEmail}>{u.email ?? '—'}</p>
               </div>
@@ -256,6 +317,16 @@ function UsuariosContent() {
                   <Pencil size={13} aria-hidden="true" />
                   Editar
                 </button>
+                {restauranteEnabled && isPinRole(u.role) && (
+                  <button
+                    className={styles.actionBtn}
+                    onClick={() => { setPinTarget(u); setPinValue(''); setPinError('') }}
+                    aria-label={`${blockedIds.has(u.id) ? 'Reiniciar' : pinIds.has(u.id) ? 'Cambiar' : 'Asignar'} el PIN de ${u.name}`}
+                  >
+                    <KeyRound size={13} aria-hidden="true" />
+                    {blockedIds.has(u.id) ? 'Reiniciar PIN' : 'PIN'}
+                  </button>
+                )}
                 {u.role === 'cashier' && (
                   <button
                     className={styles.deleteBtn}
@@ -419,6 +490,37 @@ function UsuariosContent() {
             <span className={styles.toggleLabel}>Usuario activo</span>
           </label>
           {editError && <p className={styles.formError} role="alert">{editError}</p>}
+        </form>
+      </Modal>
+
+      {/* ── PIN para tabletas del local ── */}
+      <Modal
+        open={pinTarget !== null}
+        onClose={() => { setPinTarget(null); setPinValue('') }}
+        title={pinTarget ? `PIN de ${pinTarget.name}` : 'PIN'}
+        size="sm"
+        footer={
+          <div className={styles.modalFooter}>
+            {pinTarget !== null && pinIds.has(pinTarget.id) && (
+              <Button variant="ghost" size="sm" onClick={removePin} disabled={submitting}>Quitar PIN</Button>
+            )}
+            <Button variant="primary" size="sm" form="pin-form" type="submit" loading={submitting}>Guardar PIN</Button>
+          </div>
+        }
+      >
+        <form id="pin-form" onSubmit={savePin} className={styles.form}>
+          <Input
+            label="PIN de 4 números"
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={PIN_LENGTH}
+            value={pinValue}
+            onChange={e => setPinValue(e.target.value.replace(/\D/g, ''))}
+            autoFocus
+          />
+          <p className={styles.userEmail}>Con este PIN entra en las tabletas del local. Si ya tenía uno, este lo reemplaza y se levanta cualquier bloqueo.</p>
+          {pinError && <p className={styles.formError} role="alert">{pinError}</p>}
         </form>
       </Modal>
 

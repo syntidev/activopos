@@ -7,6 +7,8 @@ import {
   Eye, EyeOff, Loader2, RefreshCw, ScanBarcode, Images,
   MessageCircle, FileSpreadsheet, Wallet, Calculator, type LucideIcon,
 } from 'lucide-react'
+import type { TabletUserDTO } from '@/types/restaurante'
+import { TabletaEntrada } from './TabletaEntrada'
 import styles from './login.module.css'
 
 // ── Fotos reales de segmentos (public/segments/*-hero.webp) -- mismas que usa la home.
@@ -59,10 +61,24 @@ export default function LoginPage() {
   const [photos, setPhotos] = useState<string[]>([])
   const [tips, setTips] = useState<Tip[]>([])
   const [bcv, setBcv] = useState<number | null>(null)
+  // Lote 4: en una tableta registrada del local la entrada es por nombre y PIN; en cualquier otro equipo (o con ?correo=1) sigue el correo.
+  const [tablet, setTablet] = useState<{ name: string; users: TabletUserDTO[] } | null>(null)
 
   useEffect(() => {
     setPhotos(pickRandom(SEGMENT_IMAGES, 2))
     setTips(pickRandom(TIPS, 3))
+  }, [])
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('correo') === '1') return
+    const ctrl = new AbortController()
+    fetch('/api/auth/tableta/usuarios', { signal: ctrl.signal })
+      .then(r => (r.ok ? r.json() : null))
+      .then((d: { tablet?: { name: string }; users?: TabletUserDTO[] } | null) => {
+        if (d?.tablet && Array.isArray(d.users)) setTablet({ name: d.tablet.name, users: d.users })
+      })
+      .catch(() => {})
+    return () => ctrl.abort()
   }, [])
 
   useEffect(() => {
@@ -100,6 +116,8 @@ export default function LoginPage() {
       setIsLoading(false)
     }
   }
+
+  if (tablet) return <TabletaEntrada tabletName={tablet.name} users={tablet.users} />
 
   return (
     <div className={styles.page}>

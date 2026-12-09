@@ -1,59 +1,16 @@
-import { execFileSync } from 'child_process'
-import { readFileSync } from 'fs'
 import path from 'path'
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
-import { SignJWT } from 'jose'
+import { expect, test, type Page } from '@playwright/test'
+import { BASE, CAPTURAS as CAPTURAS_RESTAURANTE, ensureBusiness, ensureUser, login } from './helpers/restaurante-kds'
 
 /**
  * Restaurante R1 — plano, áreas y mesas.
- * Corre SOLO contra la base activopos_kds (se verifica antes de tocar nada) y crea sus propios negocios ZZ.
- * Servidor: E2E_BASE_URL (por defecto http://localhost:3000). Sesión: JWT firmado con el JWT_SECRET del .env.
+ * Corre contra activopos_kds o la base temporal activopos_rest_tmp (lo verifica el helper) y crea sus propios negocios ZZ.
+ * Servidor: E2E_BASE_URL (por defecto http://localhost:3000). La configuración del salón vive en Configuración › Restaurante (pestaña).
  */
 
-const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const ENV_FILE = path.join(__dirname, '..', '.env')
-const CAPTURAS = path.join(__dirname, '..', '.doc', 'restaurante', 'r1')
-
-function envValue(key: string): string {
-  const line = readFileSync(ENV_FILE, 'utf8').split(/\r?\n/).find(l => l.startsWith(`${key}=`))
-  if (!line) throw new Error(`${key} no está en .env`)
-  return line.slice(key.length + 1).trim().replace(/^["']|["']$/g, '')
-}
-
-const DB = (envValue('DATABASE_URL').match(/\/([^/?]+)(\?|$)/) ?? [])[1] ?? ''
-function sql(query: string): string {
-  if (DB !== 'activopos_kds') throw new Error(`Este spec solo corre contra activopos_kds (la base del .env es "${DB}")`)
-  return execFileSync('mysql', ['-uroot', '-h127.0.0.1', '--default-character-set=utf8mb4', '-N', '-B', DB, '-e', query], { encoding: 'utf8' }).trim()
-}
-
-type Slug = 'zzkds-a' | 'zzkds-b' | 'zzkds-c'
-function businessId(slug: Slug): number { return Number(sql(`SELECT id FROM businesses WHERE catalog_slug='${slug}'`)) }
-
-function ensureBusiness(slug: Slug, restaurante: boolean): number {
-  if (!businessId(slug)) {
-    sql(`INSERT INTO businesses (name,email,catalog_slug,catalog_active,catalog_title,onboarding_completed,segment,catalog_plan,catalog_template,settings,updated_at)
-         VALUES ('ZZ KDS ${slug}','${slug}@zzkds.test','${slug}',1,'ZZ KDS ${slug}',1,'pruebas','operacion','generic','{}',NOW(3))`)
-  }
-  const id = businessId(slug)
-  // R2: una mesa puede tener cuentas; se borran primero (otros specs las dejan en el negocio A).
-  sql(`DELETE oi FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.business_id=${id} AND o.origin='table'`)
-  sql(`DELETE FROM table_events WHERE business_id=${id}`)
-  sql(`DELETE FROM orders WHERE business_id=${id} AND origin='table'`)
-  sql(`DELETE FROM product_modifiers WHERE business_id=${id}`)
-  sql(`DELETE FROM floor_elements WHERE business_id=${id}`)
-  sql(`DELETE FROM dining_tables WHERE business_id=${id}`)
-  sql(`DELETE FROM service_areas WHERE business_id=${id}`)
-  sql(`UPDATE businesses SET restaurante_enabled=${restaurante ? 1 : 0} WHERE id=${id}`)
-  return id
-}
-
-async function login(context: BrowserContext, bid: number, role: 'admin' | 'cashier'): Promise<void> {
-  const token = await new SignJWT({ userId: 1, businessId: bid, role, name: `ZZ ${role}` })
-    .setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('1h')
-    .sign(new TextEncoder().encode(envValue('JWT_SECRET')))
-  await context.clearCookies()
-  await context.addCookies([{ name: 'activopos_session', value: token, url: BASE }])
-}
+const CAPTURAS = path.join(CAPTURAS_RESTAURANTE, 'r1')
+/** Configuración › Restaurante › Salón (la ruta vieja /configuracion/restaurante solo redirige aquí). */
+const CONFIG_RESTAURANTE = '/configuracion?tab=restaurante'
 
 interface TableRow { id: number; label: string; pos_x: number; pos_y: number; area_name: string }
 async function listTables(page: Page, q?: string): Promise<TableRow[]> {
@@ -70,15 +27,20 @@ test.use({ storageState: { cookies: [], origins: [] }, baseURL: BASE })
 test.describe.configure({ mode: 'serial' })
 
 let A = 0, B = 0, C = 0
+let adminA = 0, cashierA = 0, adminB = 0, adminC = 0
 
 test.beforeAll(() => {
   A = ensureBusiness('zzkds-a', true)
   B = ensureBusiness('zzkds-b', true)
   C = ensureBusiness('zzkds-c', false)
+  adminA = ensureUser(A, 'admin', 'Plano Admin')
+  cashierA = ensureUser(A, 'cashier', 'Plano Caja')
+  adminB = ensureUser(B, 'admin', 'Plano Admin')
+  adminC = ensureUser(C, 'admin', 'Plano Admin')
 })
 
 test('1 · sin flag: la página, el link y la API no existen', async ({ page, context }) => {
-  await login(context, C, 'admin')
+  await login(context, C, 'admin', adminC)
   expect((await page.request.get(`${BASE}/restaurante/mesas`)).status()).toBe(404)
   expect((await page.request.get(`${BASE}/configuracion/restaurante`)).status()).toBe(404)
 
@@ -90,9 +52,9 @@ test('1 · sin flag: la página, el link y la API no existen', async ({ page, co
 })
 
 test('2 · con flag: crear área y 3 mesas, arrastrar una y conservar la posición al recargar', async ({ page, context }) => {
-  await login(context, A, 'admin')
+  await login(context, A, 'admin', adminA)
 
-  await page.goto('/configuracion/restaurante')
+  await page.goto(CONFIG_RESTAURANTE)
   await page.getByLabel('Nueva área').fill('Salón')
   await page.getByRole('button', { name: 'Crear área' }).click()
   await expect(page.getByText('Salón').first()).toBeVisible()
@@ -130,7 +92,7 @@ test('2 · con flag: crear área y 3 mesas, arrastrar una y conservar la posici�
 })
 
 test('3 · la búsqueda "salon 2" filtra la mesa 2 del área Salón', async ({ page, context }) => {
-  await login(context, A, 'admin')
+  await login(context, A, 'admin', adminA)
   const found = await listTables(page, 'salon 2')
   expect(found.map(t => t.label)).toEqual(['2'])
   expect(found[0].area_name).toBe('Salón')
@@ -145,7 +107,7 @@ test('3 · la búsqueda "salon 2" filtra la mesa 2 del área Salón', async ({ p
 })
 
 test('4 · el cajero no crea mesas (403) y el negocio B no ve las del A', async ({ page, context }) => {
-  await login(context, A, 'cashier')
+  await login(context, A, 'cashier', cashierA)
   const area = (await (await page.request.get(`${BASE}/api/restaurante/areas`)).json() as { areas: { id: number }[] }).areas[0]
   const tableId = (await listTables(page))[0].id
   expect((await page.request.post(`${BASE}/api/restaurante/mesas`, { data: { area_id: area.id, label: '99' } })).status()).toBe(403)
@@ -155,10 +117,10 @@ test('4 · el cajero no crea mesas (403) y el negocio B no ve las del A', async 
   expect((await page.request.patch(`${BASE}/api/restaurante/mesas/${tableId}`, { data: { cleaning_pending: true } })).status()).toBe(200)
   await page.request.patch(`${BASE}/api/restaurante/mesas/${tableId}`, { data: { cleaning_pending: false } })
   // Ni la cuenta ni el cajero entran a la configuración (middleware: ADMIN_ONLY).
-  await page.goto('/configuracion/restaurante')
+  await page.goto(CONFIG_RESTAURANTE)
   expect(page.url()).toContain('/pos')
 
-  await login(context, B, 'admin')
+  await login(context, B, 'admin', adminB)
   expect(await listTables(page)).toHaveLength(0)
   expect((await page.request.patch(`${BASE}/api/restaurante/mesas/${tableId}`, { data: { label: 'robada' } })).status()).toBe(404)
   expect((await page.request.delete(`${BASE}/api/restaurante/mesas/${tableId}`)).status()).toBe(404)
@@ -168,7 +130,7 @@ test('4 · el cajero no crea mesas (403) y el negocio B no ve las del A', async 
 
 for (const vp of [{ w: 1280, h: 800 }, { w: 375, h: 812 }]) {
   test(`5 · ${vp.w}px sin desborde horizontal y capturas`, async ({ page, context }) => {
-    await login(context, A, 'admin')
+    await login(context, A, 'admin', adminA)
     const tables = await listTables(page)
     await page.request.patch(`${BASE}/api/restaurante/mesas/${tables[1].id}`, { data: { cleaning_pending: true } })
     await page.request.patch(`${BASE}/api/restaurante/mesas/${tables[2].id}`, { data: { reserved_for: 'Rosa', reserved_at: new Date(2026, 10, 24, 20, 30).toISOString() } })
@@ -192,7 +154,7 @@ for (const vp of [{ w: 1280, h: 800 }, { w: 375, h: 812 }]) {
       await page.keyboard.press('Escape')
     }
 
-    await page.goto('/configuracion/restaurante')
+    await page.goto(CONFIG_RESTAURANTE)
     await expect(page.getByRole('heading', { name: 'Salón: áreas, mesas y plano' })).toBeVisible()
     expect(await noHorizontalOverflow(page)).toBe(true)
     await page.screenshot({ path: path.join(CAPTURAS, `config-${vp.w}.png`), fullPage: true })

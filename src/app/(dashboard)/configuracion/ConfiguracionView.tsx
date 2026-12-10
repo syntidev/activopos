@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   Globe,
   BarChart3,
+  CalendarDays,
 } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { HelpButton } from '@/components/help/HelpButton'
@@ -39,6 +40,7 @@ import { TabLanding }         from './tabs/TabLanding'
 import { TabColecciones }     from './tabs/TabColecciones'
 import { TabBrands }          from './tabs/TabBrands'
 import { TabKit200k }         from './tabs/TabKit200k'
+import { TabEvento }          from './tabs/evento/TabEvento'
 import { TabEnvios }          from './tabs/TabEnvios'
 import { TabCarta }           from './tabs/TabCarta'
 import { TabIdentidadWeb }    from './tabs/TabIdentidadWeb'
@@ -48,7 +50,7 @@ import type { ConfigSection } from '../restaurante/GuiaPrimerosPasos'
 import type { SalonSnapshot } from '@/types/restaurante'
 import { MODULE_DISPLAY } from '@/lib/plan-limits'
 
-type TabKey = 'seo' | 'identidad' | 'cobroprecios' | 'envios' | 'carta' | 'general' | 'empresa' | 'impresion' | 'cobros' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'kit200k' | 'usuarios' | 'modulos' | 'notificaciones' | 'plan' | 'restaurante'
+type TabKey = 'evento' | 'seo' | 'identidad' | 'cobroprecios' | 'envios' | 'carta' | 'general' | 'empresa' | 'impresion' | 'cobros' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'kit200k' | 'usuarios' | 'modulos' | 'notificaciones' | 'plan' | 'restaurante'
 
 interface Tab {
   key: TabKey
@@ -93,6 +95,8 @@ interface ConfiguracionViewProps {
   identidadEnabled: boolean
   /** Kit 200K: mismo flag por negocio que /kit-200k (reservas_enabled). */
   kitEnabled: boolean
+  /** Business.evento_enabled (y rol admin): sin él no existe la pestaña Evento. */
+  eventoEnabled: boolean
   /** catalog_template = 'carta': se ocultan las pestañas que no aplican y aparece "Carta". */
   isCarta: boolean
   /** Business.restaurante_enabled: sin él no existe la pestaña Restaurante. */
@@ -109,6 +113,8 @@ interface ConfiguracionViewProps {
 
 const KIT_TAB: Tab = { key: 'kit200k', label: 'Kit 200K', Icon: Ticket }
 
+const EVENTO_TAB: Tab = { key: 'evento', label: 'Evento', Icon: CalendarDays }
+
 const RESTAURANTE_TAB: Tab = { key: 'restaurante', label: MODULE_DISPLAY.restaurante, Icon: UtensilsCrossed }
 
 // Negocio con plantilla Carta: su vitrina se configura en UNA pestaña "Carta"; no aplican Tema/Landing/Colecciones/Marcas (premium) ni Envíos por encomienda.
@@ -118,10 +124,11 @@ const IDENTIDAD_TAB: Tab = { key: 'identidad', label: 'Identidad web', Icon: Glo
 const SEO_TAB: Tab = { key: 'seo', label: 'SEO y Analítica', Icon: BarChart3 }
 
 export function ConfiguracionView({
-  session, landingSectionsEnabled, identidadEnabled, kitEnabled, isCarta,
+  session, landingSectionsEnabled, identidadEnabled, kitEnabled, eventoEnabled, isCarta,
   restauranteEnabled, salon, restauranteFontClass, initialTab, initialSection,
 }: ConfiguracionViewProps) {
-  const startTab: TabKey | null = initialTab === 'restaurante' && restauranteEnabled ? 'restaurante' : null
+  const startTab: TabKey | null = initialTab === 'restaurante' && restauranteEnabled ? 'restaurante'
+    : initialTab === 'evento' && eventoEnabled ? 'evento' : null
   const [activeTab, setActiveTab] = useState<TabKey>(startTab ?? 'general')
   // Móvil: 'menu' = lista de grupos; 'tab' = contenido de la opción elegida (con "Volver"). En escritorio se ven ambos y esto no aplica.
   const [vista, setVista] = useState<'menu' | 'tab'>(startTab ? 'tab' : 'menu')
@@ -132,7 +139,8 @@ export function ConfiguracionView({
   // bloquea al guardar). Tema Visual queda fuera del gate (siempre visible).
   const planTabs     = isCarta ? [CARTA_TAB] : landingSectionsEnabled ? CATALOGO_TABS : CATALOGO_TABS.slice(0, 1)
   const conIdentidad = identidadEnabled ? [...planTabs, IDENTIDAD_TAB, SEO_TAB] : planTabs
-  const catalogoTabs = kitEnabled ? [...conIdentidad, KIT_TAB] : conIdentidad
+  const conKit       = kitEnabled ? [...conIdentidad, KIT_TAB] : conIdentidad
+  const catalogoTabs = eventoEnabled ? [...conKit, EVENTO_TAB] : conKit
   const negocioTabs  = isCarta ? NEGOCIO_TABS.filter(t => t.key !== 'envios') : NEGOCIO_TABS
 
   const GROUPS: { label: string; tabs: Tab[] }[] = [
@@ -202,6 +210,7 @@ export function ConfiguracionView({
         {activeTab === 'identidad'   && identidadEnabled       && <TabIdentidadWeb businessId={session.businessId} />}
         {activeTab === 'seo'         && identidadEnabled       && <TabSeoAnalitica businessId={session.businessId} />}
         {activeTab === 'kit200k'     && kitEnabled            && <TabKit200k     businessId={session.businessId} />}
+        {activeTab === 'evento'      && eventoEnabled         && <TabEvento />}
         {activeTab === 'restaurante' && restauranteEnabled && salon && <TabRestaurante initial={salon} fontClass={restauranteFontClass} initialSection={initialSection} />}
         {activeTab === 'modulos'        && (
           <TabModulos

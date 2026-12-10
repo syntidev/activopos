@@ -66,7 +66,7 @@ export const eventoDomain = (slug: string): CustomDomain | undefined =>
   getCustomDomains().find(d => d.kind === 'evento' && d.slug === slug)
 
 /** SEO de una página del evento. `ruta` limpia ('/' o '/kit'): el canonical apunta al subdominio si existe. */
-export function eventoMetadata(slug: string, ruta: '/' | '/kit', title: string, description: string): Metadata {
+export function eventoMetadata(slug: string, ruta: '/' | '/kit' | '/patrocinantes', title: string, description: string): Metadata {
   const domain = eventoDomain(slug)
   const url = domain ? `https://${domain.host}${ruta}` : `${siteOrigin()}/evento/${slug}${ruta === '/' ? '' : ruta}`
   return {

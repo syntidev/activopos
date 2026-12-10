@@ -34,7 +34,7 @@ export function BarraFiltros({ deportes, activo, onDeporte, orden, onOrden, acti
 
   return (
     <div className={styles.barra} data-testid="tienda-barra">
-      <div ref={pista} className={styles.pista} role="group" aria-label="¿Qué practicas?">
+      <div ref={pista} className={styles.pista} {...(deportes.length > 0 && { role: 'group', 'aria-label': '¿Qué practicas?' })}>
         {deportes.map(d => (
           <button key={d.slug} type="button" className={styles.chip} aria-pressed={activo === d.slug} onClick={() => onDeporte(d.slug)}>
             {d.label}

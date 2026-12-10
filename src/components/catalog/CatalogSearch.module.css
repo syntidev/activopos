@@ -11,7 +11,8 @@
 
 .head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); padding-top: max(var(--space-3), env(safe-area-inset-top)); border-bottom: 1px solid var(--color-border); }
 .back { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; cursor: pointer; }
-.input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-2); color: inherit; font-size: var(--text-base); }
+.input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-2); color: inherit; font-size: var(--text-base); text-overflow: ellipsis; }
+.input:focus-visible { outline: 2px solid var(--biz-color, var(--color-brand)); outline-offset: 1px; }
 .body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-2) var(--space-4); padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom)); }
 .list { list-style: none; margin: 0; padding: 0; }
 .recent, .hit { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) 0; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: inherit; text-align: left; text-decoration: none; font-size: var(--text-sm); cursor: pointer; }

@@ -121,7 +121,7 @@ export function FilterPanel({ open, onClose, products, busqueda, filtros, catego
             <section className={styles.filterSection} aria-labelledby="filtro-marca">
               <h3 id="filtro-marca" className={styles.filterSectionTitle}>Marca</h3>
               {conProductos.length > MARCAS_CON_BUSCADOR && (
-                <input type="search" className={styles.filterPriceInput} value={buscaMarca} onChange={e => setBuscaMarca(e.target.value)}
+                <input type="search" className={styles.marcasBuscar} value={buscaMarca} onChange={e => setBuscaMarca(e.target.value)}
                   placeholder="Buscar marca" aria-label="Buscar marca" />
               )}
               <div className={styles.filterCheckboxList}>

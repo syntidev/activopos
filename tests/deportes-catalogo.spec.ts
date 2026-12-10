@@ -64,6 +64,8 @@ test.beforeAll(async () => {
   ids.sensor = await crearProducto('ZZ Dep Sensor', CAT_CALZADO, 'Sensor de cadencia.\nDeportes: Ciclismo, Running, Triatlón, Outdoor, Náutica, Ecuestre')
   ids.gorro = await crearProducto('ZZ Dep Gorro', CAT_ROPA, 'Ideal para natacion en aguas abiertas.')
   ids.sin = await crearProducto('ZZ Dep Sin Descripcion', CAT_ROPA, null)
+  // Un deporte solo sale con 3 productos o más: dos de relleno (en Ropa) completan los ocho.
+  for (const n of [1, 2]) await crearProducto(`ZZ Dep Relleno ${n}`, CAT_ROPA, 'Deportes: Running, Ciclismo, Natación, Triatlón, Outdoor, Día a día, Náutica, Ecuestre')
 })
 
 test.afterAll(async () => {
@@ -75,7 +77,7 @@ test.afterAll(async () => {
   expect(sql(`SELECT catalog_template FROM businesses WHERE id=${BUSINESS_ID}`)).toBe(originalTemplate)
 })
 
-const resultCount = (page: Page) => page.getByText(/^\d+ productos?$/)
+const resultCount = (page: Page) => page.getByRole('heading', { level: 1, name: / — \d+ productos?$/ })
 const chipsDeporte = (page: Page) => page.getByRole('group', { name: '¿Qué practicas?' })
 const chipDeporte = (page: Page, nombre: RegExp) => chipsDeporte(page).getByRole('button', { name: nombre })
 
@@ -83,14 +85,18 @@ const chipDeporte = (page: Page, nombre: RegExp) => chipsDeporte(page).getByRole
 async function abrir(page: Page, url: string, visible: string): Promise<void> {
   await expect(async () => {
     await page.goto(url)
-    await expect(page.getByText(visible, { exact: true }).first()).toBeVisible({ timeout: 8000 })
+    const marca = visible === '¿Qué practicas?' ? page.getByRole('group', { name: visible }) : page.getByText(visible, { exact: true }).first()
+    await expect(marca).toBeVisible({ timeout: 8000 })
   }).toPass({ timeout: 90_000 })
 }
 
-/** Cantidad que anuncia el chip de la categoría (el mismo número que debe quedar en el listado). */
-async function conteoChip(page: Page, nombre: string): Promise<number> {
-  const tab = page.getByRole('tablist', { name: 'Filtrar por categoría' }).getByRole('tab', { name: new RegExp(`^${nombre}\\s*\\d+$`) })
-  return Number((await tab.innerText()).replace(/\D/g, ''))
+/** Escritorio: lista lateral. Teléfono: hoja "Categorías" (se queda abierta si la categoría tiene subcategorías). */
+async function elegirCategoria(page: Page, ancho: number, nombre: RegExp): Promise<void> {
+  if (ancho >= 1024) { await page.getByRole('complementary', { name: 'Categorías' }).getByRole('button', { name: nombre }).click(); return }
+  await page.getByRole('button', { name: /^Categorías/ }).click()
+  const hoja = page.getByRole('dialog', { name: 'Categorías' })
+  await hoja.getByRole('button', { name: nombre }).click()
+  if (await hoja.isVisible()) await page.getByRole('button', { name: 'Cerrar categorías' }).click()
 }
 
 for (const vp of [{ nombre: '375', width: 375, height: 800 }, { nombre: '1280', width: 1280, height: 900 }]) {
@@ -106,27 +112,20 @@ for (const vp of [{ nombre: '375', width: 375, height: 800 }, { nombre: '1280', 
     await expect(page.getByText('ZZ Dep Reloj', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('ZZ Dep Sensor', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('ZZ Dep Radar', { exact: true })).toHaveCount(0)
-    await expect(resultCount(page)).toHaveText('2 productos')
+    await expect(resultCount(page)).toHaveText(/— 4 productos$/)
 
     // Combina con la categoría: Running ∩ Calzado = solo el sensor.
-    if (vp.width < 1024) {
-      await page.getByRole('tablist', { name: 'Filtrar por categoría' }).getByRole('tab', { name: /^Calzado/ }).click()
-    } else {
-      await page.getByRole('complementary', { name: 'Categorías' }).getByRole('button', { name: /^Calzado/ }).click()
-    }
-    await expect(resultCount(page)).toHaveText('1 producto')
+    await elegirCategoria(page, vp.width, /^Calzado/)
+    await expect(resultCount(page)).toHaveText(/— 1 producto$/)
     await expect(page.getByText('ZZ Dep Sensor', { exact: true }).first()).toBeVisible()
 
-    // Sin coincidencias: estado vacío amable con salida.
-    await chipDeporte(page, /^Natación/).click()
-    await expect(page.getByText(/Aún no tenemos productos para este deporte/)).toBeVisible()
-    await page.getByRole('button', { name: 'Ver todo el catálogo' }).click()
-    await expect(page).not.toHaveURL(/deporte=/)
+    // Facetas: lo que daría 0 dentro de Calzado se oculta.
+    await expect(chipDeporte(page, /^Natación/)).toHaveCount(0)
 
-    // Quitar el deporte limpia la URL.
+    // La píldora quita el deporte y limpia la URL.
     await chipDeporte(page, /^Ciclismo/).click()
-    await expect(resultCount(page)).toHaveText('2 productos')
-    await page.getByRole('button', { name: 'Quitar deporte' }).click()
+    await expect(resultCount(page)).toHaveText(/— 2 productos$/)
+    await page.getByRole('button', { name: 'Quitar filtro: Ciclismo' }).click()
     await expect(page).not.toHaveURL(/deporte=/)
 
     // Tamaño táctil de los chips.
@@ -141,40 +140,21 @@ for (const vp of [{ nombre: '375', width: 375, height: 800 }, { nombre: '1280', 
 const seccionDeporte = (page: Page) => page.locator('[aria-label="¿Qué practicas?"]')
 
 // La portada ya no usa chips sino tarjetas deslizables: la cubre portada-deportes.spec.ts.
-test('en 375px los 8 chips de deporte caben en pantalla, sin scroll horizontal (/productos)', async ({ page }) => {
+test('en 375px los 8 chips de deporte son táctiles y la página no desborda (/productos)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
-  const paginas = [
-    { nombre: 'productos', url: PRODUCTOS, chips: (p: Page) => seccionDeporte(p).locator('button[aria-pressed]') },
-  ]
-  for (const pg of paginas) {
-    await abrir(page, pg.url, '¿Qué practicas?')
-    const chips = pg.chips(page)
-    await expect(chips).toHaveCount(8)
-    const boxes = await chips.evaluateAll(els => els.map(e => {
-      const r = e.getBoundingClientRect()
-      return { x: r.x, right: r.right, height: r.height, nombre: (e.textContent ?? '').trim() }
-    }))
-    for (const b of boxes) {
-      expect(b.x, `${pg.nombre}: ${b.nombre} se sale por la izquierda`).toBeGreaterThanOrEqual(0)
-      expect(b.right, `${pg.nombre}: ${b.nombre} se sale por la derecha`).toBeLessThanOrEqual(375)
-      expect(b.height, `${pg.nombre}: ${b.nombre} bajo 44px`).toBeGreaterThanOrEqual(44)
-    }
-    // La fila no desborda ni scrollea, y la página tampoco.
-    const fila = await seccionDeporte(page).evaluate(el => {
-      const row = el.querySelector('div')
-      return { rowOverflow: row ? row.scrollWidth - row.clientWidth : -1, pageOverflow: document.documentElement.scrollWidth - window.innerWidth }
-    })
-    expect(fila.rowOverflow, `${pg.nombre}: la fila hace scroll horizontal`).toBeLessThanOrEqual(0)
-    expect(fila.pageOverflow, `${pg.nombre}: la página hace scroll horizontal`).toBeLessThanOrEqual(0)
-    await seccionDeporte(page).evaluate(el => el.scrollIntoView({ block: 'center' }))
-    await page.screenshot({ path: path.join(CAPTURAS, `movil-${pg.nombre}-375.png`), fullPage: false })
-  }
+  await abrir(page, PRODUCTOS, '¿Qué practicas?')
+  const chips = seccionDeporte(page).locator('button[aria-pressed]')
+  await expect(chips).toHaveCount(8)
+  const altos = await chips.evaluateAll(els => els.map(e => e.getBoundingClientRect().height))
+  for (const h of altos) expect(h).toBeGreaterThanOrEqual(44)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  await page.screenshot({ path: path.join(CAPTURAS, 'movil-productos-375.png') })
 })
 
 test('?deporte= directo llega filtrado (y uno inexistente se ignora)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await abrir(page, `${PRODUCTOS}?deporte=ciclismo`, 'ZZ Dep Radar')
-  await expect(resultCount(page)).toHaveText('2 productos')
+  await expect(resultCount(page)).toHaveText(/— 4 productos$/)
   await expect(chipDeporte(page, /^Ciclismo/)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('ZZ Dep Reloj', { exact: true })).toHaveCount(0)
 
@@ -184,25 +164,12 @@ test('?deporte= directo llega filtrado (y uno inexistente se ignora)', async ({ 
   await expect(page).not.toHaveURL(/deporte=no-existe/)
 })
 
-test('en móvil los chips de categoría se ven, filtran y marcan la activa', async ({ page }) => {
+test('en móvil las categorías se abren en una hoja y filtran', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await abrir(page, PRODUCTOS, '¿Qué practicas?')
-  const tabs = page.getByRole('tablist', { name: 'Filtrar por categoría' })
-  await expect(tabs).toBeVisible()
   await expect(page.getByRole('complementary', { name: 'Categorías' })).toBeHidden()
-
-  const calzado = await conteoChip(page, 'Calzado')
-  await tabs.getByRole('tab', { name: /^Calzado/ }).click()
-  await expect(tabs.getByRole('tab', { name: /^Calzado/ })).toHaveAttribute('aria-selected', 'true')
-  await expect(tabs.getByRole('tab', { name: /^Todos/ })).toHaveAttribute('aria-selected', 'false')
-  await expect(resultCount(page)).toHaveText(`${calzado} producto${calzado === 1 ? '' : 's'}`)
-
-  // El chip queda pegado bajo el header al bajar.
-  await page.mouse.wheel(0, 600)
-  await expect(tabs).toBeInViewport()
-
-  await tabs.getByRole('tab', { name: /^Todos/ }).click()
-  await expect(tabs.getByRole('tab', { name: /^Todos/ })).toHaveAttribute('aria-selected', 'true')
+  await elegirCategoria(page, 375, /^Calzado/)
+  await expect(page).toHaveURL(/categoria=Calzado/)
 })
 
 test('búsqueda por palabras en cualquier orden, sin tildes, sobre la descripción', async ({ page }) => {
@@ -216,11 +183,11 @@ test('búsqueda por palabras en cualquier orden, sin tildes, sobre la descripci�
 
   // Todas las palabras, en cualquier orden, repartidas entre nombre y descripción.
   await buscar.fill('aguas gorro')
-  await expect(resultCount(page)).toHaveText('1 producto')
+  await expect(resultCount(page)).toHaveText(/— 1 producto$/)
   await buscar.fill('abiertas dep')
   await expect(page.getByText('ZZ Dep Gorro', { exact: true }).first()).toBeVisible()
   await buscar.fill('gorro bicicleta')
-  await expect(resultCount(page)).toHaveText('0 productos')
+  await expect(resultCount(page)).toHaveText(/— 0 productos$/)
 })
 
 test('la ficha respeta los saltos de línea y muestra los deportes como chips', async ({ page }) => {
@@ -269,9 +236,10 @@ test('sin línea "Deportes:" en ningún producto no aparece nada nuevo', async (
     const r = await api.patch(`/api/products/${id}`, { data: { description: 'Sin deportes declarados.' } })
     expect(r.status(), await r.text()).toBeLessThan(300)
   }
+  sql(`UPDATE products SET description='Sin deportes declarados.' WHERE business_id=${BUSINESS_ID} AND name LIKE 'ZZ Dep Relleno%'`)
   await expect(async () => {
     await page.goto(PRODUCTOS)
-    await expect(page.getByRole('heading', { name: 'Catálogo de Productos' })).toBeVisible({ timeout: 8000 })
+    await expect(page.getByRole('heading', { level: 1, name: /^Tienda — / })).toBeVisible({ timeout: 8000 })
     await expect(chipsDeporte(page)).toHaveCount(0)
   }).toPass({ timeout: 90_000 })
 })

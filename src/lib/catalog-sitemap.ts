@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { CATALOG_WHERE_FILTER, isCatalogLive } from '@/lib/catalog'
 import { garminGuideEnabled } from '@/lib/garmin-guide'
 import { normalizeTemplate } from '@/lib/plantillas'
+import { loadCatalogNav } from '@/lib/catalog-nav'
 
 /**
  * Sitemap de UN catálogo público (portada, tienda, categorías con productos, fichas visibles, guía y páginas legales).
@@ -34,6 +35,7 @@ export async function catalogSitemap(slug: string, toUrl: (nativeSuffix: string)
     }),
     tienda ? prisma.category.findMany({ where: { business_id: business.id }, select: { id: true, name: true }, orderBy: { id: 'asc' } }) : Promise.resolve([]),
   ])
+  const hayMarcas = template === 'premium' && (await loadCatalogNav(slug)).hayMarcas
   const withProducts = new Set(products.map(p => p.category_id))
 
   const entry = (suffix: string, lastModified: Date, changeFrequency: 'weekly' | 'monthly' | 'yearly', priority: number): MetadataRoute.Sitemap => {
@@ -43,6 +45,7 @@ export async function catalogSitemap(slug: string, toUrl: (nativeSuffix: string)
   return [
     ...entry('', business.updated_at, 'weekly', 1),
     ...(tienda ? entry('/productos', business.updated_at, 'weekly', 0.9) : []),
+    ...(hayMarcas ? entry('/marcas', business.updated_at, 'weekly', 0.5) : []),
     ...categories.filter(c => withProducts.has(c.id)).flatMap(c => entry(`/productos?categoria=${encodeURIComponent(c.name)}`, business.updated_at, 'weekly', 0.6)),
     ...(template === 'premium' && garminGuideEnabled(business.settings) ? entry('/guia/garmin', business.updated_at, 'monthly', 0.6) : []),
     ...(kitUrl ? [{ url: kitUrl, lastModified: business.updated_at, changeFrequency: 'weekly' as const, priority: 0.7 }] : []),

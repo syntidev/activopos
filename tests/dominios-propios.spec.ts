@@ -151,10 +151,10 @@ test.describe('bandera apagada (por defecto)', () => {
     const ctx = await browser.newContext({ baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3001', extraHTTPHeaders: { 'x-forwarded-host': 'onbikemargarita.com', 'x-forwarded-proto': 'https' } })
     const page = await ctx.newPage()
     await page.goto('/tienda')
-    await expect(page.getByText('Catálogo de Productos')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: / — \d+ productos?$/ })).toBeVisible()
     expect(await page.locator('a[href^="/catalogo-premium"]').count()).toBe(0)
     // La tarjeta navega con router.push(href): con el dominio propio el destino es /p/:id, no /catalogo-premium/<slug>/p/:id.
-    await page.getByText(/^ZZ Prueba/).first().click()
+    await page.getByRole('link', { name: /^Ver detalle: ZZ Prueba/ }).first().click()
     await expect(page).toHaveURL(/\/p\/\d+$/)
     await page.getByRole('link', { name: /Ir al inicio de/ }).click()
     await expect(page).toHaveURL(/\/$/)

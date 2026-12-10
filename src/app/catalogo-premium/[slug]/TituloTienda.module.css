@@ -1,0 +1,8 @@
+.migas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--cat-meta); color: var(--color-text-secondary); }
+.miga { display: inline-flex; align-items: center; gap: var(--space-1); }
+.enlace { display: inline-flex; align-items: center; min-height: var(--space-8); padding: 0 var(--space-1); border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; border-radius: var(--radius-sm); }
+.enlace:hover { color: var(--color-text-primary); text-decoration: underline; }
+.enlace:focus-visible { outline: 2px solid var(--biz-color, var(--onbike-blue)); }
+.fila { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); margin-top: var(--space-1); }
+.titulo { margin: 0; font-size: var(--cat-title); font-weight: var(--weight-bold); color: var(--color-text-primary); letter-spacing: -0.01em; text-wrap: balance; }
+.mostrados { margin: 0; font-size: var(--cat-meta); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }

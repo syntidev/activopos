@@ -74,7 +74,7 @@ export function matchHost(rawHost: string | null | undefined, list: readonly Cus
 }
 
 /* ── Tabla de rutas LIMPIAS ↔ rutas nativas de cada plantilla (una sola fuente) ─────────────────────────────
-   premium: /  /tienda  /tienda/marca/:m  /p/:id  /guia/garmin  (+ /200k → /kit-200k)
+   premium: /  /tienda  /marcas  /tienda/marca/:m  /p/:id  /guia/garmin  (+ /200k → /kit-200k)
    carta:   /  /p/:id
    "nativa" = lo que va después de /catalogo-premium/<slug> o /catalogo-carta/<slug> ('' = inicio). */
 
@@ -104,6 +104,7 @@ export function cleanToNative(kind: DomainKind, pathname: string): string | null
   // /productos y /marca/:m son rutas nativas de la tienda premium: también se sirven (200) en el dominio propio, aunque colisionen con el panel.
   if (p === '/tienda' || p === '/productos') return '/productos'
   if (p === '/guia/garmin') return '/guia/garmin'
+  if (p === '/marcas') return '/marcas'
   const marca = /^\/(?:tienda\/)?marca\/([^/]+)$/.exec(p)
   return marca && MARCA_RE.test(marca[1]) ? `/marca/${marca[1]}` : null
 }
@@ -139,6 +140,7 @@ export function nativeToClean(kind: DomainKind, suffix: string): string | null {
   if (kind === 'carta') return null
   if (base === '/productos') return `/tienda${tail}`
   if (base === '/guia/garmin') return `/guia/garmin${tail}`
+  if (base === '/marcas') return `/marcas${tail}`
   const marca = /^\/marca\/([^/]+)$/.exec(base)
   return marca && MARCA_RE.test(marca[1]) ? `/tienda/marca/${marca[1]}${tail}` : null
 }

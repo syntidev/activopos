@@ -20,6 +20,10 @@
   .grid { --ag-max: var(--ag-d); --ag-gap: var(--space-5); }
 }
 
+@media (min-width: 1280px) {
+  .grid { --ag-max: var(--ag-w); }
+}
+
 .cell {
   /* Ancho = fila / columnas efectivas; techo = 1.5x el ancho natural (fila / máximo). */
   flex:           0 0 calc((100% - (var(--ag-cols) - 1) * var(--ag-gap)) / var(--ag-cols));

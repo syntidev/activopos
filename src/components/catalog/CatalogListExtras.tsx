@@ -1,15 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { MessageCircle, Search, SlidersHorizontal, X } from 'lucide-react'
+import { MessageCircle, Search, X } from 'lucide-react'
 import { whatsappUrl } from '@/lib/whatsapp-message'
-import { SORT_OPTIONS, clip, type CatalogSort } from '@/lib/catalog/useCatalogUrlState'
+import { clip } from '@/lib/catalog/useCatalogUrlState'
 import styles from './CatalogListExtras.module.css'
 
 export interface FilterChip { key: string; label: string; onRemove: () => void }
 
-/** "Mostrando 40 de 212" + filtros activos removibles. */
-export function CatalogListStatus({ shown, total, chips, onClear }: { shown: number; total: number; chips: FilterChip[]; onClear: () => void }) {
+/** "Mostrando 40 de 212" (salvo `hideCount`: lo pone el título) + filtros activos removibles. */
+export function CatalogListStatus({ shown, total, chips, onClear, hideCount = false }: { shown: number; total: number; chips: FilterChip[]; onClear: () => void; hideCount?: boolean }) {
   const prev = useRef({ shown, total })
   const [aviso, setAviso] = useState('')
   useEffect(() => {
@@ -20,7 +20,7 @@ export function CatalogListStatus({ shown, total, chips, onClear }: { shown: num
   return (
     <div className={styles.status}>
       <span className={styles.srOnly} aria-live="polite" data-testid="catalog-announce">{aviso}</span>
-      {total > 0 && <p className={styles.count} data-testid="catalog-count">Mostrando {shown} de {total}</p>}
+      {total > 0 && !hideCount && <p className={styles.count} data-testid="catalog-count">Mostrando {shown} de {total}</p>}
       {chips.length > 0 && (
         <div className={styles.chips} role="group" aria-label="Filtros aplicados">
           {chips.map(c => (
@@ -57,44 +57,6 @@ export function CatalogNoResults({ query, categories, onPick, phone }: {
           <MessageCircle size={18} aria-hidden="true" /><span>¿No lo ves? Pregúntanos</span>
         </a>
       )}
-    </div>
-  )
-}
-
-const FAST_UP_PX = 24
-
-/** Móvil: filtros y orden fijos arriba al bajar; se ocultan al subir rápido (arriba del todo ya están los originales). */
-export function CatalogStickyBar({ getScroller, getAnchor, orden, onOrden, onFilters }: {
-  getScroller: () => HTMLElement | null; getAnchor: () => HTMLElement | null; orden: CatalogSort; onOrden: (v: CatalogSort) => void; onFilters: () => void
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
-  const get = useRef({ getScroller, getAnchor })
-  get.current = { getScroller, getAnchor }
-  useEffect(() => {
-    const scroller = get.current.getScroller()
-    if (!scroller) return
-    let last = scroller.scrollTop
-    const onScroll = (): void => {
-      const y = scroller.scrollTop
-      const delta = y - last
-      last = y
-      if (y < 320 || delta < -FAST_UP_PX) { setVisible(false); return }
-      if (delta <= 0) return
-      const anchor = get.current.getAnchor()
-      if (ref.current) ref.current.style.top = `${anchor ? Math.max(0, anchor.getBoundingClientRect().bottom) : 0}px`
-      setVisible(true)
-    }
-    scroller.addEventListener('scroll', onScroll, { passive: true })
-    return () => scroller.removeEventListener('scroll', onScroll)
-  }, [])
-  return (
-    <div ref={ref} className={`${styles.sticky} ${visible ? styles.stickyOn : ''}`} data-testid="catalog-sticky-bar" data-visible={visible} aria-hidden={!visible}>
-      <button type="button" className={styles.stickyBtn} onClick={onFilters} tabIndex={visible ? 0 : -1}><SlidersHorizontal size={16} aria-hidden="true" />Filtros</button>
-      <select className={styles.stickyBtn} value={orden} tabIndex={visible ? 0 : -1} aria-label="Ordenar productos (barra fija)"
-        onChange={e => onOrden(SORT_OPTIONS.find(o => o.value === e.target.value)?.value ?? '')}>
-        {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
     </div>
   )
 }

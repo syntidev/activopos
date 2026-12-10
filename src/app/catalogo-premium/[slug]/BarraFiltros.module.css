@@ -1,0 +1,100 @@
+.barra {
+  position: sticky;
+  top: calc(var(--header-h) + var(--catalog-nav-h));
+  z-index: calc(var(--z-sticky) - 10);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--catalog-bar-h);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+/* El padding deja sitio al anillo de foco, que si no se recorta por el overflow. */
+.pista {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding: var(--space-1);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.pista::-webkit-scrollbar { display: none; }
+
+.chip,
+.orden,
+.filtros {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  border: 1px solid var(--color-border);
+  background: var(--color-white);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--cat-label);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.chip {
+  flex: none;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform 160ms var(--ease-hero);
+}
+.chip[aria-pressed='true'] {
+  background: var(--biz-color, var(--onbike-blue));
+  border-color: transparent;
+  color: var(--color-text-on-brand);
+  font-weight: var(--weight-semibold);
+}
+.cuenta { font-size: var(--cat-meta); font-variant-numeric: tabular-nums; opacity: 0.75; }
+
+.acciones { display: flex; flex: none; gap: var(--space-2); }
+
+.orden,
+.filtros { position: relative; border-radius: var(--radius-md); }
+
+/* Teléfono: el orden es un icono y el select nativo va encima, invisible. */
+.orden { width: var(--touch-min); }
+.ordenSelect { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: var(--text-base); }
+.orden:focus-within,
+.chip:focus-visible,
+.filtros:focus-visible { outline: 2px solid var(--biz-color, var(--onbike-blue)); outline-offset: 2px; }
+
+.filtros { min-width: var(--touch-min); }
+.filtros:active,
+.chip:active { transform: scale(0.97); }
+.filtrosTexto { display: none; }
+
+.badge {
+  position: absolute;
+  top: calc(var(--space-1) * -1);
+  right: calc(var(--space-1) * -1);
+  min-width: var(--space-5);
+  height: var(--space-5);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--biz-color, var(--onbike-blue));
+  color: var(--color-text-on-brand);
+  font-size: var(--cat-meta);
+  font-weight: var(--weight-bold);
+}
+
+@media (min-width: 640px) {
+  .orden { width: auto; padding: 0 var(--space-3); }
+  .ordenSelect { position: static; width: auto; min-height: var(--touch-min); border: 0; background: transparent; color: inherit; font: inherit; opacity: 1; outline: 0; }
+  .filtros { padding: 0 var(--space-4); }
+  .filtrosTexto { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip { transition: none; }
+}

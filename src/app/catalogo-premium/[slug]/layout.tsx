@@ -5,6 +5,8 @@ import { Ga4 } from '@/components/catalog/CatalogSeo'
 import { CatalogLinksProvider } from '@/components/catalog/CatalogLinks'
 import { currentCustomDomain, isCleanFor } from '@/lib/catalog-links-server'
 import { CartProvider } from './CartContext'
+import { CatalogNavProvider } from './NavCatalogo'
+import { loadCatalogNav } from '@/lib/catalog-nav'
 import { CheckoutFinancingProvider } from '@/components/catalog/CheckoutFinancing'
 import { loadCheckoutFinancing, loadCobroFlags } from '@/lib/catalog-checkout-financing'
 import { CobroFlagsProvider } from '@/components/catalog/CobroFlags'
@@ -26,13 +28,16 @@ export default async function CatalogoSlugLayout({ children, params }: LayoutPro
   // Cashea en el checkout: solo si el negocio tiene financiamiento activo; los excluidos se cruzan con el carrito.
   const { financing, excludedIds } = await loadCheckoutFinancing(params.slug)
   const { casheaActive, pay } = await loadCobroFlags(params.slug)
+  const nav = await loadCatalogNav(params.slug)
   return (
     <CheckoutFinancingProvider financing={financing} excludedIds={excludedIds}>
       <CobroFlagsProvider casheaActive={casheaActive} pay={pay}>
         <CartProvider slug={params.slug}>
           <PulsoTracker slug={params.slug} />
           <Ga4 slug={params.slug} />
-          <CatalogLinksProvider kind="premium" clean={isCleanFor('premium', params.slug)} domain={isCleanFor('premium', params.slug) ? currentCustomDomain() : null}>{children}</CatalogLinksProvider>
+          <CatalogLinksProvider kind="premium" clean={isCleanFor('premium', params.slug)} domain={isCleanFor('premium', params.slug) ? currentCustomDomain() : null}>
+            <CatalogNavProvider data={nav}>{children}</CatalogNavProvider>
+          </CatalogLinksProvider>
         </CartProvider>
       </CobroFlagsProvider>
     </CheckoutFinancingProvider>

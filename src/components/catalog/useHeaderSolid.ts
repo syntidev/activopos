@@ -30,8 +30,8 @@ export function useHeaderSolid(headerRef: RefObject<HTMLElement>, overHero: bool
 }
 
 /** Sube al tope de la página: el scroll puede vivir en la ventana o en un contenedor ancestro de `desde` (el mismo enlace a la URL actual no hace nada). */
-export function subirAlTope(desde: Element | null): void {
-  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+export function subirAlTope(desde: Element | null, instantaneo = false): void {
+  const behavior = instantaneo ? 'instant' : window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
   window.scrollTo({ top: 0, behavior })
   for (let el = desde?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior })
 }

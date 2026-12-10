@@ -198,6 +198,7 @@ export function CatalogoGrid({
     s => {
       setQuery(s.buscar); setActiveCategory(validCategory(s.categoria)); setActiveSub(validSub(validCategory(s.categoria), s.sub))
       setOrden(s.orden); setVisibleCount(s.pagina * PAGE_SIZE)
+      setSearchExpanded(false); setCatMenuOpen(false)
     },
   )
   const [spyCategory,    setSpyCategory]    = useState<string | null>(null)

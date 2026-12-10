@@ -1,11 +1,11 @@
 'use client'
 
-import { useCatalogHref, useKitHref } from '@/components/catalog/CatalogLinks'
-import { forwardRef, type MouseEvent } from 'react'
-import { subirAlTope } from '@/components/catalog/useHeaderSolid'
+import { useCatalogHref } from '@/components/catalog/CatalogLinks'
+import { forwardRef } from 'react'
 import Link from 'next/link'
 import { Search, Info } from 'lucide-react'
 import { CartHeaderButton } from './CartHeaderButton'
+import { EntradasNav } from './NavCatalogo'
 import { getInitials } from './catalogUtils'
 import styles from './catalogo.module.css'
 
@@ -32,21 +32,12 @@ export interface CatalogHeaderProps {
   vitrinaHref?:    string
 }
 
-/** INICIO: si ya estás en la portada, sube al tope (el scroll puede vivir en la ventana o en un contenedor, y el mismo enlace no hace nada); si no, navega con el enlace normal. */
-function irAlInicio(e: MouseEvent<HTMLAnchorElement>, destino: string): void {
-  const url = new URL(destino, window.location.href)
-  if (url.pathname.replace(/\/$/, '') !== window.location.pathname.replace(/\/$/, '')) return
-  e.preventDefault()
-  subirAlTope(e.currentTarget)
-}
-
 export const CatalogHeader = forwardRef<HTMLElement, CatalogHeaderProps>(function CatalogHeader(
   { slug, businessName, businessLogo, businessCity, isScrolled, showIconCluster = true, onSearchClick, onInfoClick, showKitLink = false, vitrinaHref },
   ref,
 ) {
   const initials = getInitials(businessName)
   const href = useCatalogHref(slug)
-  const kitHref = useKitHref()
 
   return (
     <header ref={ref} className={`${styles.stickyHeader} ${isScrolled ? styles.stickyHeaderScrolled : ''}`}>
@@ -69,24 +60,11 @@ export const CatalogHeader = forwardRef<HTMLElement, CatalogHeaderProps>(functio
         </span>
       </Link>
 
-      {!vitrinaHref && <nav className={styles.headerNav} aria-label="Navegación principal">
-        <Link href={href()} className={styles.headerNavLink} onClick={e => irAlInicio(e, href())}>Inicio</Link>
-        <Link href={href('/productos')} className={styles.headerNavLink}>Tienda</Link>
-        {showKitLink && <Link href={kitHref} className={styles.headerNavLink}>200K</Link>}
-        <Link
-          href={href('#marcas')}
-          className={styles.headerNavLink}
-          onClick={(e) => {
-            const target = document.getElementById('marcas')
-            if (!target) return
-            e.preventDefault()
-            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
-          }}
-        >
-          Marcas
-        </Link>
-      </nav>}
+      {!vitrinaHref && (
+        <nav className={styles.headerNav} aria-label="Navegación principal">
+          <EntradasNav slug={slug} showKitLink={showKitLink} variante="header" />
+        </nav>
+      )}
 
       {showIconCluster && (
         <div className={styles.iconCluster}>

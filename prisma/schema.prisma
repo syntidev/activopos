@@ -218,6 +218,8 @@ model Business {
   // NO vive en modules_enabled: esa lista la reescribe el tenant desde
   // Configuración > Módulos (PATCH) y ahí se perdería o el tenant se lo autoactivaría.
   reservas_enabled             Boolean   @default(false)
+  // Módulo Evento (sitio + patrocinantes). Solo lo enciende el script de siembra del equipo.
+  evento_enabled               Boolean   @default(false)
   // Feature flag por negocio del módulo Restaurante (mismo patrón que reservas_enabled):
   // apagado por defecto, se enciende por SQL del equipo, nunca por una API del tenant.
   restaurante_enabled          Boolean   @default(false)
@@ -272,6 +274,7 @@ model Business {
   collections          Collection[]
   brands               Brand[]
   reservas             Reserva[]
+  eventos              Evento[]
   shipping_methods     BusinessShippingMethod[]
   service_areas        ServiceArea[]
   dining_tables        DiningTable[]
@@ -1971,4 +1974,218 @@ model RestauranteTabletAttempt {
 
   @@unique([tablet_id, user_id])
   @@map("restaurante_tablet_attempts")
+}
+
+// ── Módulo Evento: sitio del evento y patrocinantes ─────
+
+enum EventoTema {
+  clasico
+  vdv2027
+}
+
+enum ActivoPatrocinioTipo {
+  web
+  fisico
+}
+
+enum PatrocinioTamano {
+  grande
+  mediano
+  pequeno
+}
+
+enum PatrocinioEstado {
+  solicitud
+  pendiente_pago
+  activo
+  vencido
+  rechazado
+  retirado
+}
+
+enum PatrocinioModalidad {
+  temporada
+  mensual
+}
+
+enum EntregaEstado {
+  pendiente
+  entregado
+}
+
+model Evento {
+  id                Int        @id @default(autoincrement())
+  business_id       Int
+  slug              String     @db.VarChar(50)
+  nombre            String     @db.VarChar(120)
+  edicion           Int
+  fecha_evento      DateTime   @db.Date
+  tema              EventoTema @default(clasico)
+  activo            Boolean    @default(true)
+  cifras            Json?
+  datos_pago        Json?
+  whatsapp_contacto String?    @db.VarChar(30)
+  created_at        DateTime   @default(now())
+  updated_at        DateTime   @updatedAt
+
+  business     Business           @relation(fields: [business_id], references: [id], onDelete: Cascade)
+  activos      ActivoPatrocinio[]
+  niveles      PatrocinioNivel[]
+  patrocinios  Patrocinio[]
+
+  @@unique([business_id, slug])
+  @@map("eventos")
+}
+
+model ActivoPatrocinio {
+  id          Int                  @id @default(autoincrement())
+  business_id Int
+  evento_id   Int
+  tipo        ActivoPatrocinioTipo
+  nombre      String               @db.VarChar(120)
+  // Solo activos web; lista cerrada en src/lib/patrocinios-reglas.ts.
+  ubicacion   String?              @db.VarChar(30)
+  precio_usd  Decimal              @default(0) @db.Decimal(10, 2)
+  cupos       Int                  @default(1)
+  orden       Int                  @default(0)
+  activo      Boolean              @default(true)
+  created_at  DateTime             @default(now())
+  updated_at  DateTime             @updatedAt
+
+  evento      Evento                  @relation(fields: [evento_id], references: [id], onDelete: Cascade)
+  niveles     PatrocinioNivelActivo[]
+  patrocinios PatrocinioActivo[]
+
+  @@index([evento_id])
+  @@index([business_id])
+  @@map("activos_patrocinio")
+}
+
+model PatrocinioNivel {
+  id                   Int              @id @default(autoincrement())
+  business_id          Int
+  evento_id            Int
+  nombre               String           @db.VarChar(80)
+  precio_temporada_usd Decimal          @db.Decimal(10, 2)
+  // null = el paquete no se vende por mes.
+  precio_mensual_usd   Decimal?         @db.Decimal(10, 2)
+  cupos_max            Int
+  orden                Int              @default(0)
+  tamano               PatrocinioTamano
+  created_at           DateTime         @default(now())
+  updated_at           DateTime         @updatedAt
+
+  evento      Evento                  @relation(fields: [evento_id], references: [id], onDelete: Cascade)
+  activos     PatrocinioNivelActivo[]
+  patrocinios Patrocinio[]
+
+  @@index([evento_id])
+  @@index([business_id])
+  @@map("patrocinio_niveles")
+}
+
+model PatrocinioNivelActivo {
+  business_id Int
+  nivel_id    Int
+  activo_id   Int
+
+  nivel  PatrocinioNivel  @relation(fields: [nivel_id], references: [id], onDelete: Cascade)
+  activo ActivoPatrocinio @relation(fields: [activo_id], references: [id], onDelete: Cascade)
+
+  @@id([nivel_id, activo_id])
+  @@map("patrocinio_nivel_activos")
+}
+
+model Patrocinio {
+  id                 Int                 @id @default(autoincrement())
+  business_id        Int
+  evento_id          Int
+  // null = solo activos sueltos, sin paquete.
+  nivel_id           Int?
+  empresa            String              @db.VarChar(120)
+  contacto_nombre    String              @db.VarChar(120)
+  telefono           String              @db.VarChar(30)
+  email              String?             @db.VarChar(160)
+  rif                String?             @db.VarChar(20)
+  logo_path          String?             @db.VarChar(500)
+  sin_logo           Boolean             @default(false)
+  pide_diseno        Boolean             @default(false)
+  url_destino        String?             @db.VarChar(500)
+  frase              String?             @db.VarChar(80)
+  estado             PatrocinioEstado    @default(solicitud)
+  motivo_rechazo     String?             @db.VarChar(300)
+  modalidad          PatrocinioModalidad @default(temporada)
+  // Precio pactado: total de la temporada o cuota mensual. De aquí salen las cuotas.
+  precio_usd         Decimal             @db.Decimal(10, 2)
+  dias_gracia        Int                 @default(5)
+  vigente_desde      DateTime?           @db.Date
+  vigente_hasta      DateTime?           @db.Date
+  reporte_token_hash String?             @unique @db.VarChar(64)
+  created_at         DateTime            @default(now())
+  updated_at         DateTime            @updatedAt
+
+  evento  Evento             @relation(fields: [evento_id], references: [id], onDelete: Cascade)
+  nivel   PatrocinioNivel?   @relation(fields: [nivel_id], references: [id])
+  activos PatrocinioActivo[]
+  cuotas  PatrocinioCuota[]
+
+  @@index([evento_id, estado])
+  @@index([business_id])
+  @@map("patrocinios")
+}
+
+model PatrocinioActivo {
+  id             Int           @id @default(autoincrement())
+  business_id    Int
+  patrocinio_id  Int
+  activo_id      Int
+  // true = vendido suelto (no viene del paquete y no se pierde al cambiar de paquete).
+  suelto         Boolean       @default(false)
+  estado_entrega EntregaEstado @default(pendiente)
+  nota           String?       @db.VarChar(300)
+
+  patrocinio Patrocinio       @relation(fields: [patrocinio_id], references: [id], onDelete: Cascade)
+  activo     ActivoPatrocinio @relation(fields: [activo_id], references: [id], onDelete: Cascade)
+
+  @@unique([patrocinio_id, activo_id])
+  @@map("patrocinio_activos")
+}
+
+model PatrocinioCuota {
+  id            Int       @id @default(autoincrement())
+  business_id   Int
+  patrocinio_id Int
+  // 'AAAA-MM' (mensual) o 'temporada'.
+  periodo       String    @db.VarChar(9)
+  monto_usd     Decimal   @db.Decimal(10, 2)
+  // Derivados de los pagos no anulados (recalcularCuota); nunca se escriben a mano.
+  pagado        Boolean   @default(false)
+  pagado_at     DateTime?
+
+  patrocinio Patrocinio       @relation(fields: [patrocinio_id], references: [id], onDelete: Cascade)
+  pagos      PatrocinioPago[]
+
+  @@unique([patrocinio_id, periodo])
+  @@index([business_id, pagado])
+  @@map("patrocinio_cuotas")
+}
+
+// Abonos a una cuota. Nunca se borran: un error se anula con motivo.
+model PatrocinioPago {
+  id               Int      @id @default(autoincrement())
+  business_id      Int
+  cuota_id         Int
+  monto_usd        Decimal  @db.Decimal(10, 2)
+  metodo           String   @db.VarChar(30)
+  referencia       String?  @db.VarChar(80)
+  fecha            DateTime @db.Date
+  anulado          Boolean  @default(false)
+  motivo_anulacion String?  @db.VarChar(300)
+  created_at       DateTime @default(now())
+
+  cuota PatrocinioCuota @relation(fields: [cuota_id], references: [id], onDelete: Cascade)
+
+  @@index([cuota_id])
+  @@index([business_id])
+  @@map("patrocinio_pagos")
 }

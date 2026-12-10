@@ -11,6 +11,7 @@ const BASE = 'https://activopos.com'
 /** Sitemap de un dominio propio: SOLO las rutas públicas de ese tenant, con sus URLs limpias (inicio, tienda, categorías, fichas, guía, kit y legales). */
 async function tenantSitemap(domain: CustomDomain): Promise<MetadataRoute.Sitemap> {
   const base = `https://${domain.host}`
+  if (domain.kind === 'evento') return [{ url: `${base}/` }, { url: `${base}/kit` }]
   const kit = domain.kind === 'premium'
     ? await prisma.business.findFirst({ where: { catalog_slug: domain.slug, catalog_active: true, active: true }, select: { kit200k_config: true } })
     : null

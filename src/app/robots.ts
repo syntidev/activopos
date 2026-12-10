@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next'
 import { currentCustomDomain } from '@/lib/catalog-links-server'
 import { prisma } from '@/lib/prisma'
 import { isCatalogLive } from '@/lib/catalog'
-import { getCustomDomains } from '@/lib/custom-domains'
+import { getStoreDomains } from '@/lib/custom-domains'
 
 // Las rutas del dashboard viven bajo el route-group (dashboard) — invisible en la
 // URL — y ya están tras autenticación, así que no son rastreables. Basta bloquear
@@ -19,7 +19,7 @@ const MAX_CATALOG_SITEMAPS = 300
 /** Sitemaps de los catálogos publicados que se sirven por activopos.com/c/<slug> (los que tienen dominio propio anuncian el suyo). */
 async function catalogSitemaps(): Promise<string[]> {
   try {
-    const own = new Set(getCustomDomains().map(d => d.slug))
+    const own = new Set(getStoreDomains().map(d => d.slug))
     const rows = await prisma.business.findMany({
       where:   { catalog_active: true, active: true, catalog_slug: { not: null } },
       select:  { catalog_slug: true, catalog_plan: true, subscription_active: true, subscription_expires_at: true },

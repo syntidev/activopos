@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { siteOrigin } from './site-url'
 import { currentCustomDomain } from '@/lib/catalog-links-server'
-import { getCustomDomains, nativeToClean } from '@/lib/custom-domains'
+import { getStoreDomains, nativeToClean } from '@/lib/custom-domains'
 
 /** Tamaño fijo de la tarjeta (el estándar de Open Graph / WhatsApp). */
 export const OG_WIDTH = 1200
@@ -25,7 +25,7 @@ export interface ShareInput {
  */
 function canonicalUrl(origin: string, path: string): string {
   const m = /^\/c\/([^/?#]+)(.*)$/.exec(path)
-  const d = m ? (currentCustomDomain() ?? getCustomDomains().find(x => x.slug === m[1])) : undefined
+  const d = m ? (currentCustomDomain() ?? getStoreDomains().find(x => x.slug === m[1])) : undefined
   const clean = m && d && m[1] === d.slug ? nativeToClean(d.kind, m[2] || '') : null
   return d && clean !== null ? `https://${d.host}${clean}` : `${origin}${path}`
 }

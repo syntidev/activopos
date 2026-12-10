@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { catalogSitemap, sitemapXml } from '@/lib/catalog-sitemap'
-import { getCustomDomains } from '@/lib/custom-domains'
+import { getStoreDomains } from '@/lib/custom-domains'
 import { siteOrigin } from '@/lib/og/site-url'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +13,7 @@ const SLUG_RE = /^[a-z0-9-]{1,60}$/
  */
 export async function GET(_req: Request, { params }: { params: { slug: string } }): Promise<Response> {
   if (!SLUG_RE.test(params.slug)) return new NextResponse('No encontrado', { status: 404 })
-  const own = getCustomDomains().find(d => d.slug === params.slug)
+  const own = getStoreDomains().find(d => d.slug === params.slug)
   if (own) return NextResponse.redirect(`https://${own.host}/sitemap.xml`, 308)
   const origin = siteOrigin()
   const entries = await catalogSitemap(params.slug, suffix => `${origin}/c/${params.slug}${suffix}`)

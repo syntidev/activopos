@@ -19,6 +19,7 @@ const PUBLIC_PREFIXES = [
 
   '/api/r/',                              // descarga pública de reportes por token
   '/api/onboarding/',
+  '/evento/',                             // sitio público del evento (200K): sin sesión
 ]
 
 // Rutas exactas públicas — no usan startsWith

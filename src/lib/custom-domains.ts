@@ -3,7 +3,8 @@
  * CUSTOM_DOMAINS y el middleware no consulta la DB.
  *
  *   CUSTOM_DOMAINS="onbikemargarita.com=onbike:premium,cafeconbike.com=cafeconbike:carta"
- *   formato: dominio=slug[:plantilla]  (plantilla = premium | carta; por defecto premium)
+ *   formato: dominio=slug[:plantilla]  (plantilla = premium | carta | evento; por defecto premium)
+ *   `evento` = sitio del evento del negocio (200k.onbikemargarita.com): nunca sirve la tienda ni el panel.
  *
  * La plantilla va en la variable porque el middleware (Edge) no puede leer la DB para saber qué ruta interna servir.
  * Módulo puro (sin next/headers ni Node): lo usan el middleware, los componentes de cliente y los metadatos.
@@ -12,7 +13,7 @@
  * (siempre sale del mapa) y el tenant sale del mapa, nunca de la URL ni del body.
  */
 
-export type DomainKind = 'premium' | 'carta'
+export type DomainKind = 'premium' | 'carta' | 'evento'
 
 export interface CustomDomain {
   host: string
@@ -32,7 +33,7 @@ export function parseCustomDomains(raw: string | undefined | null): CustomDomain
     const [host, rest] = part.trim().toLowerCase().split('=')
     if (!host || !rest) continue
     const [slug, kind = 'premium'] = rest.split(':')
-    if (!HOST_RE.test(host) || host.startsWith('www.') || !SLUG_RE.test(slug) || (kind !== 'premium' && kind !== 'carta')) continue
+    if (!HOST_RE.test(host) || host.startsWith('www.') || !SLUG_RE.test(slug) || (kind !== 'premium' && kind !== 'carta' && kind !== 'evento')) continue
     if (out.some(d => d.host === host)) continue
     out.push({ host, slug, kind })
   }
@@ -46,6 +47,9 @@ export function getCustomDomains(): CustomDomain[] {
   if (!cache || cache.raw !== raw) cache = { raw, list: parseCustomDomains(raw) }
   return cache.list
 }
+
+/** Dominios que sirven un CATÁLOGO. El de evento comparte slug con la tienda: nunca debe elegirse como "el dominio del negocio". */
+export const getStoreDomains = (): CustomDomain[] => getCustomDomains().filter(d => d.kind !== 'evento')
 
 /** Host de la petición sin puerto, en minúsculas y sin punto final. Toma el primero si el proxy manda una lista. */
 export function normalizeHost(raw: string | null | undefined): string {
@@ -76,6 +80,7 @@ export function matchHost(rawHost: string | null | undefined, list: readonly Cus
 /* ── Tabla de rutas LIMPIAS ↔ rutas nativas de cada plantilla (una sola fuente) ─────────────────────────────
    premium: /  /tienda  /marcas  /tienda/marca/:m  /p/:id  /guia/garmin  (+ /200k → /kit-200k)
    carta:   /  /p/:id
+   evento:  /  /kit  /patrocinantes  /se-patrocinante  /preparacion[/:x]  /galeria[/:x]  /r/:id  /reporte/:token  (y nada más)
    "nativa" = lo que va después de /catalogo-premium/<slug> o /catalogo-carta/<slug> ('' = inicio). */
 
 
@@ -91,12 +96,22 @@ export const PANEL_PREFIXES: readonly string[] = [
 export const KIT_NATIVE = '/kit-200k'
 export const KIT_CLEAN = '/200k'
 
+const NATIVE_BASE: Record<DomainKind, string> = { premium: '/catalogo-premium', carta: '/catalogo-carta', evento: '/evento' }
+
+/** Prefijos nativos que pertenecen a un dominio. /c/<slug> es del catálogo: jamás del sitio del evento. */
+export const nativePrefixes = (kind: DomainKind): string[] =>
+  kind === 'evento' ? [`${NATIVE_BASE[kind]}/`] : ['/c/', `${NATIVE_BASE[kind]}/`]
+
+// Mismas rutas limpias y nativas: la nativa solo antepone /evento/<slug>. Lista cerrada.
+const EVENTO_RE = /^\/(?:kit|patrocinantes|se-patrocinante|(?:preparacion|galeria)(?:\/[a-z0-9][a-z0-9-]{0,79})?|r\/\d{1,9}|reporte\/[A-Za-z0-9_-]{16,128})$/
+
 const stripSlash = (p: string): string => (p.length > 1 ? p.replace(/\/+$/, '') : p) || '/'
 
 /** Ruta limpia → ruta nativa (sufijo). null = fuera del mapa. */
 export function cleanToNative(kind: DomainKind, pathname: string): string | null {
   const p = stripSlash(pathname)
   if (p === '/') return ''
+  if (kind === 'evento') return EVENTO_RE.test(p) ? p : null
   const id = /^\/p\/([^/]+)$/.exec(p)
   if (id) return ID_RE.test(id[1]) ? `/p/${id[1]}` : null
   if (p === '/privacidad' || p === '/terminos') return p // páginas legales: premium y carta
@@ -134,6 +149,7 @@ export function nativeToClean(kind: DomainKind, suffix: string): string | null {
   const base = stripSlash(m?.[1] || '/')
   const tail = m?.[2] ?? ''
   if (base === '/') return `/${tail}`
+  if (kind === 'evento') return EVENTO_RE.test(base) ? `${base}${tail}` : null
   const id = /^\/p\/([^/]+)$/.exec(base)
   if (id) return ID_RE.test(id[1]) ? `/p/${id[1]}${tail}` : null
   if (base === '/privacidad' || base === '/terminos') return `${base}${tail}`
@@ -150,14 +166,14 @@ export function rewriteTarget(d: CustomDomain, pathname: string): string | null 
   const p = stripSlash(pathname)
   if (d.kind === 'premium' && p === KIT_CLEAN) return KIT_NATIVE
   const native = cleanToNative(d.kind, p)
-  return native === null ? null : `${d.kind === 'premium' ? '/catalogo-premium' : '/catalogo-carta'}/${d.slug}${native}`
+  return native === null ? null : `${NATIVE_BASE[d.kind]}/${d.slug}${native}`
 }
 
 /** Ruta limpia equivalente a una ruta nativa/legada del PROPIO tenant (/catalogo-premium/<slug>/…, /c/<slug>/…, /kit-200k). */
 export function legacyToClean(d: CustomDomain, pathname: string): string | null {
   const p = stripSlash(pathname)
   if (d.kind === 'premium' && p === KIT_NATIVE) return KIT_CLEAN
-  for (const prefix of ['/c/', d.kind === 'premium' ? '/catalogo-premium/' : '/catalogo-carta/']) {
+  for (const prefix of nativePrefixes(d.kind)) {
     if (!p.startsWith(prefix)) continue
     const [slug, ...tail] = p.slice(prefix.length).split('/')
     if (slug !== d.slug) return null
@@ -171,8 +187,6 @@ export function cleanHref(kind: DomainKind, ruta: string): string {
   if (ruta.startsWith('#')) return `/${ruta}`
   return nativeToClean(kind, ruta || '') ?? `/${ruta.replace(/^\//, '')}`
 }
-
-const NATIVE_BASE: Record<DomainKind, string> = { premium: '/catalogo-premium', carta: '/catalogo-carta' }
 
 /** Enlace del catálogo: limpio en un dominio propio (`clean`), el de siempre en activopos.com. `ruta` es la nativa ('' = inicio). */
 export function catalogLink(kind: DomainKind, clean: boolean, slug: string, ruta = ''): string {

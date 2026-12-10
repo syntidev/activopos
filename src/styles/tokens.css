@@ -1365,3 +1365,23 @@
     --brand-circle: 88px;
   }
 }
+
+/* Antesala del evento 200K (temporal): telón, oro y luz de escenario. */
+:root {
+  --telon-noche:       #05070D;
+  --telon-tela:        #5B0E14;
+  --telon-tela-luz:    #9E1F27;
+  --telon-tela-sombra: #2A0508;
+  --telon-oro:         #E8C27A;
+  --telon-oro-rgb:     232 194 122;
+  --telon-oro-claro:   #F6E3B8;
+  --telon-oro-oscuro:  #B98D43;
+  --telon-tinta:       #1B1206;
+  --telon-texto:       #F4EFE6;
+  --telon-texto-rgb:   244 239 230;
+  --telon-piso:        #1A1210;
+  --telon-piso-fondo:  #0A0706;
+  --telon-luz-rgb:     255 232 180;
+  --telon-polvo:       #FFE9C2;
+  --telon-sombra-rgb:  0 0 0;
+}

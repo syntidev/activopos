@@ -11,6 +11,15 @@ const SLUG_RE = /^[a-z0-9-]{3,50}$/
 export interface EventoPublico {
   nombre: string
   config: KitConfig
+  /** Teléfono del negocio: el mismo WhatsApp que usa la reserva del kit. */
+  telefono: string | null
+}
+
+/** Antesala temporal ("se levanta el telón"): se enciende por variables de entorno, sin migración. null = portada normal. */
+export function antesala(ahora: number): { revelacion: number | null } | null {
+  if (process.env.EVENTO_200K_ANTESALA !== '1') return null
+  const fecha = Date.parse(process.env.EVENTO_200K_REVELACION ?? '')
+  return { revelacion: fecha > ahora ? fecha : null }
 }
 
 /** null = 404. Mismas condiciones que la reserva: negocio y catálogo activos, kit activo y combo del kit existente. */
@@ -18,7 +27,7 @@ export const loadEvento = cache(async (slug: string): Promise<EventoPublico | nu
   if (!SLUG_RE.test(slug)) return null
   const business = await prisma.business.findFirst({
     where:  { catalog_slug: slug, catalog_active: true, active: true },
-    select: { id: true, name: true, kit200k_config: true },
+    select: { id: true, name: true, phone: true, kit200k_config: true },
   })
   if (!business) return null
   const config = parseKitConfig(business.kit200k_config)
@@ -27,7 +36,7 @@ export const loadEvento = cache(async (slug: string): Promise<EventoPublico | nu
     where:  { business_id: business.id, product_type: 'combo', active: true },
     select: { id: true },
   })
-  return kit ? { nombre: config.nombre_evento || business.name, config } : null
+  return kit ? { nombre: config.nombre_evento || business.name, config, telefono: business.phone } : null
 })
 
 export const eventoDomain = (slug: string): CustomDomain | undefined =>

@@ -354,8 +354,7 @@
 
 /* Teléfono acostado (≤500px de alto): sin esto los botones quedan fuera de la pantalla. */
 @media (max-height: 500px) {
-  .bambalina { height: 8vh; }
-  .bambalina::after { bottom: 10px; }
+  .bambalina { height: 10vh; } /* con menos, el festón de 22px se come la línea dorada */
   .contenido { inset: 8vh 0 40px; }
   .presenta { font-size: 10px; }
   .cifra { font-size: 22vh; margin-top: 0.1em; }

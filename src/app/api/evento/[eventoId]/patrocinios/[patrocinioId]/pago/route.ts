@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server'
 import { EventoError, handleEventoError, pagoSchema, parseId, requireEvento } from '@/lib/evento-admin'
-import { getPatrocinio, serializePatrocinio } from '@/lib/patrocinios'
-import { DIAS_TRAS_EVENTO, fechaKey, generarCuotas, keyFecha } from '@/lib/patrocinios-reglas'
+import { TX_CON_BLOQUEO, exigirCupo, getPatrocinio, recalcularCuota, serializePatrocinio } from '@/lib/patrocinios'
+import { DIAS_TRAS_EVENTO, fechaKey, generarCuotas, keyFecha, resumenPagos } from '@/lib/patrocinios-reglas'
 import { shiftDateKey } from '@/lib/business-day'
 
 interface Ctx { params: { eventoId: string; patrocinioId: string } }
 
-/** Registrar un pago. El primero activa el patrocinio, fija la vigencia y genera las cuotas. */
+/**
+ * Registrar un pago o abono. El primero activa el patrocinio, fija la vigencia y genera las cuotas; el cuadro solo se
+ * ve cuando la cuota del período queda cubierta completa.
+ */
 export async function POST(req: Request, { params }: Ctx) {
   try {
     const { session, db, evento } = await requireEvento(params.eventoId)
@@ -20,6 +23,8 @@ export async function POST(req: Request, { params }: Ctx) {
       if (!activar && (body.vigente_desde || body.vigente_hasta)) throw new EventoError(422, 'La vigencia solo se fija al activar')
 
       if (activar) {
+        // El cupo se vuelve a verificar con las filas bloqueadas; el propio patrocinio no cuenta.
+        await exigirCupo(tx, evento.id, p.nivel_id, p.activos.map(a => a.activo_id), p.id)
         const desde = body.vigente_desde ?? body.fecha
         const hasta = body.vigente_hasta ?? shiftDateKey(fechaKey(evento.fecha_evento), DIAS_TRAS_EVENTO)
         const cuotas = generarCuotas(p.modalidad, desde, hasta, Number(p.precio_usd))
@@ -37,23 +42,24 @@ export async function POST(req: Request, { params }: Ctx) {
         orderBy: { periodo: 'asc' },
       })
       if (!cuota) throw new EventoError(422, 'No hay una cuota por cobrar con ese periodo')
-      // Quien no paga completo no aparece: no hay abonos. Un descuento se pacta cambiando el precio antes de activar.
-      if (body.monto < Number(cuota.monto_usd)) {
-        throw new EventoError(422, `El pago no cubre la cuota de USD ${Number(cuota.monto_usd).toFixed(2)}`)
-      }
-      const { count } = await tx.patrocinioCuota.updateMany({
-        where: { id: cuota.id, pagado: false },
-        data:  {
-          pagado:        true,
-          pagado_monto:  body.monto,
-          pagado_metodo: body.metodo,
-          pagado_ref:    body.referencia ?? null,
-          // Mediodía UTC: la fecha escrita no se corre de día en Caracas.
-          pagado_at:     new Date(`${body.fecha}T12:00:00.000Z`),
+      // Bloqueo de la cuota: dos abonos a la vez no pueden pasarse del saldo.
+      await tx.$queryRaw`SELECT id FROM patrocinio_cuotas WHERE id = ${cuota.id} AND business_id = ${session.businessId} FOR UPDATE`
+      const abonos = await tx.patrocinioPago.findMany({ where: { cuota_id: cuota.id } })
+      const { saldo } = resumenPagos(Number(cuota.monto_usd), abonos.map(a => ({ monto_usd: Number(a.monto_usd), anulado: a.anulado })))
+      if (body.monto > saldo) throw new EventoError(422, `El pago supera el saldo pendiente de USD ${saldo.toFixed(2)}`)
+
+      await tx.patrocinioPago.create({
+        data: {
+          business_id: session.businessId,
+          cuota_id:    cuota.id,
+          monto_usd:   body.monto,
+          metodo:      body.metodo,
+          referencia:  body.referencia ?? null,
+          fecha:       keyFecha(body.fecha),
         },
       })
-      if (count !== 1) throw new EventoError(409, 'Esa cuota ya está pagada')
-    })
+      await recalcularCuota(tx, cuota.id)
+    }, TX_CON_BLOQUEO)
 
     return NextResponse.json({ ok: true, patrocinio: serializePatrocinio(await getPatrocinio(db, evento.id, id)) })
   } catch (err) {

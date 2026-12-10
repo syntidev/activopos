@@ -124,13 +124,28 @@ CREATE TABLE `patrocinio_cuotas` (
     `periodo` VARCHAR(9) NOT NULL,
     `monto_usd` DECIMAL(10, 2) NOT NULL,
     `pagado` BOOLEAN NOT NULL DEFAULT false,
-    `pagado_monto` DECIMAL(10, 2) NULL,
-    `pagado_metodo` VARCHAR(30) NULL,
-    `pagado_ref` VARCHAR(80) NULL,
     `pagado_at` DATETIME(3) NULL,
 
     INDEX `patrocinio_cuotas_business_id_pagado_idx`(`business_id`, `pagado`),
     UNIQUE INDEX `patrocinio_cuotas_patrocinio_id_periodo_key`(`patrocinio_id`, `periodo`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `patrocinio_pagos` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `business_id` INTEGER NOT NULL,
+    `cuota_id` INTEGER NOT NULL,
+    `monto_usd` DECIMAL(10, 2) NOT NULL,
+    `metodo` VARCHAR(30) NOT NULL,
+    `referencia` VARCHAR(80) NULL,
+    `fecha` DATE NOT NULL,
+    `anulado` BOOLEAN NOT NULL DEFAULT false,
+    `motivo_anulacion` VARCHAR(300) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `patrocinio_pagos_cuota_id_idx`(`cuota_id`),
+    INDEX `patrocinio_pagos_business_id_idx`(`business_id`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -163,3 +178,7 @@ ALTER TABLE `patrocinio_activos` ADD CONSTRAINT `patrocinio_activos_activo_id_fk
 
 -- AddForeignKey
 ALTER TABLE `patrocinio_cuotas` ADD CONSTRAINT `patrocinio_cuotas_patrocinio_id_fkey` FOREIGN KEY (`patrocinio_id`) REFERENCES `patrocinios`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `patrocinio_pagos` ADD CONSTRAINT `patrocinio_pagos_cuota_id_fkey` FOREIGN KEY (`cuota_id`) REFERENCES `patrocinio_cuotas`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+

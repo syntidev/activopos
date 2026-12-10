@@ -4,15 +4,21 @@ import { prisma } from '@/lib/prisma'
 import type { TenantPrisma } from '@/lib/prisma-tenant'
 import { businessDateKey } from '@/lib/business-day'
 import { EventoError } from '@/lib/evento-admin'
-import { esVisible, estaAlDia, estadoEfectivo, fechaKey, ocupaCupo, situacionCuota, type Modalidad, type Ubicacion } from '@/lib/patrocinios-reglas'
-import type { PatrocinadorPublico, PatrocinioDTO } from '@/types/patrocinios'
+import { esVisible, estaAlDia, estadoEfectivo, fechaKey, ocupaCupo, resumenPagos, situacionCuota, type Modalidad, type Ubicacion } from '@/lib/patrocinios-reglas'
+import type { CuotaDTO, PatrocinadorPublico, PatrocinioDTO } from '@/types/patrocinios'
 
 /** Cliente con scope de negocio, normal o dentro de una transacción. */
 type Db = Pick<TenantPrisma, 'patrocinio' | 'patrocinioNivel' | 'activoPatrocinio' | 'patrocinioActivo'>
 
+/**
+ * Opciones de TODA transacción que cuente cupos o saldos. Con el REPEATABLE READ por defecto, una lectura anterior al
+ * bloqueo fija la foto y el conteo no vería lo que otra transacción acaba de confirmar.
+ */
+export const TX_CON_BLOQUEO = { isolationLevel: 'ReadCommitted' as const }
+
 export const PATROCINIO_INCLUDE = {
   nivel:   true,
-  cuotas:  { orderBy: { periodo: 'asc' } },
+  cuotas:  { include: { pagos: { orderBy: { id: 'asc' } } }, orderBy: { periodo: 'asc' } },
   activos: { include: { activo: true }, orderBy: { id: 'asc' } },
 } satisfies Prisma.PatrocinioInclude
 
@@ -52,6 +58,30 @@ export async function patrociniosVisibles(
     })
 }
 
+function serializeCuota(c: PatrocinioFull['cuotas'][number], diasGracia: number, hoy: string): CuotaDTO {
+  const pagos = c.pagos.map(g => ({
+    id:               g.id,
+    monto_usd:        Number(g.monto_usd),
+    metodo:           g.metodo,
+    referencia:       g.referencia,
+    fecha:            fechaKey(g.fecha),
+    anulado:          g.anulado,
+    motivo_anulacion: g.motivo_anulacion,
+    created_at:       g.created_at.toISOString(),
+  }))
+  const { abonado, saldo } = resumenPagos(Number(c.monto_usd), pagos)
+  return {
+    id:          c.id,
+    periodo:     c.periodo,
+    monto_usd:   Number(c.monto_usd),
+    situacion:   situacionCuota(c, diasGracia, hoy, abonado),
+    abonado_usd: abonado,
+    saldo_usd:   saldo,
+    pagado_at:   c.pagado_at?.toISOString() ?? null,
+    pagos,
+  }
+}
+
 export function serializePatrocinio(p: PatrocinioFull, hoy: string = businessDateKey()): PatrocinioDTO {
   const hasta = p.vigente_hasta ? fechaKey(p.vigente_hasta) : null
   return {
@@ -79,16 +109,7 @@ export function serializePatrocinio(p: PatrocinioFull, hoy: string = businessDat
     al_dia:          estaAlDia(p, hoy),
     tiene_reporte:   p.reporte_token_hash !== null,
     created_at:      p.created_at.toISOString(),
-    cuotas: p.cuotas.map(c => ({
-      id:            c.id,
-      periodo:       c.periodo,
-      monto_usd:     Number(c.monto_usd),
-      situacion:     situacionCuota(c, p.dias_gracia, hoy),
-      pagado_monto:  c.pagado_monto === null ? null : Number(c.pagado_monto),
-      pagado_metodo: c.pagado_metodo,
-      pagado_ref:    c.pagado_ref,
-      pagado_at:     c.pagado_at?.toISOString() ?? null,
-    })),
+    cuotas: p.cuotas.map(c => serializeCuota(c, p.dias_gracia, hoy)),
     activos: p.activos.map(a => ({
       activo_id:      a.activo_id,
       nombre:         a.activo.nombre,
@@ -108,9 +129,9 @@ export async function getPatrocinio(db: Db, eventoId: number, id: number): Promi
 }
 
 /** Patrocinios que apartan cupo hoy, con lo que ocupan. */
-export async function ocupacion(db: Db, eventoId: number, hoy: string = businessDateKey()): Promise<{ niveles: Map<number, number>; activos: Map<number, number> }> {
+export async function ocupacion(db: Db, eventoId: number, hoy: string = businessDateKey(), excluirId?: number): Promise<{ niveles: Map<number, number>; activos: Map<number, number> }> {
   const filas = await db.patrocinio.findMany({
-    where:  { evento_id: eventoId, estado: { in: ['pendiente_pago', 'activo'] } },
+    where:  { evento_id: eventoId, estado: { in: ['pendiente_pago', 'activo'] }, ...(excluirId ? { id: { not: excluirId } } : {}) },
     select: { id: true, nivel_id: true, estado: true, vigente_hasta: true, activos: { select: { activo_id: true } } },
   })
   const niveles = new Map<number, number>()
@@ -123,18 +144,34 @@ export async function ocupacion(db: Db, eventoId: number, hoy: string = business
 }
 
 /**
- * 422 si el paquete o algún activo ya no tiene cupo. Se llama ANTES de que el patrocinio empiece a ocupar.
- * ponytail: sin bloqueo de fila; dos admins aprobando a la vez podrían pasarse por uno.
+ * 422 si el paquete o algún activo ya no tiene cupo. Bloquea esas filas (FOR UPDATE) ANTES de contar, así dos admins
+ * no toman el mismo último cupo: debe llamarse dentro de una transacción abierta con TX_CON_BLOQUEO.
+ * `excluirId` = el patrocinio que ya aparta su propio cupo (activación).
+ * Las consultas crudas no pasan por el scope de tenant: llevan evento_id, ya verificado contra el negocio.
  */
-export async function exigirCupo(db: Db, eventoId: number, nivelId: number | null, activoIds: readonly number[]): Promise<void> {
-  const usados = await ocupacion(db, eventoId)
+export async function exigirCupo(
+  tx: Db & Pick<TenantPrisma, '$queryRaw'>,
+  eventoId: number,
+  nivelId: number | null,
+  activoIds: readonly number[],
+  excluirId?: number,
+): Promise<void> {
   if (nivelId !== null) {
-    const nivel = await db.patrocinioNivel.findFirst({ where: { id: nivelId, evento_id: eventoId } })
+    await tx.$queryRaw`SELECT id FROM patrocinio_niveles WHERE id = ${nivelId} AND evento_id = ${eventoId} FOR UPDATE`
+  }
+  // Uno por uno y en orden de id: dos transacciones nunca los toman cruzados.
+  for (const id of [...activoIds].sort((a, b) => a - b)) {
+    await tx.$queryRaw`SELECT id FROM activos_patrocinio WHERE id = ${id} AND evento_id = ${eventoId} FOR UPDATE`
+  }
+
+  const usados = await ocupacion(tx, eventoId, businessDateKey(), excluirId)
+  if (nivelId !== null) {
+    const nivel = await tx.patrocinioNivel.findFirst({ where: { id: nivelId, evento_id: eventoId } })
     if (!nivel) throw new EventoError(422, 'Ese paquete no existe en este evento')
     if ((usados.niveles.get(nivel.id) ?? 0) >= nivel.cupos_max) throw new EventoError(422, `No quedan cupos de ${nivel.nombre}`)
   }
   if (activoIds.length === 0) return
-  const activos = await db.activoPatrocinio.findMany({ where: { id: { in: [...activoIds] }, evento_id: eventoId } })
+  const activos = await tx.activoPatrocinio.findMany({ where: { id: { in: [...activoIds] }, evento_id: eventoId } })
   const lleno = activos.find(a => (usados.activos.get(a.id) ?? 0) >= a.cupos)
   if (lleno) throw new EventoError(422, `No quedan cupos de "${lleno.nombre}"`)
 }
@@ -155,6 +192,19 @@ export async function activosDeNivel(db: Db, eventoId: number, nivelId: number |
   })
   if (!nivel) throw new EventoError(422, 'Ese paquete no existe en este evento')
   return nivel.activos.map(a => a.activo_id)
+}
+
+/** Deja `pagado` y `pagado_at` de la cuota según sus abonos vigentes. Única forma de escribirlos. */
+export async function recalcularCuota(tx: Pick<TenantPrisma, 'patrocinioCuota' | 'patrocinioPago'>, cuotaId: number): Promise<void> {
+  const cuota = await tx.patrocinioCuota.findFirstOrThrow({ where: { id: cuotaId } })
+  const pagos = await tx.patrocinioPago.findMany({ where: { cuota_id: cuotaId, anulado: false }, orderBy: { fecha: 'asc' } })
+  const { pagado } = resumenPagos(Number(cuota.monto_usd), pagos.map(p => ({ monto_usd: Number(p.monto_usd), anulado: false })))
+  const ultimo = pagos.at(-1)
+  await tx.patrocinioCuota.update({
+    where: { id: cuotaId },
+    // Mediodía UTC: la fecha escrita no se corre de día en Caracas.
+    data:  { pagado, pagado_at: pagado && ultimo ? new Date(`${fechaKey(ultimo.fecha)}T12:00:00.000Z`) : null },
+  })
 }
 
 /** Precio pactado: el que se indique o, si falta, el del paquete según la modalidad. */

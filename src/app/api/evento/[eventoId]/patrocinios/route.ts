@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { EventoError, altaSchema, handleEventoError, requireEvento } from '@/lib/evento-admin'
 import {
-  PATROCINIO_INCLUDE, activosDeNivel, exigirActivos, exigirCupo, getPatrocinio, precioPactado, serializePatrocinio, sincronizarActivos,
+  PATROCINIO_INCLUDE, TX_CON_BLOQUEO, activosDeNivel, exigirActivos, exigirCupo, getPatrocinio, precioPactado, serializePatrocinio, sincronizarActivos,
 } from '@/lib/patrocinios'
 import { parseSearchParam } from '@/lib/reservas'
 
@@ -68,7 +68,7 @@ export async function POST(req: Request, { params }: Ctx) {
         })
       }
       return p.id
-    })
+    }, TX_CON_BLOQUEO)
 
     return NextResponse.json({ ok: true, patrocinio: serializePatrocinio(await getPatrocinio(db, evento.id, id)) }, { status: 201 })
   } catch (err) {

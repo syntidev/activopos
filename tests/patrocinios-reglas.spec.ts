@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import {
-  esVisible, estadoEfectivo, generarCuotas, keyFecha, ocupaCupo, parseFechaEvento, siguienteEstado, situacionCuota,
+  esVisible, estadoEfectivo, generarCuotas, keyFecha, ocupaCupo, parseFechaEvento, resumenPagos, siguienteEstado, situacionCuota,
   type PatrocinioReglas,
 } from '../src/lib/patrocinios-reglas'
 
@@ -90,6 +90,14 @@ test('situación de cuota, cupos y transiciones', () => {
   for (const [estado, accion] of [['activo', 'aprobar'], ['solicitud', 'retirar'], ['activo', 'rechazar'], ['rechazado', 'aprobar']] as const) {
     expect(siguienteEstado(estado, accion), `${estado}/${accion}`).toBeNull()
   }
+})
+
+test('abonos: suman en centavos, los anulados no cuentan', () => {
+  const pago = (monto_usd: number, anulado = false) => ({ monto_usd, anulado })
+  expect(resumenPagos(0.3, [pago(0.1), pago(0.2)])).toEqual({ abonado: 0.3, saldo: 0, pagado: true })
+  expect(resumenPagos(100, [pago(60), pago(40, true)])).toEqual({ abonado: 60, saldo: 40, pagado: false })
+  expect(situacionCuota({ periodo: 'temporada', pagado: false }, 5, HOY, 60)).toBe('abonada')
+  expect(situacionCuota({ periodo: '2027-03', pagado: false }, 5, '2027-03-07', 60)).toBe('vencida')
 })
 
 test('fecha del evento escrita a mano', () => {

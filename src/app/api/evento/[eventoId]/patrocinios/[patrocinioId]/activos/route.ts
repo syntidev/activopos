@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { EventoError, handleEventoError, parseId, requireEvento, sueltoSchema } from '@/lib/evento-admin'
-import { exigirActivos, exigirCupo, getPatrocinio, serializePatrocinio } from '@/lib/patrocinios'
+import { TX_CON_BLOQUEO, exigirActivos, exigirCupo, getPatrocinio, serializePatrocinio } from '@/lib/patrocinios'
 import { ocupaCupo } from '@/lib/patrocinios-reglas'
 import { businessDateKey } from '@/lib/business-day'
 
@@ -19,7 +19,7 @@ export async function POST(req: Request, { params }: Ctx) {
       if (p.activos.some(a => a.activo_id === activo_id)) throw new EventoError(409, 'Ya tiene ese activo')
       if (ocupaCupo(p, businessDateKey())) await exigirCupo(tx, evento.id, null, [activo_id])
       await tx.patrocinioActivo.create({ data: { business_id: session.businessId, patrocinio_id: p.id, activo_id, suelto: true } })
-    })
+    }, TX_CON_BLOQUEO)
 
     return NextResponse.json({ ok: true, patrocinio: serializePatrocinio(await getPatrocinio(db, evento.id, p.id)) }, { status: 201 })
   } catch (err) {

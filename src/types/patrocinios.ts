@@ -14,15 +14,26 @@ export interface PatrocinadorPublico {
   tamano: Tamano
 }
 
+export interface PagoDTO {
+  id: number
+  monto_usd: number
+  metodo: string
+  referencia: string | null
+  fecha: string
+  anulado: boolean
+  motivo_anulacion: string | null
+  created_at: string
+}
+
 export interface CuotaDTO {
   id: number
   periodo: string
   monto_usd: number
   situacion: SituacionCuota
-  pagado_monto: number | null
-  pagado_metodo: string | null
-  pagado_ref: string | null
+  abonado_usd: number
+  saldo_usd: number
   pagado_at: string | null
+  pagos: PagoDTO[]
 }
 
 export interface PatrocinioActivoDTO {

@@ -75,12 +75,22 @@ export function generarCuotas(modalidad: Modalidad, desde: string, hasta: string
   return meses.map(periodo => ({ periodo, monto_usd: precio }))
 }
 
-export type SituacionCuota = 'cobrada' | 'por_cobrar' | 'vencida'
+const centavos = (usd: number): number => Math.round(usd * 100)
 
-export function situacionCuota(c: CuotaRegla, diasGracia: number, hoy: string): SituacionCuota {
+/** Suma los abonos vigentes (en centavos, sin errores de coma flotante). La cuota está pagada solo si la cubren completa. */
+export function resumenPagos(montoUsd: number, pagos: readonly { monto_usd: number; anulado: boolean }[]): { abonado: number; saldo: number; pagado: boolean } {
+  const abonado = pagos.reduce((suma, p) => (p.anulado ? suma : suma + centavos(p.monto_usd)), 0)
+  const saldo = Math.max(centavos(montoUsd) - abonado, 0)
+  return { abonado: abonado / 100, saldo: saldo / 100, pagado: abonado >= centavos(montoUsd) }
+}
+
+export type SituacionCuota = 'cobrada' | 'abonada' | 'por_cobrar' | 'vencida'
+
+/** Pasado el día de gracia una cuota mensual incompleta es 'vencida', tenga o no abonos. */
+export function situacionCuota(c: CuotaRegla, diasGracia: number, hoy: string, abonado = 0): SituacionCuota {
   if (c.pagado) return 'cobrada'
-  if (c.periodo === PERIODO_TEMPORADA) return 'por_cobrar'
-  return hoy > shiftDateKey(`${c.periodo}-01`, diasGracia) ? 'vencida' : 'por_cobrar'
+  if (c.periodo !== PERIODO_TEMPORADA && hoy > shiftDateKey(`${c.periodo}-01`, diasGracia)) return 'vencida'
+  return abonado > 0 ? 'abonada' : 'por_cobrar'
 }
 
 /** Estados que apartan un cupo. Una solicitud sin aprobar no aparta nada. */

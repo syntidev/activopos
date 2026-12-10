@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { EventoError, handleEventoError, parseId, patrocinioPatchSchema, requireEvento } from '@/lib/evento-admin'
-import { activosDeNivel, exigirCupo, getPatrocinio, precioPactado, serializePatrocinio, sincronizarActivos } from '@/lib/patrocinios'
+import { TX_CON_BLOQUEO, activosDeNivel, exigirCupo, getPatrocinio, precioPactado, serializePatrocinio, sincronizarActivos } from '@/lib/patrocinios'
 
 interface Ctx { params: { eventoId: string; patrocinioId: string } }
 
@@ -43,7 +43,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
         data:  { ...datos, nivel_id: nivelFinal, modalidad: modalidadFinal, precio_usd: precio },
       })
       if (delPaquete) await sincronizarActivos(tx, session.businessId, actual.id, delPaquete)
-    })
+    }, TX_CON_BLOQUEO)
 
     return NextResponse.json({ ok: true, patrocinio: serializePatrocinio(await getPatrocinio(db, evento.id, actual.id)) })
   } catch (err) {

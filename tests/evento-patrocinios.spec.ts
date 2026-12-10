@@ -48,7 +48,7 @@ async function json<T = Record<string, unknown>>(res: APIResponse, status = 200)
   return JSON.parse(text) as T
 }
 
-interface Pat { patrocinio: { id: number; estado: string; al_dia: boolean; cuotas: { periodo: string; situacion: string }[]; activos: { activo_id: number; estado_entrega: string }[]; vigente_hasta: string | null; logo_path: string | null } }
+interface Pat { patrocinio: { id: number; estado: string; al_dia: boolean; cuotas: { periodo: string; situacion: string; abonado_usd: number; saldo_usd: number; pagos: { id: number; anulado: boolean }[] }[]; activos: { activo_id: number; estado_entrega: string }[]; vigente_hasta: string | null; logo_path: string | null } }
 interface Pub { patrocinantes: Record<string, unknown>[] }
 
 const publicos = async (ubicacion: string): Promise<string[]> =>
@@ -153,10 +153,13 @@ test('sin pago no aparece; al pagar aparece solo con campos públicos', async ()
   expect((await anonimo.get(`/evento/${SLUG}/r/${oficialId}`, { maxRedirects: 0 })).status()).toBe(404)
   expect((await admin.post(`${api}/patrocinios/${oficialId}/estado`, { data: { accion: 'retirar' } })).status()).toBe(422)
 
-  // Un abono no activa ni publica.
-  expect((await pagar(oficialId, { monto: 1 })).status()).toBe(422)
+  // Abono parcial: se acepta y activa, pero no publica hasta cubrir la cuota.
+  const abono = await json<Pat>(await pagar(oficialId, { monto: 200, referencia: 'ZZ-1' }))
+  expect(abono.patrocinio).toMatchObject({ estado: 'activo', al_dia: false })
+  expect(abono.patrocinio.cuotas[0]).toMatchObject({ situacion: 'abonada', abonado_usd: 200, saldo_usd: 300 })
   expect(await publicos('kit')).toEqual([])
-  const pagado = await json<Pat>(await pagar(oficialId, { monto: 500, referencia: 'ZZ-1' }))
+  expect((await pagar(oficialId, { monto: 300.01 })).status()).toBe(422)
+  const pagado = await json<Pat>(await pagar(oficialId, { monto: 300, referencia: 'ZZ-2' }))
   expect(pagado.patrocinio).toMatchObject({ estado: 'activo', al_dia: true, vigente_hasta: '2027-09-23' })
   expect((await pagar(oficialId)).status()).toBe(422)
 
@@ -173,6 +176,24 @@ test('sin pago no aparece; al pagar aparece solo con campos públicos', async ()
   expect([clic.status(), clic.headers()['location']]).toEqual([302, 'https://example.com/zz'])
   const sub = await anonimo.get(`/api/public/evento/${SLUG}/patrocinantes?ubicacion=kit`, { headers: { 'x-forwarded-host': '200k.zza.test' } })
   expect((await json<Pub>(sub)).patrocinantes[0].url).toBe(`/r/${oficialId}?u=kit`)
+})
+
+test('anular un abono lo vuelve a ocultar y la fila no se borra', async () => {
+  const detalle = await json<Pat>(await admin.get(`${api}/patrocinios/${oficialId}`))
+  const url = `${api}/patrocinios/${oficialId}/pagos/${detalle.patrocinio.cuotas[0].pagos[1].id}/anular`
+  const motivo = { data: { motivo: 'Transferencia rebotada' } }
+  expect((await admin.post(url, { data: {} })).status()).toBe(400)
+  expect((await cajero.post(url, motivo)).status()).toBe(403)
+  expect((await otro.post(url, motivo)).status()).toBe(404)
+
+  const anulado = await json<Pat>(await admin.post(url, motivo))
+  expect(anulado.patrocinio.cuotas[0]).toMatchObject({ situacion: 'abonada', abonado_usd: 200, saldo_usd: 300 })
+  expect(anulado.patrocinio.cuotas[0].pagos.map(p => p.anulado)).toEqual([false, true])
+  expect(await publicos('kit')).toEqual([])
+  expect((await admin.post(url, motivo)).status()).toBe(409)
+
+  await json(await pagar(oficialId, { monto: 300, referencia: 'ZZ-3' }))
+  expect(await publicos('kit')).toEqual(['ZZ Oficial'])
 })
 
 test('enlace peligroso rechazado', async () => {
@@ -198,7 +219,7 @@ test('mensual: se ve con la cuota del mes pagada, no antes', async () => {
   expect(await publicos('kit')).not.toContain('ZZ Mensual')
   await json(await pagar(patrocinio.id, { monto: 60, periodo: HOY.slice(0, 7) }))
   expect(await publicos('kit')).toEqual(['ZZ Mensual', 'ZZ Oficial'])
-  expect((await pagar(patrocinio.id, { monto: 60, periodo: HOY.slice(0, 7) })).status()).toBe(409)
+  expect((await pagar(patrocinio.id, { monto: 60, periodo: HOY.slice(0, 7) })).status()).toBe(422)
   // Paquete de 2 cupos lleno.
   expect((await alta('ZZ Tercero', { nivel_id: nivelId })).status()).toBe(422)
 
@@ -250,6 +271,23 @@ test('una edición futura desactivada no tumba el sitio', async () => {
   const portada = await anonimo.get(`/evento/${SLUG}`)
   expect(portada.status()).toBe(200)
   expect(await portada.text()).toContain('ZZA 200K')
+})
+
+test('dos aprobaciones simultáneas sobre el último cupo: solo una pasa', async () => {
+  for (let ronda = 1; ronda <= 5; ronda++) {
+    const { id: nivel } = await json<{ id: number }>(await admin.post(`${api}/niveles`, {
+      data: { nombre: `ZZ Unico ${ronda}`, precio_temporada_usd: 10, cupos_max: 1, tamano: 'pequeno', activo_ids: [] },
+    }), 201)
+    const ids = ['A', 'B'].map(letra => {
+      const empresa = `ZZ Carrera ${ronda}${letra}`
+      sql(`INSERT INTO patrocinios (business_id,evento_id,nivel_id,empresa,contacto_nombre,telefono,precio_usd,updated_at) VALUES (${BID},${eventoId},${nivel},'${empresa}','ZZ','04140000000',10,NOW(3))`)
+      return Number(sql(`SELECT id FROM patrocinios WHERE empresa='${empresa}'`))
+    })
+    // El INSERT por consola bloquea el proceso: sesión nueva para no heredar un socket caído.
+    admin = await ctx(ADMIN, BID, 'admin')
+    const estados = await Promise.all(ids.map(async id => (await admin.post(`${api}/patrocinios/${id}/estado`, { data: { accion: 'aprobar' } })).status()))
+    expect([...estados].sort(), `ronda ${ronda}`).toEqual([200, 422])
+  }
 })
 
 test('borrados protegidos', async () => {

@@ -147,5 +147,7 @@ export const pagoSchema = z.object({
   vigente_hasta: fechaSchema.optional(),
 }).strict()
 
+export const anulacionSchema = z.object({ motivo: texto(300) }).strict()
+
 export const sueltoSchema = z.object({ activo_id: z.number().int().positive() }).strict()
 export const entregaSchema = z.object({ estado_entrega: z.enum(['pendiente', 'entregado']), nota: opcional(300) }).strict()

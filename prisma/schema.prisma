@@ -2158,15 +2158,34 @@ model PatrocinioCuota {
   // 'AAAA-MM' (mensual) o 'temporada'.
   periodo       String    @db.VarChar(9)
   monto_usd     Decimal   @db.Decimal(10, 2)
+  // Derivados de los pagos no anulados (recalcularCuota); nunca se escriben a mano.
   pagado        Boolean   @default(false)
-  pagado_monto  Decimal?  @db.Decimal(10, 2)
-  pagado_metodo String?   @db.VarChar(30)
-  pagado_ref    String?   @db.VarChar(80)
   pagado_at     DateTime?
 
-  patrocinio Patrocinio @relation(fields: [patrocinio_id], references: [id], onDelete: Cascade)
+  patrocinio Patrocinio       @relation(fields: [patrocinio_id], references: [id], onDelete: Cascade)
+  pagos      PatrocinioPago[]
 
   @@unique([patrocinio_id, periodo])
   @@index([business_id, pagado])
   @@map("patrocinio_cuotas")
+}
+
+// Abonos a una cuota. Nunca se borran: un error se anula con motivo.
+model PatrocinioPago {
+  id               Int      @id @default(autoincrement())
+  business_id      Int
+  cuota_id         Int
+  monto_usd        Decimal  @db.Decimal(10, 2)
+  metodo           String   @db.VarChar(30)
+  referencia       String?  @db.VarChar(80)
+  fecha            DateTime @db.Date
+  anulado          Boolean  @default(false)
+  motivo_anulacion String?  @db.VarChar(300)
+  created_at       DateTime @default(now())
+
+  cuota PatrocinioCuota @relation(fields: [cuota_id], references: [id], onDelete: Cascade)
+
+  @@index([cuota_id])
+  @@index([business_id])
+  @@map("patrocinio_pagos")
 }

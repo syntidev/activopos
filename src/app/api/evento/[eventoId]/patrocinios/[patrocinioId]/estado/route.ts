@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { EventoError, estadoSchema, handleEventoError, parseId, requireEvento } from '@/lib/evento-admin'
-import { exigirCupo, getPatrocinio, serializePatrocinio } from '@/lib/patrocinios'
+import { TX_CON_BLOQUEO, exigirCupo, getPatrocinio, serializePatrocinio } from '@/lib/patrocinios'
 import { estadoEfectivo, siguienteEstado } from '@/lib/patrocinios-reglas'
 import { businessDateKey } from '@/lib/business-day'
 
@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: Ctx) {
         data:  { estado: destino, ...(body.accion === 'rechazar' ? { motivo_rechazo: body.motivo } : {}) },
       })
       if (count !== 1) throw new EventoError(409, 'El patrocinio cambió mientras tanto; recarga')
-    })
+    }, TX_CON_BLOQUEO)
 
     return NextResponse.json({ ok: true, patrocinio: serializePatrocinio(await getPatrocinio(db, evento.id, p.id)) })
   } catch (err) {

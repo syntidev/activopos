@@ -63,7 +63,7 @@ test.afterAll(() => {
 
 const ruta = (cat: string, extra = ''): string => `/catalogo-premium/${SLUG}/productos?categoria=${encodeURIComponent(cat)}${extra}`
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Filtros' })
-const total = (page: Page) => page.getByText(/^\d+ productos?$/)
+const total = (page: Page) => page.getByRole('heading', { level: 1, name: / — \d+ productos?$/ })
 
 async function abrirPanel(page: Page, url: string): Promise<void> {
   await page.goto(url)
@@ -71,7 +71,7 @@ async function abrirPanel(page: Page, url: string): Promise<void> {
   await expect(panel(page)).toBeVisible()
 }
 const chip = (page: Page, key: string) => panel(page).getByRole('button', { name: new RegExp(`^${key}(\\s|$)`) })
-const aplicar = (page: Page) => panel(page).getByRole('button', { name: 'Aplicar filtros' }).click()
+const aplicar = (page: Page) => panel(page).getByRole('button', { name: /^Ver \d+ productos?$/ }).click()
 const nombres = async (page: Page, patron: RegExp): Promise<string[]> =>
   panel(page).getByRole('button', { pressed: false }).filter({ hasText: patron }).locator('span:first-child').allInnerTexts()
 
@@ -84,7 +84,7 @@ test('calzado: chips EU numéricos con US y conteo, solo con stock; EU 45 no tra
 
   await chip(page, 'EU 45').click()
   await aplicar(page)
-  await expect(total(page)).toHaveText('2 productos')
+  await expect(total(page)).toHaveText(/— 2 productos$/)
   await expect(page.getByText('ZZB Tenis Pista', { exact: true })).toHaveCount(0)
   await expect(page).toHaveURL(/talla=EU\+45/)
 })
@@ -97,7 +97,7 @@ test('tercios (Hoka): "EU 42 2/3" es su propio chip, en orden; EU 42 no lo trae'
 
   await chip(page, 'EU 42 2/3').click()
   await aplicar(page)
-  await expect(total(page)).toHaveText('1 producto')
+  await expect(total(page)).toHaveText(/— 1 producto$/)
   await expect(page).toHaveURL(/talla=EU\+42\+2%2F3/)
 
 })
@@ -107,27 +107,27 @@ test('multi-selección = OR entre tallas, AND con marca; la URL y "atrás" lo re
   await chip(page, 'EU 42').click()
   await chip(page, 'EU 43').click()
   await aplicar(page)
-  await expect(total(page)).toHaveText('2 productos') // Ruta (42) + Trail (43)
+  await expect(total(page)).toHaveText(/— 2 productos$/) // Ruta (42) + Trail (43)
   await expect(page).toHaveURL(/talla=EU\+42&talla=EU\+43/)
 
   await page.getByRole('button', { name: /^Filtros/ }).click()
   await panel(page).getByLabel('ZZB Marca A').check()
   await aplicar(page)
-  await expect(total(page)).toHaveText('1 producto')
+  await expect(total(page)).toHaveText(/— 1 producto$/)
   await expect(page.getByText('ZZB Tenis Ruta', { exact: true }).first()).toBeVisible()
 
   // Todo vive en la URL y filtrar NO apila historial: recargar deja el mismo estado.
   await expect(page).toHaveURL(/marca=\d+/)
   await page.reload()
-  await expect(total(page)).toHaveText('1 producto')
+  await expect(total(page)).toHaveText(/— 1 producto$/)
 })
 
 test('URL compartida con ?talla= carga filtrada; escribir limpia la talla y tocar una talla limpia el buscador', async ({ page }) => {
   await page.goto(ruta(CALZADO, '&talla=EU+43'))
-  await expect(total(page)).toHaveText('1 producto')
+  await expect(total(page)).toHaveText(/— 1 producto$/)
   await page.getByRole('searchbox').first().fill('tenis')
   await expect(page).not.toHaveURL(/talla=/)
-  await expect(total(page)).toHaveText('3 productos')
+  await expect(total(page)).toHaveText(/— 3 productos$/)
 
   await abrirPanel(page, ruta(CALZADO, '&buscar=tenis'))
   await chip(page, 'EU 45').click()
@@ -152,5 +152,5 @@ test('ropa: XS→3XL en orden, solo con stock y con conteo; "L" no trae XL', asy
 
   await chip(page, 'L').click()
   await aplicar(page)
-  await expect(total(page)).toHaveText('1 producto') // solo la franela; la pantaloneta tiene XL
+  await expect(total(page)).toHaveText(/— 1 producto$/) // solo la franela; la pantaloneta tiene XL
 })

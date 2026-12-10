@@ -53,7 +53,7 @@ test.afterAll(() => {
 })
 
 const cards = (page: Page) => page.locator('a[data-catalog-card]:visible')
-const total = (page: Page) => page.getByText(/^\d+ productos?$/).first()
+const total = (page: Page) => page.getByRole('heading', { level: 1, name: / — \d+ productos?$/ })
 const scrollTop = (page: Page) => page.evaluate(() => {
   const el = Array.from(document.querySelectorAll<HTMLElement>('div')).find(d => d.scrollHeight > d.clientHeight && getComputedStyle(d).overflowY === 'auto' && d.clientHeight >= window.innerHeight - 2)
   return el ? el.scrollTop : window.scrollY
@@ -62,7 +62,7 @@ const panel = (page: Page) => page.getByRole('dialog', { name: 'Filtros' })
 
 async function listaFiltrada(page: Page): Promise<void> {
   await page.goto(`${LISTA}?buscar=ZZB+U`)
-  await expect(total(page)).toHaveText('66 productos', { timeout: 60_000 })
+  await expect(total(page)).toHaveText(/— 66 productos$/, { timeout: 60_000 })
 }
 
 for (const [w, h] of [[1280, 900], [375, 812]] as const) {
@@ -83,7 +83,7 @@ test.describe('criterios', () => {
   test('P2: ?buscar repetido (array) carga con el primer valor', async ({ page }) => {
     const r = await page.goto(`${LISTA}?buscar=ZZB+U&buscar=otro`)
     expect(r?.status()).toBe(200)
-    await expect(total(page)).toHaveText('66 productos', { timeout: 60_000 })
+    await expect(total(page)).toHaveText(/— 66 productos$/, { timeout: 60_000 })
   })
 
   for (const w of [1280, 375]) {
@@ -165,7 +165,7 @@ test.describe('criterios', () => {
   test('lista sin filtros: el contador dice lo cargado ("Mostrando 20 de 66"), no el total', async ({ page }) => {
     await page.goto(LISTA)
     await expect(total(page)).toBeVisible({ timeout: 60_000 })
-    const todos = Number((await total(page).innerText()).split(' ')[0]) // 66 en un tenant solo con la siembra
+    const todos = Number(/— (\d+)/.exec(await total(page).innerText())?.[1]) // 66 en un tenant solo con la siembra
     expect(todos).toBeGreaterThanOrEqual(66)
     await expect(page.getByTestId('catalog-count')).toHaveText(`Mostrando 20 de ${todos}`)
   })
@@ -209,10 +209,10 @@ test.describe('criterios', () => {
 
   test('chips: cada uno actualiza la URL y "Limpiar todo" la vacía', async ({ page }) => {
     await page.goto(`${LISTA}?buscar=ZZB+U&precio=20-50&orden=precio-desc`)
-    await expect(total(page)).toHaveText('31 productos', { timeout: 60_000 }) // el tope es inclusivo
+    await expect(total(page)).toHaveText(/— 31 productos$/, { timeout: 60_000 }) // el tope es inclusivo
     await expect(cards(page).first()).toHaveAttribute('aria-label', /ZZB U Modelo 31/) // el de $50 entra
     await page.goto(`${LISTA}?buscar=ZZB+U&precio=20-50&orden=nombre`)
-    await expect(total(page)).toHaveText('31 productos')
+    await expect(total(page)).toHaveText(/— 31 productos$/)
     await page.screenshot({ path: path.join(CAP_DIR, 'filtros-activos-1280.png') })
     await page.setViewportSize({ width: 375, height: 812 })
     await page.screenshot({ path: path.join(CAP_DIR, 'filtros-activos-375.png') })
@@ -234,22 +234,19 @@ test.describe('criterios', () => {
     })
   }
 
-  test('375: la barra fija de filtros aparece al bajar y se oculta al subir rápido; volver arriba tras 2 pantallas', async ({ page }) => {
+  test('375: la barra única de filtros queda pegada al bajar; volver arriba tras 2 pantallas', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await listaFiltrada(page)
     await bajarHasta(page, 40)
     for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 500); await page.waitForTimeout(150) }
-    const barra = page.getByTestId('catalog-sticky-bar')
-    await expect(barra).toHaveAttribute('data-visible', 'true')
+    await expect(page.getByTestId('tienda-barra')).toBeInViewport()
     await expect(page.getByRole('button', { name: 'Volver al inicio' })).toBeVisible()
-    await page.mouse.wheel(0, -400)
-    await expect(barra).toHaveAttribute('data-visible', 'false')
   })
 
   test('a) buscar + 2 filtros, abrir producto en la tanda 3 y volver: mismo estado y scroll', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`${LISTA}?buscar=ZZB+U&cat=${encodeURIComponent(CAT_A)}&precio=20-79`)
-    await expect(total(page)).toHaveText('60 productos', { timeout: 60_000 })
+    await expect(total(page)).toHaveText(/— 60 productos$/, { timeout: 60_000 })
     await bajarHasta(page, 60)
     await expect(page).toHaveURL(/pagina=3/)
     const objetivo = cards(page).nth(45)
@@ -261,20 +258,20 @@ test.describe('criterios', () => {
     await expect(page).toHaveURL(/\/p\/\d+/, { timeout: 60_000 })
     await page.goBack()
     await expect(page).toHaveURL(url)
-    await expect(total(page)).toHaveText('60 productos')
+    await expect(total(page)).toHaveText(/— 60 productos$/)
     await expect(cards(page)).toHaveCount(60)
     await expect.poll(async () => Math.abs((await scrollTop(page)) - antes)).toBeLessThanOrEqual(alto)
   })
 
   test('b) recargar y abrir en pestaña nueva la URL filtrada: mismo estado', async ({ page, context }) => {
     await page.goto(`${LISTA}?buscar=ZZB+U&precio=20-29&orden=precio-desc`)
-    await expect(total(page)).toHaveText('10 productos', { timeout: 60_000 })
+    await expect(total(page)).toHaveText(/— 10 productos$/, { timeout: 60_000 })
     await expect(cards(page).first()).toHaveAttribute('aria-label', /ZZB U Modelo 10/)
     await page.reload()
     await expect(cards(page).first()).toHaveAttribute('aria-label', /ZZB U Modelo 10/)
     const otra = await context.newPage()
     await otra.goto(page.url())
-    await expect(total(otra)).toHaveText('10 productos', { timeout: 60_000 })
+    await expect(total(otra)).toHaveText(/— 10 productos$/, { timeout: 60_000 })
     await expect(otra.getByTestId('catalog-sort')).toHaveValue('precio-desc')
   })
 

@@ -75,6 +75,7 @@ test('bug 2: INICIO lleva a la portada en un clic desde /tienda y /p, y si ya es
 
 test('bug 2 (dominio propio): INICIO desde /tienda y /p/:id lleva a "/"', async ({ browser }) => {
   const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'x-forwarded-host': 'onbikemargarita.com' } })
+  await ctx.route('**/api/public/events', route => route.fulfill({ status: 204 }))
   const page = await ctx.newPage()
   for (const origen of ['/tienda', '/p/' + PROD]) {
     await page.goto(origen)
@@ -84,10 +85,11 @@ test('bug 2 (dominio propio): INICIO desde /tienda y /p/:id lleva a "/"', async 
   await ctx.close()
 })
 
-test('bug 3: la última acción manda (buscador ↔ filtros), la URL lo refleja y atrás restaura', async ({ page }) => {
+test('bug 3: la última acción manda (buscador ↔ filtros), la URL lo refleja (filtrar no apila historial)', async ({ page }) => {
   await page.goto(NATIVO + '/productos')
-  const buscador = page.getByPlaceholder('Buscar productos...').first()
-  const categoria = page.locator('[class*="catalogSidebarItem"]:visible').nth(1) // 0 = "Todos"; 1 = primera categoría
+  const buscador = page.getByPlaceholder('Buscar productos, marcas o modelos').first()
+  const categorias = page.getByRole('complementary', { name: 'Categorías' }).getByRole('button')
+  const categoria = categorias.nth(1) // 0 = "Todos"; 1 = primera categoría
   const nombre = (await categoria.innerText()).split(String.fromCharCode(10))[0].trim()
   expect(nombre).not.toBe('')
 
@@ -97,12 +99,9 @@ test('bug 3: la última acción manda (buscador ↔ filtros), la URL lo refleja 
   await expect(page, 'escribir limpia el filtro de categoría').not.toHaveURL(/categoria=/)
   await expect(page).toHaveURL(/buscar=camisa/)
 
-  await page.locator('[class*="catalogSidebarItem"]:visible').nth(1).click()
+  await categorias.nth(1).click()
   await expect(buscador, 'tocar una categoría limpia el texto').toHaveValue('')
   await expect(page).toHaveURL(/categoria=/)
   await expect(page).not.toHaveURL(/buscar=/)
 
-  await page.goBack() // deshace el filtro: vuelve al texto buscado
-  await expect(page).toHaveURL(/buscar=camisa/)
-  await expect(buscador).toHaveValue('camisa')
 })

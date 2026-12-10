@@ -80,7 +80,7 @@ test.afterAll(async () => {
   expect(sql(`SELECT catalog_template FROM businesses WHERE id=${BUSINESS_ID}`)).toBe(originalTemplate)
 })
 
-const resultCount = (page: Page) => page.getByText(/^\d+ productos?$/)
+const resultCount = (page: Page) => page.getByTestId('catalog-count') // la vitrina no lleva el título de la Tienda
 
 /** Abre la ruta reintentando: el servidor de desarrollo compila la primera vez y el catálogo cachea 60 s. */
 async function abrir(page: Page, url: string, visible: string): Promise<void> {
@@ -99,7 +99,7 @@ test('solo salen los productos de la marca, sin selector de marcas', async ({ pa
   await expect(page.getByText('ZZ Vit Reloj Dos', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('ZZ Vit Ajeno', { exact: true })).toHaveCount(0)
   await expect(page.getByText('ZZ Vit Sin Marca', { exact: true })).toHaveCount(0)
-  await expect(resultCount(page)).toHaveText('2 productos')
+  await expect(resultCount(page)).toHaveText('Mostrando 2 de 2')
   await expect(page.getByRole('heading', { name: 'ZZ Vitrina', exact: true })).toBeVisible()
 
   // La búsqueda y los filtros trabajan solo dentro de la marca: el producto ajeno no aparece aunque coincida.
@@ -116,7 +116,7 @@ test('no hay enlaces al catálogo global (header, tab bar, menú, footer, tarjet
   await expect(page.getByRole('button', { name: 'Tienda', exact: true })).toHaveCount(0)
 
   // Todo destino interno es la vitrina o una ficha de la misma marca con el contexto.
-  const permitido = new RegExp(`^(${VITRINA}(\\?.*)?|/catalogo-premium/${SLUG}/p/(${ids.uno}|${ids.dos})\\?vitrina=zz-vitrina)$`)
+  const permitido = new RegExp(`^(${VITRINA}(\\?.*)?|/catalogo-premium/${SLUG}/(privacidad|terminos)|/catalogo-premium/${SLUG}/p/(${ids.uno}|${ids.dos})\\?vitrina=zz-vitrina)$`)
   const malos = (await internalHrefs(page)).filter(h => !permitido.test(h))
   expect(malos, `enlaces fuera de la vitrina: ${malos.join(', ')}`).toEqual([])
 })
@@ -128,20 +128,21 @@ test('en móvil la tab bar lleva Inicio a la vitrina y no tiene Tienda', async (
   await expect(tabs.getByRole('button', { name: 'Tienda' })).toHaveCount(0)
 
   // Menú hamburguesa (solo móvil): únicamente "Inicio" (a la vitrina), nunca "Catálogo".
-  await page.getByRole('button', { name: 'Ver todas las categorías' }).click()
+  await page.getByRole('button', { name: 'Abrir menú' }).click()
   await expect(page.getByRole('menuitem', { name: 'Catálogo' })).toHaveCount(0)
   await expect(page.getByRole('menuitem', { name: 'Inicio' })).toHaveAttribute('href', VITRINA)
   await page.getByRole('menuitem', { name: 'Inicio' }).click()
   await expect(page).toHaveURL(new RegExp(`${VITRINA}$`))
 
   await tabs.getByRole('button', { name: 'Buscar' }).click()
+  await page.keyboard.press('Escape') // el buscador a pantalla completa tapa la barra
   await tabs.getByRole('button', { name: 'Inicio' }).click()
   await expect(page).toHaveURL(new RegExp(`${VITRINA}$`))
 })
 
 test('la ficha conserva el modo vitrina y vuelve a la vitrina', async ({ page }) => {
   await abrir(page, VITRINA, 'ZZ Vit Reloj Uno')
-  await page.getByText('ZZ Vit Reloj Uno', { exact: true }).first().click()
+  await page.getByRole('link', { name: 'Ver detalle: ZZ Vit Reloj Uno' }).first().click()
   await expect(page).toHaveURL(new RegExp(`/p/${ids.uno}\\?vitrina=zz-vitrina$`))
   await expect(page.getByRole('heading', { name: 'ZZ Vit Reloj Uno' })).toBeVisible()
   await expect(page.getByRole('link', { name: /^(Inicio|Tienda|Marcas)$/ })).toHaveCount(0)
@@ -187,6 +188,6 @@ test('sin contexto vitrina la ficha y el catálogo siguen igual', async ({ page 
   await expect(page.getByRole('link', { name: /^Volver a / })).toHaveCount(0)
 
   await page.goto(`/catalogo-premium/${SLUG}/productos`)
-  await expect(page.getByRole('heading', { name: 'Catálogo de Productos' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: / — \d+ productos?$/ })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Tienda', exact: true }).first()).toBeVisible()
 })

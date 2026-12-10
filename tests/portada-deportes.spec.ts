@@ -77,7 +77,7 @@ test.beforeAll(async () => {
        catalog_deportes_fotos=JSON_OBJECT('ciclismo','${ciclismoPropia}') WHERE id=${BIZ}`)
   sql(`UPDATE products SET description=NULL, images=NULL, is_featured=0, active=1, available_in_pos=1, catalog_visibility='visible' WHERE business_id=${BIZ}`)
 
-  const ids = sql(`SELECT id FROM products WHERE business_id=${BIZ} ORDER BY id LIMIT 9`).split('\n').map(Number)
+  const ids = sql(`SELECT id FROM products WHERE business_id=${BIZ} ORDER BY id LIMIT 12`).split('\n').map(Number)
   const poner = (i: number, deportes: string, fotos: string[], extra = ''): void => {
     sql(`UPDATE products SET description='Producto de prueba.\\nDeportes: ${deportes}', images='${JSON.stringify(fotos)}'${extra} WHERE id=${ids[i]} AND business_id=${BIZ}`)
   }
@@ -90,6 +90,10 @@ test.beforeAll(async () => {
   poner(6, 'Náutica', [oculta], `, catalog_visibility='hidden'`)
   poner(7, 'Ciclismo, Running', [])
   poner(8, 'Ciclismo', [])
+  // Un deporte solo sale con 3 productos o más: se completan tres y Ecuestre queda por debajo.
+  poner(9, 'Natación, Triatlón, Outdoor', [])
+  poner(10, 'Natación, Triatlón, Outdoor', [])
+  poner(11, 'Ecuestre', [])
 
   sql(`DELETE FROM brands WHERE business_id=${BIZ}`)
   const marcas: [string, string | null][] = [
@@ -119,8 +123,8 @@ test('solo salen los deportes con productos visibles, en orden fijo y con su con
   await expect(tarjetas(page).locator('span > span:first-child')).toHaveText(['Running', 'Ciclismo', 'Natación', 'Triatlón', 'Outdoor'])
   await expect(tarjeta(page, 'Náutica')).toHaveCount(0)
   await expect(tarjeta(page, 'Running')).toContainText('3 productos')
-  await expect(tarjeta(page, 'Outdoor')).toContainText('1 producto')
-  await expect(tarjeta(page, 'Outdoor')).not.toContainText('productos')
+  await expect(tarjeta(page, 'Outdoor')).toContainText('3 productos')
+  await expect(tarjeta(page, 'Ecuestre')).toHaveCount(0)
 })
 
 test('cada tarjeta navega a /productos?deporte= con el filtro aplicado', async ({ page }) => {

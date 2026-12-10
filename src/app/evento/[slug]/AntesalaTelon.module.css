@@ -1,0 +1,381 @@
+/* Antesala "Se levanta el telón" (temporal). Referencia: .doc/evento-200k/REF_Antesala_Telon.html */
+
+.escena {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--telon-noche);
+  color: var(--telon-texto);
+  font-family: var(--font-sans);
+}
+
+/* ---------- Telón: dos mitades con pliegues ---------- */
+.telon {
+  position: absolute;
+  top: 0;
+  bottom: 12vh;
+  width: 52%;
+  cursor: pointer;
+  background:
+    linear-gradient(180deg, rgb(var(--telon-sombra-rgb) / 0.55) 0%, transparent 18%, transparent 70%, rgb(var(--telon-sombra-rgb) / 0.6) 100%),
+    repeating-linear-gradient(90deg,
+      var(--telon-tela-sombra) 0, var(--telon-tela) 14px, var(--telon-tela-luz) 30px, var(--telon-tela) 46px, var(--telon-tela-sombra) 62px);
+  box-shadow: inset 0 -40px 60px rgb(var(--telon-sombra-rgb) / 0.6);
+  transform-origin: top center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.izq { left: 0; border-bottom-right-radius: 40% 8%; animation: vaivenIzq 7s ease-in-out infinite; }
+.der { right: 0; border-bottom-left-radius: 40% 8%; animation: vaivenDer 8s ease-in-out infinite; }
+
+.asomo .izq { animation: asomoIzq 1.1s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.asomo .der { animation: asomoDer 1.1s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+@keyframes vaivenIzq { 0%, 100% { transform: skewX(0) scaleX(1); } 50% { transform: skewX(0.6deg) scaleX(1.006); } }
+@keyframes vaivenDer { 0%, 100% { transform: skewX(0) scaleX(1); } 50% { transform: skewX(-0.7deg) scaleX(1.008); } }
+@keyframes asomoIzq { 40% { transform: translateX(-3.5%) skewX(1deg); } 100% { transform: none; } }
+@keyframes asomoDer { 40% { transform: translateX(3.5%) skewX(-1deg); } 100% { transform: none; } }
+
+/* Luz que se escapa por la rendija central */
+.rendija {
+  position: absolute;
+  left: 50%;
+  top: 6vh;
+  bottom: 12vh;
+  width: 3px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgb(var(--telon-luz-rgb) / 0.9) 40%, rgb(var(--telon-luz-rgb) / 0.9) 80%, transparent);
+  filter: blur(2px);
+  box-shadow: 0 0 30px 8px rgb(var(--telon-luz-rgb) / 0.35);
+  animation: latido 3.2s ease-in-out infinite;
+}
+
+@keyframes latido { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+/* Bambalina superior */
+.bambalina {
+  position: absolute;
+  top: 0;
+  left: -2%;
+  right: -2%;
+  height: 11vh;
+  z-index: 3;
+  background: repeating-linear-gradient(90deg, var(--telon-tela-sombra) 0, var(--telon-tela-luz) 22px, var(--telon-tela-sombra) 44px);
+  -webkit-mask: radial-gradient(28px 22px at 22px 100%, transparent 98%, black) 0 0 / 44px 100%;
+          mask: radial-gradient(28px 22px at 22px 100%, transparent 98%, black) 0 0 / 44px 100%;
+  box-shadow: 0 10px 30px rgb(var(--telon-sombra-rgb) / 0.7);
+}
+
+.bambalina::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  height: 3px;
+  background: var(--telon-oro);
+  opacity: 0.75;
+}
+
+/* Piso del escenario */
+.piso {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12vh;
+  z-index: 2;
+  background: linear-gradient(180deg, var(--telon-piso) 0%, var(--telon-piso-fondo) 100%);
+  box-shadow: 0 -2px 0 rgb(var(--telon-oro-rgb) / 0.35);
+}
+
+.piso::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 70vw;
+  height: 40px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgb(var(--telon-luz-rgb) / 0.35), transparent 70%);
+  filter: blur(6px);
+}
+
+/* ---------- Reflectores ---------- */
+.reflector {
+  position: absolute;
+  top: -8vh;
+  width: 46vmax;
+  height: 120vh;
+  z-index: 4;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  transform-origin: 50% 0;
+  filter: blur(14px);
+}
+
+.reflector::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(var(--telon-luz-rgb) / 0.55) 0%, rgb(var(--telon-luz-rgb) / 0.18) 55%, rgb(var(--telon-luz-rgb) / 0) 100%);
+  clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
+}
+
+.reflectorA { left: -14vmax; transform: rotate(-20deg); animation: barridoA 9s ease-in-out infinite; }
+.reflectorB { right: -14vmax; transform: rotate(18deg); animation: barridoB 11s ease-in-out infinite; }
+
+@keyframes barridoA { 0%, 100% { transform: rotate(-28deg); } 50% { transform: rotate(-8deg); } }
+@keyframes barridoB { 0%, 100% { transform: rotate(26deg); } 50% { transform: rotate(6deg); } }
+
+.foco {
+  position: absolute;
+  z-index: 4;
+  width: 34vmax;
+  height: 22vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(30px);
+  background: radial-gradient(ellipse, rgb(var(--telon-luz-rgb) / 0.38), transparent 65%);
+}
+
+/* Se mueven con transform (no con left/top): no recalculan el diseño en cada cuadro. */
+.focoA { left: 2vw; top: 38vh; animation: focoA 9s ease-in-out infinite; }
+.focoB { right: 0; top: 42vh; animation: focoB 11s ease-in-out infinite; }
+
+@keyframes focoA { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(20vw, -8vh); } }
+@keyframes focoB { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-20vw, -10vh); } }
+
+.polvo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  color: var(--telon-polvo);
+}
+
+/* ---------- Contenido ---------- */
+.contenido {
+  position: absolute;
+  inset: 11vh 0 12vh;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6vw;
+  text-align: center;
+  pointer-events: none;
+}
+
+.contenido > * { pointer-events: auto; }
+
+.presenta {
+  font-size: clamp(11px, 1.4vw, 13px);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--telon-oro);
+  animation: entra 1s 0.3s both;
+}
+
+.cifra {
+  font-family: var(--font-bebas), Impact, sans-serif;
+  font-size: clamp(96px, 22vw, 240px);
+  font-weight: 400;
+  line-height: 0.85;
+  letter-spacing: 0.02em;
+  margin-top: 0.15em;
+  background: linear-gradient(180deg, var(--color-white) 0%, var(--telon-oro-claro) 55%, var(--telon-oro-oscuro) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: entra 1.2s 0.4s both;
+}
+
+.evento,
+.pronto,
+.cuenta b {
+  font-family: var(--font-bebas), Impact, sans-serif;
+  font-weight: 400;
+}
+
+.evento {
+  font-size: clamp(20px, 4.2vw, 38px);
+  letter-spacing: 0.08em;
+  color: var(--telon-texto); /* globals.css pinta los <p> de gris: sin esto no sale crema */
+  animation: entra 1s 0.6s both;
+}
+
+.frase {
+  max-width: 32ch;
+  margin-top: 14px;
+  font-size: clamp(14px, 2vw, 17px);
+  line-height: 1.5;
+  color: rgb(var(--telon-texto-rgb) / 0.82);
+  text-shadow: 0 1px 8px rgb(var(--telon-sombra-rgb) / 0.7);
+  animation: entra 1s 0.8s both;
+}
+
+.cuenta {
+  display: flex;
+  gap: clamp(10px, 2.5vw, 22px);
+  margin-top: 22px;
+  animation: entra 1s 1s both;
+}
+
+.cuenta div { min-width: 58px; }
+
+.cuenta b {
+  display: block;
+  font-size: clamp(30px, 6vw, 46px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.cuenta span {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgb(var(--telon-texto-rgb) / 0.82);
+}
+
+.pronto {
+  margin-top: 22px;
+  font-size: clamp(30px, 6vw, 46px);
+  letter-spacing: 0.12em;
+  color: var(--telon-oro);
+  animation: entra 1s 1s both;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 26px;
+  animation: entra 1s 1.2s both;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: var(--radius-full);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 160ms ease;
+}
+
+.btn:focus-visible,
+.patro a:focus-visible {
+  outline: 2px solid var(--telon-texto);
+  outline-offset: 3px;
+}
+
+.principal {
+  background: var(--telon-oro);
+  color: var(--telon-tinta);
+  box-shadow: 0 8px 30px rgb(var(--telon-oro-rgb) / 0.35);
+}
+
+.secundario {
+  border: 1px solid rgb(var(--telon-texto-rgb) / 0.35);
+  background: rgb(var(--telon-sombra-rgb) / 0.35);
+  color: var(--telon-texto);
+  -webkit-backdrop-filter: blur(4px);
+          backdrop-filter: blur(4px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .principal:hover { transform: translateY(-2px); box-shadow: 0 12px 36px rgb(var(--telon-oro-rgb) / 0.5); }
+  .secundario:hover { transform: translateY(-2px); }
+}
+
+/* Va después del hover para que la pulsación gane también con ratón. */
+.btn.btn:active { transform: scale(0.97); }
+
+.patro {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(2vh + env(safe-area-inset-bottom, 0px));
+  z-index: 7;
+  padding: 0 var(--space-4);
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgb(var(--telon-texto-rgb) / 0.78);
+}
+
+/* El padding agranda el área de toque del enlace sin mover el texto. */
+.patro a {
+  display: inline-block;
+  padding: var(--space-3) 0;
+  margin: calc(-1 * var(--space-3)) 0;
+  color: var(--telon-oro);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toque {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12vh + var(--space-2));
+  z-index: 7;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 13px;
+  color: var(--telon-oro);
+  text-shadow: 0 1px 8px rgb(var(--telon-sombra-rgb) / 0.9);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.ver { opacity: 1; }
+
+@keyframes entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* Teléfonos bajos (≤700px de alto): todo más junto para que los botones no choquen con el piso. */
+@media (max-height: 700px) {
+  .contenido { inset: 9vh 0 10vh; }
+  .cifra { font-size: clamp(80px, min(22vw, 24vh), 240px); }
+  .frase { margin-top: var(--space-2); }
+  .cuenta,
+  .pronto { margin-top: var(--space-3); }
+  .acciones { margin-top: var(--space-4); gap: var(--space-2); }
+}
+
+/* Teléfono acostado (≤500px de alto): sin esto los botones quedan fuera de la pantalla. */
+@media (max-height: 500px) {
+  .bambalina { height: 8vh; }
+  .bambalina::after { bottom: 10px; }
+  .contenido { inset: 8vh 0 40px; }
+  .presenta { font-size: 10px; }
+  .cifra { font-size: 22vh; margin-top: 0.1em; }
+  .evento { font-size: 18px; }
+  .frase { max-width: none; margin-top: var(--space-1); font-size: 12px; }
+  .cuenta,
+  .pronto { margin-top: var(--space-1); }
+  .pronto,
+  .cuenta b { font-size: 22px; }
+  .cuenta span { font-size: 9px; }
+  .acciones { margin-top: var(--space-2); }
+  .btn { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .escena,
+  .escena * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .polvo { display: none; }
+}

@@ -70,12 +70,28 @@ const telefono = z.string().trim().max(30).transform(v => v.replace(/[^\d+]/g, '
 const urlWeb = z.string().trim().max(500).url('Enlace inválido').refine(v => /^https?:\/\//i.test(v), 'El enlace debe empezar con http')
 const ids = z.array(z.number().int().positive()).max(50).transform(a => Array.from(new Set(a)))
 
+/* Formas de pago por método. `detalle` entra opcional (el panel reenvía lo que leyó) y se vuelve a armar aquí. */
+const cuenta = texto(80)
+const detalle = z.string().max(300).optional()
+const formaDePago = z.union([
+  z.object({ metodo: z.literal('zelle'), correo: cuenta, titular: cuenta, detalle }).strict(),
+  z.object({ metodo: z.literal('binance'), cuenta, titular: cuenta.optional(), detalle }).strict(),
+  z.object({ metodo: z.literal('pago_movil'), banco: cuenta, cedula: cuenta, telefono: cuenta, detalle }).strict(),
+  z.object({ metodo: z.literal('efectivo'), instrucciones: texto(200), detalle }).strict(),
+  // ponytail: texto libre del panel L2-B; se quita cuando L3-B mande los campos por método.
+  z.object({ metodo: texto(40), detalle: texto(300) }).strict(),
+]).transform(forma => {
+  const { metodo, detalle: escrito, ...campos } = forma as Record<string, string | undefined>
+  const partes = Object.values(campos).filter(Boolean)
+  return { metodo: metodo ?? '', ...campos, detalle: partes.length ? partes.join(' · ') : escrito ?? '' }
+})
+
 export const eventoPatchSchema = z.object({
   nombre:            texto(120),
   fecha_evento:      fechaSchema,
   tema:              z.enum(['clasico', 'vdv2027']),
   cifras:            z.record(texto(40), z.union([texto(40), z.number()])).refine(o => Object.keys(o).length <= 20, 'Máximo 20 cifras').nullable(),
-  datos_pago:        z.array(z.object({ metodo: texto(40), detalle: texto(300) }).strict()).max(10).nullable(),
+  datos_pago:        z.array(formaDePago).max(10).nullable(),
   whatsapp_contacto: telefono.nullable(),
 }).strict().partial()
 
@@ -128,6 +144,25 @@ const venta = {
 /** Alta manual del admin: entra directo en pendiente_pago. */
 export const altaSchema = z.object({ ...datosPatrocinante, ...venta, activo_ids: ids.optional() }).strict()
 export const patrocinioPatchSchema = z.object({ ...datosPatrocinante, ...venta }).strict().partial()
+
+/** "@marca" → su Instagram. */
+const instagram = z.string().trim().regex(/^@[A-Za-z0-9._]{1,30}$/).transform(v => `https://instagram.com/${v.slice(1)}`)
+const casilla = z.enum(['true', 'false']).transform(v => v === 'true').optional()
+
+/** Formulario público "Sé patrocinante" (multipart: todo llega como texto). El precio lo pone el servidor. */
+export const solicitudSchema = z.object({
+  empresa:     texto(120),
+  contacto:    texto(120),
+  whatsapp:    telefono,
+  correo:      z.string().trim().toLowerCase().max(160).email('Correo inválido'),
+  rif:         texto(20).optional(),
+  nivel_id:    z.coerce.number().int().positive(),
+  modalidad:   z.enum(['temporada', 'mensual']),
+  url_destino: z.union([instagram, urlWeb]).optional(),
+  frase:       texto(80).optional(),
+  sin_logo:    casilla,
+  pide_diseno: casilla,
+}).strict()
 
 export const estadoSchema = z.discriminatedUnion('accion', [
   z.object({ accion: z.literal('aprobar') }).strict(),

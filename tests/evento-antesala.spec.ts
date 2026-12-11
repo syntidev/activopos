@@ -26,7 +26,9 @@ test.beforeAll(() => {
   slug = sql(`SELECT catalog_slug FROM businesses WHERE id=${BID}`)
   antes = sql(`SELECT CONCAT_WS('|', catalog_active, IFNULL(HEX(phone),''), IFNULL(HEX(kit200k_config),'')) FROM businesses WHERE id=${BID}`).split('|')
   const config = JSON.stringify({ nombre_evento: 'ZZ Gran Fondo', fecha_texto: '8 de septiembre', badge_hero: '', seo_title: '', seo_description: '', activo: true, mostrar_en_header: true })
-  sql(`UPDATE businesses SET catalog_active=1, phone='0414-0000000', kit200k_config='${config}' WHERE id=${BID}`)
+  sql(`UPDATE businesses SET catalog_active=1, phone='0414-0000000', kit200k_config='${config}', evento_enabled=1 WHERE id=${BID}`)
+  sql(`DELETE FROM eventos WHERE business_id=${BID}`)
+  sql(`INSERT INTO eventos (business_id,slug,nombre,edicion,fecha_evento,updated_at) VALUES (${BID},'${slug}','ZZ Gran Fondo',2027,'2027-09-08',NOW(3))`)
   sql(`DELETE FROM products WHERE business_id=${BID} AND name='ZZ Antesala Kit'`)
   sql(`INSERT INTO products (business_id,name,images,price_per_unit_usd,sale_mode,product_type,active,updated_at) VALUES (${BID},'ZZ Antesala Kit','[]',50,'unit','combo',1,NOW(3))`)
 })
@@ -36,7 +38,8 @@ test.afterAll(() => {
   // CONVERT: MySQL no acepta texto binario en una columna JSON (MariaDB sí).
   const valor = (hex: string): string => (hex.trim() ? `CONVERT(UNHEX('${hex.trim()}') USING utf8mb4)` : 'NULL')
   sql(`DELETE FROM products WHERE business_id=${BID} AND name='ZZ Antesala Kit'`)
-  sql(`UPDATE businesses SET catalog_active=${catalog}, phone=${valor(phone)}, kit200k_config=${valor(config)} WHERE id=${BID}`)
+  sql(`DELETE FROM eventos WHERE business_id=${BID}`)
+  sql(`UPDATE businesses SET evento_enabled=0, catalog_active=${catalog}, phone=${valor(phone)}, kit200k_config=${valor(config)} WHERE id=${BID}`)
 })
 
 const pedidos = (page: Page): string[] => {
@@ -103,6 +106,14 @@ test.describe('antesala encendida', () => {
     await expect(page.getByRole('status')).toHaveText('', { timeout: 4000 })
     await expect(page.locator('[data-telon]')).toHaveCount(2)
     await expect(page).toHaveURL(new RegExp(`/evento/${slug}$`))
+  })
+
+  test('con la venta del kit pausada el telón sigue en pie', async ({ page }) => {
+    const guardada = sql(`SELECT HEX(kit200k_config) FROM businesses WHERE id=${BID}`)
+    sql(`UPDATE businesses SET kit200k_config=NULL WHERE id=${BID}`)
+    expect((await page.goto(`/evento/${slug}`))?.status()).toBe(200)
+    await expect(page.locator('[data-telon]')).toHaveCount(2)
+    sql(`UPDATE businesses SET kit200k_config=CONVERT(UNHEX('${guardada}') USING utf8mb4) WHERE id=${BID}`)
   })
 
   test('con movimiento reducido: todo visible, sin polvo', async ({ page }) => {

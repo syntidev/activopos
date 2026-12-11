@@ -87,11 +87,9 @@ test.afterAll(() => {
   rmSync(path.join('storage', 'tenants', String(BID), 'evento'), { recursive: true, force: true })
 })
 
-test('antes de sembrar: el módulo está apagado y el sitio vive de la config del kit', async () => {
+test('antes de sembrar: el módulo está apagado y no hay sitio', async () => {
   expect((await admin.get('/api/evento')).status()).toBe(403)
-  const portada = await anonimo.get(`/evento/${SLUG}`)
-  expect(portada.status()).toBe(200)
-  expect(await portada.text()).toContain('ZZA Gran Fondo')
+  expect((await anonimo.get(`/evento/${SLUG}`)).status()).toBe(404)
   expect((await anonimo.get(`/api/public/evento/${SLUG}/patrocinantes?ubicacion=kit`)).status()).toBe(404)
 })
 

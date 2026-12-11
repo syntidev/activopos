@@ -6,8 +6,9 @@ import { parseKitConfig, type KitConfig } from '@/lib/kit-config'
 import { getCustomDomains, type CustomDomain } from '@/lib/custom-domains'
 import { siteOrigin } from '@/lib/og/site-url'
 import { fechaKey } from '@/lib/patrocinios-reglas'
+import type { PagoDestino } from '@/types/patrocinios'
 
-/** Sitio público del evento (/evento/[slug]). Los datos salen de la tabla Evento; sin fila, de la config del kit. */
+/** Sitio público del evento (/evento/[slug]). Lo enciende el módulo del negocio y Evento.activo; la venta del kit va aparte. */
 const SLUG_RE = /^[a-z0-9-]{3,50}$/
 
 export interface EventoPublico {
@@ -15,8 +16,12 @@ export interface EventoPublico {
   config: KitConfig
   /** WhatsApp del evento; si no tiene, el teléfono del negocio. */
   telefono: string | null
-  /** null = sin fila en Evento o módulo apagado: no hay patrocinantes. */
-  eventoId: number | null
+  eventoId: number
+  businessId: number
+  /** Formas de pago que se muestran al patrocinante. */
+  datosPago: PagoDestino[]
+  /** false = venta del kit pausada: solo /kit lo dice; el resto del sitio sigue en pie. */
+  ventaKit: boolean
 }
 
 /** Fila del evento como la ve el panel. */
@@ -32,33 +37,28 @@ export function antesala(ahora: number): { revelacion: number | null } | null {
   return { revelacion: fecha > ahora ? fecha : null }
 }
 
-/** null = 404. Mismas condiciones que la reserva: negocio y catálogo activos, kit activo y combo del kit existente. */
+/** null = 404: negocio o catálogo apagados, módulo Evento apagado o sin evento activo. La config del kit NO apaga el sitio. */
 export const loadEvento = cache(async (slug: string): Promise<EventoPublico | null> => {
   if (!SLUG_RE.test(slug)) return null
   const business = await prisma.business.findFirst({
-    where:  { catalog_slug: slug, catalog_active: true, active: true },
-    select: { id: true, name: true, phone: true, kit200k_config: true, evento_enabled: true },
+    where:  { catalog_slug: slug, catalog_active: true, active: true, evento_enabled: true },
+    select: { id: true, phone: true, kit200k_config: true, reservas_enabled: true },
   })
   if (!business) return null
+  const evento = await prisma.evento.findFirst({ where: { business_id: business.id, activo: true }, orderBy: { edicion: 'desc' } })
+  if (!evento) return null
   const config = parseKitConfig(business.kit200k_config)
-  if (!config.activo) return null
-  const kit = await prisma.product.findFirst({
-    where:  { business_id: business.id, product_type: 'combo', active: true },
-    select: { id: true },
-  })
-  if (!kit) return null
-
-  // Sin módulo o sin fila (entre el deploy y la siembra) el sitio sigue con la config del kit.
-  const evento = business.evento_enabled
-    ? await prisma.evento.findFirst({ where: { business_id: business.id }, orderBy: [{ activo: 'desc' }, { edicion: 'desc' }] })
+  const kit = config.activo && business.reservas_enabled
+    ? await prisma.product.findFirst({ where: { business_id: business.id, product_type: 'combo', active: true }, select: { id: true } })
     : null
-  if (!evento) return { nombre: config.nombre_evento || business.name, config, telefono: business.phone, eventoId: null }
-  if (!evento.activo) return null
   return {
-    nombre:   evento.nombre,
-    config:   { ...config, fecha_texto: fechaLarga(evento.fecha_evento) },
-    telefono: evento.whatsapp_contacto || business.phone,
-    eventoId: evento.id,
+    nombre:     evento.nombre,
+    config:     { ...config, fecha_texto: fechaLarga(evento.fecha_evento) },
+    telefono:   evento.whatsapp_contacto || business.phone,
+    eventoId:   evento.id,
+    businessId: business.id,
+    datosPago:  (evento.datos_pago as PagoDestino[] | null) ?? [],
+    ventaKit:   kit !== null,
   }
 })
 

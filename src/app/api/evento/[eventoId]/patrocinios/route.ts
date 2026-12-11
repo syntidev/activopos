@@ -12,12 +12,14 @@ interface Ctx { params: { eventoId: string } }
 function filtroBusqueda(tokens: string[]): Prisma.PatrocinioWhereInput[] {
   return tokens.map(t => {
     const digitos = t.replace(/[^\d]/g, '')
+    const numero = /^(?:p200k-?)?(\d{1,9})$/i.exec(t)
     return {
       OR: [
         { empresa: { contains: t } },
         { contacto_nombre: { contains: t } },
         { email: { contains: t } },
         { rif: { contains: t } },
+        ...(numero ? [{ id: Number(numero[1]) }] : []),
         ...(digitos.length >= 3 ? [{ telefono: { contains: digitos } }] : []),
       ],
     }

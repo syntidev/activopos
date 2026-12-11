@@ -74,3 +74,40 @@ export interface PatrocinioDTO {
   cuotas: CuotaDTO[]
   activos: PatrocinioActivoDTO[]
 }
+
+/** Respuestas de /api/evento que consume el panel. */
+export interface EventoPanelDTO {
+  id: number
+  slug: string
+  nombre: string
+  edicion: number
+  fecha_evento: string
+  tema: 'clasico' | 'vdv2027'
+  activo: boolean
+  datos_pago: { metodo: string; detalle: string }[] | null
+  whatsapp_contacto: string | null
+}
+
+export interface ActivoDTO {
+  id: number
+  tipo: 'web' | 'fisico'
+  nombre: string
+  ubicacion: string | null
+  precio_usd: number
+  cupos: number
+  orden: number
+  activo: boolean
+  ocupados: number
+}
+
+export interface NivelDTO {
+  id: number
+  nombre: string
+  precio_temporada_usd: number
+  precio_mensual_usd: number | null
+  cupos_max: number
+  orden: number
+  tamano: Tamano
+  activo_ids: number[]
+  ocupados: number
+}

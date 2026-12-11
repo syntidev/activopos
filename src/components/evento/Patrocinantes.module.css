@@ -1,0 +1,106 @@
+/* Cuadros de patrocinio (tema clásico, siempre claro). Mismo tamaño y fondo dentro de cada nivel: ningún logo grita más que otro. */
+.franja {
+  width: 100%;
+  padding: var(--space-8) var(--space-4);
+  background: var(--color-white);
+  color: var(--patro-tinta);
+  text-align: center;
+}
+
+.titulo {
+  margin: 0 0 var(--space-5);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  text-wrap: balance;
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.cuadro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  color: var(--patro-tinta);
+  text-decoration: none;
+  transition: transform var(--transition-fast);
+}
+
+.grande { width: var(--patro-grande); }
+.mediano { width: var(--patro-mediano); }
+.pequeno { width: var(--patro-pequeno); }
+
+.marco {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  padding: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  box-shadow: var(--shadow-elevation);
+}
+
+.logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.nombreMarco {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.grande .nombreMarco { font-size: var(--text-2xl); }
+.mediano .nombreMarco { font-size: var(--text-lg); }
+.pequeno .nombreMarco { font-size: var(--text-sm); }
+
+.nombre {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.frase {
+  font-size: var(--text-sm);
+  color: var(--patro-tinta-suave);
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-full);
+  background: var(--color-black);
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+a.cuadro:active { transform: scale(0.97); }
+
+a.cuadro:focus-visible {
+  outline: var(--space-0-5) solid var(--color-rate-live);
+  outline-offset: var(--space-1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.cuadro:hover { transform: translateY(-1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cuadro { transition: none; }
+}

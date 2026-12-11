@@ -35,7 +35,7 @@ export default async function ConfiguracionPage({ searchParams }: ConfiguracionP
   // vez de mostrarla y bloquear recién al guardar.
   const business = await prisma.business.findUnique({
     where:  { id: session.businessId },
-    select: { catalog_plan: true, reservas_enabled: true, catalog_template: true, restaurante_enabled: true },
+    select: { catalog_plan: true, reservas_enabled: true, catalog_template: true, restaurante_enabled: true, evento_enabled: true },
   })
   const plan = (business?.catalog_plan as PlanTier | null) ?? 'gratis'
   const landingSectionsEnabled = PLAN_LIMITS[plan]?.landing_sections ?? false
@@ -51,6 +51,8 @@ export default async function ConfiguracionPage({ searchParams }: ConfiguracionP
       identidadEnabled={PLAN_LIMITS[plan]?.catalog ?? false}
       kitEnabled={business?.reservas_enabled ?? false}
       isCarta={business?.catalog_template === 'carta'}
+      // Solo admin: mismo criterio que requireEventoAccess en las APIs.
+      eventoEnabled={business?.evento_enabled === true && (session.role === 'admin' || session.role === 'super_admin')}
       restauranteEnabled={restauranteEnabled}
       salon={salon}
       restauranteFontClass={restauranteEnabled ? rsFontClasses : ''}

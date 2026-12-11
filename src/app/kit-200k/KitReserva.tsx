@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { parseKitConfig } from '@/lib/kit-config'
@@ -29,7 +30,7 @@ function firstInternalImage(raw: string | null): string | null {
   }
 }
 
-export default async function KitReserva({ slug }: { slug: string }) {
+export default async function KitReserva({ slug, patrocinio }: { slug: string; patrocinio?: ReactNode }) {
   const business = await prisma.business.findFirst({
     where:  { catalog_slug: slug, active: true },
     select: {
@@ -142,6 +143,7 @@ export default async function KitReserva({ slug }: { slug: string }) {
       franelaDamas={franelaDamas}
       franelaCaballeros={franelaCaballeros}
       franelaNinos={franelaNinos}
+      patrocinio={patrocinio}
     />
   )
 }

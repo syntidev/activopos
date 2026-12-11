@@ -1,5 +1,12 @@
-.portada {
+.sitio {
   min-height: 100dvh;
+  background: var(--color-white);
+  color: var(--patro-tinta);
+  text-align: center;
+}
+
+.portada {
+  min-height: 80dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -33,7 +40,37 @@
   font-weight: 600;
 }
 
-.reservar:focus-visible {
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  margin: var(--space-4) 0 var(--space-8);
+  padding: 0 var(--space-4);
+  color: var(--patro-tinta);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+}
+
+.muro {
+  padding: var(--space-8) 0 0;
+}
+
+.muro .nombre {
+  padding: 0 var(--space-4);
+}
+
+.vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-12) var(--space-6);
+  font-size: var(--text-lg);
+  text-wrap: balance;
+}
+
+.reservar:focus-visible,
+.enlace:focus-visible {
   outline: var(--space-0-5) solid var(--color-rate-live);
   outline-offset: var(--space-0-5);
 }

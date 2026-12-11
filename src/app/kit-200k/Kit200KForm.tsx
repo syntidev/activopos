@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { ImageOff } from 'lucide-react'
 import { CatalogHeader } from '../catalogo-premium/[slug]/CatalogHeader'
 import { CatalogFooter } from '../catalogo-premium/[slug]/CatalogFooter'
@@ -82,6 +82,8 @@ interface Props {
   franelaDamas:      FranelaProduct | null
   franelaCaballeros: FranelaProduct | null
   franelaNinos:      FranelaProduct | null
+  /** Cuadros de patrocinio del sitio del evento, antes del pie. Solo presentación. */
+  patrocinio?:       ReactNode
 }
 
 function TallaChips({
@@ -123,7 +125,7 @@ function Stepper({ value, onChange, max = 20 }: { value: number; onChange: (v: n
 export function Kit200KForm({
   slug, kitId, kitImage, badgeHero, cortes, showKitLink, componentes, businessName, businessLogo, businessCity,
   catalogDesc, rif, address, location, waPhone, phone, catalogInstagram, catalogHours,
-  franelaDamas, franelaCaballeros, franelaNinos,
+  franelaDamas, franelaCaballeros, franelaNinos, patrocinio,
 }: Props) {
   const headerRef = useRef<HTMLElement>(null)
   const isScrolled = useHeaderSolid(headerRef, false) // sin hero: sólido desde el primer píxel
@@ -647,6 +649,8 @@ export function Kit200KForm({
           </button>
         </div>
       )}
+
+      {patrocinio}
 
       <CatalogFooter
         slug={slug}

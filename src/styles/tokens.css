@@ -1385,3 +1385,12 @@
   --telon-polvo:       #FFE9C2;
   --telon-sombra-rgb:  0 0 0;
 }
+
+/* Cuadros de patrocinio del evento: ancho por nivel y tinta fija (el sitio público siempre es claro). */
+:root {
+  --patro-grande:      360px;
+  --patro-mediano:     200px;
+  --patro-pequeno:     132px;
+  --patro-tinta:       #1A1A1A;
+  --patro-tinta-suave: #475569;
+}

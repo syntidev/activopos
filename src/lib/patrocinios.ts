@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import type { TenantPrisma } from '@/lib/prisma-tenant'
 import { businessDateKey } from '@/lib/business-day'
 import { EventoError } from '@/lib/evento-admin'
-import { esVisible, estaAlDia, estadoEfectivo, fechaKey, ocupaCupo, resumenPagos, situacionCuota, type Modalidad, type Ubicacion } from '@/lib/patrocinios-reglas'
+import { esVisible, estaAlDia, estadoEfectivo, fechaKey, numeroSolicitud, ocupaCupo, resumenPagos, situacionCuota, type Modalidad, type Ubicacion } from '@/lib/patrocinios-reglas'
 import type { CuotaDTO, PatrocinadorPublico, PatrocinioDTO } from '@/types/patrocinios'
 
 /** Cliente con scope de negocio, normal o dentro de una transacción. */
@@ -86,6 +86,7 @@ export function serializePatrocinio(p: PatrocinioFull, hoy: string = businessDat
   const hasta = p.vigente_hasta ? fechaKey(p.vigente_hasta) : null
   return {
     id:              p.id,
+    numero:          numeroSolicitud(p.id),
     nivel_id:        p.nivel_id,
     nivel:           p.nivel?.nombre ?? null,
     empresa:         p.empresa,

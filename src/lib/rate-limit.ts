@@ -91,6 +91,12 @@ export const reservaPublicLimiter = new RateLimiterMemory({
   duration: 3600, // en 1 hora
 })
 
+// Solicitudes de patrocinio (POST /api/public/evento/[slug]/patrocinio): solo cuentan las bien formadas.
+export const patrocinioSolicitudLimiter = new RateLimiterMemory({
+  points:   5,    // 5 solicitudes por IP
+  duration: 3600, // en 1 hora
+})
+
 // Firma de mensajes de QZ Tray (/api/qz/sign): con sesión, se limita por USUARIO,
 // no por IP -- varios cajeros comparten la IP del local. QZ firma una llamada por
 // operación (conectar, listar, imprimir), así que 120/min sobra para un POS real

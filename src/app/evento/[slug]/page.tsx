@@ -87,7 +87,7 @@ export default async function EventoPage({ params }: Props) {
       <FranjaPatrocinantes titulo="Patrocinador oficial" lista={oficial} testid="franja-oficial" />
       <FranjaPatrocinantes titulo="Con el apoyo de" lista={franja} testid="franja-aliados" />
       <FranjaPatrocinantes titulo="Aliados del 200K" lista={pie} testid="franja-pie" />
-      {evento.eventoId !== null && <Link href={muroHref} className={styles.enlace}>Patrocinantes del 200K</Link>}
+      <Link href={muroHref} className={styles.enlace}>Patrocinantes del 200K</Link>
     </main>
   )
 }

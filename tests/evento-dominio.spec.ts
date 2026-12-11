@@ -48,7 +48,9 @@ test.describe('subdominio del evento (HTTP)', () => {
   test.beforeAll(() => {
     before = sql(`SELECT CONCAT_WS('|', catalog_active, reservas_enabled, IFNULL(HEX(kit200k_config),'')) FROM businesses WHERE id=${BID}`).split('|')
     const config = JSON.stringify({ nombre_evento: 'ZZA Gran Fondo', fecha_texto: '8 de septiembre', badge_hero: '', seo_title: '', seo_description: '', activo: true, mostrar_en_header: true })
-    sql(`UPDATE businesses SET catalog_active=1, reservas_enabled=1, kit200k_config='${config}' WHERE id=${BID}`)
+    sql(`UPDATE businesses SET catalog_active=1, reservas_enabled=1, kit200k_config='${config}', evento_enabled=1 WHERE id=${BID}`)
+    sql(`DELETE FROM eventos WHERE business_id=${BID}`)
+    sql(`INSERT INTO eventos (business_id,slug,nombre,edicion,fecha_evento,updated_at) VALUES (${BID},'${SLUG}','ZZA Gran Fondo',2027,'2027-09-08',NOW(3))`)
     sql(`DELETE FROM products WHERE business_id=${BID} AND name='ZZA Evento Kit'`)
     sql(`INSERT INTO products (business_id,name,images,price_per_unit_usd,sale_mode,product_type,active,updated_at) VALUES (${BID},'ZZA Evento Kit','[]',50,'unit','combo',1,NOW(3))`)
   })
@@ -56,7 +58,8 @@ test.describe('subdominio del evento (HTTP)', () => {
   test.afterAll(() => {
     const [catalog, reservas, config = ''] = before
     sql(`DELETE FROM products WHERE business_id=${BID} AND name='ZZA Evento Kit'`)
-    sql(`UPDATE businesses SET catalog_active=${catalog}, reservas_enabled=${reservas}, kit200k_config=${config ? `UNHEX('${config.trim()}')` : 'NULL'} WHERE id=${BID}`)
+    sql(`DELETE FROM eventos WHERE business_id=${BID}`)
+    sql(`UPDATE businesses SET evento_enabled=0, catalog_active=${catalog}, reservas_enabled=${reservas},kit200k_config=${config ? `UNHEX('${config.trim()}')` : 'NULL'} WHERE id=${BID}`)
   })
 
   test('/ es la portada, con canonical del subdominio', async ({ request }) => {

@@ -48,6 +48,8 @@ export interface PatrocinioActivoDTO {
 
 export interface PatrocinioDTO {
   id: number
+  /** Referencia legible: P200K-0007. */
+  numero: string
   nivel_id: number | null
   nivel: string | null
   empresa: string
@@ -75,6 +77,12 @@ export interface PatrocinioDTO {
   activos: PatrocinioActivoDTO[]
 }
 
+/** Forma de pago del evento. Las nuevas traen además sus campos (correo, banco…); `detalle` es el texto para mostrar. */
+export interface PagoDestino {
+  metodo: string
+  detalle: string
+}
+
 /** Respuestas de /api/evento que consume el panel. */
 export interface EventoPanelDTO {
   id: number
@@ -84,8 +92,10 @@ export interface EventoPanelDTO {
   fecha_evento: string
   tema: 'clasico' | 'vdv2027'
   activo: boolean
-  datos_pago: { metodo: string; detalle: string }[] | null
+  datos_pago: PagoDestino[] | null
   whatsapp_contacto: string | null
+  /** Solicitudes del formulario sin atender. Solo en GET /api/evento. */
+  solicitudes_nuevas?: number
 }
 
 export interface ActivoDTO {

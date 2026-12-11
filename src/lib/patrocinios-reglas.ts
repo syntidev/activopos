@@ -126,3 +126,6 @@ export function parseFechaEvento(texto: string): string | null {
   const fecha = keyFecha(key)
   return !Number.isNaN(fecha.getTime()) && fechaKey(fecha) === key ? key : null
 }
+
+// ponytail: prefijo de este evento y número = id; si hay un segundo evento, prefijo por Evento.
+export const numeroSolicitud = (id: number): string => `P200K-${String(id).padStart(4, '0')}`

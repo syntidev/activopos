@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Muro por paquetes: la lista ya viene ordenada (oficial primero). */
 export default async function PatrocinantesPage({ params }: Props) {
   const evento = await loadEvento(params.slug)
-  if (!evento || evento.eventoId === null) notFound()
+  if (!evento) notFound()
   const [muro, pie] = await Promise.all([
     cargarPatrocinantes(evento.eventoId, params.slug, 'pagina'),
     cargarPatrocinantes(evento.eventoId, params.slug, 'pie'),

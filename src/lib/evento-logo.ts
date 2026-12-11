@@ -8,14 +8,17 @@ export const MAX_LOGO_BYTES = 2 * 1024 * 1024
 /** Sin SVG: puede traer script. El formato se lee de los bytes, no del nombre. */
 const FORMATOS = new Set(['jpeg', 'png', 'webp'])
 
-/** WebP de máximo 800 px, o null si no es un PNG/JPG/WebP legible. El tamaño lo valida quien llama. */
-export async function convertirLogo(file: Blob): Promise<Buffer | null> {
+/**
+ * WebP de máximo 800 px, o null si no es un PNG/JPG/WebP legible. El tamaño lo valida quien llama.
+ * `extra`: formatos adicionales para cargas del equipo (sharp llama 'heif' al AVIF).
+ */
+export async function convertirLogo(file: Blob, extra: readonly string[] = []): Promise<Buffer | null> {
   const buffer = Buffer.from(await file.arrayBuffer())
   try {
     // Tope de píxeles: un PNG de 2 MB puede descomprimir a cientos de megapíxeles.
     const opciones = { limitInputPixels: 40_000_000 }
     const meta = await sharp(buffer, opciones).metadata()
-    if (!meta.format || !FORMATOS.has(meta.format)) return null
+    if (!meta.format || !(FORMATOS.has(meta.format) || extra.includes(meta.format))) return null
     return await sharp(buffer, opciones).rotate().resize(800, 800, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 90 }).toBuffer()
   } catch {
     return null

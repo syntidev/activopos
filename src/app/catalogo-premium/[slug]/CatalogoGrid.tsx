@@ -6,7 +6,8 @@ import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNod
 import { useFooterVisible } from '@/components/catalog/useFooterVisible'
 import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
 import { CatalogAutoLoad } from '@/components/catalog/CatalogAutoLoad'
-import { CatalogListStatus, CatalogNoResults } from '@/components/catalog/CatalogListExtras'
+import { CatalogListStatus } from '@/components/catalog/CatalogListExtras'
+import { MensajeBusqueda, SinResultados, type CategoriaTarjeta, type ParecidoTarjeta } from '@/components/catalog/SinResultados'
 import { EAGER_CARDS } from '@/lib/catalog/useCatalogUrlState'
 import { PAGE_SIZE, SORT_OPTIONS, sortCatalog, useCatalogScrollRestore, useCatalogUrlSync, useInitialCatalogState, type CatalogSort, type CatalogUrlState } from '@/lib/catalog/useCatalogUrlState'
 import Link from 'next/link'
@@ -864,6 +865,27 @@ export function CatalogoGrid({
     if (!vitrina) setFilterBrands([])
   }
 
+  // "Sin resultados": Categorías (tarjetas con conteo y foto de un destacado) y Parecidos (carrusel), todo con lo ya cargado.
+  const conFoto = (cat: string): string | null => {
+    const de = products.filter(p => p.categoryName === cat && p.image)
+    return (de.find(p => p.isFeatured) ?? de[0])?.image ?? null
+  }
+  const catsSugeridas = (sugCats.length > 0 ? sugCats.filter(c => categories.includes(c)) : []).concat(
+    [...categories].filter(c => (categoryCounts.get(c) ?? 0) > 0).sort((a, b) => (categoryCounts.get(b) ?? 0) - (categoryCounts.get(a) ?? 0)),
+  )
+  const categoriasSin: CategoriaTarjeta[] = Array.from(new Set(catsSugeridas)).slice(0, 4).map(c => ({
+    name: c, count: categoryCounts.get(c) ?? 0, image: conFoto(c), href: href(`/productos?categoria=${encodeURIComponent(c)}`),
+  }))
+  const idsParecidos = sugeridos.length > 0 ? sugeridos : products.filter(p => p.isFeatured).map(p => p.id)
+  const parecidosSin: ParecidoTarjeta[] = idsParecidos.map(id => products.find(p => p.id === id)).filter((p): p is CatalogProduct => !!p).slice(0, 6).map(p => ({
+    id: p.id, name: p.name, href: productHref(p.id), image: p.image, priceUsd: p.priceUsd, priceBs: p.priceBs, divisaUsd: p.divisaUsd,
+    consultar: p.catalogVisibility === 'on_request', atributo: parseDeportes(p.description)[0]?.label ?? p.subcategory ?? null,
+  }))
+  const sinResultados = (
+    <SinResultados query={query} phone={businessPhone ?? null} categorias={categoriasSin} parecidos={parecidosSin}
+      onCategoria={c => { clearFilters(); setActiveCategory(c); setSearchExpanded(false) }} />
+  )
+
   const porDeporte = contar(filtrar(products, filtros, ['deporte']), p => parseDeportes(p.description).map(d => d.slug))
   const chipsDeporte = deportes
     .filter(d => d.slug === deporte || (deportesPrincipales.includes(d) && (porDeporte.get(d.slug) ?? 0) > 0))
@@ -999,7 +1021,7 @@ export function CatalogoGrid({
               <Search size={18} aria-hidden="true" />
             </button>
 
-            {catalogMode !== 'home' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} slug={slug} populares={populares} />}
+            {catalogMode !== 'home' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} slug={slug} populares={populares} sinResultados={visible.length === 0 && query.trim() ? sinResultados : null} />}
 
             {catalogMode === 'productos' && <CategoriasHoja {...propsCategorias} />}
 
@@ -1407,11 +1429,7 @@ export function CatalogoGrid({
           .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))} />
       ) : (
       <main className={styles.productsSection} data-section="products">
-        {searchMeta && !exacto && query.trim() && (
-          <p className={styles.searchCorrected} data-testid="search-corrected">
-            Mostrando resultados para <b>{searchMeta.a}</b>. <button type="button" className={styles.searchExact} onClick={() => setExacto(true)}>Buscar exactamente «{searchMeta.de}»</button>
-          </p>
-        )}
+        {searchMeta && !exacto && query.trim() && <MensajeBusqueda query={query} correccion={{ ...searchMeta, onExacto: () => setExacto(true) }} />}
         {products.length === 0 ? (
           <div className={styles.empty}>
             <Package className={styles.emptyIcon} size={52} strokeWidth={1.25} aria-hidden="true" />
@@ -1435,10 +1453,7 @@ export function CatalogoGrid({
           </AdaptiveGrid>
         ) : visible.length === 0 ? (
           <div className={styles.empty}>
-            <CatalogNoResults query={query} phone={businessPhone ?? null} categories={categories.map(c => ({ name: c, count: categoryCounts.get(c) ?? 0 }))}
-              onPick={c => { clearFilters(); setActiveCategory(c) }}
-              sugeridos={sugeridos.map(id => products.find(p => p.id === id)).filter((p): p is CatalogProduct => !!p).map(p => ({ id: p.id, name: p.name, href: productHref(p.id), priceUsd: p.priceUsd }))}
-              sugCategorias={sugCats.filter(c => categories.includes(c))} />
+            {sinResultados}
           </div>
         ) : (
           <>
@@ -1904,7 +1919,7 @@ export function CatalogoGrid({
       {/* ── WhatsApp FAB — solo visible con items en carrito, oculto con overlays abiertos ── */}
       {searchExpanded && (
         <CatalogSearchOverlay placeholder="Buscar productos, marcas o modelos" slug={slug} value={query} onChange={onSearchInput} onClose={() => setSearchExpanded(false)}
-          populares={populares} correccion={searchMeta ? { ...searchMeta, onExacto: () => setExacto(true) } : null}
+          populares={populares} correccion={searchMeta ? { ...searchMeta, onExacto: () => setExacto(true) } : null} sinResultados={sinResultados}
           hits={query.trim() ? visible.map(p => ({ id: p.id, name: p.name, href: productHref(p.id), priceUsd: p.priceUsd, priceBs: p.priceBs })) : []} />
       )}
 

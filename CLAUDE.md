@@ -286,6 +286,16 @@ por sección.
 
 ---
 
+## 🧭 CONVENCIÓN — NAVEGACIÓN DEL CATÁLOGO (fuente única)
+
+Toda ruta pública nueva del catálogo se registra en `src/lib/catalog/nav.ts`; prohibido enlazar a mano
+en encabezado, pie, barra inferior o sitemap. Esos cuatro sitios leen SOLO de `NAV` (con `navPara`).
+Una entrada declara `id`, `etiqueta`, `ruta`, `grupo` y `mostrarEn` (`menu`/`pie`/`barra`/`sitemap`), más
+`visible(negocio)` para decidir si aplica a ese negocio. `tests/catalogo-nav-unica.spec.ts` falla si esos
+archivos escriben rutas internas a mano.
+
+---
+
 ## 🚩 CONVENCIÓN — MÓDULOS POR NEGOCIO (feature flag)
 
 Un módulo que no aplica a todos los tenants (ej. Reservas 200K, solo OnBike) NUNCA se muestra

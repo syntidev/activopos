@@ -2,8 +2,10 @@
  * Textos legales POR DEFECTO de cada catálogo (privacidad y términos), generados con los datos del negocio.
  * Genéricos a propósito: no citan leyes ni artículos. Si falta un dato (RIF, dirección, teléfono, correo) se omite la frase.
  */
+import { PAGINAS_AYUDA, type PaginaAyuda } from './catalog/nav'
+import { PAGINA_TITULO, bloquesMarkdown } from './paginas-legales'
 
-export const LEGAL_DOCS = ['privacidad', 'terminos'] as const
+export const LEGAL_DOCS = ['privacidad', 'terminos', ...PAGINAS_AYUDA] as const
 export type LegalDoc = (typeof LEGAL_DOCS)[number]
 
 export const isLegalDoc = (v: string): v is LegalDoc => (LEGAL_DOCS as readonly string[]).includes(v)
@@ -110,4 +112,20 @@ function terminos(b: LegalBusiness): LegalContent {
 
 export function legalContent(doc: LegalDoc, b: LegalBusiness): LegalContent {
   return doc === 'privacidad' ? privacidad(b) : terminos(b)
+}
+
+export const isAyudaDoc = (d: LegalDoc): d is PaginaAyuda => (PAGINAS_AYUDA as readonly string[]).includes(d)
+
+/** Página de ayuda (pagos/envíos/cambios): el texto lo escribe el negocio; títulos ## abren sección, listas van como viñetas. */
+export function ayudaContent(doc: PaginaAyuda, b: LegalBusiness, markdown: string): LegalContent {
+  const sections: LegalSection[] = []
+  for (const bl of bloquesMarkdown(markdown)) {
+    const quitar = (t: string): string => t.replace(/\*\*/g, '')
+    if (bl.tipo === 'h2' || bl.tipo === 'h3') { sections.push({ heading: quitar(bl.texto), paragraphs: [] }); continue }
+    if (sections.length === 0) sections.push({ heading: PAGINA_TITULO[doc], paragraphs: [] })
+    const actual = sections[sections.length - 1]
+    if (bl.tipo === 'ul') actual.paragraphs.push(...bl.items.map(i => `• ${quitar(i)}`))
+    else actual.paragraphs.push(quitar(bl.texto))
+  }
+  return { title: PAGINA_TITULO[doc], intro: `Información de ${b.name}.`, sections }
 }

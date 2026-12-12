@@ -70,9 +70,11 @@
 @media (min-width: 1024px) {
   .top { column-gap: var(--footer-col-gap); }
   .marca { grid-column: auto; }
-  .top[data-cols="2"] { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); }
-  .top[data-cols="3"] { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
-  .top[data-cols="4"] { grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); }
+  /* Marca 1.6fr · "Visítanos" 1.25fr (necesita más aire para dirección y horario) · el resto 1fr. Las pistas dependen de si hay Tienda y evento. */
+  .top[data-tienda="1"][data-evento="1"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .top[data-tienda="1"][data-evento="0"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); }
+  .top[data-tienda="0"][data-evento="1"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .top[data-tienda="0"][data-evento="0"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.25fr) minmax(0, 1fr); }
   /* El botón ↑ flota a la derecha: se le deja su carril para que no tape el crédito. */
   .base {
     grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); justify-items: start;

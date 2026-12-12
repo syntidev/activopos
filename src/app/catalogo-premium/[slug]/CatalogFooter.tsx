@@ -90,7 +90,6 @@ export function CatalogFooter({
   const info = enlaces('info')
   const legal = enlaces('legal')
   const evento = enlaces('evento')
-  const columnas = (tienda.length > 0 ? 1 : 0) + 1 + (legal.length > 0 ? 1 : 0) + (evento.length > 0 ? 1 : 0)
   // Un tramo por línea; la hora y am/pm van pegadas (espacio de no separación) para que nunca se parta "8:00 / am".
   const tramosHorario = (catalogHours ?? '').split(/\r?\n|;/).map(t => t.trim().replace(/(\d{1,2}:\d{2})\s(am|pm)/gi, '$1 $2')).filter(Boolean)
   const direccion = address || location
@@ -98,7 +97,7 @@ export function CatalogFooter({
   return (
     <footer className={styles.footer}>
       <div className={nav.fondo}>
-      <div className={nav.top} data-cols={columnas}>
+      <div className={nav.top} data-tienda={tienda.length > 0 ? 1 : 0} data-evento={evento.length > 0 ? 1 : 0}>
 
         {/* BLOQUE A — logo, nombre y bio */}
         <div className={`${styles.footerBrand} ${nav.marca}`}>
@@ -169,7 +168,7 @@ export function CatalogFooter({
               <div data-testid="legal-links">{lista(legal)}</div>
             </Columna>
           )}
-          {evento.length > 0 && <Columna titulo="Gran Fondo 200K">{lista(evento)}</Columna>}
+          {evento.length > 0 && <Columna titulo={negocio.eventoNombre ?? 'Evento'}>{lista(evento)}</Columna>}
         </div>
       </div>
       </div>

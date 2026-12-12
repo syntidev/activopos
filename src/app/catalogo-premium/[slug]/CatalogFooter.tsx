@@ -4,12 +4,13 @@ import { useCatalogHref, useKitHref } from '@/components/catalog/CatalogLinks'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, MapPin, Phone, AtSign, Clock } from 'lucide-react'
+import { ChevronDown, MapPin, MessageCircle, AtSign, Clock } from 'lucide-react'
 import styles from './catalogo.module.css'
 import nav from './CatalogFooterNav.module.css'
 import { PlatformCredit } from '@/components/catalog/PlatformCredit'
 import { navPara, type NavGrupo, type NavLink } from '@/lib/catalog/nav'
 import { ejecutarAccion } from '@/lib/catalog/acciones'
+import { formatTelefonoVE } from '@/lib/telefono'
 import { useNavNegocio } from './NavCatalogo'
 
 interface CatalogFooterProps {
@@ -32,9 +33,9 @@ interface CatalogFooterProps {
 function Columna({ titulo, children }: { titulo: string; children: ReactNode }) {
   const [abierta, setAbierta] = useState(false)
   return (
-    <div className={`${styles.footerCol} ${nav.col} ${abierta ? nav.abierta : ''}`}>
+    <div className={`${nav.col} ${abierta ? nav.abierta : ''}`}>
       <button type="button" className={nav.titulo} aria-expanded={abierta} onClick={() => setAbierta(v => !v)}>
-        <span className={styles.footerColTitle}>{titulo}</span>
+        <span className={nav.tituloTexto}>{titulo}</span>
         <ChevronDown size={16} className={nav.chevron} aria-hidden="true" />
       </button>
       <div className={nav.cuerpo}>{children}</div>
@@ -44,7 +45,7 @@ function Columna({ titulo, children }: { titulo: string; children: ReactNode }) 
 
 export function CatalogFooter({
   slug, displayTitle, logoPath, catalogDesc, rif, address, location,
-  waPhone, phone, catalogInstagram, catalogHours, hideNav = false,
+  waPhone, catalogInstagram, catalogHours, hideNav = false,
 }: CatalogFooterProps) {
   const href = useCatalogHref(slug)
   const kitHref = useKitHref()
@@ -70,27 +71,18 @@ export function CatalogFooter({
 
   // buscar/info abren su panel si esta página lo tiene; si no, navegan a la ruta de nav.ts.
   const accionar = (l: NavLink): void => { if (l.accion === 'buscar' || l.accion === 'info') { if (!ejecutarAccion(l.accion)) router.push(href(l.ruta)) } }
+  // Etiqueta del enlace en el pie: el evento 200K invita a reservar el kit (el nombre del evento ya es el título de su columna).
+  const etiquetaPie = (l: NavLink): string => (l.accion === 'kit' ? 'Reserva tu kit' : l.etiqueta)
   const renderLink = (l: NavLink): ReactNode => {
     if (l.accion === 'buscar' || l.accion === 'info') {
-      return <button type="button" className={`${styles.footerLink} ${nav.accion}`} onClick={() => accionar(l)}>{l.etiqueta}</button>
+      return <button type="button" className={nav.enlace} onClick={() => accionar(l)}>{etiquetaPie(l)}</button>
     }
-    return <Link href={l.accion === 'kit' ? kitHref : href(l.ruta)} className={styles.footerLink}>{l.etiqueta}</Link>
+    return <Link href={l.accion === 'kit' ? kitHref : href(l.ruta)} className={nav.enlace}>{etiquetaPie(l)}</Link>
   }
+  // Una entrada = un enlace: las sub-listas (p. ej. los deportes) son solo del menú, nunca del pie.
   const lista = (links: NavLink[]): ReactNode => (
     <ul className={nav.lista}>
-      {links.map(l => {
-        const hijos = l.hijos?.(negocio) ?? []
-        return (
-          <li key={l.id}>
-            {hijos.length === 0 ? renderLink(l) : <span className={nav.grupoNombre}>{l.etiqueta}</span>}
-            {hijos.length > 0 && (
-              <ul className={nav.sublista}>
-                {hijos.map(h => <li key={h.ruta}><Link href={href(h.ruta)} className={styles.footerLink}>{h.etiqueta}</Link></li>)}
-              </ul>
-            )}
-          </li>
-        )
-      })}
+      {links.map(l => <li key={l.id}>{renderLink(l)}</li>)}
     </ul>
   )
 
@@ -98,13 +90,17 @@ export function CatalogFooter({
   const info = enlaces('info')
   const legal = enlaces('legal')
   const evento = enlaces('evento')
+  // Un tramo por línea; la hora y am/pm van pegadas (espacio de no separación) para que nunca se parta "8:00 / am".
+  const tramosHorario = (catalogHours ?? '').split(/\r?\n|;/).map(t => t.trim().replace(/(\d{1,2}:\d{2})\s(am|pm)/gi, '$1 $2')).filter(Boolean)
+  const direccion = address || location
 
   return (
     <footer className={styles.footer}>
-      <div className={styles.footerTop}>
+      <div className={nav.fondo}>
+      <div className={nav.top} data-tienda={tienda.length > 0 ? 1 : 0} data-evento={evento.length > 0 ? 1 : 0}>
 
         {/* BLOQUE A — logo, nombre y bio */}
-        <div className={styles.footerBrand}>
+        <div className={`${styles.footerBrand} ${nav.marca}`}>
           {logoPath ? (
             <img src={logoPath} alt={displayTitle} className={styles.footerLogo} />
           ) : (
@@ -117,7 +113,7 @@ export function CatalogFooter({
             <>
               <p
                 ref={descRef}
-                className={`${styles.footerBizDesc} ${expanded ? styles.footerBizDescOpen : ''}`}
+                className={`${styles.footerBizDesc} ${nav.desc} ${expanded ? styles.footerBizDescOpen : ''}`}
               >
                 {catalogDesc}
               </p>
@@ -141,24 +137,28 @@ export function CatalogFooter({
         </div>
 
         {/* BLOQUE B — columnas desde lib/catalog/nav.ts (acordeón en móvil) */}
-        <div className={`${styles.footerCols} ${nav.cols}`} data-testid="footer-cols">
+        <div className={nav.cols} data-testid="footer-cols">
           {tienda.length > 0 && <Columna titulo="Tienda">{lista(tienda)}</Columna>}
 
-          <Columna titulo={displayTitle}>
+          <Columna titulo="Visítanos">
             {lista(info)}
-            {address && <div className={styles.footerContactRow}><MapPin size={14} className={styles.footerIcon} aria-hidden="true" /><span>{address}</span></div>}
-            {location && <div className={styles.footerContactRow}><MapPin size={14} className={styles.footerIcon} aria-hidden="true" /><span>{location}</span></div>}
-            {catalogHours && <div className={styles.footerContactRow}><Clock size={14} className={styles.footerIcon} aria-hidden="true" /><span>{catalogHours}</span></div>}
+            {direccion && <div className={nav.fila}><MapPin size={14} className={nav.icono} aria-hidden="true" /><span className={nav.direccion} title={direccion}>{direccion}</span></div>}
+            {tramosHorario.length > 0 && (
+              <div className={nav.fila}>
+                <Clock size={14} className={nav.icono} aria-hidden="true" />
+                <span>{tramosHorario.map(t => <span key={t} className={nav.tramo}>{t}</span>)}</span>
+              </div>
+            )}
             {waPhone && (
-              <div className={styles.footerContactRow}>
-                <Phone size={14} className={styles.footerIcon} aria-hidden="true" />
-                <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer" className={styles.footerLink}>WhatsApp {phone}</a>
+              <div className={nav.fila}>
+                <MessageCircle size={14} className={nav.icono} aria-hidden="true" />
+                <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer" className={`${nav.enlace} ${nav.numero}`} aria-label={`WhatsApp ${formatTelefonoVE(waPhone)}`}>{formatTelefonoVE(waPhone)}</a>
               </div>
             )}
             {igHandle && (
-              <div className={styles.footerContactRow}>
-                <AtSign size={14} className={styles.footerIcon} aria-hidden="true" />
-                <a href={`https://instagram.com/${igHandle}`} target="_blank" rel="noopener noreferrer" className={styles.footerLink}>@{igHandle}</a>
+              <div className={nav.fila}>
+                <AtSign size={14} className={nav.icono} aria-hidden="true" />
+                <a href={`https://instagram.com/${igHandle}`} target="_blank" rel="noopener noreferrer" className={nav.enlace}>@{igHandle}</a>
               </div>
             )}
           </Columna>
@@ -168,15 +168,16 @@ export function CatalogFooter({
               <div data-testid="legal-links">{lista(legal)}</div>
             </Columna>
           )}
-          {evento.length > 0 && <Columna titulo="200K">{lista(evento)}</Columna>}
+          {evento.length > 0 && <Columna titulo={negocio.eventoNombre ?? 'Evento'}>{lista(evento)}</Columna>}
         </div>
+      </div>
       </div>
 
       {/* Barra de cierre */}
-      <div className={styles.footerBottom}>
-        <span>© {displayTitle} · {new Date().getFullYear()}</span>
-        <span data-testid="footer-precios">Precios en USD; pagos en Bs a la tasa oficial del BCV del día</span>
-        <PlatformCredit slug={slug} />
+      <div className={nav.base}>
+        <span className={nav.baseCopy}>© {displayTitle} · {new Date().getFullYear()}</span>
+        <span className={nav.basePrecios} data-testid="footer-precios">Precios en USD; pagos en Bs a la tasa oficial del BCV del día</span>
+        <div className={nav.baseCredito}><PlatformCredit slug={slug} /></div>
       </div>
     </footer>
   )

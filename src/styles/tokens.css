@@ -270,6 +270,10 @@
   --tracking-wide:    0.025em;
   --tracking-wider:   0.05em;
   --tracking-widest:  0.1em;
+  --tracking-label:   0.08em; /* títulos de columna del pie del catálogo */
+  --footer-max-w:     75rem;  /* 1200px */
+  --footer-col-gap:   var(--space-10); /* 40px */
+  --footer-link-gap:  0.625rem; /* 10px entre enlaces */
 
   /* Espaciado v1 (extras no en v3) */
   /* Hero en Grilla del catálogo premium */

@@ -10,7 +10,7 @@ import { NAV_NEGOCIO_BASE, navPara, type NavNegocio } from '@/lib/catalog/nav'
 import styles from './NavCatalogo.module.css'
 
 // Sin provider (p. ej. /kit-200k) no hay desplegable de deportes.
-const NavContext = createContext<CatalogNavData>({ ...NAV_NEGOCIO_BASE, razonSocial: null })
+const NavContext = createContext<CatalogNavData>({ ...NAV_NEGOCIO_BASE, razonSocial: null, eventoNombre: null })
 
 /** Datos de navegación del negocio (los carga el layout); el pie y la barra los leen igual que el menú. */
 export const useNavNegocio = (): CatalogNavData => useContext(NavContext)

@@ -37,6 +37,26 @@ export function readSynonyms(settings: unknown): SynonymGroups {
   return out
 }
 
+/** Sinónimos venezolanos de base (sin tildes, como los normaliza `plano`). Se SUMAN a los del negocio, nunca los pisan. */
+export const DEFAULT_SYNONYMS: SynonymGroups = [
+  ['gomas', 'tenis', 'zapatillas', 'zapatos deportivos'],
+  ['franela', 'camiseta', 'remera'],
+  ['medias', 'calcetines'],
+  ['lentes', 'gafas', 'anteojos'],
+  ['cauchos', 'llantas', 'neumaticos'],
+  ['bici', 'bicicleta'],
+  ['casco', 'cascos'],
+  ['reloj', 'smartwatch'],
+  ['mono', 'pantalon deportivo'],
+  ['koala', 'rinonera', 'canguro'],
+  ['morral', 'mochila'],
+  ['licra', 'malla', 'culotte'],
+  ['tripa', 'camara'],
+]
+
+/** expandWord une todos los grupos donde aparece la palabra: los del negocio y los de base conviven. */
+export const withDefaultSynonyms = (groups: SynonymGroups): SynonymGroups => DEFAULT_SYNONYMS.concat(groups)
+
 /** Términos equivalentes a `word` (incluida ella misma). Sin grupo: solo [word] normalizada. */
 export function expandWord(word: string, groups: SynonymGroups): string[] {
   const w = plano(word)

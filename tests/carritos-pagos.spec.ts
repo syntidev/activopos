@@ -79,7 +79,7 @@ async function irAlPago(page: Page, catalog: 'catalogo' | 'catalogo-premium'): P
   await expect(async () => {
     await page.goto(`/${catalog}/${SLUG}`)
     await page.getByRole('button', { name: /^Carrito/ }).first().click({ timeout: 8000 })
-    await page.getByRole('button', { name: 'Finalizar por WhatsApp' }).click({ timeout: 8000 })
+    await page.getByRole('button', { name: /Finalizar por WhatsApp|Continuar con el pedido/ }).click({ timeout: 8000 })
   }).toPass({ timeout: 90_000 })
   // El drawer enfoca el nombre a los 80 ms y precarga datos: se llena con reintento hasta que "Continuar" queda habilitado.
   await expect(async () => {

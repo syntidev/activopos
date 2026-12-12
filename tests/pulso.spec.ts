@@ -131,7 +131,7 @@ test('ficha, carrito y checkout: product_view (con marca), add_to_cart y checkou
   await page.getByRole('button', { name: 'Agregar ZZ Pulso Reloj al carrito' }).first().click()
   await expect(async () => {
     await page.getByRole('button', { name: /^Carrito/ }).first().click({ timeout: 4000 })
-    await page.getByRole('button', { name: 'Finalizar por WhatsApp' }).click({ timeout: 4000 })
+    await page.getByRole('button', { name: /Finalizar por WhatsApp|Continuar con el pedido/ }).click({ timeout: 4000 })
   }).toPass({ timeout: 30_000 })
   await expect.poll(() => eventos(`business_id=${BUSINESS_ID} AND type='add_to_cart' AND product_id=${productId}`), { timeout: 20_000 }).toBeGreaterThanOrEqual(1)
   await expect.poll(() => eventos(`business_id=${BUSINESS_ID} AND type='checkout_start'`), { timeout: 20_000 }).toBeGreaterThanOrEqual(1)

@@ -86,7 +86,7 @@ async function irAlPago(page: Page, catalog: string, items: Array<{ id: number; 
   await expect(async () => {
     await page.goto(`/${catalog}/${SLUG}`)
     await page.getByRole('button', { name: /^Carrito/ }).first().click({ timeout: 8000 })
-    await page.getByRole('button', { name: 'Finalizar por WhatsApp' }).click({ timeout: 8000 })
+    await page.getByRole('button', { name: /Finalizar por WhatsApp|Continuar con el pedido/ }).click({ timeout: 8000 })
   }).toPass({ timeout: 90_000 })
   seq += 1
   await page.getByTestId('checkout-name').fill(`ZZ Cashea UI cliente ${seq}`)

@@ -4823,9 +4823,12 @@ iframe.lsHeroMedia {
   /* --tab-reserva la mide MobileTabBar (alto real de la barra desde el borde inferior); 76px + safe-area es el respaldo antes de medir. */
   .root { padding-bottom: calc(var(--tab-reserva, calc(76px + env(safe-area-inset-bottom, 0px))) + var(--space-4)); }
 
+  /* Compacto (círculo con ícono): el texto "Pedir por WhatsApp" tapaba tarjetas del listado. */
   .waFab {
     bottom: calc(76px + env(safe-area-inset-bottom, 0px) + var(--space-3));
+    width: 48px; height: 48px; padding: 0; justify-content: center;
   }
+  .waFabText { display: none; }
 
   .backTopBtn { bottom: calc(76px + env(safe-area-inset-bottom, 0px) + var(--space-3)); }
 
@@ -5386,6 +5389,7 @@ iframe.lsHeroMedia {
 
 /* Checkout sin fricción: aviso de datos recordados en este dispositivo */
 .checkoutMemory { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
+.checkoutConfirmNote { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
 .checkoutMemoryBtn { min-height: 44px; padding: 0 6px; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 
 /* Slider de la landing: en móvil 4:5 (la imagen móvil opcional se sirve por <picture>); "Mostrar en" también cubre el SSR. */

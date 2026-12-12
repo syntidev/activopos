@@ -8,6 +8,7 @@ import { CASHEA_PRESET, buildFinancingConfig, financingInputSchema, readFinancin
 import type { FinancingConfig } from '@/lib/financing'
 import { readSynonyms, synonymsInputSchema } from '@/lib/search-synonyms'
 import { readTrustStrip, trustStripInputSchema } from '@/lib/trust-strip'
+import { fichaConfianzaInputSchema, readFichaConfianza } from '@/lib/ficha-confianza'
 
 const financingSchema = z.object({
   // Config de financiamiento completa (modo, nombre, frase, logo). Ver .doc/CONTRATO_FINANCIAMIENTO.md.
@@ -19,7 +20,9 @@ const financingSchema = z.object({
   search_synonyms:         synonymsInputSchema.optional(),
   // Franja de confianza de la home premium (3 items título/descripción).
   trust_strip:             trustStripInputSchema.optional(),
-}).refine(d => d.financing !== undefined || d.catalog_financing_badge !== undefined || d.catalog_stock_display !== undefined || d.search_synonyms !== undefined || d.trust_strip !== undefined, { message: 'Nada que guardar' })
+  // Textos de confianza bajo el precio de la ficha (vacío = no se muestra).
+  ficha_confianza:         fichaConfianzaInputSchema.optional(),
+}).refine(d => d.financing !== undefined || d.catalog_financing_badge !== undefined || d.catalog_stock_display !== undefined || d.search_synonyms !== undefined || d.trust_strip !== undefined || d.ficha_confianza !== undefined, { message: 'Nada que guardar' })
 
 const upgradeSchema = z.object({
   action: z.literal('request_upgrade'),
@@ -50,6 +53,7 @@ export async function GET() {
       catalog_stock_display:   stockDisplayOf(settings),
       search_synonyms:         readSynonyms(settings),
       trust_strip:             readTrustStrip(settings),
+      ficha_confianza:         readFichaConfianza(settings),
     },
   })
 }
@@ -93,6 +97,7 @@ export async function PATCH(req: NextRequest) {
           ...(data.catalog_stock_display !== undefined ? { catalog_stock_display: data.catalog_stock_display } : {}),
           ...(data.search_synonyms !== undefined ? { search_synonyms: data.search_synonyms } : {}),
           ...(data.trust_strip !== undefined ? { trust_strip: data.trust_strip } : {}),
+          ...(data.ficha_confianza !== undefined ? { ficha_confianza: data.ficha_confianza } : {}),
         },
       },
     })

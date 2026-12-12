@@ -210,3 +210,14 @@
   .opt   { padding-left: 38px; }
   .price { font-size: 34px; }
 }
+
+/* Teléfono: el bloque de precio se compacta para que "Agregar" quede en la primera pantalla. */
+@media (max-width: 767px) {
+  .root     { gap: var(--space-2); }
+  .question { display: none; }
+  .opt      { padding-top: 10px; padding-bottom: 10px; gap: 2px; }
+  .pricebox { padding: 10px 14px; gap: 2px; }
+  .price    { font-size: 28px; }
+  .payt     { margin-top: 4px; }
+  .pay      { padding: 4px 9px; }
+}

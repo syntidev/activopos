@@ -4,6 +4,8 @@ import type { PulsoAttribution } from '@/types/pulso'
 
 const PATH_PREFIX = '/catalogo-premium/'
 const MAX_RESULTS_COUNT = 100000
+// checkout_error lleva solo el NOMBRE del campo (nunca lo escrito): evita que un cliente use `query` para colar datos personales.
+const CHECKOUT_FIELD_RE = /^[a-z_]{2,30}$/
 
 const attributionShape = {
   utm_source:    z.string().max(80).optional(),
@@ -34,6 +36,7 @@ const EventSchema = z.strictObject({
   }
   if (e.type === 'deporte_select') need(!!e.deporte, 'deporte')
   if (e.type === 'currency_switch') need(e.query === 'bs' || e.query === 'divisa', 'query')
+  if (e.type === 'checkout_error') need(!!e.query && CHECKOUT_FIELD_RE.test(e.query), 'query')
 })
 
 export const PulsoBatchSchema = z.strictObject({

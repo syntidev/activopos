@@ -4,6 +4,7 @@
 export const PULSO_CLIENT_EVENT_TYPES = [
   'page_view', 'product_view', 'deporte_select', 'search', 'add_to_cart', 'checkout_start',
   'whatsapp_click', 'call_click', 'cashea_selected', 'currency_switch',
+  'checkout_contacto', 'checkout_entrega', 'checkout_pago', 'checkout_error',
 ] as const
 
 export type PulsoClientEventType = (typeof PULSO_CLIENT_EVENT_TYPES)[number]
@@ -18,7 +19,7 @@ export interface PulsoEventInput {
   path:           string
   product_id?:    number
   deporte?:       string
-  /** search: texto buscado. currency_switch: destino 'bs' | 'divisa'. */
+  /** search: texto buscado. currency_switch: destino 'bs' | 'divisa'. checkout_error: nombre del campo que falló (sin su valor). */
   query?:         string
   results_count?: number
 }

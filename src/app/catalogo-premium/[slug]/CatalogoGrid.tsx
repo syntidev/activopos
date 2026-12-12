@@ -3,6 +3,7 @@
 import { useCatalogHref } from '@/components/catalog/CatalogLinks'
 import Image from 'next/image'
 import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
+import { useFooterVisible } from '@/components/catalog/useFooterVisible'
 import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
 import { CatalogAutoLoad } from '@/components/catalog/CatalogAutoLoad'
 import { CatalogListStatus, CatalogNoResults } from '@/components/catalog/CatalogListExtras'
@@ -294,6 +295,7 @@ export function CatalogoGrid({
   const [catMenuOpen,    setCatMenuOpen]    = useState(false)
   const [searchExpanded, setSearchExpanded] = useState(false)
   const [infoOpen,       setInfoOpen]       = useState(false)
+  const footerVisible = useFooterVisible()
   const [visibleCount,   setVisibleCount]   = useState(urlInit.pagina * PAGE_SIZE)
   const [spyCategory,    setSpyCategory]    = useState<string | null>(null)
   const [modalImageIndex, setModalImageIndex] = useState(0)
@@ -709,6 +711,7 @@ export function CatalogoGrid({
       name:          product.name,
       qty,
       price_usd:     product.priceUsd + (variant?.precio_extra ?? 0),
+      divisa_usd:    product.divisaUsd != null ? product.divisaUsd + (variant?.precio_extra ?? 0) : undefined,
       image_url:     product.image,
       variant_id:    variant?.id,
       variant_label: variant ? `${capitalize(variant.tipo)}: ${variant.valor}` : undefined,
@@ -1881,7 +1884,7 @@ export function CatalogoGrid({
           hits={query.trim() ? visible.map(p => ({ id: p.id, name: p.name, href: productHref(p.id), priceUsd: p.priceUsd, priceBs: p.priceBs })) : []} />
       )}
 
-      {cart.length > 0 && businessPhone && !selectedProduct && !cartOpen && !checkoutOpen && !filterPanelOpen && !searchExpanded && (
+      {cart.length > 0 && businessPhone && !selectedProduct && !cartOpen && !checkoutOpen && !filterPanelOpen && !searchExpanded && !footerVisible && (
         <a
           href={`https://wa.me/${normalizePhone(businessPhone)}?text=${encodeURIComponent('Hola, vi tu catálogo en ActivoPOS y me interesa pedir.')}`}
           target="_blank"

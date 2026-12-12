@@ -9,6 +9,7 @@ import { ImageField } from '@/components/ui/ImageField'
 import { FinancingConfig } from './FinancingConfig'
 import { SearchSynonyms } from './SearchSynonyms'
 import { TrustStripEditor } from './TrustStripEditor'
+import { FichaConfianzaEditor } from './FichaConfianzaEditor'
 import styles from '../configuracion.module.css'
 
 interface Props { businessId: number }
@@ -331,6 +332,7 @@ export function TabTema({ businessId: _b }: Props) {
       </div>
       <SearchSynonyms />
       <TrustStripEditor />
+      <FichaConfianzaEditor />
       </div>
 
       <div className={styles.saveRow}>

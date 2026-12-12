@@ -10,6 +10,7 @@ import { GUIDE_MODELS, garminGuideEnabled, isGarminBrand, matchModelIndex } from
 import { serverCatalogHref } from '@/lib/catalog-links-server'
 import { getActiveRate } from '@/lib/bcv'
 import { subcategoryKey } from '@/lib/subcategory'
+import { readFichaConfianza } from '@/lib/ficha-confianza'
 import { brandSlug, resolveVitrinaBrand } from '@/lib/vitrina'
 import type { VitrinaContext } from '@/types/vitrina'
 import { isCatalogLive, isOutOfStock, CATALOG_WHERE_FILTER , stockDisplayOf } from '@/lib/catalog'
@@ -242,6 +243,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
         catalogVisibility={product.catalog_visibility}
         priceUsd={priceUsd}
         divisaUsd={!onRequest && readCobroEffective(business.settings).divisaActive ? divisaPriceOf(product) : null}
+        confianza={readFichaConfianza(business.settings)}
         divisaMethods={payMethods.divisa}
         bsMethods={payMethods.bs}
         priceBs={priceBs}

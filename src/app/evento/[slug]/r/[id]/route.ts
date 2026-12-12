@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { loadEvento } from '@/lib/evento'
 import { prisma } from '@/lib/prisma'
 import { PATROCINIO_INCLUDE } from '@/lib/patrocinios'
-import { estaAlDia } from '@/lib/patrocinios-reglas'
+import { esPublicable } from '@/lib/patrocinios-reglas'
 import { businessDateKey } from '@/lib/business-day'
 
 export const dynamic = 'force-dynamic'
@@ -19,6 +19,6 @@ export async function GET(_req: Request, { params }: { params: { slug: string; i
     where:   { id: Number(params.id), evento_id: evento.eventoId },
     include: PATROCINIO_INCLUDE,
   })
-  if (!p?.url_destino || !estaAlDia(p, businessDateKey())) return noEsta()
+  if (!p?.url_destino || !esPublicable(p, businessDateKey())) return noEsta()
   return NextResponse.redirect(p.url_destino, 302)
 }

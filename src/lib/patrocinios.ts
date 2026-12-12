@@ -16,6 +16,7 @@ type Db = Pick<TenantPrisma, 'patrocinio' | 'patrocinioNivel' | 'activoPatrocini
  */
 export const TX_CON_BLOQUEO = { isolationLevel: 'ReadCommitted' as const }
 
+export type { PatrocinioFull }
 export const PATROCINIO_INCLUDE = {
   nivel:   true,
   cuotas:  { include: { pagos: { orderBy: { id: 'asc' } } }, orderBy: { periodo: 'asc' } },
@@ -36,26 +37,33 @@ export async function patrociniosVisibles(
   const filas = await prisma.patrocinio.findMany({
     where: {
       evento_id: eventoId,
-      estado:    'activo',
+      // 'activo' por pago, o cualquiera publicado por el organizador (esVisible decide: fecha, rechazado, retirado).
+      OR:        [{ estado: 'activo' }, { publicado_organizador: true }],
       activos:   { some: { activo: { tipo: 'web', ubicacion } } },
     },
     include: PATROCINIO_INCLUDE,
   })
   return filas
     .filter(p => esVisible(p, ubicacion, hoy))
-    .sort((a, b) => (a.nivel?.orden ?? Number.MAX_SAFE_INTEGER) - (b.nivel?.orden ?? Number.MAX_SAFE_INTEGER) || a.empresa.localeCompare(b.empresa, 'es'))
-    .map(p => {
-      const tamano = p.nivel?.tamano ?? 'pequeno'
-      return {
-        id:      p.id,
-        empresa: p.empresa,
-        logo:    p.sin_logo ? null : p.logo_path,
-        url:     p.url_destino ? `${base}/r/${p.id}?u=${ubicacion}` : null,
-        frase:   tamano === 'grande' ? p.frase : null,
-        nivel:   p.nivel?.nombre ?? null,
-        tamano,
-      }
-    })
+    .sort(porNivel)
+    .map(p => aPublico(p, ubicacion, base))
+}
+
+const soloNivel = (a: PatrocinioFull, b: PatrocinioFull): number =>
+  (a.nivel?.orden ?? Number.MAX_SAFE_INTEGER) - (b.nivel?.orden ?? Number.MAX_SAFE_INTEGER)
+const porNivel = (a: PatrocinioFull, b: PatrocinioFull): number => soloNivel(a, b) || a.empresa.localeCompare(b.empresa, 'es')
+
+export function aPublico(p: PatrocinioFull, origen: string, base: string): PatrocinadorPublico {
+  const tamano = p.nivel?.tamano ?? 'pequeno'
+  return {
+    id:      p.id,
+    empresa: p.empresa,
+    logo:    p.sin_logo ? null : p.logo_path,
+    url:     p.url_destino ? `${base}/r/${p.id}?u=${origen}` : null,
+    frase:   tamano === 'grande' ? p.frase : null,
+    nivel:   p.nivel?.nombre ?? null,
+    tamano,
+  }
 }
 
 function serializeCuota(c: PatrocinioFull['cuotas'][number], diasGracia: number, hoy: string): CuotaDTO {
@@ -108,6 +116,9 @@ export function serializePatrocinio(p: PatrocinioFull, hoy: string = businessDat
     vigente_hasta:   hasta,
     dias_restantes:  hasta ? Math.round((Date.parse(hasta) - Date.parse(hoy)) / MS_DIA) : null,
     al_dia:          estaAlDia(p, hoy),
+    publicado_organizador: p.publicado_organizador,
+    publicado_hasta: p.publicado_hasta ? fechaKey(p.publicado_hasta) : null,
+    publicado_nota:  p.publicado_nota,
     tiene_reporte:   p.reporte_token_hash !== null,
     created_at:      p.created_at.toISOString(),
     cuotas: p.cuotas.map(c => serializeCuota(c, p.dias_gracia, hoy)),

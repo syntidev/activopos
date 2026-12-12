@@ -71,6 +71,10 @@ export interface PatrocinioDTO {
   vigente_hasta: string | null
   dias_restantes: number | null
   al_dia: boolean
+  /** El organizador autorizó mostrarlo sin pago hasta `publicado_hasta`. */
+  publicado_organizador: boolean
+  publicado_hasta: string | null
+  publicado_nota: string | null
   tiene_reporte: boolean
   created_at: string
   cuotas: CuotaDTO[]

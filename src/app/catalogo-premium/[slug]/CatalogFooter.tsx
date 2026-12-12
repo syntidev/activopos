@@ -1,11 +1,16 @@
 'use client'
 
-import { useCatalogHref } from '@/components/catalog/CatalogLinks'
-import { useState, useRef, useEffect } from 'react'
+import { useCatalogHref, useKitHref } from '@/components/catalog/CatalogLinks'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 import Link from 'next/link'
-import { MapPin, Phone, AtSign, Clock, MessageCircle } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ChevronDown, MapPin, Phone, AtSign, Clock } from 'lucide-react'
 import styles from './catalogo.module.css'
+import nav from './CatalogFooterNav.module.css'
 import { PlatformCredit } from '@/components/catalog/PlatformCredit'
+import { navPara, type NavGrupo, type NavLink } from '@/lib/catalog/nav'
+import { ejecutarAccion } from '@/lib/catalog/acciones'
+import { useNavNegocio } from './NavCatalogo'
 
 interface CatalogFooterProps {
   slug:             string
@@ -19,8 +24,22 @@ interface CatalogFooterProps {
   phone:            string | null
   catalogInstagram: string | null
   catalogHours:     string | null
-  /** Modo vitrina de marca: sin enlaces Inicio/Catálogo en la barra de cierre. */
+  /** Modo vitrina de marca: sin columnas de navegación de la tienda. */
   hideNav?:         boolean
+}
+
+/** Columna del pie: en móvil es un acordeón (botón + contenido); desde 768px siempre abierta. */
+function Columna({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const [abierta, setAbierta] = useState(false)
+  return (
+    <div className={`${styles.footerCol} ${nav.col} ${abierta ? nav.abierta : ''}`}>
+      <button type="button" className={nav.titulo} aria-expanded={abierta} onClick={() => setAbierta(v => !v)}>
+        <span className={styles.footerColTitle}>{titulo}</span>
+        <ChevronDown size={16} className={nav.chevron} aria-hidden="true" />
+      </button>
+      <div className={nav.cuerpo}>{children}</div>
+    </div>
+  )
 }
 
 export function CatalogFooter({
@@ -28,7 +47,9 @@ export function CatalogFooter({
   waPhone, phone, catalogInstagram, catalogHours, hideNav = false,
 }: CatalogFooterProps) {
   const href = useCatalogHref(slug)
-  const footerNav = [{ href: href(), label: 'Inicio' }, { href: href('/productos'), label: 'Catálogo' }]
+  const kitHref = useKitHref()
+  const router = useRouter()
+  const negocio = useNavNegocio()
   const [expanded, setExpanded]   = useState(false)
   const [overflows, setOverflows] = useState(false)
   const descRef = useRef<HTMLParagraphElement>(null)
@@ -45,6 +66,38 @@ export function CatalogFooter({
   }, [catalogDesc])
 
   const igHandle = catalogInstagram?.replace('@', '') ?? null
+  const enlaces = (grupo: NavGrupo): NavLink[] => navPara('pie', negocio, grupo)
+
+  // buscar/info abren su panel si esta página lo tiene; si no, navegan a la ruta de nav.ts.
+  const accionar = (l: NavLink): void => { if (l.accion === 'buscar' || l.accion === 'info') { if (!ejecutarAccion(l.accion)) router.push(href(l.ruta)) } }
+  const renderLink = (l: NavLink): ReactNode => {
+    if (l.accion === 'buscar' || l.accion === 'info') {
+      return <button type="button" className={`${styles.footerLink} ${nav.accion}`} onClick={() => accionar(l)}>{l.etiqueta}</button>
+    }
+    return <Link href={l.accion === 'kit' ? kitHref : href(l.ruta)} className={styles.footerLink}>{l.etiqueta}</Link>
+  }
+  const lista = (links: NavLink[]): ReactNode => (
+    <ul className={nav.lista}>
+      {links.map(l => {
+        const hijos = l.hijos?.(negocio) ?? []
+        return (
+          <li key={l.id}>
+            {hijos.length === 0 ? renderLink(l) : <span className={nav.grupoNombre}>{l.etiqueta}</span>}
+            {hijos.length > 0 && (
+              <ul className={nav.sublista}>
+                {hijos.map(h => <li key={h.ruta}><Link href={href(h.ruta)} className={styles.footerLink}>{h.etiqueta}</Link></li>)}
+              </ul>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+
+  const tienda = hideNav ? [] : enlaces('tienda')
+  const info = enlaces('info')
+  const legal = enlaces('legal')
+  const evento = enlaces('evento')
 
   return (
     <footer className={styles.footer}>
@@ -80,110 +133,50 @@ export function CatalogFooter({
               )}
             </>
           )}
-          {rif && <p className={styles.footerBizRif}>RIF: {rif}</p>}
+          {(negocio.razonSocial || rif) && (
+            <p className={styles.footerBizRif} data-testid="footer-empresa">
+              {[negocio.razonSocial, rif ? `RIF: ${rif}` : null].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
 
-        {/* BLOQUE B — tres columnas de datos */}
-        <div className={styles.footerCols}>
+        {/* BLOQUE B — columnas desde lib/catalog/nav.ts (acordeón en móvil) */}
+        <div className={`${styles.footerCols} ${nav.cols}`} data-testid="footer-cols">
+          {tienda.length > 0 && <Columna titulo="Tienda">{lista(tienda)}</Columna>}
 
-          {(address || location) && (
-          <div className={styles.footerCol}>
-            <p className={styles.footerColTitle}>Ubicaciones</p>
-            {address && (
-              <div className={styles.footerContactRow}>
-                <MapPin size={14} className={styles.footerIcon} aria-hidden="true" />
-                <span>{address}</span>
-              </div>
-            )}
-            {location && (
-              <div className={styles.footerContactRow}>
-                <MapPin size={14} className={styles.footerIcon} aria-hidden="true" />
-                <span>{location}</span>
-              </div>
-            )}
-          </div>
-          )}
-
-          {(waPhone || igHandle || catalogHours) && (
-          <div className={styles.footerCol}>
-            <p className={styles.footerColTitle}>Contacto</p>
+          <Columna titulo={displayTitle}>
+            {lista(info)}
+            {address && <div className={styles.footerContactRow}><MapPin size={14} className={styles.footerIcon} aria-hidden="true" /><span>{address}</span></div>}
+            {location && <div className={styles.footerContactRow}><MapPin size={14} className={styles.footerIcon} aria-hidden="true" /><span>{location}</span></div>}
+            {catalogHours && <div className={styles.footerContactRow}><Clock size={14} className={styles.footerIcon} aria-hidden="true" /><span>{catalogHours}</span></div>}
             {waPhone && (
               <div className={styles.footerContactRow}>
                 <Phone size={14} className={styles.footerIcon} aria-hidden="true" />
-                <a href={`tel:+${waPhone}`} className={styles.footerLink}>{phone}</a>
+                <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer" className={styles.footerLink}>WhatsApp {phone}</a>
               </div>
             )}
             {igHandle && (
               <div className={styles.footerContactRow}>
                 <AtSign size={14} className={styles.footerIcon} aria-hidden="true" />
-                <a
-                  href={`https://instagram.com/${igHandle}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.footerLink}
-                >
-                  @{igHandle}
-                </a>
+                <a href={`https://instagram.com/${igHandle}`} target="_blank" rel="noopener noreferrer" className={styles.footerLink}>@{igHandle}</a>
               </div>
             )}
-            {catalogHours && (
-              <div className={styles.footerContactRow}>
-                <Clock size={14} className={styles.footerIcon} aria-hidden="true" />
-                <span>{catalogHours}</span>
-              </div>
-            )}
-          </div>
-          )}
+          </Columna>
 
-          {/* Solo WhatsApp e Instagram: son los únicos datos de red que existen
-              en Business (phone y catalog_instagram). No hay campo de Facebook.
-              Cada columna se oculta entera si no tiene dato (sin "—" de relleno). */}
-          {(waPhone || igHandle) && (
-          <div className={styles.footerCol}>
-            <p className={styles.footerColTitle}>Síguenos</p>
-              <div className={styles.footerSocials}>
-                {waPhone && (
-                  <a
-                    href={`https://wa.me/${waPhone}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.footerSocialBtn}
-                    aria-label={`WhatsApp de ${displayTitle}`}
-                  >
-                    <MessageCircle size={16} aria-hidden="true" />
-                  </a>
-                )}
-                {igHandle && (
-                  <a
-                    href={`https://instagram.com/${igHandle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.footerSocialBtn}
-                    aria-label={`Instagram de ${displayTitle}`}
-                  >
-                    <AtSign size={16} aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-          </div>
+          {legal.length > 0 && (
+            <Columna titulo="Ayuda y legal">
+              <div data-testid="legal-links">{lista(legal)}</div>
+            </Columna>
           )}
-
+          {evento.length > 0 && <Columna titulo="200K">{lista(evento)}</Columna>}
         </div>
       </div>
 
       {/* Barra de cierre */}
       <div className={styles.footerBottom}>
         <span>© {displayTitle} · {new Date().getFullYear()}</span>
-        {!hideNav && (
-          <nav className={styles.footerNav} aria-label="Navegación del catálogo">
-            {footerNav.map(l => (
-              <Link key={l.href} href={l.href} className={styles.footerNavLink}>
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-        )}
-        <PlatformCredit slug={slug} legal={{ privacidad: href('/privacidad'), terminos: href('/terminos') }} />
+        <span data-testid="footer-precios">Precios en USD; pagos en Bs a la tasa oficial del BCV del día</span>
+        <PlatformCredit slug={slug} />
       </div>
     </footer>
   )

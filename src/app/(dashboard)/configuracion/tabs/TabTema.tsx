@@ -10,6 +10,7 @@ import { FinancingConfig } from './FinancingConfig'
 import { SearchSynonyms } from './SearchSynonyms'
 import { TrustStripEditor } from './TrustStripEditor'
 import { FichaConfianzaEditor } from './FichaConfianzaEditor'
+import { PaginasLegalesEditor } from './PaginasLegalesEditor'
 import styles from '../configuracion.module.css'
 
 interface Props { businessId: number }
@@ -333,6 +334,7 @@ export function TabTema({ businessId: _b }: Props) {
       <SearchSynonyms />
       <TrustStripEditor />
       <FichaConfianzaEditor />
+      <PaginasLegalesEditor />
       </div>
 
       <div className={styles.saveRow}>

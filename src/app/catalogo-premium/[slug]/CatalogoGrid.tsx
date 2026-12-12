@@ -4,6 +4,7 @@ import { useCatalogHref } from '@/components/catalog/CatalogLinks'
 import Image from 'next/image'
 import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { useFooterVisible } from '@/components/catalog/useFooterVisible'
+import { registrarAccion } from '@/lib/catalog/acciones'
 import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
 import { CatalogAutoLoad } from '@/components/catalog/CatalogAutoLoad'
 import { CatalogListStatus } from '@/components/catalog/CatalogListExtras'
@@ -297,6 +298,15 @@ export function CatalogoGrid({
   const [searchExpanded, setSearchExpanded] = useState(false)
   const [infoOpen,       setInfoOpen]       = useState(false)
   const footerVisible = useFooterVisible()
+  // El pie pide "Búsqueda" / "Info" sin conocer este grid: se registran aquí (lib/catalog/acciones.ts).
+  useEffect(() => {
+    const quitarBuscar = registrarAccion('buscar', () => {
+      const barra = document.querySelector<HTMLInputElement>('[data-testid="catalog-search-desktop"] input')
+      if (barra?.offsetParent) { window.scrollTo({ top: 0, behavior: 'smooth' }); barra.focus() } else setSearchExpanded(true)
+    })
+    const quitarInfo = registrarAccion('info', () => setInfoOpen(true))
+    return () => { quitarBuscar(); quitarInfo() }
+  }, [])
   const [visibleCount,   setVisibleCount]   = useState(urlInit.pagina * PAGE_SIZE)
   const [spyCategory,    setSpyCategory]    = useState<string | null>(null)
   const [modalImageIndex, setModalImageIndex] = useState(0)

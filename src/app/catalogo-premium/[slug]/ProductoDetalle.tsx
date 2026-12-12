@@ -24,6 +24,7 @@ import { PRESET_GROUPS } from '@/lib/variantPresets'
 import { descripcionSinDeportes, parseDeportes } from '@/lib/catalog-deportes'
 import { fmtUsd, fmtBs, capitalize, currencyVisibility, categoryBadgeColor, variantePublica } from './catalogUtils'
 import { useFooterVisible } from '@/components/catalog/useFooterVisible'
+import { registrarAccion } from '@/lib/catalog/acciones'
 import { PrecioDivisa, type PayPill } from './PrecioDivisa'
 import { normalizePhone } from '@/lib/utils'
 import type { VitrinaContext } from '@/types/vitrina'
@@ -143,6 +144,7 @@ export function ProductoDetalle({
   const [searchExpanded, setSearchExpanded] = useState(false)
   const [searchQuery,    setSearchQuery]    = useState('')
   const [infoOpen,       setInfoOpen]       = useState(false)
+  useEffect(() => registrarAccion('info', () => setInfoOpen(true)), [])
   const headerRef = useRef<HTMLElement>(null)
   const isScrolled = useHeaderSolid(headerRef, false) // sin hero: sólido desde el primer píxel
   const searchRef = useRef<HTMLInputElement>(null)

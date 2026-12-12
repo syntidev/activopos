@@ -5,7 +5,8 @@ import { isCatalogLive } from '@/lib/catalog'
 import { normalizeTemplate, SLUG_RE, type PlantillaKey } from '@/lib/plantillas'
 import { serverCatalogHref } from '@/lib/catalog-links-server'
 import { shareMetadata } from '@/lib/og/metadata'
-import { isLegalDoc, legalContent, type LegalDoc } from '@/lib/catalog-legal'
+import { ayudaContent, isAyudaDoc, isLegalDoc, legalContent, type LegalContent, type LegalDoc } from '@/lib/catalog-legal'
+import { readPaginas } from '@/lib/paginas-legales'
 import { PlatformCredit } from './PlatformCredit'
 import styles from './LegalPage.module.css'
 
@@ -27,17 +28,26 @@ async function loadLegalBusiness(template: PlantillaKey, slug: string) {
     where:  { catalog_slug: slug, catalog_active: true, active: true },
     select: {
       name: true, legal_name: true, rif: true, address: true, city: true, state: true, phone: true, email: true,
-      theme_color: true, updated_at: true, catalog_plan: true, catalog_template: true, subscription_active: true, subscription_expires_at: true,
+      theme_color: true, updated_at: true, settings: true, catalog_plan: true, catalog_template: true, subscription_active: true, subscription_expires_at: true,
     },
   })
   if (!business || !isCatalogLive(business) || normalizeTemplate(business.catalog_template) !== template) return null
   return business
 }
 
+/** Contenido de la página: privacidad/términos por defecto; las de ayuda solo existen si el negocio cargó el texto (si no, null → 404). */
+function contenido(doc: LegalDoc, business: NonNullable<Awaited<ReturnType<typeof loadLegalBusiness>>>): LegalContent | null {
+  if (!isAyudaDoc(doc)) return legalContent(doc, business)
+  const texto = readPaginas(business.settings)[doc]
+  return texto ? ayudaContent(doc, business, texto) : null
+}
+
 export async function legalMetadata(template: PlantillaKey, doc: string, slug: string): Promise<Metadata> {
   const business = isLegalDoc(doc) ? await loadLegalBusiness(template, slug) : null
   if (!business || !isLegalDoc(doc)) return { title: 'Página no encontrada' }
-  const { title, intro } = legalContent(doc, business)
+  const content = contenido(doc, business)
+  if (!content) return { title: 'Página no encontrada' }
+  const { title, intro } = content
   return shareMetadata({
     title:       `${title} — ${business.name}`,
     description: intro,
@@ -51,7 +61,8 @@ export async function legalMetadata(template: PlantillaKey, doc: string, slug: s
 export async function LegalPage({ template, doc, slug }: LegalPageProps) {
   const business = isLegalDoc(doc) ? await loadLegalBusiness(template, slug) : null
   if (!business || !isLegalDoc(doc)) notFound()
-  const content = legalContent(doc, business)
+  const content = contenido(doc, business)
+  if (!content) notFound()
   const other: LegalDoc = doc === 'privacidad' ? 'terminos' : 'privacidad'
   return (
     <div data-theme="light" className={styles.page} data-testid="legal-page" style={business.theme_color ? ({ '--biz-color': business.theme_color } as React.CSSProperties) : undefined}>

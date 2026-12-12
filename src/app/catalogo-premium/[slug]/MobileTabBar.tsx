@@ -7,6 +7,8 @@ import { Home, Store, Search, ShoppingBag, Info } from 'lucide-react'
 import { useCart } from './CartContext'
 import styles from './catalogo.module.css'
 import { irEnElListado } from '@/lib/catalog/useCatalogUrlState'
+import { navPara, type NavLink } from '@/lib/catalog/nav'
+import { useNavNegocio } from './NavCatalogo'
 
 interface Props {
   slug:           string
@@ -55,21 +57,25 @@ export function MobileTabBar({ slug, onSearchClick, onAccountClick, vitrinaHref 
   const { totalItems, cartOpen, setCartOpen } = useCart()
 
   const homeHref   = vitrinaHref ?? href()
-  const tiendaHref = href('/productos')
   const isHome     = pathname === homeHref
-  const isTienda   = pathname.startsWith(tiendaHref)
+  const negocio    = useNavNegocio()
 
   // En la misma ruta limpia filtros y búsqueda y sube al tope; si no, navega.
   const ir = (destino: string): void => { if (!irEnElListado(destino, document.querySelector('header'))) router.push(destino) }
 
-  const allItems: TabItem[] = [
-    { key: 'inicio',  label: 'Inicio',  Icon: Home,       active: isHome,   onClick: () => ir(homeHref) },
-    { key: 'tienda',  label: 'Tienda',  Icon: Store,      active: isTienda, onClick: () => ir(tiendaHref) },
-    { key: 'buscar',  label: 'Buscar',  Icon: Search,     active: false,    onClick: onSearchClick },
-    { key: 'carrito', label: 'Carrito', Icon: ShoppingBag, active: cartOpen, onClick: () => setCartOpen(true), badge: totalItems },
-    { key: 'cuenta',  label: 'Info',    Icon: Info,       active: false,    onClick: onAccountClick },
-  ]
-  const items = vitrinaHref ? allItems.filter(i => i.key !== 'tienda') : allItems
+  // Las entradas salen de lib/catalog/nav.ts; el carrito es una acción de la página (no una ruta) y va antes de Info.
+  const ICONOS: Record<string, typeof Home> = { inicio: Home, tienda: Store, buscar: Search, info: Info }
+  const pestana = (l: NavLink): TabItem => {
+    const destino = l.id === 'inicio' ? homeHref : href(l.ruta)
+    return {
+      key: l.id, label: l.etiquetaBarra ?? l.etiqueta, Icon: ICONOS[l.id] ?? Home,
+      active:  l.id === 'inicio' ? isHome : l.id === 'tienda' ? pathname.startsWith(destino) : false,
+      onClick: l.accion === 'buscar' ? onSearchClick : l.accion === 'info' ? onAccountClick : () => ir(destino),
+    }
+  }
+  const carrito: TabItem = { key: 'carrito', label: 'Carrito', Icon: ShoppingBag, active: cartOpen, onClick: () => setCartOpen(true), badge: totalItems }
+  const enlaces = navPara('barra', negocio).filter(l => !(vitrinaHref && l.id === 'tienda')).map(pestana)
+  const items = [...enlaces.filter(i => i.key !== 'info'), carrito, ...enlaces.filter(i => i.key === 'info')]
 
   return (
     <nav ref={barRef} className={styles.mobileTabBar} aria-label="Navegación móvil">

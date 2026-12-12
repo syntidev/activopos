@@ -11,6 +11,7 @@ import { CheckoutFinancingProvider } from '@/components/catalog/CheckoutFinancin
 import { loadCheckoutFinancing, loadCobroFlags } from '@/lib/catalog-checkout-financing'
 import { CobroFlagsProvider } from '@/components/catalog/CobroFlags'
 import PulsoTracker from '@/components/pulso/PulsoTracker'
+import { CookieNotice } from '@/components/catalog/CookieNotice'
 
 interface LayoutProps {
   children: ReactNode
@@ -37,6 +38,7 @@ export default async function CatalogoSlugLayout({ children, params }: LayoutPro
           <Ga4 slug={params.slug} />
           <CatalogLinksProvider kind="premium" clean={isCleanFor('premium', params.slug)} domain={isCleanFor('premium', params.slug) ? currentCustomDomain() : null}>
             <CatalogNavProvider data={nav}>{children}</CatalogNavProvider>
+            <CookieNotice slug={params.slug} />
           </CatalogLinksProvider>
         </CartProvider>
       </CobroFlagsProvider>

@@ -3,7 +3,7 @@
 import { useCatalogHref } from '@/components/catalog/CatalogLinks'
 import { useEffect, useRef } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Home, Store, Search, ShoppingBag, User } from 'lucide-react'
+import { Home, Store, Search, ShoppingBag, Info } from 'lucide-react'
 import { useCart } from './CartContext'
 import styles from './catalogo.module.css'
 import { irEnElListado } from '@/lib/catalog/useCatalogUrlState'
@@ -67,7 +67,7 @@ export function MobileTabBar({ slug, onSearchClick, onAccountClick, vitrinaHref 
     { key: 'tienda',  label: 'Tienda',  Icon: Store,      active: isTienda, onClick: () => ir(tiendaHref) },
     { key: 'buscar',  label: 'Buscar',  Icon: Search,     active: false,    onClick: onSearchClick },
     { key: 'carrito', label: 'Carrito', Icon: ShoppingBag, active: cartOpen, onClick: () => setCartOpen(true), badge: totalItems },
-    { key: 'cuenta',  label: 'Cuenta',  Icon: User,       active: false,    onClick: onAccountClick },
+    { key: 'cuenta',  label: 'Info',    Icon: Info,       active: false,    onClick: onAccountClick },
   ]
   const items = vitrinaHref ? allItems.filter(i => i.key !== 'tienda') : allItems
 

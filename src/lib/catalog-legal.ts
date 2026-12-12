@@ -62,6 +62,13 @@ function privacidad(b: LegalBusiness): LegalContent {
         heading:    'Corregir o eliminar tus datos',
         paragraphs: [`Si quieres corregir o eliminar tus datos, ${contact(b)} y dinos qué necesitas.`],
       },
+      {
+        heading:    'Cookies',
+        paragraphs: [
+          'Usamos cookies propias para que el sitio funcione (por ejemplo, recordar tu carrito) y para medir visitas de forma agregada.',
+          'No usamos cookies para publicidad. Guardamos en tu navegador que viste el aviso de cookies, para no mostrártelo de nuevo.',
+        ],
+      },
     ],
   }
 }
@@ -88,6 +95,13 @@ function terminos(b: LegalBusiness): LegalContent {
       {
         heading:    'Cambios y devoluciones',
         paragraphs: [`Se manejan según la política de la tienda: consulta por WhatsApp${phone ? ` al ${phone}` : ''}.`],
+      },
+      {
+        heading:    'Propiedad intelectual y marcas',
+        paragraphs: [
+          'Las marcas, logos e imágenes de productos pertenecen a sus titulares y se usan solo para identificar los productos a la venta.',
+          `El contenido propio de este sitio es de ${b.name}. La plataforma es de ActivoPOS.`,
+        ],
       },
       { heading: 'Privacidad', paragraphs: ['Cómo tratamos tus datos está en la política de privacidad de este catálogo.'] },
     ],

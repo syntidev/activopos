@@ -10,7 +10,7 @@ import { parseKitConfig } from '@/lib/kit-config'
 import { getSession } from '@/lib/auth'
 import { getActiveRate } from '@/lib/bcv'
 import { CatalogoGrid } from './CatalogoGrid'
-import { readSynonyms } from '@/lib/search-synonyms'
+import { readSynonyms, withDefaultSynonyms } from '@/lib/search-synonyms'
 import { readTrustStrip } from '@/lib/trust-strip'
 import { businessDateKey } from '@/lib/business-day'
 import type { CatalogProduct, PaymentMethod } from './CatalogoGrid'
@@ -438,7 +438,7 @@ export default async function CatalogoPage({ params }: PageProps) {
       <StoreSchema slug={params.slug} />
       {/* ── CatalogoGrid: header + hero + search + tabs + grid + modals ── */}
       <CatalogoGrid
-        searchSynonyms={readSynonyms(business.settings)}
+        searchSynonyms={withDefaultSynonyms(readSynonyms(business.settings))}
         trustStrip={readTrustStrip(business.settings)}
         dayKey={businessDateKey()}
         businessId={business.id}

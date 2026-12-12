@@ -60,7 +60,7 @@ export async function LegalPage({ template, doc, slug }: LegalPageProps) {
         <h1 className={styles.title}>{content.title}</h1>
         <p className={styles.intro}>{content.intro}</p>
         {content.sections.map(s => (
-          <section key={s.heading} className={styles.section}>
+          <section key={s.heading} id={s.heading === 'Cookies' ? 'cookies' : undefined} className={styles.section}>
             <h2 className={styles.heading}>{s.heading}</h2>
             {s.paragraphs.map(p => <p key={p} className={styles.text}>{p}</p>)}
           </section>

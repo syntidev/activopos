@@ -6,7 +6,8 @@ import { useState, useMemo, useRef, useEffect, type CSSProperties, type ReactNod
 import { useFooterVisible } from '@/components/catalog/useFooterVisible'
 import { CatalogSearchBar, CatalogSearchOverlay } from '@/components/catalog/CatalogSearch'
 import { CatalogAutoLoad } from '@/components/catalog/CatalogAutoLoad'
-import { CatalogListStatus, CatalogNoResults } from '@/components/catalog/CatalogListExtras'
+import { CatalogListStatus } from '@/components/catalog/CatalogListExtras'
+import { MensajeBusqueda, SinResultados, type CategoriaTarjeta, type ParecidoTarjeta } from '@/components/catalog/SinResultados'
 import { EAGER_CARDS } from '@/lib/catalog/useCatalogUrlState'
 import { PAGE_SIZE, SORT_OPTIONS, sortCatalog, useCatalogScrollRestore, useCatalogUrlSync, useInitialCatalogState, type CatalogSort, type CatalogUrlState } from '@/lib/catalog/useCatalogUrlState'
 import Link from 'next/link'
@@ -304,20 +305,34 @@ export function CatalogoGrid({
   // Búsqueda por código y SKU de variante, "Ref" en la descripción, etc.: el servidor (misma búsqueda que Productos y el POS,
   // solo productos visibles) devuelve los ids; el filtro local por nombre/categoría sigue funcionando sin red.
   const [serverHits, setServerHits] = useState<Map<number, { value: string | null }>>(() => new Map())
+  // Lo que la API añade cuando la búsqueda no dio nada: texto corregido ("sapatos" → "zapatos") y sugerencias.
+  const [searchMeta, setSearchMeta] = useState<{ de: string; a: string } | null>(null)
+  const [sugeridos, setSugeridos] = useState<number[]>([])
+  const [sugCats, setSugCats] = useState<string[]>([])
+  // "Buscar exactamente": sin corrección ni servidor, solo el filtro local con lo escrito.
+  const [exacto, setExacto] = useState(false)
+  useEffect(() => { setExacto(false) }, [query])
   useEffect(() => {
     const q = query.trim()
-    if (q.length < 3 && !hasSizeQuery(q)) { setServerHits(new Map()); return }
+    if (exacto || (q.length < 3 && !hasSizeQuery(q))) { setServerHits(new Map()); setSearchMeta(null); setSugeridos([]); setSugCats([]); return }
     const ctrl = new AbortController()
     const t = setTimeout(async () => {
       try {
         const r = await fetch(`/api/catalog/${slug}/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
         if (!r.ok) return
-        const j = (await r.json()) as { results?: Array<{ id: number; matched_variant_value: string | null }> }
+        const j = (await r.json()) as {
+          results?: Array<{ id: number; matched_variant_value: string | null }>
+          corregido_de?: string; corregido_a?: string
+          sugerencias?: { productos: number[]; categorias: Array<{ nombre: string }> }
+        }
         setServerHits(new Map((j.results ?? []).map(h => [h.id, { value: h.matched_variant_value }])))
+        setSearchMeta(j.corregido_de && j.corregido_a ? { de: j.corregido_de, a: j.corregido_a } : null)
+        setSugeridos(j.sugerencias?.productos ?? [])
+        setSugCats((j.sugerencias?.categorias ?? []).map(c => c.nombre))
       } catch { /* cancelado o sin red: queda el filtro local */ }
     }, 250)
     return () => { clearTimeout(t); ctrl.abort() }
-  }, [query, slug])
+  }, [query, slug, exacto])
 
   // Pistola de código de barras: escribe los dígitos y envía Enter → abre el producto del código exacto (o el único resultado).
   const goToExactMatch = async () => {
@@ -473,6 +488,8 @@ export function CatalogoGrid({
     }
     return map
   }, [products])
+  // Chips "Populares": las 6 categorías con más productos.
+  const populares = useMemo(() => [...categories].map(c => ({ c, n: categoryCounts.get(c) ?? 0 })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 6).map(x => x.c), [categories, categoryCounts])
 
 
   // Categoría de contexto para el bar de subcategorías: en modo filtrado es
@@ -848,6 +865,27 @@ export function CatalogoGrid({
     if (!vitrina) setFilterBrands([])
   }
 
+  // "Sin resultados": Categorías (tarjetas con conteo y foto de un destacado) y Parecidos (carrusel), todo con lo ya cargado.
+  const conFoto = (cat: string): string | null => {
+    const de = products.filter(p => p.categoryName === cat && p.image)
+    return (de.find(p => p.isFeatured) ?? de[0])?.image ?? null
+  }
+  const catsSugeridas = (sugCats.length > 0 ? sugCats.filter(c => categories.includes(c)) : []).concat(
+    [...categories].filter(c => (categoryCounts.get(c) ?? 0) > 0).sort((a, b) => (categoryCounts.get(b) ?? 0) - (categoryCounts.get(a) ?? 0)),
+  )
+  const categoriasSin: CategoriaTarjeta[] = Array.from(new Set(catsSugeridas)).slice(0, 4).map(c => ({
+    name: c, count: categoryCounts.get(c) ?? 0, image: conFoto(c), href: href(`/productos?categoria=${encodeURIComponent(c)}`),
+  }))
+  const idsParecidos = sugeridos.length > 0 ? sugeridos : products.filter(p => p.isFeatured).map(p => p.id)
+  const parecidosSin: ParecidoTarjeta[] = idsParecidos.map(id => products.find(p => p.id === id)).filter((p): p is CatalogProduct => !!p).slice(0, 6).map(p => ({
+    id: p.id, name: p.name, href: productHref(p.id), image: p.image, priceUsd: p.priceUsd, priceBs: p.priceBs, divisaUsd: p.divisaUsd,
+    consultar: p.catalogVisibility === 'on_request', atributo: parseDeportes(p.description)[0]?.label ?? p.subcategory ?? null,
+  }))
+  const sinResultados = (
+    <SinResultados query={query} phone={businessPhone ?? null} categorias={categoriasSin} parecidos={parecidosSin}
+      onCategoria={c => { clearFilters(); setActiveCategory(c); setSearchExpanded(false) }} />
+  )
+
   const porDeporte = contar(filtrar(products, filtros, ['deporte']), p => parseDeportes(p.description).map(d => d.slug))
   const chipsDeporte = deportes
     .filter(d => d.slug === deporte || (deportesPrincipales.includes(d) && (porDeporte.get(d.slug) ?? 0) > 0))
@@ -983,7 +1021,7 @@ export function CatalogoGrid({
               <Search size={18} aria-hidden="true" />
             </button>
 
-            {catalogMode !== 'home' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} />}
+            {catalogMode !== 'home' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} slug={slug} populares={populares} sinResultados={visible.length === 0 && query.trim() ? sinResultados : null} />}
 
             {catalogMode === 'productos' && <CategoriasHoja {...propsCategorias} />}
 
@@ -1391,6 +1429,7 @@ export function CatalogoGrid({
           .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))} />
       ) : (
       <main className={styles.productsSection} data-section="products">
+        {searchMeta && !exacto && query.trim() && <MensajeBusqueda query={query} correccion={{ ...searchMeta, onExacto: () => setExacto(true) }} />}
         {products.length === 0 ? (
           <div className={styles.empty}>
             <Package className={styles.emptyIcon} size={52} strokeWidth={1.25} aria-hidden="true" />
@@ -1414,8 +1453,7 @@ export function CatalogoGrid({
           </AdaptiveGrid>
         ) : visible.length === 0 ? (
           <div className={styles.empty}>
-            <CatalogNoResults query={query} phone={businessPhone ?? null} categories={categories.map(c => ({ name: c, count: categoryCounts.get(c) ?? 0 }))}
-              onPick={c => { clearFilters(); setActiveCategory(c) }} />
+            {sinResultados}
           </div>
         ) : (
           <>
@@ -1881,6 +1919,7 @@ export function CatalogoGrid({
       {/* ── WhatsApp FAB — solo visible con items en carrito, oculto con overlays abiertos ── */}
       {searchExpanded && (
         <CatalogSearchOverlay placeholder="Buscar productos, marcas o modelos" slug={slug} value={query} onChange={onSearchInput} onClose={() => setSearchExpanded(false)}
+          populares={populares} correccion={searchMeta ? { ...searchMeta, onExacto: () => setExacto(true) } : null} sinResultados={sinResultados}
           hits={query.trim() ? visible.map(p => ({ id: p.id, name: p.name, href: productHref(p.id), priceUsd: p.priceUsd, priceBs: p.priceBs })) : []} />
       )}
 

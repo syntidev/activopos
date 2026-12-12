@@ -6,7 +6,7 @@ import { parseKitConfig } from '@/lib/kit-config'
 import { getSession } from '@/lib/auth'
 import { getActiveRate } from '@/lib/bcv'
 import { CatalogoGrid } from './CatalogoGrid'
-import { readSynonyms } from '@/lib/search-synonyms'
+import { readSynonyms, withDefaultSynonyms } from '@/lib/search-synonyms'
 import type { CatalogProduct, PaymentMethod } from './CatalogoGrid'
 import { CatalogFooter } from './CatalogFooter'
 import { CATALOG_WHERE_FILTER, computeAvailability, effectiveStock, isOutOfStock, isCatalogLive , stockDisplayOf } from '@/lib/catalog'
@@ -213,7 +213,7 @@ export async function TiendaPagina({ params, searchParams, modo }: PageProps & {
         />
       )}
       <CatalogoGrid
-        searchSynonyms={readSynonyms(business.settings)}
+        searchSynonyms={withDefaultSynonyms(readSynonyms(business.settings))}
         businessId={business.id}
         products={catalogProducts}
         categories={categories}

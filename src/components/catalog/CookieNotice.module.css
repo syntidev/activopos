@@ -3,5 +3,5 @@
 .text a { color: var(--biz-color, var(--color-brand)); font-weight: var(--weight-semibold); }
 .ok { flex: none; min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--biz-color, var(--color-brand)); color: var(--color-white); font-weight: var(--weight-semibold); cursor: pointer; }
 @media (min-width: 1024px) {
-  .bar { bottom: var(--space-4); left: var(--space-4); right: auto; max-width: 440px; margin-right: 0; }
+  .bar { bottom: var(--space-4); left: var(--space-4); right: auto; max-width: 420px; margin-right: 0; }
 }

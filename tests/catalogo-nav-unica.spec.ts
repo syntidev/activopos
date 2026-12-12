@@ -104,8 +104,11 @@ test.describe('con servidor', () => {
   test('1280: "Búsqueda" del pie abre la búsqueda de verdad (no es un botón de adorno)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`${HOME}/productos`, { waitUntil: 'networkidle' })
-    await page.locator('footer').getByRole('button', { name: 'Búsqueda' }).click()
-    await expect(page.getByTestId('catalog-search-desktop').locator('input')).toBeFocused()
+    // Antes de hidratar, la acción no está registrada y el botón navega a la ruta de nav.ts: se reintenta hasta que la página responde.
+    await expect(async () => {
+      await page.locator('footer').getByRole('button', { name: 'Búsqueda' }).click()
+      await expect(page.getByTestId('catalog-search-desktop').locator('input')).toBeFocused({ timeout: 1500 })
+    }).toPass({ timeout: 20_000 })
   })
 
   test('390: columnas del pie como acordeón y barra inferior desde nav.ts', async ({ page }) => {

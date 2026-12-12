@@ -304,20 +304,34 @@ export function CatalogoGrid({
   // Búsqueda por código y SKU de variante, "Ref" en la descripción, etc.: el servidor (misma búsqueda que Productos y el POS,
   // solo productos visibles) devuelve los ids; el filtro local por nombre/categoría sigue funcionando sin red.
   const [serverHits, setServerHits] = useState<Map<number, { value: string | null }>>(() => new Map())
+  // Lo que la API añade cuando la búsqueda no dio nada: texto corregido ("sapatos" → "zapatos") y sugerencias.
+  const [searchMeta, setSearchMeta] = useState<{ de: string; a: string } | null>(null)
+  const [sugeridos, setSugeridos] = useState<number[]>([])
+  const [sugCats, setSugCats] = useState<string[]>([])
+  // "Buscar exactamente": sin corrección ni servidor, solo el filtro local con lo escrito.
+  const [exacto, setExacto] = useState(false)
+  useEffect(() => { setExacto(false) }, [query])
   useEffect(() => {
     const q = query.trim()
-    if (q.length < 3 && !hasSizeQuery(q)) { setServerHits(new Map()); return }
+    if (exacto || (q.length < 3 && !hasSizeQuery(q))) { setServerHits(new Map()); setSearchMeta(null); setSugeridos([]); setSugCats([]); return }
     const ctrl = new AbortController()
     const t = setTimeout(async () => {
       try {
         const r = await fetch(`/api/catalog/${slug}/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
         if (!r.ok) return
-        const j = (await r.json()) as { results?: Array<{ id: number; matched_variant_value: string | null }> }
+        const j = (await r.json()) as {
+          results?: Array<{ id: number; matched_variant_value: string | null }>
+          corregido_de?: string; corregido_a?: string
+          sugerencias?: { productos: number[]; categorias: Array<{ nombre: string }> }
+        }
         setServerHits(new Map((j.results ?? []).map(h => [h.id, { value: h.matched_variant_value }])))
+        setSearchMeta(j.corregido_de && j.corregido_a ? { de: j.corregido_de, a: j.corregido_a } : null)
+        setSugeridos(j.sugerencias?.productos ?? [])
+        setSugCats((j.sugerencias?.categorias ?? []).map(c => c.nombre))
       } catch { /* cancelado o sin red: queda el filtro local */ }
     }, 250)
     return () => { clearTimeout(t); ctrl.abort() }
-  }, [query, slug])
+  }, [query, slug, exacto])
 
   // Pistola de código de barras: escribe los dígitos y envía Enter → abre el producto del código exacto (o el único resultado).
   const goToExactMatch = async () => {
@@ -473,6 +487,8 @@ export function CatalogoGrid({
     }
     return map
   }, [products])
+  // Chips "Populares": las 6 categorías con más productos.
+  const populares = useMemo(() => [...categories].map(c => ({ c, n: categoryCounts.get(c) ?? 0 })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 6).map(x => x.c), [categories, categoryCounts])
 
 
   // Categoría de contexto para el bar de subcategorías: en modo filtrado es
@@ -983,7 +999,7 @@ export function CatalogoGrid({
               <Search size={18} aria-hidden="true" />
             </button>
 
-            {catalogMode !== 'home' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} />}
+            {catalogMode !== 'home' && <CatalogSearchBar placeholder="Buscar productos, marcas o modelos" value={query} onChange={onSearchInput} onEnter={onSearchEnter} slug={slug} populares={populares} />}
 
             {catalogMode === 'productos' && <CategoriasHoja {...propsCategorias} />}
 
@@ -1391,6 +1407,11 @@ export function CatalogoGrid({
           .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))} />
       ) : (
       <main className={styles.productsSection} data-section="products">
+        {searchMeta && !exacto && query.trim() && (
+          <p className={styles.searchCorrected} data-testid="search-corrected">
+            Mostrando resultados para <b>{searchMeta.a}</b>. <button type="button" className={styles.searchExact} onClick={() => setExacto(true)}>Buscar exactamente «{searchMeta.de}»</button>
+          </p>
+        )}
         {products.length === 0 ? (
           <div className={styles.empty}>
             <Package className={styles.emptyIcon} size={52} strokeWidth={1.25} aria-hidden="true" />
@@ -1415,7 +1436,9 @@ export function CatalogoGrid({
         ) : visible.length === 0 ? (
           <div className={styles.empty}>
             <CatalogNoResults query={query} phone={businessPhone ?? null} categories={categories.map(c => ({ name: c, count: categoryCounts.get(c) ?? 0 }))}
-              onPick={c => { clearFilters(); setActiveCategory(c) }} />
+              onPick={c => { clearFilters(); setActiveCategory(c) }}
+              sugeridos={sugeridos.map(id => products.find(p => p.id === id)).filter((p): p is CatalogProduct => !!p).map(p => ({ id: p.id, name: p.name, href: productHref(p.id), priceUsd: p.priceUsd }))}
+              sugCategorias={sugCats.filter(c => categories.includes(c))} />
           </div>
         ) : (
           <>
@@ -1881,6 +1904,7 @@ export function CatalogoGrid({
       {/* ── WhatsApp FAB — solo visible con items en carrito, oculto con overlays abiertos ── */}
       {searchExpanded && (
         <CatalogSearchOverlay placeholder="Buscar productos, marcas o modelos" slug={slug} value={query} onChange={onSearchInput} onClose={() => setSearchExpanded(false)}
+          populares={populares} correccion={searchMeta ? { ...searchMeta, onExacto: () => setExacto(true) } : null}
           hits={query.trim() ? visible.map(p => ({ id: p.id, name: p.name, href: productHref(p.id), priceUsd: p.priceUsd, priceBs: p.priceBs })) : []} />
       )}
 

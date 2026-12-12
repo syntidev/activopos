@@ -36,17 +36,32 @@ export function CatalogListStatus({ shown, total, chips, onClear, hideCount = fa
 }
 
 /** Sin resultados: categorías que sí tienen productos y WhatsApp con la búsqueda ya escrita. */
-export function CatalogNoResults({ query, categories, onPick, phone }: {
+export function CatalogNoResults({ query, categories, onPick, phone, sugeridos = [], sugCategorias = [] }: {
   query: string; categories: Array<{ name: string; count: number }>; onPick: (name: string) => void; phone: string | null
+  /** Productos que sugiere la búsqueda cuando no hay nada ("Quizás te interese"). */
+  sugeridos?: Array<{ id: number; name: string; href: string; priceUsd: number }>
+  /** Categorías sugeridas por la búsqueda; si vienen, mandan sobre las más pobladas. */
+  sugCategorias?: string[]
 }) {
   const q = clip(query.trim())
-  const top = [...categories].filter(c => c.count > 0).sort((a, b) => b.count - a.count).slice(0, 3)
+  const porConteo = [...categories].filter(c => c.count > 0).sort((a, b) => b.count - a.count)
+  const top = (sugCategorias.length > 0 ? sugCategorias.flatMap(n => porConteo.filter(c => c.name === n)) : porConteo).slice(0, sugCategorias.length > 0 ? 4 : 3)
   const text = q ? `Hola, busqué "${q}" en su catálogo y no lo encontré. ¿Lo tienen?` : 'Hola, no encontré lo que busco en su catálogo. ¿Me ayudan?'
   const waHref = whatsappUrl(phone, text) // null = teléfono no válido: no se muestra el botón
   return (
     <div className={styles.none} data-testid="catalog-no-results">
       <Search size={40} strokeWidth={1.25} aria-hidden="true" />
       <p className={styles.noneTitle}>{q ? `No encontramos “${q}”` : 'No encontramos productos con esos filtros'}</p>
+      {sugeridos.length > 0 && (
+        <div className={styles.sugeridos} data-testid="search-suggested">
+          <p className={styles.sugeridosTitle}>Quizás te interese</p>
+          <ul className={styles.sugeridosList}>
+            {sugeridos.map(p => (
+              <li key={p.id}><a href={p.href} className={styles.sugerido} data-catalog-card><span>{p.name}</span>{p.priceUsd > 0 && <b>${p.priceUsd.toFixed(2)}</b>}</a></li>
+            ))}
+          </ul>
+        </div>
+      )}
       {top.length > 0 && (
         <div className={styles.noneCats}>
           {top.map(c => <button key={c.name} type="button" className={styles.chip} onClick={() => onPick(c.name)}>{c.name} ({c.count})</button>)}
@@ -54,7 +69,7 @@ export function CatalogNoResults({ query, categories, onPick, phone }: {
       )}
       {waHref && (
         <a className={styles.wa} href={waHref} target="_blank" rel="noopener noreferrer">
-          <MessageCircle size={18} aria-hidden="true" /><span>¿No lo ves? Pregúntanos</span>
+          <MessageCircle size={18} aria-hidden="true" /><span>Pregúntanos por WhatsApp</span>
         </a>
       )}
     </div>

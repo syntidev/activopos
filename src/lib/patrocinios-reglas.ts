@@ -26,6 +26,9 @@ export interface PatrocinioReglas {
   vigente_desde: Date | null
   vigente_hasta: Date | null
   cuotas: readonly CuotaRegla[]
+  /** Publicación por acuerdo del organizador (opcional: los tests de pago no la traen). */
+  publicado_organizador?: boolean
+  publicado_hasta?: Date | null
   activos: readonly { activo: { tipo: 'web' | 'fisico'; ubicacion: string | null } }[]
 }
 
@@ -54,9 +57,18 @@ export function estaAlDia(p: PatrocinioReglas, hoy: string): boolean {
   return fechaKey(p.vigente_desde) <= hoy && hoy <= fechaKey(p.vigente_hasta) && alDia(p, hoy)
 }
 
-/** Quien no paga no aparece. Solo un activo WEB en esa ubicación enciende el cuadro. */
+/** El organizador autorizó mostrarlo, sin pago registrado, hasta `publicado_hasta` (inclusive). Rechazado o retirado nunca. */
+export function estaPublicadoPorOrganizador(p: PatrocinioReglas, hoy: string): boolean {
+  if (!p.publicado_organizador || !p.publicado_hasta || p.estado === 'rechazado' || p.estado === 'retirado') return false
+  return hoy <= fechaKey(p.publicado_hasta)
+}
+
+/** Se puede mostrar hoy: al día en pagos (regla de L2) O publicado por el organizador. No mira ubicaciones. */
+export const esPublicable = (p: PatrocinioReglas, hoy: string): boolean => estaAlDia(p, hoy) || estaPublicadoPorOrganizador(p, hoy)
+
+/** Quien no paga ni está autorizado no aparece. Solo un activo WEB en esa ubicación enciende el cuadro. */
 export function esVisible(p: PatrocinioReglas, ubicacion: Ubicacion, hoy: string): boolean {
-  return p.activos.some(a => a.activo.tipo === 'web' && a.activo.ubicacion === ubicacion) && estaAlDia(p, hoy)
+  return p.activos.some(a => a.activo.tipo === 'web' && a.activo.ubicacion === ubicacion) && esPublicable(p, hoy)
 }
 
 /** Una cuota por mes calendario entre desde y hasta (inclusive), o una sola 'temporada'. */

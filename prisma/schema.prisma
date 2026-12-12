@@ -2032,6 +2032,7 @@ model Evento {
   activos      ActivoPatrocinio[]
   niveles      PatrocinioNivel[]
   patrocinios  Patrocinio[]
+  puntos       EventoPunto[]
 
   @@unique([business_id, slug])
   @@map("eventos")
@@ -2059,6 +2060,50 @@ model ActivoPatrocinio {
   @@index([evento_id])
   @@index([business_id])
   @@map("activos_patrocinio")
+}
+
+// Punto de hidratación del recorrido: informativo (sin cupos ni cobros). Sus marcas son patrocinios del organizador.
+model EventoPunto {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  evento_id   Int
+  numero      Int
+  nombre      String   @db.VarChar(60)
+  km          Decimal  @default(0) @db.Decimal(5, 1)
+  lugar       String   @default("") @db.VarChar(120)
+  referencia  String?  @db.VarChar(200)
+  // Lista cerrada: agua | isotonico | fruta | gel | mecanica | medico | bano
+  servicios   Json
+  lat         Decimal? @db.Decimal(9, 6)
+  lng         Decimal? @db.Decimal(9, 6)
+  visible     Boolean  @default(false)
+  orden       Int      @default(0)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  evento Evento             @relation(fields: [evento_id], references: [id], onDelete: Cascade)
+  marcas EventoPuntoMarca[]
+
+  @@unique([evento_id, numero])
+  @@index([business_id])
+  @@map("evento_puntos")
+}
+
+// Marca de un punto: reutiliza empresa y logo del patrocinio. Una sola `principal` por punto (la fija la API).
+model EventoPuntoMarca {
+  punto_id      Int
+  patrocinio_id Int
+  business_id   Int
+  principal     Boolean @default(false)
+  orden         Int     @default(0)
+
+  punto      EventoPunto @relation(fields: [punto_id], references: [id], onDelete: Cascade)
+  patrocinio Patrocinio  @relation(fields: [patrocinio_id], references: [id], onDelete: Cascade)
+
+  @@id([punto_id, patrocinio_id])
+  @@index([patrocinio_id])
+  @@index([business_id])
+  @@map("evento_punto_marcas")
 }
 
 model PatrocinioNivel {
@@ -2121,6 +2166,11 @@ model Patrocinio {
   vigente_desde      DateTime?           @db.Date
   vigente_hasta      DateTime?           @db.Date
   reporte_token_hash String?             @unique @db.VarChar(64)
+  // Publicación por acuerdo del organizador: el logo se muestra sin pago registrado hasta publicado_hasta.
+  publicado_organizador Boolean          @default(false)
+  publicado_hasta       DateTime?        @db.Date
+  // Quién lo autorizó (≤200).
+  publicado_nota        String?          @db.VarChar(200)
   created_at         DateTime            @default(now())
   updated_at         DateTime            @updatedAt
 
@@ -2128,6 +2178,7 @@ model Patrocinio {
   nivel   PatrocinioNivel?   @relation(fields: [nivel_id], references: [id])
   activos PatrocinioActivo[]
   cuotas  PatrocinioCuota[]
+  puntos  EventoPuntoMarca[]
 
   @@index([evento_id, estado])
   @@index([business_id])

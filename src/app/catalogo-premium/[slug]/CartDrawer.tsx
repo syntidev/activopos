@@ -148,6 +148,19 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
     }
   }
 
+  // Pulso: un evento al entrar a cada paso del pedido (sin datos personales).
+  useEffect(() => {
+    if (!checkoutOpen) { failedFields.current.clear(); return }
+    track({ type: checkoutStep === 1 ? 'checkout_contacto' : checkoutStep === 2 ? 'checkout_entrega' : 'checkout_pago' })
+  }, [checkoutOpen, checkoutStep])
+  // Pulso: validación fallida; viaja solo el nombre del campo, nunca lo escrito.
+  const failedFields = useRef<Set<string>>(new Set())
+  const checkoutFail = (field: string): void => {
+    if (failedFields.current.has(field)) return // una vez por campo y por apertura: no infla el embudo
+    failedFields.current.add(field)
+    track({ type: 'checkout_error', query: field })
+  }
+
   // Cada vez que se abre el carrito o el checkout.
   useEffect(() => {
     if (cartOpen || checkoutOpen) void revalidateCart()
@@ -157,6 +170,13 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
   const selectedMethod = methods.find(m => m.id === methodId) ?? null
 
   const subtotalBs = subtotalUsd * rate
+  // Doble precio: solo si el negocio acepta divisas Y al menos una línea tiene precio divisa menor al Full.
+  const unitDivisa = (i: { price_usd: number; divisa_usd?: number }): number => (divisaOption && i.divisa_usd !== undefined && i.divisa_usd < i.price_usd ? i.divisa_usd : i.price_usd)
+  const subtotalDivisaUsd = cart.reduce((a, i) => a + i.qty * unitDivisa(i), 0)
+  const dualPrice = showUsd && subtotalDivisaUsd < subtotalUsd
+  // El total que se le muestra depende de cómo paga: divisas = precio divisa; Bs o Cashea = precio Full.
+  const payingDivisa = dualPrice && !isCashea && cKind === 'divisa'
+  const orderSubtotalUsd = payingDivisa ? subtotalDivisaUsd : subtotalUsd
 
   const hasZones    = !!delivery?.enabled && (delivery.zones?.length ?? 0) > 0
   const hasFreeZone = !!delivery?.enabled && (delivery.zones?.length ?? 0) === 0
@@ -167,7 +187,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
       : hasFreeZone
         ? (delivery!.fee_default ?? 0)
         : 0
-  const checkoutTotalUsd = subtotalUsd + deliveryCost
+  const checkoutTotalUsd = orderSubtotalUsd + deliveryCost
 
   // Scroll lock — cart drawer y checkout modal viven encima de cualquier página.
   useEffect(() => {
@@ -292,13 +312,13 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
   const handleCheckout = async () => {
     if (!cName.trim() || !cPhone.trim() || !effectivePayment.trim() || cart.length === 0) return
     if (isCashea && blockedNames.length > 0) return
-    if (!isValidVePhone(cPhone)) { setPhoneError(true); return }
+    if (!isValidVePhone(cPhone)) { setPhoneError(true); checkoutFail('customer_phone'); return }
     const isDelivery = deliveryType === 'delivery'
     // Cédula opcional (solo Cashea la exige, V/E): se manda lo escrito; el servidor la normaliza y, si viene mal, marca el pedido para revisar.
     const cedulaCheck = financingMethod
       ? checkCedula(cCedula, financingMethod.name, false)
       : { ok: true as const, value: cCedula.trim() }
-    if (!cedulaCheck.ok) { setCedulaError(cedulaCheck.message); setCheckoutStep(1); return }
+    if (!cedulaCheck.ok) { setCedulaError(cedulaCheck.message); checkoutFail('customer_cedula'); setCheckoutStep(1); return }
     // Envío sin bloqueo: método, oficina y dirección se piden, pero si faltan el pedido entra "por completar" y el negocio los confirma.
     const branchNeeded = isDelivery && !!selectedMethod?.requires_branch && branchOffice.trim().length >= 3
     const useSavedNow = isDelivery && useSaved
@@ -365,6 +385,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
         const data = await res.json().catch(() => null) as OrderErrorBody | null
         const fallback = res.status === 429 ? RATE_LIMIT_FALLBACK : 'No se pudo enviar el pedido. Revisa los datos e intenta de nuevo.'
         const message = data?.error ?? fallback
+        if (res.status === 422 && data?.field && /^[a-z_]{2,30}$/.test(data.field)) checkoutFail(data.field)
         if (res.status === 422 && data?.field === 'customer_cedula') {
           setCedulaError(message); setCheckoutStep(1)
         } else if (res.status === 422 && data?.field === 'customer_phone') {
@@ -401,7 +422,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
           <div className={styles.drawerHeader}>
             <div className={styles.drawerTitleGroup}>
               <h2 className={styles.drawerTitle}>Mi Pedido</h2>
-              <span className={styles.drawerSubtitle}>Shopping Bag</span>
+              <span className={styles.drawerSubtitle}>{totalItems === 1 ? '1 producto' : `${totalItems} productos`}</span>
             </div>
             <button
               type="button"
@@ -449,7 +470,11 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                     {item.variant_label && (
                       <span className={styles.drawerItemVariant}>{item.variant_label}</span>
                     )}
-                    {showUsd && (
+                    {showUsd && unitDivisa(item) < item.price_usd ? (
+                      <span className={styles.drawerItemPrice} data-testid="cart-line-prices">
+                        {fmtUsd(unitDivisa(item))} en divisas · {fmtUsd(item.price_usd)} en Bs o Cashea
+                      </span>
+                    ) : showUsd && (
                       <span className={styles.drawerItemPrice}>{fmtUsd(item.price_usd)} c/u</span>
                     )}
                     {showBs && (
@@ -457,7 +482,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                     )}
                     <span className={styles.drawerItemSubtotal}>
                       {showUsd
-                        ? fmtUsd(item.qty * item.price_usd)
+                        ? fmtUsd(item.qty * (dualPrice ? unitDivisa(item) : item.price_usd))
                         : fmtBs(item.qty * item.price_usd * rate)}
                     </span>
                   </div>
@@ -488,9 +513,15 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
           {cart.length > 0 && (
             <div className={styles.drawerFooter}>
               <div className={styles.drawerTotals}>
+                {dualPrice ? (
+                  <div className={styles.drawerTotalRow} data-testid="cart-total-divisa">
+                    <span className={styles.drawerTotalLabel}>Subtotal en divisas</span>
+                    <span className={styles.drawerTotalUsd}>{fmtUsd(subtotalDivisaUsd)}</span>
+                  </div>
+                ) : null}
                 <div className={styles.drawerTotalRow}>
-                  <span className={styles.drawerTotalLabel}>Subtotal</span>
-                  <span className={showUsd ? styles.drawerTotalUsd : styles.drawerTotalBs}>
+                  <span className={styles.drawerTotalLabel}>{dualPrice ? 'Subtotal en Bs o Cashea' : 'Subtotal'}</span>
+                  <span className={showUsd ? styles.drawerTotalUsd : styles.drawerTotalBs} data-testid="cart-total-full">
                     {showUsd ? fmtUsd(subtotalUsd) : fmtBs(subtotalBs)}
                   </span>
                 </div>
@@ -509,7 +540,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                 onClick={() => setCheckoutOpen(true)}
               >
                 <MessageCircle size={18} aria-hidden="true" />
-                Finalizar por WhatsApp
+                Continuar con el pedido
               </button>
             </div>
           )}
@@ -572,6 +603,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                       ref={nameRef}
                       id="co-name"
                       type="text"
+                      autoComplete="name"
                       className={styles.checkoutInput}
                       data-testid="checkout-name"
                       value={cName}
@@ -588,10 +620,12 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                       id="co-phone"
                       data-testid="checkout-phone"
                       type="tel"
-                      inputMode="numeric"
+                      inputMode="tel"
+                      autoComplete="tel"
                       className={`${styles.checkoutInput} ${phoneError ? styles.checkoutInputError : ''}`}
                       value={cPhone}
                       onChange={e => { setCPhone(e.target.value); if (phoneError) setPhoneError(false) }}
+                      onBlur={() => { if (cPhone.trim() && !isValidVePhone(cPhone)) { setPhoneError(true); checkoutFail('customer_phone') } }}
                       placeholder="0412XXXXXXX"
                       aria-invalid={phoneError}
                       disabled={submitting}
@@ -659,12 +693,11 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                     type="button"
                     className={styles.btnNext}
                     data-testid="checkout-next-1"
-                    disabled={!cName.trim() || !cPhone.trim()}
+                    disabled={!cName.trim() || !isValidVePhone(cPhone)}
                     onClick={() => {
-                      if (!isValidVePhone(cPhone)) { setPhoneError(true); return }
                       if (financingMethod) {
                         const ced = checkCedula(cCedula, financingMethod.name, false)
-                        if (!ced.ok) { setCedulaError(ced.message); return }
+                        if (!ced.ok) { setCedulaError(ced.message); checkoutFail('customer_cedula'); return }
                       }
                       setCheckoutStep(2)
                     }}
@@ -940,7 +973,9 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                     </div>
                   )}
                   <div className={styles.checkoutSummaryRow}>
-                    <span className={styles.checkoutSummaryLabel}>Total</span>
+                    <span className={styles.checkoutSummaryLabel} data-testid="checkout-total-label">
+                      {dualPrice ? (payingDivisa ? 'Total en divisas' : isCashea ? 'Total Cashea' : 'Total en Bs') : 'Total'}
+                    </span>
                     <span className={styles.checkoutSummaryValue}>
                       {[
                         showUsd || isCashea ? fmtUsd(checkoutTotalUsd) : null,
@@ -954,6 +989,12 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                   <p className={styles.checkoutError} role="alert" data-testid="checkout-error">{checkoutError}</p>
                 )}
 
+                <p className={styles.checkoutConfirmNote} data-testid="checkout-confirm-note">
+                  {payingDivisa
+                    ? 'Al confirmar registramos tu pedido y abrimos WhatsApp con el resumen. El negocio te confirma el precio en divisas y coordina el pago contigo.'
+                    : 'Al confirmar registramos tu pedido y abrimos WhatsApp con el resumen para coordinar el pago con el negocio.'}
+                </p>
+
                 <div className={styles.checkoutNavRow}>
                   <button type="button" className={styles.btnBack} onClick={() => setCheckoutStep(2)} disabled={submitting}>
                     ← Volver
@@ -966,7 +1007,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                     disabled={submitting || !effectivePayment || cart.length === 0 || (isCashea && blockedNames.length > 0)}
                   >
                     <MessageCircle size={16} aria-hidden="true" />
-                    {submitting ? 'Enviando…' : 'Enviar por WhatsApp'}
+                    {submitting ? 'Enviando…' : 'Confirmar pedido'}
                   </button>
                 </div>
               </>

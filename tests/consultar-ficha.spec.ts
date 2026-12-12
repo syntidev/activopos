@@ -143,7 +143,7 @@ test('cierre: el carrito guardado saca lo que pasó a "Solo consulta" y avisa', 
 
   // Cambia mientras el carrito está abierto: al pasar al checkout se saca antes de pedir datos.
   sql(`UPDATE products SET catalog_visibility='hidden' WHERE id=${VISIBLE} AND business_id=${BIZ}`)
-  await carrito.getByRole('button', { name: 'Finalizar por WhatsApp' }).click()
+  await carrito.getByRole('button', { name: /Finalizar por WhatsApp|Continuar con el pedido/ }).click()
   await expect(carrito.getByRole('alert')).toContainText('Quitamos ZZB Casco Visible del carrito')
   await expect(carrito.getByText('Tu carrito está vacío.')).toBeVisible()
   sql(`UPDATE products SET catalog_visibility='visible' WHERE id=${VISIBLE} AND business_id=${BIZ}`)

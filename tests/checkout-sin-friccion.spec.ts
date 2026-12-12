@@ -105,7 +105,7 @@ const sembrarCarrito = async (page: Page): Promise<void> => {
 const abrirCheckout = async (page: Page): Promise<void> => {
   await page.goto('/catalogo/' + OWN_SLUG)
   await page.getByRole('button', { name: /^Carrito/ }).first().click()
-  await page.getByRole('button', { name: 'Finalizar por WhatsApp' }).click()
+  await page.getByRole('button', { name: /Finalizar por WhatsApp|Continuar con el pedido/ }).click()
 }
 
 test('UI: Daniela Silva · 12.345.678 · 04140000000 · MRW oficina Sebucan (sin ciudad) → pedido enviado; segundo pedido precargado', async ({ page, context }) => {
@@ -129,7 +129,7 @@ test('UI: Daniela Silva · 12.345.678 · 04140000000 · MRW oficina Sebucan (sin
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), ['activopos_cart_' + OWN_SLUG, JSON.stringify([{ product_id: productId, name: 'Smash Burger', qty: 1, price_usd: 11, image_url: null }])])
   await page.reload()
   await page.getByRole('button', { name: /^Carrito/ }).first().click()
-  await page.getByRole('button', { name: 'Finalizar por WhatsApp' }).click()
+  await page.getByRole('button', { name: /Finalizar por WhatsApp|Continuar con el pedido/ }).click()
   await expect(page.getByTestId('checkout-memory-notice')).toContainText('Usamos tus datos del último pedido')
   await expect(page.getByTestId('checkout-name')).toHaveValue('ZZB Daniela Silva')
   await expect(page.getByTestId('checkout-phone')).toHaveValue('04140000000')

@@ -750,3 +750,80 @@
   }
   .layout:has(.btnConsultFijo) .galleryMainImg { object-fit: contain; }
 }
+
+/* ── Conversión (lote 1): ficha sin scroll en teléfono, barra fija y confianza ── */
+.confianza {
+  list-style:     none;
+  margin:         0;
+  padding:        0;
+  display:        flex;
+  flex-direction: column;
+  gap:            var(--space-1);
+}
+.confianzaItem {
+  display:     flex;
+  align-items: center;
+  gap:         var(--space-2);
+  font-size:   var(--text-sm);
+  color:       var(--color-text-secondary);
+}
+.confianzaItem svg { flex: none; color: var(--color-success-text); }
+
+.barraFija { display: none; }
+
+@media (max-width: 767px) {
+  .page { display: flex; flex-direction: column; }
+  /* Migas y Anterior/Siguiente pasan debajo del producto. */
+  .layout        { order: 1; gap: var(--space-3); }
+  .breadcrumb    { order: 2; }
+  .relatedSection { order: 3; }
+
+  /* Imagen ≤ ~40% del alto: nombre, precio y Agregar entran en la primera pantalla. */
+  .galleryMain    { aspect-ratio: 16 / 10; max-height: 32svh; }
+  .galleryMainImg { object-fit: contain; }
+  .info           { gap: var(--space-3); }
+
+  .barraFija {
+    position:      fixed;
+    left:          var(--space-3);
+    right:         var(--space-3);
+    bottom:        calc(var(--tab-reserva, calc(76px + env(safe-area-inset-bottom, 0px))) + var(--space-2));
+    z-index:       var(--z-sticky);
+    display:       flex;
+    align-items:   center;
+    gap:           var(--space-2);
+    padding:       var(--space-2) var(--space-3);
+    background:    var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow:    var(--shadow-lg);
+  }
+  .barraPrecio     { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+  .barraPrecioMain { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--color-text-primary); }
+  .barraPrecioSub  { font-size: var(--text-xs); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barraAgregar {
+    display:         inline-flex;
+    align-items:     center;
+    justify-content: center;
+    gap:             var(--space-2);
+    min-height:      var(--touch-min);
+    padding:         0 var(--space-4);
+    border:          0;
+    border-radius:   var(--radius-lg);
+    background:      var(--biz-color, var(--color-brand));
+    color:           var(--color-white);
+    font:            inherit;
+    font-weight:     var(--weight-semibold);
+    cursor:          pointer;
+  }
+  .barraAgregar:active { transform: scale(0.97); }
+  .barraWa {
+    display:         inline-flex;
+    align-items:     center;
+    justify-content: center;
+    width:           var(--touch-min);
+    height:          var(--touch-min);
+    border-radius:   var(--radius-full);
+    background:      var(--whatsapp);
+    color:           var(--color-white);
+  }
+}

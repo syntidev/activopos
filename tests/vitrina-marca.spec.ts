@@ -163,7 +163,7 @@ test('agregar al carrito en la vitrina y llegar al checkout', async ({ page }) =
   await page.getByRole('button', { name: 'Agregar ZZ Vit Reloj Uno al carrito' }).first().click()
   await expect(async () => {
     await page.getByRole('button', { name: /^Carrito/ }).first().click({ timeout: 4000 })
-    await page.getByRole('button', { name: 'Finalizar por WhatsApp' }).click({ timeout: 4000 })
+    await page.getByRole('button', { name: /Finalizar por WhatsApp|Continuar con el pedido/ }).click({ timeout: 4000 })
   }).toPass({ timeout: 30_000 })
   await expect(page.getByTestId('checkout-name')).toBeVisible()
 })

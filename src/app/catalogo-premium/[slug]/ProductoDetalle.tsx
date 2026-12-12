@@ -7,7 +7,7 @@ import { lastListUrl } from '@/lib/catalog/useCatalogUrlState'
 import { varianteEsTalla } from './tallas'
 import {
   ArrowLeft, ArrowRight, Share2, Plus, Minus, Zap, ShoppingBag, Ruler,
-  Search, X, MessageCircle, AtSign, Phone, Watch,
+  Search, X, MessageCircle, AtSign, Phone, Watch, ShieldCheck,
 } from 'lucide-react'
 import Link from 'next/link'
 import type { CatalogProductVariant, PaymentMethod } from './CatalogoGrid'
@@ -22,7 +22,8 @@ import { FinancingNote } from '@/components/catalog/FinancingNote'
 import type { PublicFinancing } from '@/lib/financing'
 import { PRESET_GROUPS } from '@/lib/variantPresets'
 import { descripcionSinDeportes, parseDeportes } from '@/lib/catalog-deportes'
-import { fmtUsd, fmtBs, capitalize, currencyVisibility, categoryBadgeColor } from './catalogUtils'
+import { fmtUsd, fmtBs, capitalize, currencyVisibility, categoryBadgeColor, variantePublica } from './catalogUtils'
+import { useFooterVisible } from '@/components/catalog/useFooterVisible'
 import { PrecioDivisa, type PayPill } from './PrecioDivisa'
 import { normalizePhone } from '@/lib/utils'
 import type { VitrinaContext } from '@/types/vitrina'
@@ -101,6 +102,8 @@ interface Props {
   businessHours:     string | null
   /** Abierta desde una vitrina de marca: header sin nav, volver/relacionados/anterior-siguiente dentro de la vitrina. */
   vitrina?:          VitrinaContext
+  /** Textos cortos de confianza configurados por el negocio (Configuración › Catálogo); vacío = no se muestra. */
+  confianza?:        string[]
 }
 
 export function ProductoDetalle({
@@ -108,7 +111,7 @@ export function ProductoDetalle({
   priceUsd, priceBs, divisaUsd = null, divisaMethods = [], bsMethods = [], variants, businessName,
   catalogUrl, showKitLink = false, garminGuideHref = null, garminModelName = null, rate, currency, slug, paymentMethods, relatedProducts, prevProduct, nextProduct, businessLogo,
   outOfStock, financing, stockHidden, businessCity, businessDesc, businessPhone, businessInstagram, businessHours,
-  vitrina, catalogVisibility,
+  vitrina, catalogVisibility, confianza = [],
 }: Props) {
   const onRequest = catalogVisibility === 'on_request'
   const router = useRouter()
@@ -128,6 +131,9 @@ export function ProductoDetalle({
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
   const [selectedDim1,      setSelectedDim1]      = useState<string | null>(null)
   const [qty,               setQty]               = useState(1)
+  const [addBtnEl, setAddBtnEl] = useState<HTMLButtonElement | null>(null)
+  const [addBtnVisible, setAddBtnVisible] = useState(true)
+  const footerVisible = useFooterVisible()
   const [variantError,      setVariantError]      = useState(false)
   const [sizeGuideOpen,     setSizeGuideOpen]      = useState(false)
 
@@ -230,6 +236,15 @@ export function ProductoDetalle({
     ? variants.filter(v => v.combination_key!.startsWith(`${selectedDim1}-`))
     : []
 
+  // Barra fija inferior: aparece cuando el botón "Agregar" principal sale de pantalla.
+  useEffect(() => {
+    if (!addBtnEl || typeof IntersectionObserver === 'undefined') { setAddBtnVisible(true); return }
+    const io = new IntersectionObserver(([e]) => setAddBtnVisible(e.isIntersecting))
+    io.observe(addBtnEl)
+    return () => io.disconnect()
+  }, [addBtnEl])
+  const barraFija = !onRequest && !soldOutNow && !addBtnVisible && !footerVisible
+
   // Agrega el producto actual (con la variante/cantidad elegida) al carrito.
   // Devuelve false si falta elegir variante — ambos CTAs (Agregar / Pedir
   // ahora) comparten esta misma validación y forma de item.
@@ -240,9 +255,10 @@ export function ProductoDetalle({
       name,
       qty,
       price_usd:     effectivePrice,
+      divisa_usd:    divisaUsd !== null ? divisaUsd + (selectedVariant?.precio_extra ?? 0) : undefined,
       image_url:     images[0] ?? null,
       variant_id:    selectedVariant?.id,
-      variant_label: selectedVariant ? `${capitalize(selectedVariant.tipo)}: ${selectedVariant.valor}` : undefined,
+      variant_label: selectedVariant ? `${capitalize(selectedVariant.tipo)}: ${variantePublica(selectedVariant.valor)}` : undefined,
     })
     return true
   }
@@ -537,6 +553,17 @@ export function ProductoDetalle({
             </div>
           )}
 
+          {!onRequest && confianza.length > 0 && (
+            <ul className={styles.confianza} data-testid="ficha-confianza" aria-label="Garantías de la tienda">
+              {confianza.map((t, i) => (
+                <li key={i} className={styles.confianzaItem}>
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          )}
+
           {/* Variantes */}
           {variantGroups.length > 0 && (
             <div className={styles.variants}>
@@ -613,13 +640,15 @@ export function ProductoDetalle({
                                 disabled
                                 aria-label={`${capitalize(g.tipo)}: ${value} — no disponible`}
                               >
-                                {value}
+                                {variantePublica(value)}
                                 <span className={styles.soldOutLabel}>No disponible</span>
                               </button>
                             )
                           }
                           const soldOut = v.soldOut
                           const active  = selectedVariantId === v.id
+                          // Sin código interno, salvo que dos opciones del grupo quedarían con el mismo texto.
+                          const etiqueta = g.options.filter(o => variantePublica(o.valor) === variantePublica(v.valor)).length > 1 ? v.valor : variantePublica(v.valor)
                           return (
                             <button
                               key={v.id}
@@ -627,9 +656,9 @@ export function ProductoDetalle({
                               className={`${styles.variantChip} ${active ? styles.variantChipActive : ''} ${soldOut ? styles.variantChipDisabled : ''}`}
                               onClick={() => { setSelectedVariantId(v.id); setVariantError(false) }}
                               aria-pressed={active}
-                              aria-label={`${capitalize(g.tipo)}: ${v.valor}${soldOut ? ' — agotado' : ''}`}
+                              aria-label={`${capitalize(g.tipo)}: ${etiqueta}${soldOut ? ' — agotado' : ''}`}
                             >
-                              {v.valor}{v.sku ? ` (${v.sku})` : ''}
+                              {etiqueta}
                               {soldOut && <span className={styles.soldOutLabel}>Agotado</span>}
                             </button>
                           )
@@ -711,8 +740,10 @@ export function ProductoDetalle({
                   </button>
                 </div>
                 <button
+                  ref={setAddBtnEl}
                   type="button"
                   className={styles.btnAddCart}
+                  data-testid="ficha-agregar"
                   onClick={() => { if (addCurrentToCart()) setCartOpen(true) }}
                 >
                   <ShoppingBag size={18} aria-hidden="true" />
@@ -765,6 +796,24 @@ export function ProductoDetalle({
           )}
         </div>
       </div>
+
+      {barraFija && (
+        <div className={styles.barraFija} data-testid="ficha-barra-fija">
+          <div className={styles.barraPrecio}>
+            <span className={styles.barraPrecioMain}>{showUsd ? fmtUsd(divisaUsd !== null ? divisaUsd + (selectedVariant?.precio_extra ?? 0) : effectivePrice) : fmtBs(effectivePrice * rate)}</span>
+            {showUsd && divisaUsd !== null && <span className={styles.barraPrecioSub}>{fmtUsd(effectivePrice)} en Bs o Cashea</span>}
+          </div>
+          <button type="button" className={styles.barraAgregar} onClick={() => { if (addCurrentToCart()) setCartOpen(true) }}>
+            <ShoppingBag size={18} aria-hidden="true" />
+            Agregar
+          </button>
+          {questionUrl && (
+            <a href={questionUrl} target="_blank" rel="noopener noreferrer" className={styles.barraWa} aria-label="Escribir por WhatsApp">
+              <MessageCircle size={20} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      )}
 
       {/* Productos relacionados */}
       {relatedProducts.length > 0 && (

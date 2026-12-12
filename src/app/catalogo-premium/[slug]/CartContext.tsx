@@ -8,6 +8,8 @@ export interface CartItem {
   name:           string
   qty:            number
   price_usd:      number
+  /** Precio por unidad pagando en divisas (ya con extra de variante); ausente = el producto no tiene precio divisa. */
+  divisa_usd?:    number
   image_url:      string | null
   variant_id?:    number
   variant_label?: string

@@ -201,7 +201,7 @@ export function ProductCard({ p: raw, href, index = 0, accentColor, categoryColo
               e.stopPropagation()
               hasVariants
                 ? router.push(href)
-                : addToCart({ product_id: p.id, name: p.name, qty: 1, price_usd: p.priceUsd, image_url: p.image })
+                : addToCart({ product_id: p.id, name: p.name, qty: 1, price_usd: p.priceUsd, divisa_usd: p.divisaUsd ?? undefined, image_url: p.image })
             }}
             aria-label={
               hasVariants

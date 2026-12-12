@@ -59,6 +59,11 @@ export function categoryBadgeColor(name: string, configured: string | null | und
   return CATEGORY_FALLBACK_COLORS[Math.abs(hash) % CATEGORY_FALLBACK_COLORS.length]
 }
 
+/** Texto de variante para el público: sin códigos internos. Quita un "(dígitos)" final (p. ej. "PRIZM 24K (80010452)"); el dato guardado no se toca. */
+export function variantePublica(valor: string): string {
+  return valor.replace(/\s*\(\d+\)\s*$/, '').trim() || valor
+}
+
 // Mensaje de WhatsApp para "consultar" un producto -- botón directo en la ficha
 // (junto a Agregar al carrito) y en los estados sin precio/bajo pedido.
 export function getConsultarWaUrl(phone: string, productName: string): string {

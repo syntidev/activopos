@@ -185,8 +185,9 @@
   height: 44px;
   padding: 0 16px;
   border-radius: var(--v200-radio-pill);
-  background: var(--v200-oliva-profundo);
-  color: var(--v200-dorado-claro);
+  background: var(--v200-papel);
+  border: 1px solid rgb(var(--v200-tinta-rgb) / 0.2);
+  color: var(--v200-vino);
   box-shadow: var(--v200-sombra-tarjeta);
 }
 
@@ -200,7 +201,7 @@
 }
 
 .contador span { font-size: 14px; font-weight: 700; }
-.contador small { font-size: 12px; color: rgb(var(--v200-arena-rgb) / 0.85); }
+.contador small { font-size: 12px; color: var(--v200-tinta-suave); }
 
 .pastilla,
 .aviso {
@@ -416,52 +417,180 @@
 .viaje[data-js] .mosaico > li:nth-child(8) { transition-delay: 800ms; }
 .viaje[data-js] .mosaico > li:nth-child(9) { transition-delay: 860ms; }
 
-/* ---------- Meta ---------- */
+/* ---------- Meta: la llegada es una fiesta (el oscuro dibuja, no rellena) ---------- */
 .meta {
   position: relative;
+  overflow: hidden;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 72px 20px;
-  background: var(--v200-oliva-profundo);
-  color: var(--v200-arena);
+  padding: 56px 20px 72px;
+  background: var(--v200-papel);
+  color: var(--v200-tinta);
   text-align: center;
 }
 
-.meta .kicker { color: var(--v200-dorado-claro); }
+/* Mediodía: resplandor mostaza detrás del título, como el sol del maillot. */
+.meta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 26% at 50% 24%, rgb(var(--v200-dorado-rgb) / 0.34), transparent 72%);
+  pointer-events: none;
+}
+
+.meta > :not(.confeti):not(.flashes) { position: relative; z-index: 1; }
 
 .h1Meta {
   font-family: var(--v200-font-titulo);
-  font-size: clamp(38px, 8vw, 80px);
-  line-height: 1;
+  font-size: clamp(34px, 7.5vw, 72px);
+  line-height: 1.05;
   font-weight: 400;
   text-transform: uppercase;
   word-spacing: 0.14em;
-  color: var(--v200-dorado-claro);
+  color: var(--v200-blanco);
+  -webkit-text-stroke: 2px var(--v200-vino);
+  paint-order: stroke fill;
   text-wrap: balance;
 }
 
+/* Arco de meta con ciclistas (SVG inline). */
+.llegada { display: block; width: min(100%, 620px); height: auto; }
+.cuerda { fill: none; stroke: var(--v200-tinta); stroke-width: 2.5; }
+.banderin { fill: var(--col); stroke: var(--v200-tinta); stroke-width: 1.5; stroke-linejoin: round; }
+.poste { fill: var(--v200-arena-clara); stroke: var(--v200-tinta); stroke-width: 3; }
+.pancarta { fill: var(--v200-papel); stroke: var(--v200-tinta); stroke-width: 3; }
+.cuadros { fill: url(#meta-cuadros); }
+.cuadroOscuro { fill: var(--v200-tinta); }
+.letraMeta { font-family: var(--v200-font-titulo); font-size: 58px; fill: var(--v200-blanco); stroke: var(--v200-vino); stroke-width: 3; paint-order: stroke fill; stroke-linejoin: round; letter-spacing: 0.08em; }
+.carril { stroke: var(--v200-tinta); stroke-width: 2; stroke-dasharray: 8 8; opacity: 0.35; }
+.rueda { fill: none; stroke: var(--v200-tinta); stroke-width: 2.5; }
+.cuadro { stroke: var(--v200-tinta); stroke-width: 2.5; stroke-linecap: round; }
+.torso { fill: var(--col); stroke: var(--v200-tinta); stroke-width: 2; }
+.casco { fill: var(--v200-tinta); }
+
+/* Confeti: ya asentado por defecto (sin JS o con movimiento reducido se ve así); con JS cae una vez. */
+.confeti, .flashes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.pieza { position: absolute; background: var(--col); transform: rotate(var(--rot)); }
+.papel { width: 10px; height: 14px; border-radius: 1px; }
+.tira { width: 4px; height: 18px; }
+.estrella { width: 15px; height: 15px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.c0 { --col: var(--v200-vino); }
+.c1 { --col: var(--v200-mostaza); }
+.c2 { --col: var(--v200-confeti-rojo); }
+.c3 { --col: var(--v200-confeti-amarillo); }
+.c4 { --col: var(--v200-confeti-azul); }
+.c5 { --col: var(--v200-confeti-turquesa); }
+.r0 { --rot: 0deg; }
+.r1 { --rot: 35deg; }
+.r2 { --rot: 70deg; }
+.r3 { --rot: 125deg; }
+.r4 { --rot: 200deg; }
+.r5 { --rot: 300deg; }
+.x0 { left: 3%; }
+.x1 { left: 13%; }
+.x2 { left: 23%; }
+.x3 { left: 33%; }
+.x4 { left: 43%; }
+.x5 { left: 53%; }
+.x6 { left: 63%; }
+.x7 { left: 73%; }
+.x8 { left: 83%; }
+.x9 { left: 93%; }
+.y0 { top: 2%; }
+.y1 { top: 18%; }
+.y2 { top: 36%; }
+.y3 { top: 54%; }
+.y4 { top: 72%; }
+.y5 { top: 88%; }
+.d0 { --ret: 0ms; }
+.d1 { --ret: 80ms; }
+.d2 { --ret: 160ms; }
+.d3 { --ret: 240ms; }
+.d4 { --ret: 320ms; }
+
+/* Cámaras asomando por los bordes y su destello (blanco ≤ 0,5, 140 ms; uno cada ≥ 0,65 s = máx. 1,5 por segundo; nunca pantalla completa). */
+.camara { position: absolute; width: 44px; height: auto; fill: var(--v200-papel); stroke: var(--v200-tinta); stroke-width: 3; stroke-linejoin: round; --dir: -1; }
+.camara.f0 { left: -8px; top: 16%; }
+.camara.f1 { right: -8px; top: 44%; --dir: 1; }
+.camara.f2 { left: -8px; top: 72%; }
+.flash { position: absolute; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 70%); opacity: 0; }
+.flash.f0 { left: -90px; top: calc(16% - 80px); }
+.flash.f1 { right: -90px; top: calc(44% - 80px); }
+.flash.f2 { left: -90px; top: calc(72% - 80px); }
+
+/* Lista de puntos: el recorrido hecho, fila por fila. */
 .resumen { display: grid; gap: 6px; width: min(560px, 100%); text-align: left; }
 
 .resumen a {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr) 28px;
   column-gap: 12px;
   align-items: center;
   min-height: 44px;
   padding: 8px 12px;
+  border: 1px solid rgb(var(--v200-tinta-rgb) / 0.2);
   border-radius: var(--v200-radio-chip);
-  background: rgb(var(--v200-arena-rgb) / 0.08);
+  background: var(--v200-blanco);
 }
 
-.resumen b { grid-row: span 2; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--v200-dorado-claro); }
+.resumen b { grid-row: span 2; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--v200-vino); }
 .resumen span { font-weight: 700; }
-.resumen small { grid-column: 2; font-size: 12px; color: rgb(var(--v200-arena-rgb) / 0.75); }
-.avisoMeta { font-size: 13px; color: rgb(var(--v200-arena-rgb) / 0.75); }
-.volver { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; text-decoration: underline !important; text-underline-offset: 4px; }
+.resumen small { grid-column: 2; font-size: 12px; color: var(--v200-tinta-suave); }
+.check { grid-column: 3; grid-row: 1 / span 2; width: 24px; height: 24px; fill: none; stroke: var(--v200-mostaza); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.check path { stroke-dasharray: 30; stroke-dashoffset: 0; }
+.avisoMeta { font-size: 13px; color: var(--v200-tinta-suave); }
+.volver { min-height: 44px; display: inline-flex; align-items: center; color: var(--v200-tinta); font-weight: 700; text-decoration: underline !important; text-underline-offset: 4px; }
+
+/* Orquestación: [data-fiesta] lo pone Celebracion.tsx (espera → va, una sola vez). Todo con transform y opacity. */
+[data-fiesta='espera'] .pieza,
+[data-fiesta='espera'] .camara { opacity: 0; }
+[data-fiesta='espera'] .ciclistas { transform: translateX(-640px); }
+[data-fiesta='espera'] .resumen li { opacity: 0; transform: translateY(8px); }
+[data-fiesta='espera'] .check path { stroke-dashoffset: 30; }
+
+[data-fiesta='va'] .pieza { animation: caer 2.1s var(--v200-ease-out) var(--ret) both; }
+[data-fiesta='va'] .camara { animation: asomar 380ms var(--v200-ease-out) both; }
+[data-fiesta='va'] .camara.f0 { animation-delay: 0.15s; }
+[data-fiesta='va'] .camara.f1 { animation-delay: 0.8s; }
+[data-fiesta='va'] .camara.f2 { animation-delay: 1.45s; }
+[data-fiesta='va'] .flash { animation: destello 140ms ease-out both; }
+[data-fiesta='va'] .flash.f0 { animation-delay: 0.45s; }
+[data-fiesta='va'] .flash.f1 { animation-delay: 1.1s; }
+[data-fiesta='va'] .flash.f2 { animation-delay: 1.75s; }
+[data-fiesta='va'] .ciclistas { animation: cruzar 2.2s cubic-bezier(0.45, 0, 0.2, 1) 0.3s both; }
+[data-fiesta='va'] .resumen li { animation: entra 360ms var(--v200-ease-out) 1.8s both; }
+[data-fiesta='va'] .check path { animation: trazar 300ms var(--v200-ease-out) 2s both; }
+[data-fiesta='va'] .resumen li:nth-child(1) { animation-delay: 1.10s; }
+[data-fiesta='va'] .resumen li:nth-child(1) .check path { animation-delay: 1.28s; }
+[data-fiesta='va'] .resumen li:nth-child(2) { animation-delay: 1.17s; }
+[data-fiesta='va'] .resumen li:nth-child(2) .check path { animation-delay: 1.35s; }
+[data-fiesta='va'] .resumen li:nth-child(3) { animation-delay: 1.24s; }
+[data-fiesta='va'] .resumen li:nth-child(3) .check path { animation-delay: 1.42s; }
+[data-fiesta='va'] .resumen li:nth-child(4) { animation-delay: 1.31s; }
+[data-fiesta='va'] .resumen li:nth-child(4) .check path { animation-delay: 1.49s; }
+[data-fiesta='va'] .resumen li:nth-child(5) { animation-delay: 1.38s; }
+[data-fiesta='va'] .resumen li:nth-child(5) .check path { animation-delay: 1.56s; }
+[data-fiesta='va'] .resumen li:nth-child(6) { animation-delay: 1.45s; }
+[data-fiesta='va'] .resumen li:nth-child(6) .check path { animation-delay: 1.63s; }
+[data-fiesta='va'] .resumen li:nth-child(7) { animation-delay: 1.52s; }
+[data-fiesta='va'] .resumen li:nth-child(7) .check path { animation-delay: 1.70s; }
+[data-fiesta='va'] .resumen li:nth-child(8) { animation-delay: 1.59s; }
+[data-fiesta='va'] .resumen li:nth-child(8) .check path { animation-delay: 1.77s; }
+
+@keyframes caer {
+  from { transform: translateY(-80svh) rotate(calc(var(--rot) - 300deg)); opacity: 0; }
+  12% { opacity: 1; }
+  to { transform: translateY(0) rotate(var(--rot)); opacity: 1; }
+}
+@keyframes asomar { from { transform: translateX(calc(var(--dir) * 64px)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes destello { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cruzar { from { transform: translateX(-640px); } to { transform: translateX(0); } }
+@keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes trazar { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
 
 .pieSitio { padding: 24px 20px 32px; text-align: center; font-size: 13px; color: var(--v200-texto-suave); }
 .credito { margin-top: 8px; }

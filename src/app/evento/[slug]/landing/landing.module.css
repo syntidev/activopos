@@ -132,7 +132,7 @@
   align-items: flex-end;
   min-height: 78svh;
   overflow: hidden;
-  background: var(--v200-oliva-profundo);
+  background: var(--v200-arena);
 }
 
 .heroImagen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -311,8 +311,9 @@
   justify-content: center;
   row-gap: 18px;
   padding: 28px 12px;
-  background: var(--v200-oliva-profundo);
-  color: var(--v200-blanco);
+  background: var(--v200-arena-clara);
+  border-block: 2px dashed rgb(var(--v200-tinta-rgb) / 0.35);
+  color: var(--v200-tinta);
   text-align: center;
 }
 
@@ -321,7 +322,7 @@
 .cifras[data-n='2'] > div,
 .cifras[data-n='4'] > div { flex-basis: 50%; }
 @media (min-width: 760px) { .cifras > div, .cifras[data-n] > div { flex: 1 1 0; } }
-.cifras b { display: block; font-family: var(--v200-font-logo); font-weight: 400; font-size: 40px; line-height: 1.1; color: var(--v200-dorado-claro); font-variant-numeric: tabular-nums; }
+.cifras b { display: block; font-family: var(--v200-font-logo); font-weight: 400; font-size: 40px; line-height: 1.1; color: var(--v200-tinta); font-variant-numeric: tabular-nums; }
 .cifras span { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; }
 
 /* ---------- Aliados ---------- */
@@ -333,13 +334,13 @@
 .referencial { width: fit-content; margin-top: 8px !important; padding: 4px 10px; border-radius: 999px; background: var(--v200-dorado-claro); color: var(--v200-tinta) !important; font-size: 12px; font-weight: 700; }
 
 /* ---------- Tu marca ---------- */
-.vitrina { padding: 30px 22px; border-radius: 24px; background: var(--v200-oliva-profundo); color: var(--v200-arena); }
-.vitrina .h2 { color: var(--v200-dorado-claro); }
+.vitrina { padding: 30px 22px; border-radius: 24px; background: var(--v200-papel); border: 1px solid rgb(var(--v200-tinta-rgb) / 0.2); color: var(--v200-tinta); }
+.vitrina .h2 { color: var(--v200-vino); }
 .vitrina > p { max-width: 62ch; }
 .niveles { display: flex; gap: 12px; margin: 20px -22px; padding: 4px 22px 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 22px; list-style: none; }
-.nivel { flex: 0 0 82%; scroll-snap-align: start; padding: 18px; border: 1.5px solid rgb(var(--v200-dorado-rgb) / 0.4); border-radius: 18px; }
-.nivelTop { border-color: var(--v200-dorado); background: rgb(var(--v200-dorado-rgb) / 0.12); }
-.nivel h3 { margin: 0; font-family: var(--v200-font-acento); font-weight: 700; font-size: 28px; line-height: 1.1; color: var(--v200-dorado-claro); }
+.nivel { flex: 0 0 82%; scroll-snap-align: start; padding: 18px; border: 1px solid rgb(var(--v200-tinta-rgb) / 0.2); border-radius: 18px; background: var(--v200-blanco); }
+.nivelTop { border: 2px solid var(--v200-mostaza); }
+.nivel h3 { margin: 0; font-family: var(--v200-font-acento); font-weight: 700; font-size: 28px; line-height: 1.1; color: var(--v200-tinta); }
 .nivel ul { margin-top: 6px; }
 .nivel li { margin: 6px 0 0 16px; font-size: 14px; list-style: disc; opacity: 0.92; }
 
@@ -378,8 +379,9 @@
   gap: 12px;
   min-height: var(--barra-h);
   padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-  background: rgb(var(--v200-oliva-rgb) / 0.96);
-  color: var(--v200-arena);
+  background: rgb(var(--v200-papel-rgb) / 0.97);
+  box-shadow: 0 -6px 18px rgb(var(--v200-tinta-rgb) / 0.14);
+  color: var(--v200-tinta);
   transform: translateY(100%);
   visibility: hidden;
   transition: transform 0.25s var(--v200-ease-out), visibility 0s 0.25s;
@@ -448,4 +450,4 @@
 }
 
 /* Sobre el bloque oscuro el botón va en dorado claro: el vino queda para el CTA principal. */
-.vitrina .btn { background: var(--v200-dorado-claro); color: var(--v200-oliva-profundo) !important; box-shadow: none; }
+.vitrina .btn { background: var(--v200-vino); }

@@ -19,6 +19,8 @@ interface Props {
   evento: EventoPublico
   kitHref: string
   muroHref: string
+  /** "La Ruta": con vista previa lleva el token para que la antesala no la tape. */
+  rutaHref: string
   puntos: PuntoPublico[]
   oficial: PatrocinadorPublico[]
   aliados: PatrocinadorPublico[]
@@ -49,7 +51,7 @@ function Logo({ p }: { p: PatrocinadorPublico }) {
     : <span className={styles.logo} data-testid="logo-patrocinante">{interior}</span>
 }
 
-export default function LandingVdv({ evento, kitHref, muroHref, puntos, oficial, aliados, pie, kitIncluye, niveles, ahora, vistaPrevia, conRevelacion, creditoSlug }: Props) {
+export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos, oficial, aliados, pie, kitIncluye, niveles, ahora, vistaPrevia, conRevelacion, creditoSlug }: Props) {
   const { nombre, organizador, direccion, imagenes, cifras, fecha, config } = evento
   const anio = fecha.slice(0, 4)
   const objetivo = Date.parse(`${fecha}T00:00:00${ZONA_EVENTO}`)
@@ -139,7 +141,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, puntos, oficial,
           </section>
         )}
 
-        <Hidratacion puntos={puntos} kilometros={cifras.kilometros} />
+        <Hidratacion puntos={puntos} kilometros={cifras.kilometros} rutaHref={rutaHref} />
 
         <section id="patro" className={styles.seccion} data-testid="seccion-marca">
           <div className={styles.vitrina}>

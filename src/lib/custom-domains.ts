@@ -80,7 +80,7 @@ export function matchHost(rawHost: string | null | undefined, list: readonly Cus
 /* ── Tabla de rutas LIMPIAS ↔ rutas nativas de cada plantilla (una sola fuente) ─────────────────────────────
    premium: /  /tienda  /marcas  /tienda/marca/:m  /p/:id  /guia/garmin  (+ /200k → /kit-200k)
    carta:   /  /p/:id
-   evento:  /  /kit  /patrocinantes  /se-patrocinante  /preparacion[/:x]  /galeria[/:x]  /r/:id  /reporte/:token  (y nada más)
+   evento:  /  /kit  /ruta  /patrocinantes  /se-patrocinante  /preparacion[/:x]  /galeria[/:x]  /r/:id  /reporte/:token  (y nada más)
    "nativa" = lo que va después de /catalogo-premium/<slug> o /catalogo-carta/<slug> ('' = inicio). */
 
 
@@ -103,7 +103,7 @@ export const nativePrefixes = (kind: DomainKind): string[] =>
   kind === 'evento' ? [`${NATIVE_BASE[kind]}/`] : ['/c/', `${NATIVE_BASE[kind]}/`]
 
 // Mismas rutas limpias y nativas: la nativa solo antepone /evento/<slug>. Lista cerrada.
-const EVENTO_RE = /^\/(?:kit|patrocinantes|se-patrocinante|(?:preparacion|galeria)(?:\/[a-z0-9][a-z0-9-]{0,79})?|r\/\d{1,9}|reporte\/[A-Za-z0-9_-]{16,128})$/
+const EVENTO_RE = /^\/(?:kit|ruta|patrocinantes|se-patrocinante|(?:preparacion|galeria)(?:\/[a-z0-9][a-z0-9-]{0,79})?|r\/\d{1,9}|reporte\/[A-Za-z0-9_-]{16,128})$/
 
 const stripSlash = (p: string): string => (p.length > 1 ? p.replace(/\/+$/, '') : p) || '/'
 

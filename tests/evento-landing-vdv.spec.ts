@@ -70,20 +70,23 @@ test.describe('landing pública (antesala apagada)', () => {
     })
   }
 
-  test('puntos = los de la API pública; sin marcas queda limpio y sin venta; >8 marcas muestra 8 y "+N"', async ({ page, request }) => {
+  // L1c: la sección de hidratación es un ADELANTO (perfil + botón). Las tarjetas y marcas viven en /ruta (tests/evento-ruta.spec.ts).
+  test('adelanto de hidratación: un punto por cada uno de la API pública, "Recorrido referencial" y botón a La Ruta', async ({ page, request }) => {
     fijarTema('vdv2027')
     const api = await (await request.get(`/api/public/evento/${slug}/puntos`)).json() as { ok: boolean; puntos: { nombre: string }[] }
     expect(api.ok).toBe(true)
     await abrir(page)
-    const tarjetas = page.getByTestId('punto-hidratacion')
-    await expect(tarjetas).toHaveCount(api.puntos.length)
-    for (const [i, p] of api.puntos.entries()) await expect(tarjetas.nth(i)).toContainText(p.nombre)
-    const sin = tarjetas.filter({ hasText: 'ZZ Sin marcas' })
-    await expect(sin.getByTestId('punto-marcas')).toHaveCount(0)
-    expect(await sin.locator('a, button').count()).toBe(0)
-    expect((await sin.innerText()).match(VENTA)).toBeNull()
-    const con = tarjetas.filter({ hasText: 'ZZ Con marcas' })
-    await expect(con.getByTestId('punto-marcas')).toContainText('+1')
+    const seccion = page.getByTestId('seccion-hidratacion')
+    await expect(seccion.locator('[data-perfil-punto]')).toHaveCount(api.puntos.length)
+    await expect(page.getByTestId('estacion-ruta')).toHaveCount(0)
+    await expect(page.getByTestId('punto-hidratacion')).toHaveCount(0)
+    await expect(seccion.getByTestId('ruta-referencial-adelanto')).toHaveText('Recorrido referencial')
+    expect((await seccion.innerText()).match(VENTA)).toBeNull()
+    const cta = seccion.getByTestId('cta-ruta')
+    await expect(cta).toHaveAttribute('href', `/evento/${slug}/ruta`)
+    await cta.click()
+    await expect(page).toHaveURL(new RegExp(`/evento/${slug}/ruta$`))
+    await expect(page.getByTestId('ruta-vdv')).toBeVisible()
   })
 
   test('movimiento reducido: la brisa queda quieta y no hay revelación', async ({ browser }) => {

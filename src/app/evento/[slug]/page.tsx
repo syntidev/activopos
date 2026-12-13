@@ -67,6 +67,7 @@ export default async function EventoPage({ params, searchParams }: Props) {
   const enSubdominio = currentCustomDomain()?.kind === 'evento'
   const kitHref = enSubdominio ? '/kit' : `/evento/${params.slug}/kit`
   const muroHref = enSubdominio ? '/patrocinantes' : `/evento/${params.slug}/patrocinantes`
+  const rutaHref = enSubdominio ? '/ruta' : `/evento/${params.slug}/ruta`
 
   const ahora = Date.now()
   const modo = antesala(ahora)
@@ -101,6 +102,7 @@ export default async function EventoPage({ params, searchParams }: Props) {
         evento={evento}
         kitHref={kitHref}
         muroHref={muroHref}
+        rutaHref={vistaPrevia ? `${rutaHref}?${VISTA_PREVIA_PARAM}=${encodeURIComponent(tokenDe(searchParams) ?? '')}` : rutaHref}
         puntos={puntos}
         oficial={oficial}
         aliados={franja}

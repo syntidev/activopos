@@ -107,6 +107,7 @@ if command -v claude >/dev/null 2>&1; then
            frontend-design@claude-plugins-official playwright@claude-plugins-official; do
     timeout 150 claude plugin install "$p" >/dev/null 2>&1 || echo "[cloud-setup] plugin $p no se pudo instalar: se omite"
   done
+  git checkout -- .claude/settings.json 2>/dev/null || true   # el CLI de plugins lo modifica al instalar; se restaura
 fi
 
 log "listo en $(( $(date +%s) - START ))s — usar: TEST_DB=${DB_NAME} E2E_BASE_URL=http://localhost:3001 npx playwright test <spec>"

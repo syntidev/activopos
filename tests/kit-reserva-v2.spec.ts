@@ -64,6 +64,14 @@ const limpiar = (): void => {
   }
 }
 
+let franelaId = 0
+let otroId = 0
+let ajenoId = 0
+const limpiarExtras = (): void => {
+  sql("DELETE v FROM product_variants v JOIN products p ON p.id=v.product_id WHERE p.name IN ('ZZA Franela','ZZA Otro','ZZA Ajeno') AND p.business_id IN (" + bid + ", 80)")
+  sql("DELETE FROM products WHERE name IN ('ZZA Franela','ZZA Otro','ZZA Ajeno') AND business_id IN (" + bid + ", 80)")
+}
+
 const token = (role: string): Promise<string> =>
   new SignJWT({ userId: adminId, businessId: bid, role, name: 'ZZA Admin' })
     .setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('2h')
@@ -77,6 +85,15 @@ test.beforeAll(async () => {
   q("DELETE FROM products WHERE business_id=@BID AND name='ZZA Kit 200K'")
   q("INSERT INTO products (business_id, name, updated_at, price_per_unit_usd, product_type, active) VALUES (@BID, 'ZZA Kit 200K', NOW(3), 100, 'combo', 1)")
   kitId = Number(q("SELECT id FROM products WHERE business_id=@BID AND name='ZZA Kit 200K'"))
+  limpiarExtras()
+  // Franela propia (talla M, $30), otro producto propio y un producto AJENO (negocio 80) con variante a $1.
+  q("INSERT INTO products (business_id, name, updated_at, price_per_unit_usd, product_type, active) VALUES (@BID, 'ZZA Franela', NOW(3), 30, 'simple', 1), (@BID, 'ZZA Otro', NOW(3), 5, 'simple', 1)")
+  franelaId = Number(q("SELECT id FROM products WHERE business_id=@BID AND name='ZZA Franela'"))
+  otroId = Number(q("SELECT id FROM products WHERE business_id=@BID AND name='ZZA Otro'"))
+  q(`INSERT INTO product_variants (product_id, tipo, valor, price_usd, is_active) VALUES (${franelaId}, 'talla', 'M', 30, 1), (${otroId}, 'talla', 'S', 5, 1)`)
+  q("INSERT INTO products (business_id, name, updated_at, price_per_unit_usd, product_type, active) VALUES (80, 'ZZA Ajeno', NOW(3), 1, 'simple', 1)")
+  ajenoId = Number(sql("SELECT id FROM products WHERE business_id=80 AND name='ZZA Ajeno'"))
+  q(`INSERT INTO product_variants (product_id, tipo, valor, price_usd, is_active) VALUES (${ajenoId}, 'talla', 'XL', 1, 1)`)
   limpiar()
   admin = await pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { cookie: 'activopos_session=' + await token('admin') } })
   abriCaja = await openOwnCashRegister(admin)
@@ -84,6 +101,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (abriCaja) await closeOwnCashRegister(admin)
   limpiar()
+  limpiarExtras()
   q("DELETE FROM products WHERE business_id=@BID AND name='ZZA Kit 200K'")
   q('UPDATE businesses SET reservas_enabled=0, kit200k_config=NULL WHERE id=@BID')
   await new Promise<void>(res => sink.close(() => res()))
@@ -203,4 +221,51 @@ test('Cobrar en POS: borrador con el kit; al pagar → reserva pagada con sale_i
   expect(q(`SELECT sale_id FROM reservas WHERE id=${id}`)).toBe(String(draft.draft_id))
   const yaPagado = await admin.post(`/api/reservas/${id}/pos`)
   expect(yaPagado.status()).toBe(409)
+})
+
+/* ── Extras de un anónimo: solo catálogo del negocio del slug; nombre, talla y precio desde la base ── */
+const reservarConExtras = (request: APIRequestContext, extras: Record<string, unknown>[]) => {
+  n += 1
+  return request.post('/api/public/reservas/' + slug, {
+    data: {
+      cliente_nombre: 'ZZA Cliente ' + n, cliente_cedula: 'V-9876543' + (n % 10), cliente_correo: 'zza' + n + '@example.com', kit_id: kitId,
+      kits: [{ componentes_tallas: { maillot: 'L', franela_dama: 'M' } }], extras,
+    },
+  })
+}
+const variante = (productId: number): number => Number(q(`SELECT id FROM product_variants WHERE product_id=${productId} LIMIT 1`))
+const reservasDe = (): number => Number(q("SELECT COUNT(*) FROM reservas WHERE business_id=@BID AND cliente_nombre LIKE 'ZZA %'"))
+
+test('extras: variante o producto de OTRO negocio, producto de otra línea o sin producto → 400 y no se crea reserva', async ({ request }) => {
+  const antes = reservasDe()
+  const casos: Record<string, unknown>[][] = [
+    [{ nombre: 'Franela', cantidad: 1, product_id: ajenoId, variant_id: variante(ajenoId) }], // variante ajena
+    [{ nombre: 'Franela', cantidad: 1, product_id: ajenoId }],                                // producto ajeno
+    [{ nombre: 'Franela', cantidad: 1, product_id: franelaId, variant_id: variante(ajenoId) }], // producto propio + variante ajena
+    [{ nombre: 'Franela', cantidad: 1, product_id: franelaId, variant_id: variante(otroId) }],  // variante de otro producto (propio)
+    [{ nombre: 'GRATIS', cantidad: 3 }],                                                        // texto libre sin producto
+    [{ nombre: 'Kit', cantidad: 1, product_id: kitId }],                                        // el kit (combo) no es un extra
+  ]
+  for (const extras of casos) {
+    const res = await reservarConExtras(request, extras)
+    expect(res.status(), JSON.stringify(extras)).toBe(400)
+  }
+  expect(reservasDe()).toBe(antes)
+})
+
+test('extras: el body no puede fijar precio ni nombre — el precio y el nombre salen de la base', async ({ request }) => {
+  const conPrecio = await reservarConExtras(request, [{ nombre: 'Franela', cantidad: 1, product_id: franelaId, precio: 0.01 }])
+  expect(conPrecio.status()).toBe(400) // campo desconocido: el schema es estricto
+
+  const res = await reservarConExtras(request, [{ nombre: 'REGALO $0', cantidad: 2, talla: 'XXXL', product_id: franelaId, variant_id: variante(franelaId) }])
+  expect(res.status(), await res.text()).toBe(201)
+  const body = await res.json() as { pedido: { total_usd: number; extras: { nombre: string; talla: string | null; subtotal_usd: number | null }[] }; reservas: { id: number }[] }
+  expect(body.pedido.extras).toEqual([{ nombre: 'ZZA Franela', cantidad: 2, talla: 'M', subtotal_usd: 60 }])
+  expect(body.pedido.total_usd).toBe(160) // kit 100 + 2 × 30 de la base
+
+  const guardado = q(`SELECT JSON_EXTRACT(extras,'$[0].nombre'), JSON_EXTRACT(extras,'$[0].talla') FROM reservas WHERE id=${body.reservas[0].id}`)
+  expect(guardado).toBe('"ZZA Franela"\t"M"')
+  const pos = await admin.post(`/api/reservas/${body.reservas[0].id}/pos`)
+  expect(pos.status(), await pos.text()).toBe(200)
+  expect((await pos.json() as { total_usd: number }).total_usd).toBe(160) // el cobro en POS tampoco confía en el body
 })

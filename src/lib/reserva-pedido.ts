@@ -97,6 +97,42 @@ export async function resumenPedido(businessId: number, rows: ReservaRow[]): Pro
   }
 }
 
+export type ExtraNormalizado = { nombre: string; cantidad: number; talla: string | null; product_id: number; variant_id: number | null }
+
+/**
+ * Extras que manda un visitante anónimo: SOLO lo que existe en el catálogo del negocio del slug. Cada extra debe traer
+ * product_id de un producto activo (no combo) del negocio; la variante, si viene, debe ser de ESE producto y estar activa.
+ * Nombre y talla salen de la base: lo que el body diga en `nombre`/`talla` se descarta (el precio nunca se guarda: se
+ * recalcula al leer, ver precioExtra). Cualquier id ajeno o inexistente → 400, sin pistas de si existe en otro negocio.
+ */
+export async function resolverExtrasPublicos(
+  businessId: number,
+  extras: z.infer<typeof extraSchema>[] | null | undefined,
+): Promise<{ ok: true; extras: ExtraNormalizado[] } | { ok: false; error: string }> {
+  if (!extras || extras.length === 0) return { ok: true, extras: [] }
+  const invalido = { ok: false as const, error: 'Una prenda extra no es válida o ya no está disponible' }
+  const productIds = Array.from(new Set(extras.flatMap(e => (e.product_id ? [e.product_id] : []))))
+  if (extras.some(e => !e.product_id)) return invalido
+  const variantIds = Array.from(new Set(extras.flatMap(e => (e.variant_id ? [e.variant_id] : []))))
+  const [productos, variantes] = await Promise.all([
+    prisma.product.findMany({ where: { id: { in: productIds }, business_id: businessId, active: true, product_type: { not: 'combo' } }, select: { id: true, name: true } }),
+    variantIds.length
+      ? prisma.productVariant.findMany({ where: { id: { in: variantIds }, is_active: true, product: { business_id: businessId } }, select: { id: true, product_id: true, valor: true } })
+      : Promise.resolve([]),
+  ])
+  const porProducto = new Map(productos.map(p => [p.id, p]))
+  const porVariante = new Map(variantes.map(v => [v.id, v]))
+  const out: ExtraNormalizado[] = []
+  for (const e of extras) {
+    const producto = e.product_id ? porProducto.get(e.product_id) : undefined
+    if (!producto || !e.product_id) return invalido
+    const variante = e.variant_id ? porVariante.get(e.variant_id) : undefined
+    if (e.variant_id && (!variante || variante.product_id !== producto.id)) return invalido
+    out.push({ nombre: producto.name, cantidad: e.cantidad, talla: variante?.valor ?? null, product_id: producto.id, variant_id: variante?.id ?? null })
+  }
+  return { ok: true, extras: out }
+}
+
 /** Código nuevo, único por negocio entre pedidos (31^6 combinaciones: el choque es rarísimo pero se verifica). */
 export async function codigoNuevo(businessId: number): Promise<string> {
   let codigo = generarCodigo()

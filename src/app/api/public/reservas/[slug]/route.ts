@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { codigoNuevo, enviarCorreoReserva, resumenPedido } from '@/lib/reserva-pedido'
+import { codigoNuevo, enviarCorreoReserva, resolverExtrasPublicos, resumenPedido } from '@/lib/reserva-pedido'
 import { hashCodigo } from '@/lib/reserva-codigo'
 import { reservaPublicLimiter, getClientIp } from '@/lib/rate-limit'
 import { parseKitConfig, validateFranelaCorte } from '@/lib/kit-config'
@@ -100,15 +100,10 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
     const medallaExtras = medallaComponent
       ? [{ nombre: medallaComponent.component.name, cantidad: 1, talla: null }]
       : []
-    const sharedExtras = data.extras
-      ? data.extras.map(e => ({
-          nombre:     e.nombre,
-          cantidad:   e.cantidad,
-          talla:      e.talla ?? null,
-          product_id: e.product_id ?? null,
-          variant_id: e.variant_id ?? null,
-        }))
-      : []
+    // Extras de un anónimo: solo catálogo de ESTE negocio; nombre y talla desde la base, nunca del body.
+    const extrasResueltos = await resolverExtrasPublicos(business.id, data.extras)
+    if (!extrasResueltos.ok) return NextResponse.json({ error: extrasResueltos.error }, { status: 400 })
+    const sharedExtras = extrasResueltos.extras
     const grupoPedido = data.kits.length > 1 ? randomUUID() : null
     // Un solo código de retiro por pedido: una persona retira todos sus kits con un QR.
     const codigoRetiro = await codigoNuevo(business.id)

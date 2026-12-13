@@ -13,9 +13,8 @@ interface Props {
 }
 
 interface Hito { y: number; km: number }
-interface Parada { sec: HTMLElement; top: number; ini: number; fin: number; km: number }
+interface Parada { sec: HTMLElement; top: number; alto: number; ini: number; fin: number; km: number }
 
-const ANTICIPO_VH = 0.35 // la tarjeta se "activa" cuando ya asoma, un poco antes de quedar fija
 const ESCALA_CICLISTA = 1.6
 const acotar = (n: number): number => Math.min(1, Math.max(0, n))
 
@@ -63,11 +62,11 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
     const medir = (): void => {
       vh = window.innerHeight
       paradas = Array.from(viaje.querySelectorAll<HTMLElement>('[data-estacion]')).map(sec => {
-        const tarjeta = sec.querySelector<HTMLElement>('[data-tarjeta]')
+        const tarjeta = sec.querySelector<HTMLElement>('[data-fijo]')
         const fijo = tarjeta ? parseFloat(getComputedStyle(tarjeta).top) || 0 : 0
         const top = topDoc(sec)
         const alto = tarjeta ? tarjeta.offsetHeight : 0
-        return { sec, top, ini: top - fijo, fin: Math.max(top - fijo, top + sec.offsetHeight - alto - fijo), km: Number(sec.dataset.km) }
+        return { sec, top, alto, ini: top - fijo, fin: Math.max(top - fijo, top + sec.offsetHeight - alto - fijo), km: Number(sec.dataset.km) }
       })
       const lista: Hito[] = [{ y: 0, km: 0 }, { y: apertura.offsetHeight * 0.5, km: 0 }]
       for (const p of paradas) lista.push({ y: p.ini, km: p.km }, { y: p.fin, km: p.km })
@@ -106,8 +105,12 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
 
       let idx = 0
       paradas.forEach((p, i) => {
-        const activa = y >= p.ini - vh * ANTICIPO_VH
+        // Activa cuando la tarjeta ya cabe entera en pantalla (su borde inferior sube del fondo): nunca asoma cortada por abajo.
+        const activa = y >= Math.min(p.ini, p.top + p.alto - vh)
+        // Sale (se apaga) en cuanto suelta el tramo fijo: así no sube cortada bajo el encabezado.
+        const salida = y > p.fin + 2
         if (activa !== p.sec.hasAttribute('data-activo')) p.sec.toggleAttribute('data-activo', activa)
+        if (salida !== p.sec.hasAttribute('data-salida')) p.sec.toggleAttribute('data-salida', salida)
         if (activa) idx = i + 1
       })
       for (const g of marcas) {
@@ -135,7 +138,13 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
 
     medir()
     const salto = /^#estacion-(\d+)$/.exec(window.location.hash)
-    if (salto && paradas[Number(salto[1]) - 1]) window.scrollTo({ top: paradas[Number(salto[1]) - 1].top, behavior: 'instant' })
+    const saltar = (): void => { const p = salto && paradas[Number(salto[1]) - 1]; if (p) window.scrollTo({ top: p.top, behavior: 'instant' }) }
+    saltar()
+    // Fuentes e imágenes pueden mover las alturas tras montar: si el lector aún no se movió, se reajusta el aterrizaje.
+    const yAterrizaje = window.scrollY
+    const alCargar = (): void => { medir(); if (Math.abs(window.scrollY - yAterrizaje) < 2) saltar(); pedir() }
+    window.addEventListener('load', alCargar, { once: true })
+    void document.fonts.ready.then(alCargar)
     cuadro()
     window.addEventListener('scroll', pedir, { passive: true })
     window.addEventListener('resize', alCambiarTamano)
@@ -143,6 +152,7 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
     observador.observe(viaje)
     enlaces.forEach(a => a.addEventListener('click', alPulsar))
     return () => {
+      window.removeEventListener('load', alCargar)
       window.removeEventListener('scroll', pedir)
       window.removeEventListener('resize', alCambiarTamano)
       observador.disconnect()

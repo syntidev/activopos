@@ -1,0 +1,40 @@
+/* Casilla única de logo del sitio 200K. Solo tokens --v200-*. */
+.casilla {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--alto);
+  padding: var(--pad);
+  /* concéntrico con la tarjeta contenedora: radio exterior − relleno */
+  border-radius: var(--v200-radio-chip);
+  background: var(--v200-blanco);
+  border: 1px solid var(--v200-borde);
+  color: var(--v200-tinta);
+  text-decoration: none;
+}
+
+.principal { --alto: var(--v200-logo-alto-principal); --pad: var(--v200-logo-pad-principal); }
+.mediano   { --alto: var(--v200-logo-alto-mediano);   --pad: var(--v200-logo-pad-mediano); }
+.pequeno   { --alto: var(--v200-logo-alto-pequeno);   --pad: var(--v200-logo-pad-pequeno); }
+
+/* Logo claro: fondo oscuro de marca. */
+.casilla[data-tono='claro'] { background: var(--v200-vino-profundo); border-color: transparent; color: var(--v200-arena); }
+
+.logo {
+  display: block;
+  width: 100%;
+  /* la casilla fija el alto mínimo; el logo se reparte lo que queda sin pasar de ahí */
+  height: calc(var(--alto) - 2 * var(--pad));
+  object-fit: contain;
+}
+
+.nombre { font-family: var(--v200-font-acento); font-size: 18px; font-weight: 700; line-height: 1.1; text-align: center; overflow-wrap: anywhere; text-wrap: balance; }
+
+.etiqueta { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--v200-vino); }
+.casilla[data-tono='claro'] .etiqueta { color: var(--v200-arena); }
+
+a.casilla:focus-visible { outline: 3px solid var(--v200-dorado); outline-offset: 2px; }

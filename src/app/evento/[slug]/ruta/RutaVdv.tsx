@@ -2,14 +2,21 @@ import Link from 'next/link'
 import { Apple, Candy, ChevronsDown, Droplets, HeartPulse, Toilet, Wrench, Zap, type LucideIcon } from 'lucide-react'
 import type { EventoPublico } from '@/lib/evento'
 import { RUTA, estacionesRuta, trazadoRuta } from '@/lib/evento-ruta'
-import type { MarcaPunto, PuntoPublico, ServicioPunto } from '@/types/evento-puntos'
+import type { EstacionRuta } from '@/types/evento-ruta'
+import type { PuntoPublico, ServicioPunto } from '@/types/evento-puntos'
+import GrillaLogos from '@/components/evento/GrillaLogos'
+import LogoMarca from '@/components/evento/LogoMarca'
 import { fuentesV200 } from '../fuentes'
 import Pedaleo from './Pedaleo'
 import PerfilRuta from './PerfilRuta'
 import styles from './ruta.module.css'
 
-/** Marcas pequeñas por punto: más de este tope se cortan y se dice cuántas faltan ("+N"). */
-const MAX_MARCAS_MOSAICO = 8
+/** Marcas pequeñas por punto: más de este tope se cortan y se dice cuántas faltan ("+N"). Con el "+N" son 6 casillas máx (2 filas de 3): así la tarjeta cabe entera en un móvil. */
+const MAX_MARCAS_MOSAICO = 5
+
+/** Dos paradas más cerca que esto (unidades del mapa) se encimarían: la segunda pone su número afuera del punto. */
+const DISTANCIA_CERCANA = 100
+const DESPLAZAMIENTO_ETIQUETA = 52
 
 const SERVICIO: Record<ServicioPunto, { texto: string; Icono: LucideIcon }> = {
   agua:      { texto: 'Agua',      Icono: Droplets },
@@ -23,6 +30,20 @@ const SERVICIO: Record<ServicioPunto, { texto: string; Icono: LucideIcon }> = {
 
 const kmTexto = (km: number): string => (Number.isInteger(km) ? String(km) : km.toFixed(1))
 
+/** Si otra parada queda a menos de DISTANCIA_CERCANA, devuelve dónde poner el número (lejos de la vecina); el punto no se mueve. */
+function etiquetaDesplazada(e: EstacionRuta, todas: readonly EstacionRuta[]): { x: number; y: number } | null {
+  const vecina = todas
+    .filter(o => o.numero !== e.numero)
+    .map(o => ({ dx: e.x - o.x, dy: e.y - o.y }))
+    .map(v => ({ ...v, d: Math.hypot(v.dx, v.dy) }))
+    .filter(v => v.d < DISTANCIA_CERCANA)
+    .sort((a, b) => a.d - b.d)[0]
+  if (!vecina) return null
+  // Misma posición (d = 0): se separa hacia arriba.
+  const [ux, uy] = vecina.d === 0 ? [0, -1] : [vecina.dx / vecina.d, vecina.dy / vecina.d]
+  return { x: ux * DESPLAZAMIENTO_ETIQUETA, y: uy * DESPLAZAMIENTO_ETIQUETA }
+}
+
 interface Props {
   evento: EventoPublico
   puntos: PuntoPublico[]
@@ -34,16 +55,6 @@ interface Props {
 }
 
 /** Una marca: su logo (o su nombre si no dejó logo). Con enlace propio cuenta el clic (/r/[id]); sin él, no se finge uno. */
-function Marca({ m, grande = false }: { m: MarcaPunto; grande?: boolean }) {
-  const interior = m.logo
-    // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={m.logo} alt={m.empresa} className={grande ? styles.logoGrande : styles.logoMosaico} loading="lazy" />
-    : <span className={styles.marcaNombre}>{m.empresa}</span>
-  return m.url
-    ? <a href={m.url} target="_blank" rel="sponsored noopener" className={styles.marca} title={m.empresa}>{interior}</a>
-    : <span className={styles.marca} title={m.empresa}>{interior}</span>
-}
-
 function Estacion({ p }: { p: PuntoPublico }) {
   // La API pone la principal primera en `marcas`: el resto va en el mosaico.
   const otras = p.principal ? p.marcas.filter(m => m.empresa !== p.principal?.empresa || m.url !== p.principal?.url) : p.marcas
@@ -51,6 +62,7 @@ function Estacion({ p }: { p: PuntoPublico }) {
   const ocultas = otras.length - visibles.length
   return (
     <section id={`estacion-${p.numero}`} className={styles.estacion} aria-labelledby={`estacion-${p.numero}-t`} data-estacion={p.numero} data-km={p.km} data-testid="estacion-ruta">
+      <div className={styles.fijo} data-fijo="">
       <div className={styles.tarjeta} data-tarjeta="">
         <div className={styles.cabecera}>
           <span className={styles.numero} aria-hidden="true">{p.numero}</span>
@@ -72,18 +84,20 @@ function Estacion({ p }: { p: PuntoPublico }) {
           <div className={styles.muro} data-testid="estacion-marcas">
             {p.principal && (
               <div className={styles.principal}>
-                <span className={styles.etiqueta}>Presentado por</span>
-                <Marca m={p.principal} grande />
+                <LogoMarca src={p.principal.logo} nombre={p.principal.empresa} href={p.principal.url} tamano="principal" etiqueta="Presentado por" testid="logo-principal" />
               </div>
             )}
             {visibles.length > 0 && (
-              <ul className={styles.mosaico}>
-                {visibles.map((m, i) => <li key={`${m.empresa}-${i}`}><Marca m={m} /></li>)}
-                {ocultas > 0 && <li className={styles.mas} aria-label={`${ocultas} marcas más`}>+{ocultas}</li>}
-              </ul>
+              <GrillaLogos className={styles.mosaico} maxMovil={3} maxEscritorio={4} testid="mosaico-marcas">
+                {[
+                  ...visibles.map((m, k) => <LogoMarca key={`${m.empresa}-${k}`} src={m.logo} nombre={m.empresa} href={m.url} tamano="pequeno" />),
+                  ...(ocultas > 0 ? [<span key="mas" className={styles.mas} aria-label={`${ocultas} marcas más`}>+{ocultas}</span>] : []),
+                ]}
+              </GrillaLogos>
             )}
           </div>
         )}
+      </div>
       </div>
     </section>
   )
@@ -137,12 +151,15 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
               <svg viewBox={`-40 -40 ${RUTA.ancho + 80} ${RUTA.alto + 80}`} preserveAspectRatio="xMidYMid meet" focusable="false">
                 <path className={styles.trazoFondo} d={trazo} />
                 <path className={styles.trazo} d={trazo} pathLength="1" data-trazo="" />
-                {estaciones.map(e => (
-                  <g key={e.numero} className={styles.parada} transform={`translate(${e.x} ${e.y})`} data-parada-mapa={e.numero}>
-                    <circle r="28" />
-                    <text y="11" textAnchor="middle">{e.numero}</text>
-                  </g>
-                ))}
+                {estaciones.map(e => {
+                  const d = etiquetaDesplazada(e, estaciones)
+                  return (
+                    <g key={e.numero} className={d ? `${styles.parada} ${styles.paradaCercana}` : styles.parada} transform={`translate(${e.x} ${e.y})`} data-parada-mapa={e.numero}>
+                      <circle r={d ? 16 : 28} />
+                      <text x={d ? d.x : 0} y={(d ? d.y : 0) + 11} textAnchor="middle">{e.numero}</text>
+                    </g>
+                  )
+                })}
                 <g className={styles.ciclista} transform={`translate(${salida[0]} ${salida[1]}) scale(1.6)`} data-ciclista="">
                   <circle className={styles.halo} r="24" cy="-2" />
                   <circle cx="-13" cy="5" r="9" />
@@ -176,7 +193,7 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
                     <a href={`#estacion-${p.numero}`}>
                       <b>{kmTexto(p.km)}</b>
                       <span>{p.nombre}</span>
-                      {p.principal && <small>{p.principal.empresa}</small>}
+                      {p.lugar && <small>{p.lugar}</small>}
                     </a>
                   </li>
                 ))}

@@ -3,8 +3,11 @@ import type { EventoPublico } from '@/lib/evento'
 import type { NivelInformativo } from '@/lib/evento-landing'
 import type { PatrocinadorPublico } from '@/types/patrocinios'
 import type { PuntoPublico } from '@/types/evento-puntos'
+import GrillaLogos from '@/components/evento/GrillaLogos'
+import LogoMarca from '@/components/evento/LogoMarca'
 import { whatsappUrl } from '@/lib/whatsapp-message'
 import { fuentesV200 } from '../fuentes'
+import BarraReservar from './BarraReservar'
 import Cuenta from './Cuenta'
 import ImagenSitio from './ImagenSitio'
 import { Escena } from './Escena'
@@ -41,14 +44,9 @@ function MuyPronto({ clase }: { clase: string }) {
   return <div className={`${styles.muyPronto} ${clase}`} data-testid="muy-pronto"><span>Muy pronto</span></div>
 }
 
-function Logo({ p }: { p: PatrocinadorPublico }) {
-  const interior = p.logo
-    // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={p.logo} alt={p.empresa} className={styles.logoImg} loading="lazy" />
-    : <span className={styles.logoNombre}>{p.empresa}</span>
-  return p.url
-    ? <a href={p.url} target="_blank" rel="sponsored noopener" className={styles.logo} data-testid="logo-patrocinante">{interior}</a>
-    : <span className={styles.logo} data-testid="logo-patrocinante">{interior}</span>
+/** Un patrocinante: siempre por LogoMarca (contain, fondo según el logo, enlace con conteo de clics). */
+function Logo({ p, tamano }: { p: PatrocinadorPublico; tamano: 'mediano' | 'pequeno' }) {
+  return <LogoMarca src={p.logo} nombre={p.empresa} href={p.url} tamano={tamano} testid="logo-patrocinante" />
 }
 
 export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos, oficial, aliados, pie, kitIncluye, niveles, ahora, vistaPrevia, conRevelacion, creditoSlug }: Props) {
@@ -101,7 +99,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos
         {oficial.length > 0 && (
           <div className={styles.oficial} data-testid="franja-oficial">
             <small>Presentado por</small>
-            {oficial.map(p => <Logo key={p.id} p={p} />)}
+            <div className={styles.oficialLogos}>{oficial.map(p => <Logo key={p.id} p={p} tamano="mediano" />)}</div>
           </div>
         )}
 
@@ -128,7 +126,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos
 
         <Escena />
         <div className={styles.duna} aria-hidden="true" />
-        <div className={styles.cifras} data-testid="cifras">
+        <div className={styles.cifras} data-n={cifrasVisibles.length} data-testid="cifras">
           {cifrasVisibles.map(c => <div key={c.etiqueta}><b>{c.valor}</b><span>{c.etiqueta}</span></div>)}
         </div>
         <div className={`${styles.duna} ${styles.dunaInv}`} aria-hidden="true" />
@@ -137,7 +135,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos
           <section id="aliados" className={styles.seccion} data-testid="seccion-aliados">
             <h2 className={styles.h2}>Aliados del 200K</h2>
             <p className={styles.sub}>Las marcas que ruedan con nosotros</p>
-            <div className={styles.aliados}>{aliados.map(p => <Logo key={p.id} p={p} />)}</div>
+            <GrillaLogos maxEscritorio={5}>{aliados.map(p => <Logo key={p.id} p={p} tamano="mediano" />)}</GrillaLogos>
           </section>
         )}
 
@@ -162,7 +160,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos
         </section>
 
         {pie.length > 0 && (
-          <div className={styles.pie} data-testid="franja-pie">{pie.map(p => <Logo key={p.id} p={p} />)}</div>
+          <div className={styles.pie} data-testid="franja-pie"><GrillaLogos maxMovil={3} maxEscritorio={6}>{pie.map(p => <Logo key={p.id} p={p} tamano="pequeno" />)}</GrillaLogos></div>
         )}
       </main>
 
@@ -176,10 +174,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos
         </p>
       </footer>
 
-      <div className={styles.barra} data-testid="barra-reservar">
-        <span><b>Kit oficial {anio}</b><small>Reserva tu talla</small></span>
-        <Link href={kitHref} className={styles.btn}>Reservar</Link>
-      </div>
+      <BarraReservar href={kitHref} anio={anio} />
     </div>
   )
 }

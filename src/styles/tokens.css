@@ -1417,6 +1417,24 @@
   --v200-cielo-dia:     linear-gradient(180deg, #BDDCE6 0%, #E3EEEA 55%, var(--v200-arena) 100%);
   --v200-cielo-ocaso:   linear-gradient(180deg, #6E1F22 0%, #C8643A 52%, #EDB063 100%);
   --v200-brillo:        linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
+  /* Radios de La Ruta. El interior de la tarjeta = --v200-radio-tarjeta − su padding (radios concéntricos). */
+  --v200-radio-tarjeta: 24px;
+  --v200-radio-panel:   16px;
+  --v200-radio-chip:    12px;
+  --v200-radio-pill:    999px;
+  --v200-radio-circulo: 50%;
+  --v200-pad-tarjeta:   12px;
+  --v200-pad-tarjeta-lg: 16px;
+  --v200-borde:         rgb(var(--v200-tinta-rgb) / 0.14);
+  --v200-ruta-pendiente: rgb(var(--v200-tinta-rgb) / 0.35);
+  /* LogoMarca: alto mínimo de la casilla por jerarquía (con el relleno quedan ≥40px de alto útil) y su relleno. */
+  --v200-logo-alto-principal: 92px;
+  --v200-logo-alto-mediano:   80px;
+  --v200-logo-alto-pequeno:   60px;
+  --v200-celda-max:           240px;
+  --v200-logo-pad-principal:  16px;
+  --v200-logo-pad-mediano:    12px;
+  --v200-logo-pad-pequeno:    10px;
 }
 
 /* Cuadros de patrocinio del evento: ancho por nivel y tinta fija (el sitio público siempre es claro). */

@@ -89,6 +89,35 @@ test.describe('landing pública (antesala apagada)', () => {
     await expect(page.getByTestId('ruta-vdv')).toBeVisible()
   })
 
+  // C1.1: un solo llamado a reservar a la vez; la barra inferior no tapa contenido.
+  test('barra inferior: aparece tras el hero, se va con la sección del kit y nunca coincide con el botón del encabezado', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    fijarTema('vdv2027')
+    await abrir(page)
+    const barra = page.getByTestId('barra-reservar')
+    const btnCab = page.getByTestId('cta-encabezado')
+    const irA = async (sel: string, extra = 0): Promise<void> => {
+      await page.evaluate(([s, d]) => window.scrollTo({ top: (document.querySelector(s as string) as HTMLElement).getBoundingClientRect().top + scrollY + (d as number), behavior: 'instant' }), [sel, extra])
+      await page.waitForTimeout(500)
+    }
+    await expect(barra).not.toBeInViewport() // en el hero: solo el botón del encabezado
+    await expect(btnCab).toBeVisible()
+    await irA('#kit'); await expect(barra).not.toBeInViewport() // el kit trae su propio botón
+    await irA('#patro')
+    await expect(barra).toBeInViewport()
+    await expect(btnCab).toBeHidden() // visibility: hidden mientras la barra está
+    // Al final del documento la barra no tapa el último elemento (el crédito)
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    await page.waitForTimeout(500)
+    const [credito, caja] = await Promise.all([page.getByTestId('platform-credit').boundingBox(), barra.boundingBox()])
+    expect(credito!.y + credito!.height, 'crédito por encima de la barra').toBeLessThanOrEqual(caja!.y + 1)
+    // Cifras centradas, máx. 3 por fila y sin huérfano
+    await irA('[data-testid=cifras]', -100)
+    const filas = await page.locator('[data-testid="cifras"] > div').evaluateAll(l => { const m = new Map<number, number>(); for (const e of l) { const y = Math.round(e.getBoundingClientRect().top); m.set(y, (m.get(y) ?? 0) + 1) } return [...m.values()] })
+    expect(filas.every(n => n > 1), `filas de cifras ${filas}`).toBe(true) // sin huérfano (con 5 cifras: 3+2)
+    expect(filas[0]).toBeLessThanOrEqual(3)
+  })
+
   test('movimiento reducido: la brisa queda quieta y no hay revelación', async ({ browser }) => {
     fijarTema('vdv2027')
     const ctx = await browser.newContext({ reducedMotion: 'reduce' })

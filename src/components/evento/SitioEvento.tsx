@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { fuentesV200 } from '@/app/evento/[slug]/fuentes'
+import MarcaAgua from './MarcaAgua'
 import styles from './SitioEvento.module.css'
 
 /** Encabezado del sitio 200K (mismo de la portada): logotipo + llamado a reservar. */
@@ -34,6 +35,7 @@ export default function SitioEvento({ inicioHref, kitHref, organizador, muroHref
 }) {
   return (
     <div className={`${styles.sitio} ${fuentesV200}`} data-testid="sitio-evento">
+      <MarcaAgua />
       <EncabezadoEvento inicioHref={inicioHref} kitHref={kitHref} />
       <main className={styles.principal}>{children}</main>
       <PieEvento organizador={organizador} muroHref={muroHref} creditoSlug={creditoSlug} />

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { parseKitConfig } from '@/lib/kit-config'
+import { getBcvRate } from '@/lib/bcv'
 import { Kit200KForm } from './Kit200KForm'
 import styles from './kit200k.module.css'
 
@@ -105,12 +106,19 @@ export default async function KitReserva({ slug, patrocinio, marco, vistaPrevia 
       usedIn:       { none: {} },
       collections:  { some: { collection: { slug: '200k' } } },
     },
-    select: { id: true, name: true, images: true, variants: { where: { is_active: true }, select: { id: true, valor: true } } },
+    select: { id: true, name: true, images: true, price_per_unit_usd: true, variants: { where: { is_active: true }, select: { id: true, valor: true } } },
   })
   const findFranela = (genero: string) => {
     const p = franelaProducts.find(fp => fp.name.includes(genero))
     return p ? { productId: p.id, variants: p.variants, imagen: firstInternalImage(p.images) } : null
   }
+  const precioDe = (genero: string): number | null => {
+    const v = franelaProducts.find(fp => fp.name.includes(genero))?.price_per_unit_usd
+    return v === null || v === undefined ? null : Number(v)
+  }
+  const precios = { damas: precioDe('Damas'), caballeros: precioDe('Caballeros'), ninos: precioDe('Niños') }
+  // Nunca bloquea la reserva: getBcvRate cae a la última tasa guardada.
+  const tasa = await getBcvRate(business.id)
   const franelaDamas       = findFranela('Damas')
   const franelaCaballeros  = findFranela('Caballeros')
   const franelaNinos       = findFranela('Niños')
@@ -132,6 +140,8 @@ export default async function KitReserva({ slug, patrocinio, marco, vistaPrevia 
     <>
     {vistaPrevia && <div className={styles.vistaPrevia} role="status" data-testid="franja-vista-previa">VISTA PREVIA · el público no ve el kit</div>}
     <Kit200KForm
+      precios={precios}
+      tasa={tasa}
       slug={slug}
       vp={vistaPrevia}
       kitId={kit.id}

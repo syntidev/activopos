@@ -5,6 +5,7 @@ import type { PatrocinadorPublico } from '@/types/patrocinios'
 import type { PuntoPublico } from '@/types/evento-puntos'
 import GrillaLogos from '@/components/evento/GrillaLogos'
 import LogoMarca from '@/components/evento/LogoMarca'
+import MarcaAgua from '@/components/evento/MarcaAgua'
 import { whatsappUrl } from '@/lib/whatsapp-message'
 import { fuentesV200 } from '../fuentes'
 import BarraReservar from './BarraReservar'
@@ -64,6 +65,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos
 
   return (
     <div className={`${styles.sitio} ${fuentesV200}`} data-testid="landing-vdv">
+      <MarcaAgua />
       {conRevelacion && <Revelacion />}
       {vistaPrevia && (
         <div className={styles.vistaPrevia} role="status" data-testid="franja-vista-previa">

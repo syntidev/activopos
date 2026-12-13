@@ -127,7 +127,7 @@
   font-size: 13px;
   font-weight: 700;
   border: none;
-  background: #141414;
+  background: var(--onbike-blue);
   color: #fff;
   cursor: pointer;
 }
@@ -665,6 +665,10 @@
   flex-shrink: 0;
 }
 
+.confirmTitulo { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
+.confirmTicket { margin: 4px 0; font-weight: 700; color: var(--onbike-blue); }
+.confirmNota { font-size: 14px; color: #666; }
+
 .miniCartCta {
   composes: btnPrimary;
   display: block;
@@ -735,75 +739,167 @@
 
 
 /* ── Tema 200K (kit dentro del sitio del evento) ──
-   Mismo marcado y misma lógica; solo se reasignan color y tipografía al sistema 200K: sin azul de OnBike ni Fraunces. */
-.v200 { --onbike-blue: var(--v200-vino); --v200-font-titulo: var(--font-v200-titulo), Impact, sans-serif; --v200-font-acento: var(--font-v200-acento), cursive; font-family: var(--font-sans), system-ui, sans-serif; background: var(--v200-arena); color: var(--v200-tinta); }
-.v200 .disp { font-family: var(--v200-font-titulo); font-weight: 400; word-spacing: 0.1em; }
-.v200 .hero {
-  background: var(--v200-arena);
-}
-
-.v200 .heroScrim {
-  background: linear-gradient(0deg, rgb(var(--v200-arena-rgb) / 0.94) 0%, rgb(var(--v200-arena-rgb) / 0.7) 38%, rgb(var(--v200-arena-rgb) / 0) 75%);
-}
-
-.v200 .btnPrimary {
-  background: var(--v200-vino);
-}
-
-.v200 .tallaChipActive {
-  background: var(--v200-vino);
-  border-color: var(--v200-vino);
-}
-
-.v200 .kitBlockTitle {
-  color: var(--v200-vino);
-}
-
-.v200 .showroomBadge {
-  background: var(--v200-arena-clara);
+   Misma lógica y marcado; el fondo es luz (--v200-fondo), la arena queda en la prenda (bocetos) y los chips.
+   Todo valor sale de --v200-* en tokens.css. */
+.v200 {
+  --onbike-blue: var(--v200-vino);
+  --v200-font-titulo: var(--font-v200-titulo), Impact, sans-serif;
+  --v200-font-acento: var(--font-v200-acento), cursive;
+  position: relative;
+  isolation: isolate;
+  height: auto;
+  overflow: visible;
+  overflow-x: clip;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  background: var(--v200-fondo);
   color: var(--v200-tinta);
-  border: 1px solid rgb(var(--v200-tinta-rgb) / 0.35);
+}
+.v200 .disp { font-family: var(--v200-font-titulo); font-weight: 400; word-spacing: 0.1em; }
+
+/* Apertura = sección "Kit oficial 2027" del mockup: imagen a la izquierda, texto y lista a la derecha (móvil: imagen arriba). */
+.v200 .kitHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  max-width: var(--v200-ancho);
+  margin: 0 auto;
+  padding: 28px 20px 12px;
+}
+.v200 .kitHeroImg {
+  display: block;
+  width: 100%;
+  max-height: 640px;
+  object-fit: cover;
+  border-radius: 24px;
+  background: var(--v200-arena);
+  box-shadow: var(--v200-sombra-tarjeta);
+}
+.v200 .kitHeroTexto { display: flex; flex-direction: column; gap: 14px; }
+.v200 .kitHeroTitulo {
+  margin: 0;
+  font-size: clamp(34px, 7vw, 56px);
+  line-height: 1.05;
+  color: var(--v200-blanco);
+  -webkit-text-stroke: 2px var(--v200-vino);
+  paint-order: stroke fill;
+}
+.v200 .kitHeroBajada { margin: 0; font-size: 16px; line-height: 1.5; color: var(--v200-tinta-suave); }
+.v200 .kitHeroLista { display: grid; gap: 10px; margin: 4px 0; padding: 0; list-style: none; }
+.v200 .kitHeroFila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  background: var(--v200-papel);
+  border-radius: 16px;
+  box-shadow: var(--v200-sombra-tarjeta);
+  font-weight: 700;
+}
+.v200 .kitHeroIncluido { color: var(--v200-mostaza); font-weight: 700; }
+.v200 .kitHeroAcciones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+@media (min-width: 760px) {
+  .v200 .kitHero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; padding: 48px 24px 16px; }
 }
 
-.v200 .reservaSection {
-  background: var(--v200-arena-clara);
-}
-
-.v200 .stepperDotActive {
+/* Botones: principal en vino, secundario con contorno tinta. */
+.v200 .btnPrimary,
+.v200 .btnDark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 2px solid var(--v200-vino);
+  border-radius: var(--v200-radio-pill);
   background: var(--v200-vino);
+  color: var(--v200-blanco);
+  font-weight: 700;
+  box-shadow: var(--v200-sombra-boton);
 }
-
-.v200 .stepperDotDone {
-  background: var(--v200-vino);
+.v200 .btnContorno,
+.v200 .kitAddRow .btnDark,
+.v200 .btnBack {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 2px solid var(--v200-tinta);
+  border-radius: var(--v200-radio-pill);
+  background: transparent;
+  color: var(--v200-tinta);
+  font-weight: 700;
+  box-shadow: none;
+  cursor: pointer;
 }
+.v200 .btnPrimary:active,
+.v200 .btnDark:active,
+.v200 .btnContorno:active { transform: scale(0.97); }
+.v200 .btnPrimary:disabled,
+.v200 .btnDark:disabled { opacity: 0.5; }
+.v200 .miniCartCta { background: var(--v200-vino); color: var(--v200-blanco); }
 
-.v200 .stepperLabelActive {
-  color: var(--v200-vino);
+/* Secciones: sin fondo propio, tarjetas blancas encima del degradado. */
+.v200 .section { padding: 40px 20px 32px; }
+.v200 .sectionTitle { color: var(--v200-vino); }
+.v200 .sectionSubtitle,
+.v200 .tallaNote,
+.v200 .showroomDesc,
+.v200 .compSub,
+.v200 .shopPrice,
+.v200 .kitAddLimitMsg,
+.v200 .reservaHint { color: var(--v200-tinta-suave); }
+.v200 .compCard,
+.v200 .shopCard { background: var(--v200-papel); border-radius: 16px; box-shadow: var(--v200-sombra-tarjeta); }
+.v200 .compImg,
+.v200 .shopImg { background: var(--v200-arena); }
+.v200 .tallaLabel { color: var(--v200-tinta-suave); }
+.v200 .kitBlock { border-top-color: var(--v200-borde); }
+.v200 .kitBlockTitle { color: var(--v200-vino); }
+.v200 .kitBoardingRemove { color: var(--v200-vino); min-height: 44px; }
+
+/* Chips de talla: papel con borde arena; elegido = vino con texto blanco; ≥ 44 px. */
+.v200 .tallaChip {
+  min-height: 44px;
+  border: 1px solid var(--v200-arena);
+  border-radius: 12px;
+  background: var(--v200-papel);
+  color: var(--v200-tinta);
 }
+.v200 .tallaChipActive { background: var(--v200-vino); border-color: var(--v200-vino); color: var(--v200-blanco); }
+.v200 .stepBtn { width: 44px; height: 44px; border-radius: 12px; background: var(--v200-arena-clara); color: var(--v200-tinta); }
 
-.v200 .stepperLineDone {
-  background: var(--v200-vino);
-}
+/* Tienda dentro de la tienda: banda arena clara (una de cada tres secciones). */
+.v200 .showroom { padding: 40px 20px; background: var(--v200-arena-clara); border: 0; }
+.v200 .showroomBadge { background: var(--v200-papel); color: var(--v200-tinta); border: 1px solid var(--v200-arena); }
+.v200 .shopPrice { margin-bottom: 14px; }
+.v200 .shopPrice span { color: var(--v200-tinta); }
+.v200 .shopPrice span:last-child:not(:first-child) { color: var(--v200-tinta-suave); }
 
-.v200 .checkoutStepLabel {
-  color:          var(--v200-vino);
-}
-
-.v200 .summaryHighlight {
-  color: var(--v200-vino);
-}
-
-.v200 .miniCartCount {
-  color: var(--v200-vino);
-}
-
-.v200 .confirmWrap {
-  background: var(--v200-arena-clara);
-}
-
-.v200 .heroBadge { color: var(--v200-vino); }
-.v200 .heroTitle { color: var(--v200-tinta); }
-.v200 .heroDesc { color: var(--v200-tinta); }
+/* Asistente: tarjeta papel, inputs con borde arena y foco vino, pasos con número en vino. */
+.v200 .reservaSection { padding: 40px 20px; background: transparent; }
+.v200 .reservaCard { background: var(--v200-papel); box-shadow: var(--v200-sombra-tarjeta); border-radius: 24px; }
+.v200 .textInput { min-height: 46px; border: 1px solid var(--v200-arena); border-radius: 12px; background: var(--v200-papel); color: var(--v200-tinta); }
+.v200 .textInput::placeholder { color: var(--v200-tinta-suave); }
+.v200 .textInput:focus { outline: none; border-color: var(--v200-vino); box-shadow: 0 0 0 3px rgb(var(--v200-vino-rgb) / 0.18); }
+.v200 .stepperDot { background: var(--v200-arena-clara); color: var(--v200-tinta); }
+.v200 .stepperDotPending { background: var(--v200-arena-clara); color: var(--v200-tinta-suave); }
+.v200 .stepperDotActive,
+.v200 .stepperDotDone { background: var(--v200-vino); color: var(--v200-blanco); }
+.v200 .stepperLabelActive,
+.v200 .checkoutStepLabel,
+.v200 .summaryHighlight,
+.v200 .miniCartCount { color: var(--v200-vino); }
+.v200 .stepperLineDone { background: var(--v200-vino); }
+.v200 .summaryRow { color: var(--v200-tinta); }
+.v200 .summaryFootnote { color: var(--v200-tinta-suave); }
+.v200 .confirmWrap { background: transparent; }
+.v200 .confirmCard { background: var(--v200-papel); box-shadow: var(--v200-sombra-tarjeta); }
+.v200 .confirmTicket { margin: 4px 0; font-weight: 700; color: var(--v200-vino); }
+.v200 .confirmNota { font-size: 14px; color: var(--v200-tinta-suave); }
 
 /* Banda de la vista previa del kit apagado: fija abajo para no chocar con el encabezado. */
 .vistaPrevia {

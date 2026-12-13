@@ -7,6 +7,8 @@ import { CatalogFooter } from '../catalogo-premium/[slug]/CatalogFooter'
 import styles from './kit200k.module.css'
 import { franelaKey, type FranelaCorte } from '@/lib/kit-config'
 import { useHeaderSolid } from '@/components/catalog/useHeaderSolid'
+import MarcaAgua from '@/components/evento/MarcaAgua'
+import { PrecioDual } from '../catalogo-premium/[slug]/PrecioDual'
 
 const TALLAS_ROPA = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'] as const
 const TALLAS_NINOS = ['4', '6', '8', '10', '12', '14'] as const
@@ -59,7 +61,12 @@ interface KitConfig {
   franelaTalla: string
 }
 
+/** Precio unitario en USD de cada franela suelta (de la DB) y tasa BCV vigente: el Bs sale de usd × tasa, nunca escrito a mano. */
+interface Precios { damas: number | null; caballeros: number | null; ninos: number | null }
+
 interface Props {
+  precios:          Precios
+  tasa:             number
   /** Cortes de franela del kit con sus tallas (kit200k_config.franela_cortes). */
   cortes: FranelaCorte[]
   slug:             string
@@ -126,8 +133,13 @@ function Stepper({ value, onChange, max = 20 }: { value: number; onChange: (v: n
   )
 }
 
+/** Precio dual USD + Bs con el mismo componente del carrito del catálogo. Sin precio cargado = "Consultar precio". */
+function PrecioUnidad({ usd, tasa }: { usd: number | null; tasa: number }) {
+  return <PrecioDual variant="carta" size="row" priceUsd={usd ?? 0} priceBs={usd !== null && tasa > 0 ? usd * tasa : null} />
+}
+
 export function Kit200KForm({
-  slug, vp, kitId, kitImage, badgeHero, cortes, showKitLink, componentes, businessName, businessLogo, businessCity,
+  precios, tasa, slug, vp, kitId, kitImage, badgeHero, cortes, showKitLink, componentes, businessName, businessLogo, businessCity,
   catalogDesc, rif, address, location, waPhone, phone, catalogInstagram, catalogHours,
   franelaDamas, franelaCaballeros, franelaNinos, patrocinio, marco,
 }: Props) {
@@ -200,6 +212,16 @@ export function Kit200KForm({
   // 1 (removeKit se niega a dejarlo en 0), así que hoy esto siempre es true
   // -- se deja explícito por si ese mínimo cambia, no un no-op disfrazado.
   const hasItems = kits.length > 0 || extras.length > 0
+  const precioPorProducto = new Map<number, number | null>([
+    [franelaDamas?.productId ?? -1, precios.damas], [franelaCaballeros?.productId ?? -2, precios.caballeros], [franelaNinos?.productId ?? -3, precios.ninos],
+  ])
+  const extrasUsd = extras.reduce((t, e) => t + e.cantidad * (e.product_id !== null ? precioPorProducto.get(e.product_id) ?? 0 : 0), 0)
+  const totalExtras = extrasUsd > 0 && (
+    <div className={styles.summaryRow} data-testid="resumen-extras-total">
+      <span>Franelas extra</span>
+      <span className={styles.summaryRowRight}><PrecioUnidad usd={extrasUsd} tasa={tasa} /></span>
+    </div>
+  )
   const extrasTotalQty = extras.reduce((n, e) => n + e.cantidad, 0)
 
   const handleSubmit = async () => {
@@ -236,16 +258,17 @@ export function Kit200KForm({
   if (tickets) {
     const esGrupo = tickets.length > 1
     return (
-      <div className={styles.page}>
+      <div className={marco ? `${styles.page} ${styles.v200}` : styles.page}>
+        {marco && <MarcaAgua />}
         <div className={styles.confirmWrap}>
           <div className={styles.confirmCard}>
-            <div className={styles.disp} style={{ fontSize: 22, fontWeight: 700, marginBottom: 12 }}>
+            <div className={`${styles.disp} ${styles.confirmTitulo}`}>
               {esGrupo ? `¡${tickets.length} reservas confirmadas!` : '¡Reserva confirmada!'}
             </div>
             {tickets.map(t => (
-              <p key={t} style={{ fontSize: esGrupo ? 22 : 32, fontWeight: 700, color: '#0B4FCC', margin: '4px 0' }}>{t}</p>
+              <p key={t} className={styles.confirmTicket}>{t}</p>
             ))}
-            <p style={{ fontSize: 14, color: '#666' }}>
+            <p className={styles.confirmNota}>
               Recibirás tu{esGrupo ? 's' : ''} número{esGrupo ? 's' : ''} de ticket por WhatsApp. Preséntalo{esGrupo ? 's' : ''} al retirar tu{esGrupo ? 's' : ''} kit{esGrupo ? 's' : ''}.
             </p>
           </div>
@@ -256,6 +279,7 @@ export function Kit200KForm({
 
   return (
     <div className={marco ? `${styles.page} ${styles.v200}` : styles.page}>
+      {marco && <MarcaAgua />}
       {marco?.encabezado}
       {/* Header real del catálogo (compartido con /catalogo-premium/onbike) --
           showIconCluster=false: esta página no tiene búsqueda de productos ni
@@ -272,27 +296,59 @@ export function Kit200KForm({
         showKitLink={showKitLink}
       />}
 
-      {/* 1. Hero */}
-      <div className={styles.hero}>
-        <ImgOrPlaceholder src={kitImage} alt="Kit Oficial 200K" className={styles.heroImg} />
-        <div className={styles.heroScrim} aria-hidden="true" />
-        <div className={styles.heroContent}>
-          {badgeHero && <div className={styles.heroBadge}>{badgeHero}</div>}
-          <div className={`${styles.disp} ${styles.heroTitle}`}>Kit Oficial 200K</div>
-          <div className={styles.heroDesc}>
-            Maillot + Medias oficiales del evento. Reserva ahora — la fábrica
-            arma el pedido con el número exacto de reservas confirmadas.
+      {/* 1. Apertura: en el sitio del evento = sección "Kit oficial 2027" del mockup (imagen + título + componentes reales + botones). */}
+      {marco ? (
+        <section className={styles.kitHero} data-testid="kit-hero">
+          <ImgOrPlaceholder src={kitImage} alt="Kit oficial 2027" className={styles.kitHeroImg} />
+          <div className={styles.kitHeroTexto}>
+            {badgeHero && <div className={styles.heroBadge}>{badgeHero}</div>}
+            <h1 className={`${styles.disp} ${styles.kitHeroTitulo}`}>Kit oficial 2027</h1>
+            <p className={styles.kitHeroBajada}>
+              Reserva ahora: la fábrica arma el pedido con el número exacto de reservas confirmadas.
+            </p>
+            <ul className={styles.kitHeroLista}>
+              {componentes.map(c => (
+                <li key={c.id} className={styles.kitHeroFila}>
+                  <span>{c.nombre}</span>
+                  <span className={styles.kitHeroIncluido}>Incluido</span>
+                </li>
+              ))}
+            </ul>
+            <div className={styles.kitHeroAcciones}>
+              <button type="button" className={styles.btnPrimary} disabled={!hasItems} onClick={() => document.getElementById('reserva')?.scrollIntoView({ behavior: 'smooth' })}>
+                Reservar mi kit
+              </button>
+              <button type="button" className={styles.btnContorno} onClick={() => document.getElementById('tallas')?.scrollIntoView({ behavior: 'smooth' })}>
+                Ver tallas
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            className={styles.btnPrimary}
-            disabled={!hasItems}
-            onClick={() => document.getElementById('reserva')?.scrollIntoView({ behavior: 'smooth' })}
-          >
-            Reservar mi kit
-          </button>
+        </section>
+      ) : (
+        <>
+        <div className={styles.hero}>
+          <ImgOrPlaceholder src={kitImage} alt="Kit Oficial 200K" className={styles.heroImg} />
+          <div className={styles.heroScrim} aria-hidden="true" />
+          <div className={styles.heroContent}>
+            {badgeHero && <div className={styles.heroBadge}>{badgeHero}</div>}
+            <div className={`${styles.disp} ${styles.heroTitle}`}>Kit Oficial 200K</div>
+            <div className={styles.heroDesc}>
+              Maillot + Medias oficiales del evento. Reserva ahora — la fábrica
+              arma el pedido con el número exacto de reservas confirmadas.
+            </div>
+            <button
+              type="button"
+              className={styles.btnPrimary}
+              disabled={!hasItems}
+              onClick={() => document.getElementById('reserva')?.scrollIntoView({ behavior: 'smooth' })}
+            >
+              Reservar mi kit
+            </button>
+          </div>
         </div>
-      </div>
+
+        </>
+      )}
 
       {/* 2. Kit 200K -- composición fija (Maillot+Franela+Medias+Medalla,
           Corrección 2: nunca dos opciones). "Más de un kit" es cantidad de
@@ -317,7 +373,7 @@ export function Kit200KForm({
         </div>
 
         {kits.map((k, i) => (
-          <div key={i} className={styles.kitBlock}>
+          <div key={i} className={styles.kitBlock} id={i === 0 ? 'tallas' : undefined}>
             <div className={styles.kitBoardingHeader}>
               <span className={styles.kitBlockTitle}>Kit {i + 1}</span>
               {kits.length > 1 && (
@@ -388,7 +444,7 @@ export function Kit200KForm({
             <ImgOrPlaceholder src={franelaDamas?.imagen ?? null} alt="Franela Damas" className={styles.shopImg} />
             <div className={styles.shopBody}>
               <div className={styles.shopName}>Franela Damas</div>
-              <div className={styles.shopPrice}>$5.00 c/u</div>
+              <div className={styles.shopPrice}><PrecioUnidad usd={precios.damas} tasa={tasa} /></div>
               <div className={styles.tallaLabelSm}>TALLA</div>
               <TallaChips tallas={TALLAS_ROPA} value={damasTalla} onChange={setDamasTalla} />
               <div className={styles.shopFooter}>
@@ -409,7 +465,7 @@ export function Kit200KForm({
             <ImgOrPlaceholder src={franelaCaballeros?.imagen ?? null} alt="Franela Caballeros" className={styles.shopImg} />
             <div className={styles.shopBody}>
               <div className={styles.shopName}>Franela Caballeros</div>
-              <div className={styles.shopPrice}>$5.00 c/u</div>
+              <div className={styles.shopPrice}><PrecioUnidad usd={precios.caballeros} tasa={tasa} /></div>
               <div className={styles.tallaLabelSm}>TALLA</div>
               <TallaChips tallas={TALLAS_ROPA} value={caballerosTalla} onChange={setCaballerosTalla} />
               <div className={styles.shopFooter}>
@@ -430,7 +486,7 @@ export function Kit200KForm({
             <ImgOrPlaceholder src={franelaNinos?.imagen ?? null} alt="Franela Niños" className={styles.shopImg} />
             <div className={styles.shopBody}>
               <div className={styles.shopName}>Franela Niños</div>
-              <div className={styles.shopPrice}>$4.00 c/u</div>
+              <div className={styles.shopPrice}><PrecioUnidad usd={precios.ninos} tasa={tasa} /></div>
               <div className={styles.tallaLabelSm}>TALLA</div>
               <TallaChips tallas={TALLAS_NINOS} value={ninosTalla} onChange={setNinosTalla} />
               <div className={styles.shopFooter}>
@@ -561,6 +617,7 @@ export function Kit200KForm({
                     </span>
                   </div>
                 ))}
+                {totalExtras}
                 <div className={styles.summaryFootnote}>Precio se confirma al retirar — kit sin definir todavía</div>
               </div>
               <div className={styles.checkoutNavRow}>
@@ -596,6 +653,7 @@ export function Kit200KForm({
                     <span className={styles.summaryRowRight}>Talla {e.talla}</span>
                   </div>
                 ))}
+                {totalExtras}
                 <div className={styles.summaryFootnote}>Precio se confirma al retirar — kit sin definir todavía</div>
               </div>
               {error && <p className={styles.errorMsg} role="alert">{error}</p>}

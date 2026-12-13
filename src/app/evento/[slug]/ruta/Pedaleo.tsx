@@ -16,35 +16,7 @@ interface Hito { y: number; km: number }
 interface Parada { sec: HTMLElement; top: number; alto: number; ini: number; fin: number; km: number }
 
 const ESCALA_CICLISTA = 1.6
-const MUESTRA_LOGO = 24 // px del lienzo con que se mide el tono de un logo
-const LOGO_OPACO = 0.85 // proporción de píxeles opacos: el logo trae su propio fondo
-const LOGO_CLARO = 0.62 // luminancia media (0-1) desde la que un logo se considera claro
 const acotar = (n: number): number => Math.min(1, Math.max(0, n))
-const lineal = (c: number): number => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
-
-/** Tono de un logo: 'claro' si es casi blanco sobre transparente (pide fondo oscuro); si no, 'oscuro'. null si no se puede leer. */
-function tonoDeLogo(img: HTMLImageElement): 'claro' | 'oscuro' | null {
-  try {
-    const lienzo = document.createElement('canvas')
-    lienzo.width = MUESTRA_LOGO
-    lienzo.height = MUESTRA_LOGO
-    const ctx = lienzo.getContext('2d', { willReadFrequently: true })
-    if (!ctx) return null
-    ctx.drawImage(img, 0, 0, MUESTRA_LOGO, MUESTRA_LOGO)
-    const { data } = ctx.getImageData(0, 0, MUESTRA_LOGO, MUESTRA_LOGO)
-    let opacos = 0
-    let visibles = 0
-    let luz = 0
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 250) opacos++
-      if (data[i + 3] > 40) { visibles++; luz += 0.2126 * lineal(data[i]) + 0.7152 * lineal(data[i + 1]) + 0.0722 * lineal(data[i + 2]) }
-    }
-    if (visibles === 0 || opacos / (data.length / 4) > LOGO_OPACO) return 'oscuro'
-    return luz / visibles > LOGO_CLARO ? 'claro' : 'oscuro'
-  } catch {
-    return null // imagen de otro origen: el lienzo queda marcado y no se puede leer
-  }
-}
 
 /**
  * Scroll = pedalear. Un solo escritor por cuadro (rAF): lee scrollY y mueve DOM directo (stroke-dashoffset, transform,
@@ -52,23 +24,6 @@ function tonoDeLogo(img: HTMLImageElement): 'claro' | 'oscuro' | null {
  * prefers-reduced-motion: no hace nada y el CSS muestra la lista estática con la ruta dibujada.
  */
 export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Props) {
-  // Aparte del recorrido (corre también con movimiento reducido): el bloque "Presentado por" pasa a fondo oscuro si el logo es claro.
-  useEffect(() => {
-    const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('img[data-logo-principal]'))
-    const poner = (img: HTMLImageElement): void => {
-      const tono = tonoDeLogo(img)
-      const bloque = img.closest<HTMLElement>('[data-principal]')
-      if (tono && bloque) bloque.dataset.tono = tono
-    }
-    const pendientes = imgs.map(img => {
-      if (img.complete && img.naturalWidth > 0) { poner(img); return null }
-      const alCargar = (): void => poner(img)
-      img.addEventListener('load', alCargar, { once: true })
-      return () => img.removeEventListener('load', alCargar)
-    })
-    return () => pendientes.forEach(quitar => quitar?.())
-  }, [])
-
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const viaje = document.getElementById('viaje')

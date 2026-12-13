@@ -732,3 +732,69 @@
   background:      var(--color-surface-2);
   color:           var(--color-text-muted);
 }
+
+
+/* ── Tema 200K (kit dentro del sitio del evento) ──
+   Mismo marcado y misma lógica; solo se reasignan color y tipografía al sistema 200K: sin azul de OnBike ni Fraunces. */
+.v200 { --onbike-blue: var(--v200-vino); --v200-font-titulo: var(--font-v200-titulo), Impact, sans-serif; --v200-font-acento: var(--font-v200-acento), cursive; font-family: var(--font-sans), system-ui, sans-serif; background: var(--v200-arena); color: var(--v200-tinta); }
+.v200 .disp { font-family: var(--v200-font-titulo); font-weight: 400; word-spacing: 0.1em; }
+.v200 .hero {
+  background: var(--v200-vino-profundo);
+}
+
+.v200 .heroScrim {
+  background: linear-gradient(180deg, rgb(var(--v200-vino-rgb) / 0.15) 0%, rgb(var(--v200-vino-rgb) / 0.85) 100%);
+}
+
+.v200 .btnPrimary {
+  background: var(--v200-vino);
+}
+
+.v200 .tallaChipActive {
+  background: var(--v200-vino);
+  border-color: var(--v200-vino);
+}
+
+.v200 .kitBlockTitle {
+  color: var(--v200-vino);
+}
+
+.v200 .showroomBadge {
+  background: var(--v200-vino);
+}
+
+.v200 .reservaSection {
+  background: var(--v200-vino-profundo);
+}
+
+.v200 .stepperDotActive {
+  background: var(--v200-vino);
+}
+
+.v200 .stepperDotDone {
+  background: var(--v200-vino);
+}
+
+.v200 .stepperLabelActive {
+  color: var(--v200-vino);
+}
+
+.v200 .stepperLineDone {
+  background: var(--v200-vino);
+}
+
+.v200 .checkoutStepLabel {
+  color:          var(--v200-vino);
+}
+
+.v200 .summaryHighlight {
+  color: var(--v200-vino);
+}
+
+.v200 .miniCartCount {
+  color: var(--v200-vino);
+}
+
+.v200 .confirmWrap {
+  background: var(--v200-vino-profundo);
+}

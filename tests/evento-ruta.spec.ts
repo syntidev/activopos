@@ -20,7 +20,7 @@ const REFERENCIAL = /ejemplo/i.test(ruta.creador)
 
 // numero, nombre, km, lugar, servicios, cuántas marcas (la primera es la principal)
 const PUNTOS: [number, string, number, string, string[], number][] = [
-  [1, 'ZZ Pampatar', 28, 'Pampatar', ['agua', 'gel', 'mecanica'], 10], // mosaico de 9: 7 + "+2"
+  [1, 'ZZ Pampatar', 28, 'Pampatar', ['agua', 'gel', 'mecanica'], 10], // mosaico de 9: 5 + "+4"
   [2, 'ZZ Porlamar', 55, 'Porlamar', ['agua', 'isotonico'], 0],
   [3, 'ZZ La Asunción', 82, 'La Asunción', ['agua', 'fruta', 'medico'], 1],
   [4, 'ZZ Playa El Agua', 110, 'Playa El Agua', ['agua', 'isotonico', 'fruta', 'gel'], 5], // mosaico de 4 (2+2)
@@ -182,7 +182,7 @@ test.describe('La Ruta (antesala apagada)', () => {
     const uno = page.locator('#estacion-1')
     await expect(uno.getByTestId('estacion-marcas')).toContainText('Presentado por')
     await expect(uno.getByTestId('estacion-marcas').getByRole('img', { name: 'ZZ Marca 1' })).toBeVisible()
-    await expect(uno.locator('li[aria-label$="marcas más"]')).toHaveText('+2')
+    await expect(uno.locator('[aria-label$="marcas más"]')).toHaveText('+4')
     await page.waitForTimeout(1500)
     await page.screenshot({ path: `${DIR}/ruta-con-marcas-390.png` })
 
@@ -208,7 +208,7 @@ test.describe('La Ruta (antesala apagada)', () => {
       const cab = await page.locator('header').evaluate(e => { const c = getComputedStyle(e); return { fondo: c.backgroundColor, blur: c.backdropFilter } })
       expect(cab.fondo, `encabezado ${w}`).not.toMatch(/rgba\(.*,\s*0?\.\d+\)/)
       expect(cab.blur === 'none' || cab.blur === '').toBe(true)
-      for (const [n, esperadas, colsPrimeraFila] of [[1, 8, 4], [4, 4, w < 720 ? 2 : 4], [6, 5, 3], [7, 6, 3]] as const) {
+      for (const [n, esperadas, colsPrimeraFila] of [[1, 6, 3], [4, 4, w < 720 ? 2 : 4], [6, 5, 3], [7, 6, 3]] as const) {
         await scrollA(page, await retenida(page, n))
         await page.waitForTimeout(1500) // que termine la cascada de entrada de la tarjeta
         const est = page.locator(`#estacion-${n}`)
@@ -235,9 +235,9 @@ test.describe('La Ruta (antesala apagada)', () => {
       // F4: principal ≥ 2× la casilla de la grilla, y fondo con contraste ≥ 3:1 con su logo (blanco → bloque oscuro)
       await scrollA(page, await retenida(page, 1))
       const medidas = await page.locator('#estacion-1').evaluate(e => {
-        const g = e.querySelector('img[data-logo-principal]')!.getBoundingClientRect()
+        const g = e.querySelector('[data-testid="logo-principal"] img')!.getBoundingClientRect()
         const m = e.querySelector('ul[data-n] li img')!.getBoundingClientRect()
-        const b = e.querySelector('[data-principal]') as HTMLElement
+        const b = e.querySelector('[data-testid="logo-principal"]') as HTMLElement
         return { grande: g.width * g.height, chico: m.width * m.height, tono: b.dataset.tono ?? '', fondo: getComputedStyle(b).backgroundColor }
       })
       expect(medidas.grande).toBeGreaterThanOrEqual(medidas.chico * 2)
@@ -246,7 +246,7 @@ test.describe('La Ruta (antesala apagada)', () => {
       const L = lum(medidas.fondo)
       expect((1.05) / (L + 0.05), 'contraste logo blanco sobre bloque').toBeGreaterThanOrEqual(3)
       await scrollA(page, await retenida(page, 6)) // principal oscuro → fondo blanco
-      expect(await page.locator('#estacion-6 [data-principal]').evaluate(e => (e as HTMLElement).dataset.tono)).toBe('oscuro')
+      await expect(page.locator('#estacion-6 [data-testid="logo-principal"]')).toHaveAttribute('data-tono', 'oscuro') // el logo carga perezoso: se espera a medirlo
     }
   })
 

@@ -84,6 +84,8 @@ interface Props {
   franelaNinos:      FranelaProduct | null
   /** Cuadros de patrocinio del sitio del evento, antes del pie. Solo presentación. */
   patrocinio?:       ReactNode
+  /** Tema 200K: encabezado y pie del sitio del evento en lugar de los del catálogo de OnBike (solo presentación). */
+  marco?:            { encabezado: ReactNode; pie: ReactNode }
 }
 
 function TallaChips({
@@ -125,7 +127,7 @@ function Stepper({ value, onChange, max = 20 }: { value: number; onChange: (v: n
 export function Kit200KForm({
   slug, kitId, kitImage, badgeHero, cortes, showKitLink, componentes, businessName, businessLogo, businessCity,
   catalogDesc, rif, address, location, waPhone, phone, catalogInstagram, catalogHours,
-  franelaDamas, franelaCaballeros, franelaNinos, patrocinio,
+  franelaDamas, franelaCaballeros, franelaNinos, patrocinio, marco,
 }: Props) {
   const headerRef = useRef<HTMLElement>(null)
   const isScrolled = useHeaderSolid(headerRef, false) // sin hero: sólido desde el primer píxel
@@ -251,12 +253,13 @@ export function Kit200KForm({
   }
 
   return (
-    <div className={styles.page}>
+    <div className={marco ? `${styles.page} ${styles.v200}` : styles.page}>
+      {marco?.encabezado}
       {/* Header real del catálogo (compartido con /catalogo-premium/onbike) --
           showIconCluster=false: esta página no tiene búsqueda de productos ni
           carrito (no es CatalogoGrid), mostrar esos botones sería un botón sin
           función real. */}
-      <CatalogHeader
+      {!marco && <CatalogHeader
         ref={headerRef}
         slug={slug}
         businessName={businessName}
@@ -265,7 +268,7 @@ export function Kit200KForm({
         isScrolled={isScrolled}
         showIconCluster={false}
         showKitLink={showKitLink}
-      />
+      />}
 
       {/* 1. Hero */}
       <div className={styles.hero}>
@@ -652,7 +655,8 @@ export function Kit200KForm({
 
       {patrocinio}
 
-      <CatalogFooter
+      {marco?.pie}
+      {!marco && <CatalogFooter
         slug={slug}
         displayTitle={businessName}
         logoPath={businessLogo}
@@ -664,7 +668,7 @@ export function Kit200KForm({
         phone={phone}
         catalogInstagram={catalogInstagram}
         catalogHours={catalogHours}
-      />
+      />}
     </div>
   )
 }

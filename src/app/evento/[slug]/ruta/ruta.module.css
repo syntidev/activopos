@@ -8,7 +8,7 @@
   --tope: calc(var(--franja-h) + var(--cab-h) + var(--nav-h));
   --mapa-h: min(calc((100vw - 32px) * 0.42), 22svh);
   --perfil-h: 56px;
-  --tarjeta-top: calc(var(--tope) + var(--fila-h) + var(--mapa-h) + var(--perfil-h) + 48px);
+  --tarjeta-top: calc(var(--tope) + var(--fila-h) + var(--mapa-h) + var(--perfil-h) + 40px);
   /* Las variables de next/font existen solo en este elemento: se re-resuelven aqui, no en :root. */
   --v200-font-titulo: var(--font-v200-titulo), Impact, sans-serif;
   --v200-font-logo: var(--font-v200-logo), Impact, sans-serif;
@@ -353,25 +353,12 @@
 
 .muro { display: grid; gap: 8px; }
 
+/* Envoltura de la casilla de logo principal (LogoMarca): solo contiene el barrido de brillo. */
 .principal {
   position: relative;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: calc(var(--v200-radio-tarjeta) - var(--pad));
-  background: var(--v200-blanco);
-  border: 1px solid var(--v200-borde);
-  text-align: center;
+  border-radius: var(--v200-radio-chip);
 }
-
-/* Regla: logo claro (casi blanco sobre transparente) → fondo vino profundo (contraste ~11:1 con blanco); logo oscuro u opaco → blanco. */
-.principal[data-tono='claro'] { background: var(--v200-vino-profundo); border-color: transparent; }
-.principal[data-tono='claro'] .etiqueta { color: var(--v200-arena); }
-
-.etiqueta { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--v200-texto-suave); }
 
 /* Brillo sutil: un solo barrido cuando la estación se activa. */
 .principal::after {
@@ -383,46 +370,7 @@
   pointer-events: none;
 }
 
-.mosaico {
-  --gap: 8px;
-  --cols: 4;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--gap);
-}
-
-/* Casillas por fila (móvil): 4 → 2+2, 5 → 3+2, 6 → 3+3, 7 → 4+3, 8 → 4+4. Nunca una sola en la última fila. */
-.mosaico[data-n='1'] { --cols: 1; }
-.mosaico[data-n='2'],
-.mosaico[data-n='4'] { --cols: 2; }
-.mosaico[data-n='3'],
-.mosaico[data-n='5'],
-.mosaico[data-n='6'] { --cols: 3; }
-
-.mosaico li {
-  flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
-  display: grid;
-  place-items: center;
-  aspect-ratio: 5 / 2;
-  min-height: 44px;
-  max-height: 56px;
-  padding: 6px 8px;
-  overflow: hidden;
-  border-radius: calc(var(--v200-radio-tarjeta) - var(--pad));
-  background: var(--v200-blanco);
-  border: 1px solid var(--v200-borde);
-}
-
-.marca { display: grid; place-items: center; width: 100%; height: 100%; }
-/* La casilla fija su alto con aspect-ratio; el logo se ajusta a un hueco absoluto (un % de alto no resuelve sin alto definido). */
-.mosaico li { position: relative; }
-.mosaico .marca { position: absolute; inset: 6px 8px; width: auto; height: auto; grid: minmax(0, 1fr) / minmax(0, 1fr); }
-/* Logos: siempre contain (nunca recortados). El principal mide más del doble que los de la grilla. */
-.logoGrande { width: 100%; max-width: 220px; height: 64px; object-fit: contain; }
-.logoMosaico { width: 100%; height: 100%; object-fit: contain; }
-.marcaNombre { padding: 0 4px; font-size: 11px; font-weight: 700; line-height: 1.2; text-align: center; }
-.mas { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--v200-texto-suave); }
+.mas { display: flex; width: 100%; align-items: center; justify-content: center; min-height: var(--v200-logo-alto-pequeno); border-radius: var(--v200-radio-chip); background: var(--v200-blanco); border: 1px solid var(--v200-borde); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--v200-texto-suave); }
 
 /* Entrada en cascada: solo con JS (sin él todo se ve) y solo cuando la estación se activa. */
 .viaje[data-js] .tarjeta {
@@ -433,7 +381,7 @@
 
 .viaje[data-js] .servicios li,
 .viaje[data-js] .principal,
-.viaje[data-js] .mosaico li {
+.viaje[data-js] .mosaico > li {
   opacity: 0;
   transform: translateY(8px) scale(0.92);
   transition: opacity 300ms var(--v200-ease-out), transform 360ms var(--v200-ease-out);
@@ -442,7 +390,7 @@
 .viaje[data-js] .estacion[data-activo] .tarjeta,
 .viaje[data-js] .estacion[data-activo] .servicios li,
 .viaje[data-js] .estacion[data-activo] .principal,
-.viaje[data-js] .estacion[data-activo] .mosaico li { opacity: 1; transform: none; }
+.viaje[data-js] .estacion[data-activo] .mosaico > li { opacity: 1; transform: none; }
 
 .viaje[data-js] .estacion[data-activo][data-salida] .tarjeta { opacity: 0; transform: translateY(-16px); transition-duration: 140ms; }
 
@@ -458,15 +406,15 @@
 .viaje[data-js] .servicios li:nth-child(6) { transition-delay: 420ms; }
 .viaje[data-js] .servicios li:nth-child(7) { transition-delay: 480ms; }
 .viaje[data-js] .principal { transition-delay: 260ms; }
-.viaje[data-js] .mosaico li:nth-child(1) { transition-delay: 380ms; }
-.viaje[data-js] .mosaico li:nth-child(2) { transition-delay: 440ms; }
-.viaje[data-js] .mosaico li:nth-child(3) { transition-delay: 500ms; }
-.viaje[data-js] .mosaico li:nth-child(4) { transition-delay: 560ms; }
-.viaje[data-js] .mosaico li:nth-child(5) { transition-delay: 620ms; }
-.viaje[data-js] .mosaico li:nth-child(6) { transition-delay: 680ms; }
-.viaje[data-js] .mosaico li:nth-child(7) { transition-delay: 740ms; }
-.viaje[data-js] .mosaico li:nth-child(8) { transition-delay: 800ms; }
-.viaje[data-js] .mosaico li:nth-child(9) { transition-delay: 860ms; }
+.viaje[data-js] .mosaico > li:nth-child(1) { transition-delay: 380ms; }
+.viaje[data-js] .mosaico > li:nth-child(2) { transition-delay: 440ms; }
+.viaje[data-js] .mosaico > li:nth-child(3) { transition-delay: 500ms; }
+.viaje[data-js] .mosaico > li:nth-child(4) { transition-delay: 560ms; }
+.viaje[data-js] .mosaico > li:nth-child(5) { transition-delay: 620ms; }
+.viaje[data-js] .mosaico > li:nth-child(6) { transition-delay: 680ms; }
+.viaje[data-js] .mosaico > li:nth-child(7) { transition-delay: 740ms; }
+.viaje[data-js] .mosaico > li:nth-child(8) { transition-delay: 800ms; }
+.viaje[data-js] .mosaico > li:nth-child(9) { transition-delay: 860ms; }
 
 /* ---------- Meta ---------- */
 .meta {
@@ -536,7 +484,6 @@
   .fijo { margin: 0; height: calc(100svh - var(--tope) - 32px); display: grid; align-content: center; }
   .estacion { min-height: calc(100svh - var(--tope) - 32px + 70svh); }
   .tarjeta { --pad: var(--v200-pad-tarjeta-lg); }
-  .mosaico[data-n='4'] { --cols: 4; }
   .apertura { padding-left: 8vw; padding-right: 44%; }
   .nombre { font-size: 22px; }
 }

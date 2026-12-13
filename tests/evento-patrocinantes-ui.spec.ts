@@ -52,6 +52,20 @@ async function sinDesborde(page: Page, donde: string): Promise<void> {
   expect(sobra, donde).toEqual([])
 }
 
+/** B1/B2: ningún logo recortado (object-fit: contain) y ninguna grilla de logos con una casilla sola en la última fila. */
+async function logosSanos(page: Page, donde: string): Promise<void> {
+  const r = await page.evaluate(() => ({
+    cover: Array.from(document.querySelectorAll<HTMLImageElement>('img[data-logo-src]')).filter(i => getComputedStyle(i).objectFit !== 'contain').length,
+    huerfanas: Array.from(document.querySelectorAll('ul[data-cm]')).filter(ul => {
+      const m = new Map<number, number>()
+      for (const li of Array.from(ul.children)) { const y = Math.round(li.getBoundingClientRect().top); m.set(y, (m.get(y) ?? 0) + 1) }
+      const filas = [...m.values()]
+      return filas.length > 1 && filas[filas.length - 1] === 1
+    }).length,
+  }))
+  expect(r, donde).toEqual({ cover: 0, huerfanas: 0 })
+}
+
 const foto = (page: Page, nombre: string) => page.screenshot({ path: path.join(CAPTURAS, `${nombre}.png`), fullPage: true })
 
 test.beforeAll(async () => {
@@ -141,6 +155,7 @@ test('pagado visible en sus ubicaciones; impago y vencido invisibles', async ({ 
     await expect(page.getByTestId('franja-aliados').getByText('ZZ Panadería La Cima')).toBeVisible()
     await expect(page.getByTestId('franja-pie').getByText('ZZ Panadería La Cima')).toBeVisible()
     await nunca()
+    await logosSanos(page, `portada ${ancho}`)
     await sinDesborde(page, `portada ${ancho}`)
     await foto(page, `portada-${ancho}`)
 
@@ -148,6 +163,7 @@ test('pagado visible en sus ubicaciones; impago y vencido invisibles', async ({ 
     await expect(page.getByTestId('muro-nivel')).toHaveCount(2)
     await expect(page.getByTestId('muro-nivel').first()).toContainText('Patrocinador oficial')
     await nunca()
+    await logosSanos(page, `muro ${ancho}`)
     await sinDesborde(page, `muro ${ancho}`)
     await foto(page, `muro-${ancho}`)
 
@@ -156,6 +172,7 @@ test('pagado visible en sus ubicaciones; impago y vencido invisibles', async ({ 
     await franjaKit.scrollIntoViewIfNeeded()
     await expect(franjaKit.getByRole('img', { name: 'ZZ Cauchos Margarita' })).toBeVisible()
     await nunca()
+    await logosSanos(page, `kit ${ancho}`)
     await sinDesborde(page, `kit ${ancho}`)
     await page.screenshot({ path: path.join(CAPTURAS, `kit-${ancho}.png`) })
   }

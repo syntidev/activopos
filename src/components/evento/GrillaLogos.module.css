@@ -1,0 +1,22 @@
+/* Reparto de logos del sitio 200K: flex-wrap centrado; --c (columnas) lo da GrillaLogos con data-cm / data-cd. */
+.grilla { --gap: 10px; --c: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); margin: 0; padding: 0; list-style: none; }
+.grilla > li { flex: 0 0 calc((100% - (var(--c) - 1) * var(--gap)) / var(--c)); display: flex; min-width: 0; max-width: var(--v200-celda-max); }
+.grilla[data-cm="1"] { --c: 1; }
+.grilla[data-cm="2"] { --c: 2; }
+.grilla[data-cm="3"] { --c: 3; }
+.grilla[data-cm="4"] { --c: 4; }
+.grilla[data-cm="5"] { --c: 5; }
+.grilla[data-cm="6"] { --c: 6; }
+.grilla[data-cm="7"] { --c: 7; }
+.grilla[data-cm="8"] { --c: 8; }
+
+@media (min-width: 720px) {
+  .grilla[data-cd="1"] { --c: 1; }
+  .grilla[data-cd="2"] { --c: 2; }
+  .grilla[data-cd="3"] { --c: 3; }
+  .grilla[data-cd="4"] { --c: 4; }
+  .grilla[data-cd="5"] { --c: 5; }
+  .grilla[data-cd="6"] { --c: 6; }
+  .grilla[data-cd="7"] { --c: 7; }
+  .grilla[data-cd="8"] { --c: 8; }
+}

@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import KitReserva from '@/app/kit-200k/KitReserva'
 import { FranjaPatrocinantes, cargarPatrocinantes } from '@/components/evento/Patrocinantes'
+import SitioEvento, { EncabezadoEvento, PieEvento, TituloPagina } from '@/components/evento/SitioEvento'
 import { currentCustomDomain } from '@/lib/catalog-links-server'
 import { eventoMetadata, loadEvento } from '@/lib/evento'
-import styles from '../evento.module.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,15 +30,29 @@ export default async function EventoKitPage({ params }: Props) {
       <FranjaPatrocinantes titulo="Aliados del 200K" lista={delPie} testid="franja-pie" />
     </>
   )
-  if (evento.ventaKit) return <KitReserva slug={params.slug} patrocinio={franjas} />
+  const enSubdominio = currentCustomDomain()?.kind === 'evento'
+  const inicio = enSubdominio ? '/' : `/evento/${params.slug}`
+  const kit = enSubdominio ? '/kit' : `/evento/${params.slug}/kit`
+  const muro = enSubdominio ? '/patrocinantes' : `/evento/${params.slug}/patrocinantes`
+  // Mismo encabezado y pie que el resto del sitio 200K; la reserva (tallas, pedido, pago) no cambia.
+  if (evento.ventaKit) {
+    return (
+      <KitReserva
+        slug={params.slug}
+        patrocinio={franjas}
+        marco={{
+          encabezado: <EncabezadoEvento inicioHref={inicio} kitHref={kit} />,
+          pie: <PieEvento organizador={evento.organizador} muroHref={muro} creditoSlug={params.slug} />,
+        }}
+      />
+    )
+  }
 
-  const inicio = currentCustomDomain()?.kind === 'evento' ? '/' : `/evento/${params.slug}`
   return (
-    <main className={`${styles.sitio} ${styles.muro}`}>
-      <h1 className={styles.nombre}>Reservas pausadas</h1>
+    <SitioEvento inicioHref={inicio} kitHref={kit} organizador={evento.organizador} muroHref={muro} creditoSlug={params.slug}>
+      <TituloPagina>Reservas pausadas</TituloPagina>
       <p>La venta del kit está en pausa. Vuelve pronto.</p>
       {franjas}
-      <Link href={inicio} className={styles.enlace}>Volver al inicio</Link>
-    </main>
+    </SitioEvento>
   )
 }

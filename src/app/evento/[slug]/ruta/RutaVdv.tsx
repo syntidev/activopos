@@ -3,14 +3,16 @@ import { Apple, Candy, ChevronsDown, Droplets, HeartPulse, Toilet, Wrench, Zap, 
 import type { EventoPublico } from '@/lib/evento'
 import { RUTA, estacionesRuta, trazadoRuta } from '@/lib/evento-ruta'
 import type { EstacionRuta } from '@/types/evento-ruta'
-import type { MarcaPunto, PuntoPublico, ServicioPunto } from '@/types/evento-puntos'
+import type { PuntoPublico, ServicioPunto } from '@/types/evento-puntos'
+import GrillaLogos from '@/components/evento/GrillaLogos'
+import LogoMarca from '@/components/evento/LogoMarca'
 import { fuentesV200 } from '../fuentes'
 import Pedaleo from './Pedaleo'
 import PerfilRuta from './PerfilRuta'
 import styles from './ruta.module.css'
 
-/** Marcas pequeñas por punto: más de este tope se cortan y se dice cuántas faltan ("+N"). Con el "+N" son 8 casillas máx: 2 filas de 4. */
-const MAX_MARCAS_MOSAICO = 7
+/** Marcas pequeñas por punto: más de este tope se cortan y se dice cuántas faltan ("+N"). Con el "+N" son 6 casillas máx (2 filas de 3): así la tarjeta cabe entera en un móvil. */
+const MAX_MARCAS_MOSAICO = 5
 
 /** Dos paradas más cerca que esto (unidades del mapa) se encimarían: la segunda pone su número afuera del punto. */
 const DISTANCIA_CERCANA = 100
@@ -53,16 +55,6 @@ interface Props {
 }
 
 /** Una marca: su logo (o su nombre si no dejó logo). Con enlace propio cuenta el clic (/r/[id]); sin él, no se finge uno. */
-function Marca({ m, grande = false }: { m: MarcaPunto; grande?: boolean }) {
-  const interior = m.logo
-    // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={m.logo} alt={m.empresa} className={grande ? styles.logoGrande : styles.logoMosaico} loading="lazy" data-logo-principal={grande ? '' : undefined} />
-    : <span className={styles.marcaNombre}>{m.empresa}</span>
-  return m.url
-    ? <a href={m.url} target="_blank" rel="sponsored noopener" className={styles.marca} title={m.empresa}>{interior}</a>
-    : <span className={styles.marca} title={m.empresa}>{interior}</span>
-}
-
 function Estacion({ p }: { p: PuntoPublico }) {
   // La API pone la principal primera en `marcas`: el resto va en el mosaico.
   const otras = p.principal ? p.marcas.filter(m => m.empresa !== p.principal?.empresa || m.url !== p.principal?.url) : p.marcas
@@ -91,16 +83,17 @@ function Estacion({ p }: { p: PuntoPublico }) {
         {(p.principal || visibles.length > 0) && (
           <div className={styles.muro} data-testid="estacion-marcas">
             {p.principal && (
-              <div className={styles.principal} data-principal="">
-                <span className={styles.etiqueta}>Presentado por</span>
-                <Marca m={p.principal} grande />
+              <div className={styles.principal}>
+                <LogoMarca src={p.principal.logo} nombre={p.principal.empresa} href={p.principal.url} tamano="principal" etiqueta="Presentado por" testid="logo-principal" />
               </div>
             )}
             {visibles.length > 0 && (
-              <ul className={styles.mosaico} data-n={visibles.length + (ocultas > 0 ? 1 : 0)}>
-                {visibles.map((m, i) => <li key={`${m.empresa}-${i}`}><Marca m={m} /></li>)}
-                {ocultas > 0 && <li className={styles.mas} aria-label={`${ocultas} marcas más`}>+{ocultas}</li>}
-              </ul>
+              <GrillaLogos className={styles.mosaico} maxMovil={3} maxEscritorio={4} testid="mosaico-marcas">
+                {[
+                  ...visibles.map((m, k) => <LogoMarca key={`${m.empresa}-${k}`} src={m.logo} nombre={m.empresa} href={m.url} tamano="pequeno" />),
+                  ...(ocultas > 0 ? [<span key="mas" className={styles.mas} aria-label={`${ocultas} marcas más`}>+{ocultas}</span>] : []),
+                ]}
+              </GrillaLogos>
             )}
           </div>
         )}

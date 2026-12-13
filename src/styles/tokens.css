@@ -1427,6 +1427,14 @@
   --v200-pad-tarjeta-lg: 16px;
   --v200-borde:         rgb(var(--v200-tinta-rgb) / 0.14);
   --v200-ruta-pendiente: rgb(var(--v200-tinta-rgb) / 0.35);
+  /* LogoMarca: alto mínimo de la casilla por jerarquía (con el relleno quedan ≥40px de alto útil) y su relleno. */
+  --v200-logo-alto-principal: 92px;
+  --v200-logo-alto-mediano:   80px;
+  --v200-logo-alto-pequeno:   60px;
+  --v200-celda-max:           240px;
+  --v200-logo-pad-principal:  16px;
+  --v200-logo-pad-mediano:    12px;
+  --v200-logo-pad-pequeno:    10px;
 }
 
 /* Cuadros de patrocinio del evento: ancho por nivel y tinta fija (el sitio público siempre es claro). */

@@ -2,7 +2,8 @@ import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { sendReservaConfirmationEmail } from '@/lib/mail'
+import { codigoNuevo, enviarCorreoReserva, resumenPedido } from '@/lib/reserva-pedido'
+import { hashCodigo } from '@/lib/reserva-codigo'
 import { reservaPublicLimiter, getClientIp } from '@/lib/rate-limit'
 import { parseKitConfig, validateFranelaCorte } from '@/lib/kit-config'
 import {
@@ -109,6 +110,8 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
         }))
       : []
     const grupoPedido = data.kits.length > 1 ? randomUUID() : null
+    // Un solo código de retiro por pedido: una persona retira todos sus kits con un QR.
+    const codigoRetiro = await codigoNuevo(business.id)
 
     let rows: ReservaRow[]
     try {
@@ -135,6 +138,8 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
                   cliente_cedula:     data.cliente_cedula,
                   cliente_correo:     data.cliente_correo,
                   grupo_pedido:       grupoPedido,
+                  codigo_retiro:      codigoRetiro,
+                  codigo_retiro_hash: hashCodigo(business.id, codigoRetiro),
                   kit_id:             kit.id,
                   componentes_tallas: kitConfig.componentes_tallas,
                   cantidad:           1,
@@ -159,21 +164,22 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
       throw err
     }
 
-    // Resumen por kit: componentes_tallas (talla por pieza), mismo criterio
-    // que ReservaCard muestra en el Kanban interno. Las franelas sueltas
-    // (sharedExtras) van solo en el bloque del primer ticket -- son del
-    // pedido, no se duplican por kit.
-    const tickets = rows.map((row, i) => ({
-      ticketNumber: row.ticket_number,
-      resumen: [
-        ...Object.entries(data.kits[i].componentes_tallas).map(([nombre, talla]) => ({ nombre, cantidad: 1, talla })),
-        ...medallaExtras,
-        ...(i === 0 ? sharedExtras : []),
-      ],
-    }))
-    await sendReservaConfirmationEmail(data.cliente_correo, tickets, kit.name)
+    // Correo con el resumen completo, totales y el QR de retiro. Nunca lanza: si el SMTP falla la reserva ya existe, queda
+    // correo_estado='fallo' en cada fila y el panel ofrece "Reenviar correo".
+    await enviarCorreoReserva(business.id, rows)
+    const [pedido, registradas] = await Promise.all([
+      resumenPedido(business.id, rows),
+      prisma.reserva.findMany({ where: { id: { in: rows.map(r => r.id) }, business_id: business.id }, include: RESERVA_INCLUDE, orderBy: { id: 'asc' } }),
+    ])
 
-    return NextResponse.json({ ok: true, reservas: rows.map(serializeReserva) }, { status: 201 })
+    // correo_error puede traer detalles del servidor SMTP: no sale al público.
+    return NextResponse.json({
+      ok: true,
+      reservas: registradas.map(r => ({ ...serializeReserva(r), correo_error: null })),
+      codigo_retiro: codigoRetiro,
+      correo_estado: registradas[0]?.correo_estado ?? null,
+      pedido,
+    }, { status: 201 })
   } catch (err) {
     if (err instanceof z.ZodError) return badRequest(err)
     return handleReservaError(err, 'POST /api/public/reservas/[slug]')

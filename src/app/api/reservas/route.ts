@@ -14,6 +14,8 @@ import {
   serializeReserva,
   ticketPrefixFromSlug,
 } from '@/lib/reservas'
+import { codigoNuevo, enviarCorreoReserva } from '@/lib/reserva-pedido'
+import { hashCodigo } from '@/lib/reserva-codigo'
 
 // GET /api/reservas?collection=200k-2027 — reservas cuyo kit pertenece a la colección
 export async function GET(req: NextRequest) {
@@ -78,6 +80,7 @@ export async function POST(req: NextRequest) {
 
     // Dos altas simultáneas pueden calcular el mismo número: el índice único
     // (business_id, ticket_number) rechaza la segunda (P2002) y se reintenta.
+    const codigoRetiro = await codigoNuevo(session.businessId)
     for (let attempt = 0; attempt < TICKET_MAX_RETRIES; attempt++) {
       const existing = await db.reserva.findMany({
         where:  { ticket_number: { startsWith: `${prefix}-` } },
@@ -95,6 +98,8 @@ export async function POST(req: NextRequest) {
             cliente_telefono: data.cliente_telefono?.replace(/[^\d+]/g, '') || null,
             cliente_cedula:   data.cliente_cedula,
             cliente_correo:   data.cliente_correo,
+            codigo_retiro:      codigoRetiro,
+            codigo_retiro_hash: hashCodigo(session.businessId, codigoRetiro),
             kit_id:             kit.id,
             talla:              data.talla || null,
             componentes_tallas: data.componentes_tallas ?? undefined,
@@ -103,7 +108,9 @@ export async function POST(req: NextRequest) {
           },
           include: RESERVA_INCLUDE,
         })
-        return NextResponse.json({ ok: true, reserva: serializeReserva(row) }, { status: 201 })
+        await enviarCorreoReserva(session.businessId, [row])
+        const final = await db.reserva.findFirstOrThrow({ where: { id: row.id }, include: RESERVA_INCLUDE })
+        return NextResponse.json({ ok: true, reserva: serializeReserva(final) }, { status: 201 })
       } catch (err) {
         if ((err as { code?: string }).code === 'P2002') continue
         throw err

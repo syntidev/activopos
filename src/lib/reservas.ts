@@ -122,6 +122,10 @@ export const patchReservaSchema = z.object({
   pagado:             z.boolean().optional(),
   pagado_monto:       z.number().positive().max(MAX_PAGADO_USD).optional(),
   pagado_metodo:      z.string().trim().min(1).max(30).optional(),
+  // Para entregar (entregado=true): el código de retiro del cliente, o su cédula + motivo si perdió el código.
+  codigo_retiro:      z.string().trim().min(1).max(20).optional(),
+  cedula:             z.string().trim().min(1).max(15).optional(),
+  motivo:             z.string().trim().min(3).max(200).optional(),
   // Corrección post-creación (ej. el cliente cambió de talla). Independiente
   // de las 3 banderas -- un PATCH con solo esto no las toca.
   componentes_tallas: componentesTallasSchema.nullable().optional(),
@@ -174,8 +178,9 @@ export function reservasBySearch(tokens: readonly string[]): Prisma.ReservaWhere
           { ticket_number:    { contains: token } },
           { cliente_nombre:   { contains: token } },
           { cliente_telefono: { contains: token } },
+          { cliente_cedula:   { contains: token } },
           ...(digits.length >= MIN_PHONE_DIGITS && digits !== token
-            ? [{ cliente_telefono: { contains: digits } }]
+            ? [{ cliente_telefono: { contains: digits } }, { cliente_cedula: { contains: digits } }]
             : []),
         ],
       }
@@ -214,7 +219,8 @@ export function nextTicketNumber(prefix: string, existing: readonly string[]): s
     const match = re.exec(ticket)
     if (match) max = Math.max(max, Number(match[1]))
   }
-  return `${prefix}-${String(max + 1).padStart(3, '0')}`
+  // 4 dígitos (200K-0142): es el número de registro que ve el cliente. Los de 3 dígitos ya creados siguen siendo únicos.
+  return `${prefix}-${String(max + 1).padStart(4, '0')}`
 }
 
 /* ── Banderas independientes ── */
@@ -325,6 +331,14 @@ export function serializeReserva(row: ReservaRow): ReservaDTO {
     pagado:           row.pagado,
     pagado_monto:     row.pagado_monto === null ? null : Number(row.pagado_monto),
     pagado_metodo:    row.pagado_metodo,
+    codigo_retiro:    row.codigo_retiro,
+    entregado_at:     row.entregado_at?.toISOString() ?? null,
+    entregado_por:    row.entregado_por,
+    entrega_motivo:   row.entrega_motivo,
+    correo_estado:    row.correo_estado === 'enviado' || row.correo_estado === 'fallo' ? row.correo_estado : null,
+    correo_error:     row.correo_error,
+    correo_at:        row.correo_at?.toISOString() ?? null,
+    sale_id:          row.sale_id,
     created_at:       row.created_at.toISOString(),
     updated_at:       row.updated_at.toISOString(),
   }

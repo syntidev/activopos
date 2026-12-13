@@ -218,34 +218,37 @@ export function TabKit200k({ businessId: _b }: Props) {
         <h3 className={styles.formCardTitle}>Visibilidad</h3>
         <div className={styles.toggleRow}>
           <div>
-            <p className={styles.toggleLabel}>Kit activo</p>
-            <p className={styles.toggleHint}>Habilita el Kit en el catálogo.</p>
+            <p className={styles.toggleLabel}>Venta del kit abierta</p>
+            <p className={styles.toggleHint}>Abierta: el público ve la tienda del kit. Cerrada: ve el telón.</p>
           </div>
           <button
             type="button"
             className={`${styles.toggleBtn} ${config.activo ? styles.toggleBtnOn : ''}`}
             onClick={() => setConfig(prev => ({ ...prev, activo: !prev.activo }))}
             aria-pressed={config.activo}
-            aria-label="Kit activo"
+            aria-label="Venta del kit abierta"
           >
             <span className={`${styles.toggleKnob} ${config.activo ? styles.toggleKnobOn : ''}`} />
           </button>
         </div>
         <div className={styles.toggleRow}>
           <div>
-            <p className={styles.toggleLabel}>Mostrar &quot;200K&quot; en el menú del catálogo</p>
-            <p className={styles.toggleHint}>El enlace aparece solo si el Kit también está activo.</p>
+            <p className={styles.toggleLabel}>Mostrar enlace en el menú</p>
+            <p className={styles.toggleHint}>El enlace &quot;200K&quot; del menú del catálogo. Con la venta cerrada lleva al telón.</p>
           </div>
           <button
             type="button"
             className={`${styles.toggleBtn} ${config.mostrar_en_header ? styles.toggleBtnOn : ''}`}
             onClick={() => setConfig(prev => ({ ...prev, mostrar_en_header: !prev.mostrar_en_header }))}
             aria-pressed={config.mostrar_en_header}
-            aria-label="Mostrar 200K en el menú del catálogo"
+            aria-label="Mostrar enlace en el menú"
           >
             <span className={`${styles.toggleKnob} ${config.mostrar_en_header ? styles.toggleKnobOn : ''}`} />
           </button>
         </div>
+        <p className={styles.toggleHint} data-testid="kit-estado-publico" role="status">
+          Hoy el público ve: {config.activo ? 'la tienda del kit' : 'el telón (Muy pronto)'}
+        </p>
         <VistaPrevia />
       </div>
 

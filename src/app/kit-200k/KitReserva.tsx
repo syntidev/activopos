@@ -148,7 +148,7 @@ export default async function KitReserva({ slug, patrocinio, marco, vistaPrevia 
       kitImage={firstInternalImage(kit.images)}
       badgeHero={config.badge_hero}
       cortes={config.franela_cortes}
-      showKitLink={config.activo && config.mostrar_en_header}
+      showKitLink={config.mostrar_en_header}
       componentes={componentes}
       businessName={displayTitle}
       businessLogo={business.logo_path}

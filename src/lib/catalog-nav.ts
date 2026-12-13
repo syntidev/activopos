@@ -33,7 +33,7 @@ export async function loadCatalogNav(slug: string): Promise<CatalogNavData> {
     deportes:    deportesConMinimo(products.map(p => p.description)),
     hayMarcas:   products.some(p => p.brand?.visible),
     kit:         kit.activo,
-    kitMenu:     kit.activo && kit.mostrar_en_header,
+    kitMenu:     kit.mostrar_en_header,
     paginas:     paginasPublicadas(business.settings),
     tienda:      business.catalog_template !== 'carta',
     garmin:      business.catalog_template === 'premium' && garminGuideEnabled(business.settings),

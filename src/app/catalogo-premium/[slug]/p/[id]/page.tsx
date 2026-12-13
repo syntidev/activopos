@@ -264,7 +264,7 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
         currency={business.catalog_default_currency}
         paymentMethods={paymentMethods as PaymentMethod[]}
         catalogUrl={serverCatalogHref('premium', params.slug)}
-        showKitLink={(() => { const k = parseKitConfig(business.kit200k_config); return k.activo && k.mostrar_en_header })()}
+        showKitLink={(() => { const k = parseKitConfig(business.kit200k_config); return k.mostrar_en_header })()}
         garminGuideHref={isGarminProduct && garminGuideEnabled(business.settings) ? serverCatalogHref('premium', params.slug, `/guia/garmin?producto=${product.id}`) : null}
         garminModelName={garminModelIdx !== null ? GUIDE_MODELS[garminModelIdx].name : product.name}
         relatedProducts={relatedProducts}

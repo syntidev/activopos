@@ -450,7 +450,7 @@ export default async function CatalogoPage({ params }: PageProps) {
         cartelera={cartelera}
         deporteFotos={deporteFotos}
         brands={brandRows}
-        showKitLink={(() => { const k = parseKitConfig(business.kit200k_config); return k.activo && k.mostrar_en_header })()}
+        showKitLink={(() => { const k = parseKitConfig(business.kit200k_config); return k.mostrar_en_header })()}
         slug={params.slug}
         rate={rate}
         currency={business.catalog_default_currency}

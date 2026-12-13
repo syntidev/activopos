@@ -95,7 +95,7 @@ export default async function GuiaGarminPage({ params, searchParams }: PageProps
         businessLogo={business.logo_path}
         businessCity={location || null}
         whatsapp={normalizePhone(business.phone ?? '')}
-        showKitLink={kit.activo && kit.mostrar_en_header}
+        showKitLink={kit.mostrar_en_header}
         watches={products.filter(p => p.modelIndex !== null)}
         accessories={products.filter(p => p.modelIndex === null)}
         initialProductId={Number.isInteger(producto) && producto > 0 ? producto : null}

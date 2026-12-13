@@ -1,5 +1,5 @@
 // Parse a DESIGN.md (Stitch-spec format) into a structured JSON model that
-// the live-mode design-system panel can render. Deterministic, dependency-free.
+// a design-system panel can render. Deterministic, dependency-free.
 //
 // Two-layer: YAML frontmatter (machine-readable tokens) + markdown body
 // (prose with six canonical H2 sections). When frontmatter is present, it's

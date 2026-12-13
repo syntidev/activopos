@@ -14,7 +14,7 @@
  *   - setup:     PRODUCT.md / DESIGN.md presence, register, whether code exists
  *   - critique:  the latest cached critique score (.impeccable/critique)
  *   - git:       branch + files changed vs the default branch (a scope hint)
- *   - devServer: whether a local dev server answers on a common port (gates live)
+ *   - devServer: whether a local dev server answers on a common port
  */
 import fs from 'node:fs';
 import net from 'node:net';

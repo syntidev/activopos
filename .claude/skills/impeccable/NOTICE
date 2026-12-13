@@ -3,5 +3,7 @@ Copyright (c) Paul Bakaus and contributors
 Origen: https://impeccable.style
 Licencia: Apache License 2.0 (ver LICENSE en esta carpeta)
 
-Copia sin modificaciones de la skill "impeccable" v3.6.0, incluida en este repositorio
+Copia de la skill "impeccable" v3.6.0, incluida en este repositorio
 para que las sesiones de Claude Code en la nube (claude.ai/code) la tengan disponible.
+
+Copia modificada por ActivoPOS (2026-12): se eliminó el modo live (servidor local) por seguridad; SKILL.md ajustado.

@@ -3177,7 +3177,7 @@ if (IS_BROWSER) {
 
   // Kinpaku gold — pinned to the site's brand token (see
   // site/styles/kinpaku-tokens.css --ks-kinpaku). Keep this in sync with
-  // the picker's C.brand in skill/scripts/live-browser.js and the kit's
+  // the picker's C.brand in the (removed) live picker and the kit's
   // picker section in site/styles/kinpaku-kit.css.
   //
   // One color across both light and dark host pages. The outline is a

@@ -696,3 +696,14 @@ alias claude-review='claude --system-prompt "$(cat ~/.claude/contexts/review.md)
 ### Regla de contexto (irrompible)
 
 Máximo 10 MCPs activos por sesión. Con más de 80 tools activos la ventana de contexto se degrada significativamente. Deshabilitar MCPs no usados antes de cada sesión de trabajo intenso.
+
+---
+
+## ☁️ TRABAJO EN LA NUBE (claude.ai/code y `claude --cloud`)
+
+- **Cómo se lanza:** desde claude.ai/code (repo `syntidev/activopos`) o con `claude --cloud` en la terminal. Cada tarea trabaja en **su propia rama**; nunca pushea a `main`. Carlos revisa y hace el merge.
+- **Entorno:** el "Setup script" del entorno es `bash scripts/cloud-setup.sh`. Instala dependencias, MariaDB local con la base temporal `activopos_cloud_tmp`, un `.env.local` de prueba (JWT aleatorio, sin SMTP), Playwright y graphify. **No hay ningún secreto de producción.**
+- **Qué NO tiene:** acceso al VPS, a la base local de Carlos ni a los `.env` reales. No se puede desplegar, correr `migrate deploy` contra producción ni probar contra datos reales. **El deploy sigue siendo manual de Carlos.**
+- **Tests:** `TEST_DB=activopos_cloud_tmp E2E_BASE_URL=http://localhost:3001 npx playwright test <spec>`, con el dev server levantado en :3001 contra esa base. `npx tsc --noEmit` y `npm run build` funcionan igual que en local.
+- **Skills y plugins:** vienen de `.claude/settings.json` (plugins `ecc`, `ponytail`, `caveman`, `ui-ux-pro-max`, `security-guidance`, `code-review`, `superpowers`, `frontend-design`, `playwright`) y de `.claude/skills/impeccable/`. En la nube no existen `/emil-design-eng` ni `/software-architecture`. CLI-A usa los skills de ecc; CLI-B usa impeccable + frontend-design + ui-ux-pro-max. Su ausencia no invalida el prompt en la nube.
+- **graphify:** si no está instalado, los hooks salen con 0 y no bloquean.

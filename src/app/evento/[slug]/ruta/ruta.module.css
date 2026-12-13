@@ -15,7 +15,7 @@
   --v200-font-acento: var(--font-v200-acento), cursive;
   position: relative;
   min-height: 100dvh;
-  background: var(--v200-arena);
+  background: var(--v200-fondo);
   color: var(--v200-tinta);
   font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 16px;
@@ -91,7 +91,7 @@
   right: 0;
   z-index: 10;
   height: calc(var(--cab-h) + var(--nav-h));
-  background: var(--v200-arena);
+  background: var(--v200-papel);
   border-bottom: 1px solid var(--v200-borde);
 }
 
@@ -152,7 +152,7 @@
   top: 0;
   height: 100svh;
   overflow: hidden;
-  background: var(--v200-arena);
+  background: var(--v200-arena-clara);
 }
 
 .cielo { position: absolute; inset: 0; }
@@ -218,7 +218,7 @@
   height: var(--mapa-h);
   padding: 8px;
   border-radius: var(--v200-radio-panel);
-  background: rgb(var(--v200-arena-rgb) / 0.78);
+  background: rgb(var(--v200-papel-rgb) / 0.85);
   box-shadow: var(--v200-sombra-tarjeta);
 }
 
@@ -237,7 +237,7 @@
 /* Dos paradas casi encimadas: el punto queda donde está (más chico) y el número sale afuera, con halo para leerse sobre la ruta. */
 .parada.paradaCercana circle { stroke-width: 5; }
 .parada.paradaCercana text,
-.parada.paradaCercana[data-llegada] text { fill: var(--v200-vino); stroke: var(--v200-arena); stroke-width: 7; paint-order: stroke; stroke-linejoin: round; }
+.parada.paradaCercana[data-llegada] text { fill: var(--v200-vino); stroke: var(--v200-papel); stroke-width: 7; paint-order: stroke; stroke-linejoin: round; }
 
 .ciclista .halo { fill: var(--v200-mostaza); stroke: none; }
 .ciclista circle:not(.halo) { fill: var(--v200-blanco); stroke: var(--v200-tinta); stroke-width: 3.2; }
@@ -258,7 +258,7 @@
   height: var(--perfil-h);
   padding: 8px 10px;
   border-radius: var(--v200-radio-panel);
-  background: rgb(var(--v200-arena-rgb) / 0.78);
+  background: rgb(var(--v200-papel-rgb) / 0.85);
   box-shadow: var(--v200-sombra-tarjeta);
 }
 
@@ -625,7 +625,7 @@
   .estacion { padding: 0 72px 0 55%; }
   .nombre { font-size: 24px; }
   .navPuntos { position: fixed; right: 16px; top: 50%; z-index: 9; transform: translateY(-50%); }
-  .navPuntos ol { flex-direction: column; gap: 6px; height: auto; padding: 8px; border-radius: var(--v200-radio-pill); background: rgb(var(--v200-arena-rgb) / 0.92); box-shadow: var(--v200-sombra-tarjeta); }
+  .navPuntos ol { flex-direction: column; gap: 6px; height: auto; padding: 8px; border-radius: var(--v200-radio-pill); background: rgb(var(--v200-papel-rgb) / 0.94); box-shadow: var(--v200-sombra-tarjeta); }
 }
 
 /* ---------- Sin animación: lista estática con la ruta ya dibujada ---------- */

@@ -1,5 +1,5 @@
 import QRCode from 'qrcode'
-import { emailShell, escapeHtml, BRAND_NAVY, TEXT_MUTED, FONT_STACK } from './layout'
+import { emailShell200k, escapeHtml, K200_TINTA as BRAND_NAVY, K200_TINTA_SUAVE as TEXT_MUTED, K200_VINO, FONT_STACK } from './layout'
 
 /** Resumen ya calculado por el servidor (src/lib/reserva-pedido.ts); aquí solo se dibuja. */
 export interface CorreoKit { ticket_number: string; kit_nombre: string; componentes: { nombre: string; talla: string }[]; precio_usd: number }
@@ -57,10 +57,11 @@ export async function correoReserva(d: CorreoReserva): Promise<CorreoListo> {
     `<p style="margin:0 0 10px; font-family:${FONT_STACK}; font-size:14px; color:${BRAND_NAVY}; line-height:1.6;">Para retirar: muestra este QR (o dicta el código) y lleva tu cédula. Sin registro no se entrega. El pago se hace al retirar; esto es solo tu apartado.</p>` +
     (d.whatsapp ? `<p style="margin:0 0 10px; font-family:${FONT_STACK}; font-size:13px; color:${TEXT_MUTED};">¿Dudas? Escríbenos por WhatsApp: ${escapeHtml(d.whatsapp)}</p>` : '')
 
-  const html = emailShell({
+  const html = emailShell200k({
+    evento: d.evento,
     previewText: `Tu registro ${reg} quedó confirmado.`,
     bodyHtml:
-      `<h1 style="margin:0 0 14px; font-family:${FONT_STACK}; font-size:22px; font-weight:700; color:${BRAND_NAVY};">${escapeHtml(d.evento)}: reserva confirmada</h1>` +
+      `<h1 style="margin:0 0 14px; font-family:${FONT_STACK}; font-size:22px; font-weight:700; color:${K200_VINO};">${escapeHtml(d.evento)}: reserva confirmada</h1>` +
       `<p style="margin:0 0 6px; font-family:${FONT_STACK}; font-size:15px; color:${BRAND_NAVY};">Hola ${escapeHtml(d.cliente)}, tu${plural ? 's números de registro son' : ' número de registro es'} <strong>${escapeHtml(reg)}</strong>.</p>` +
       bloques + extras + total + retiro + instrucciones,
   })

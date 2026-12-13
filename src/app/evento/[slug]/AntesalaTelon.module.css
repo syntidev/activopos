@@ -1,6 +1,8 @@
 /* Antesala "Se levanta el telón" (temporal). Referencia: .doc/evento-200k/REF_Antesala_Telon.html */
 
 .escena {
+  --v200-font-logo: var(--font-v200-logo), Impact, sans-serif;
+  --v200-font-acento: var(--font-v200-acento), cursive;
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -175,37 +177,28 @@
 .contenido > * { pointer-events: auto; }
 
 .presenta {
-  font-size: clamp(11px, 1.4vw, 13px);
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
+  font-family: var(--v200-font-acento);
+  font-size: clamp(22px, 3.2vw, 28px);
   color: var(--telon-oro);
   animation: entra 1s 0.3s both;
 }
 
 .cifra {
-  font-family: var(--font-bebas), Impact, sans-serif;
+  /* Logotipo del sistema 200K: Rubik Doodle Shadow, dorado claro liso (la sombra ya viene dibujada en la letra). */
+  font-family: var(--v200-font-logo);
   font-size: clamp(96px, 22vw, 240px);
   font-weight: 400;
-  line-height: 0.85;
-  letter-spacing: 0.02em;
-  margin-top: 0.15em;
-  background: linear-gradient(180deg, var(--color-white) 0%, var(--telon-oro-claro) 55%, var(--telon-oro-oscuro) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  line-height: 0.9;
+  margin-top: 0.1em;
+  color: var(--telon-oro);
   animation: entra 1.2s 0.4s both;
 }
 
-.evento,
-.pronto,
-.cuenta b {
-  font-family: var(--font-bebas), Impact, sans-serif;
-  font-weight: 400;
-}
-
 .evento {
-  font-size: clamp(20px, 4.2vw, 38px);
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  font-size: clamp(18px, 3.4vw, 30px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--telon-texto); /* globals.css pinta los <p> de gris: sin esto no sale crema */
   animation: entra 1s 0.6s both;
 }
@@ -231,7 +224,8 @@
 
 .cuenta b {
   display: block;
-  font-size: clamp(30px, 6vw, 46px);
+  font-weight: 700;
+  font-size: clamp(28px, 5.5vw, 42px);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -245,8 +239,8 @@
 
 .pronto {
   margin-top: 22px;
-  font-size: clamp(30px, 6vw, 46px);
-  letter-spacing: 0.12em;
+  font-family: var(--v200-font-acento);
+  font-size: clamp(34px, 6.5vw, 50px);
   color: var(--telon-oro);
   animation: entra 1s 1s both;
 }

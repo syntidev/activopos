@@ -2043,6 +2043,10 @@ model Evento {
   tema              EventoTema @default(clasico)
   activo            Boolean    @default(true)
   cifras            Json?
+  // { portada?, kit?, kit_detalle? }: rutas /storage subidas desde el panel el dia de la revelacion (el maillot nunca va en el repo).
+  imagenes          Json?
+  // Version de los enlaces de vista previa: subirla los revoca todos (lib/evento-preview.ts).
+  preview_version   Int        @default(0)
   datos_pago        Json?
   whatsapp_contacto String?    @db.VarChar(30)
   created_at        DateTime   @default(now())

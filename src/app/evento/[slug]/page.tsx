@@ -4,16 +4,24 @@ import { notFound } from 'next/navigation'
 import { FranjaPatrocinantes, cargarPatrocinantes } from '@/components/evento/Patrocinantes'
 import { currentCustomDomain } from '@/lib/catalog-links-server'
 import { antesala, eventoMetadata, loadEvento } from '@/lib/evento'
+import { kitIncluye, nivelesInformativos } from '@/lib/evento-landing'
+import { VISTA_PREVIA_PARAM, vistaPreviaValida } from '@/lib/evento-preview'
+import { puntosPublicos } from '@/lib/evento-puntos'
 import { whatsappUrl } from '@/lib/whatsapp-message'
 import AntesalaTelon from './AntesalaTelon'
+import LandingVdv from './landing/LandingVdv'
 // Import estático: sale por /_next/static, que el subdominio del evento sí deja pasar (public/ da 404 allí).
 import ogAntesala from './og-antesala.jpg'
 import styles from './evento.module.css'
 
-// Portada PROVISIONAL (L0). El diseño llega en L1. Con EVENTO_200K_ANTESALA=1 la tapa la antesala (L0b).
+// Con EVENTO_200K_ANTESALA=1 la tapa la antesala (L0b). Con Evento.tema='vdv2027' se ve la landing del Gran Fondo (L1);
+// con 'clasico' queda la portada provisional. Un enlace de vista previa firmado enseña la landing aunque la antesala esté encendida.
 export const dynamic = 'force-dynamic'
 
-interface Props { params: { slug: string } }
+interface Props {
+  params: { slug: string }
+  searchParams: { [VISTA_PREVIA_PARAM]?: string | string[] }
+}
 
 // ponytail: textos fijos de ESTA edición; la antesala se borra al revelar.
 const ANTESALA_TITULO = '200K · Gran Fondo Virgen del Valle 2027 · Muy pronto'
@@ -25,37 +33,45 @@ export function generateViewport(): Viewport {
     : { width: 'device-width', initialScale: 1, themeColor: '#EF8E01' }
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+const tokenDe = (sp: Props['searchParams']): string | undefined => (typeof sp[VISTA_PREVIA_PARAM] === 'string' ? sp[VISTA_PREVIA_PARAM] : undefined)
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const evento = await loadEvento(params.slug)
   if (!evento) return {}
   const { nombre, config } = evento
-  if (!antesala(Date.now())) {
-    return eventoMetadata(params.slug, '/', nombre, [nombre, config.fecha_texto, 'Reserva tu kit oficial.'].filter(Boolean).join(' · '))
+  const base = eventoMetadata(params.slug, '/', nombre, [nombre, config.fecha_texto, 'Reserva tu kit oficial.'].filter(Boolean).join(' · '))
+  // Vista previa: privada. Nunca indexable ni compartible como si fuera pública.
+  if (vistaPreviaValida(tokenDe(searchParams), evento.eventoId, evento.previewVersion)) {
+    return { ...base, robots: { index: false, follow: false } }
   }
-  const base = eventoMetadata(params.slug, '/', ANTESALA_TITULO, ANTESALA_DESCRIPCION)
+  if (!antesala(Date.now())) return base
+
+  const antes = eventoMetadata(params.slug, '/', ANTESALA_TITULO, ANTESALA_DESCRIPCION)
   const imagen = {
-    url:    new URL(ogAntesala.src, String(base.alternates?.canonical)).href,
+    url:    new URL(ogAntesala.src, String(antes.alternates?.canonical)).href,
     width:  ogAntesala.width,
     height: ogAntesala.height,
     alt:    'Telón rojo cerrado con reflectores: 200K Gran Fondo Virgen del Valle 2027',
   }
   return {
-    ...base,
+    ...antes,
     robots:    { index: false, follow: false },
-    openGraph: { ...base.openGraph, images: [imagen] },
+    openGraph: { ...antes.openGraph, images: [imagen] },
     twitter:   { card: 'summary_large_image', title: ANTESALA_TITULO, description: ANTESALA_DESCRIPCION, images: [imagen.url] },
   }
 }
 
-export default async function EventoPage({ params }: Props) {
+export default async function EventoPage({ params, searchParams }: Props) {
   const evento = await loadEvento(params.slug)
   if (!evento) notFound()
   const enSubdominio = currentCustomDomain()?.kind === 'evento'
   const kitHref = enSubdominio ? '/kit' : `/evento/${params.slug}/kit`
+  const muroHref = enSubdominio ? '/patrocinantes' : `/evento/${params.slug}/patrocinantes`
 
   const ahora = Date.now()
   const modo = antesala(ahora)
-  if (modo) {
+  const vistaPrevia = vistaPreviaValida(tokenDe(searchParams), evento.eventoId, evento.previewVersion)
+  if (modo && !vistaPrevia) {
     return (
       <AntesalaTelon
         reservaHref={kitHref}
@@ -73,7 +89,31 @@ export default async function EventoPage({ params }: Props) {
     cargarPatrocinantes(evento.eventoId, params.slug, 'portada_franja'),
     cargarPatrocinantes(evento.eventoId, params.slug, 'pie'),
   ])
-  const muroHref = enSubdominio ? '/patrocinantes' : `/evento/${params.slug}/patrocinantes`
+
+  if (vistaPrevia || evento.tema === 'vdv2027') {
+    const [puntos, incluye, niveles] = await Promise.all([
+      puntosPublicos(evento.eventoId, enSubdominio ? '' : `/evento/${params.slug}`),
+      kitIncluye(evento.businessId),
+      nivelesInformativos(evento.eventoId),
+    ])
+    return (
+      <LandingVdv
+        evento={evento}
+        kitHref={kitHref}
+        muroHref={muroHref}
+        puntos={puntos}
+        oficial={oficial}
+        aliados={franja}
+        pie={pie}
+        kitIncluye={incluye}
+        niveles={niveles}
+        ahora={ahora}
+        vistaPrevia={vistaPrevia}
+        conRevelacion={!vistaPrevia}
+        creditoSlug={params.slug}
+      />
+    )
+  }
 
   return (
     <main className={styles.sitio}>

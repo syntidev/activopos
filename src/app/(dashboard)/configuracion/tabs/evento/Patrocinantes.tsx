@@ -112,6 +112,22 @@ function DetalleModal({ datos, p, onClose }: { datos: DatosPatrocinio; p: Patroc
             }}
           />
         </div>
+        {!cerrado && (
+          <form className={config.fieldGroup} onSubmit={e => {
+            e.preventDefault()
+            const f = new FormData(e.currentTarget)
+            const on = f.has('publicado')
+            void hacer(() => api(`${base(datos, p.id)}/publicacion`, 'POST', on
+              ? { publicado: true, nota: texto(f, 'nota'), ...(texto(f, 'hasta') ? { hasta: texto(f, 'hasta') } : {}) }
+              : { publicado: false }), 'Publicación guardada.')
+          }}>
+            <span className={config.label}>Publicar por acuerdo del organizador</span>
+            <Casilla name="publicado" defaultChecked={p.publicado_organizador}>Mostrar su logo sin pago registrado</Casilla>
+            <Input id="pat-pub-hasta" name="hasta" label="Hasta (opcional)" type="date" defaultValue={p.publicado_hasta ?? ''} hint="Sin fecha: 15 días después del evento." />
+            <Input id="pat-pub-nota" name="nota" label="Nota (quién lo autorizó)" maxLength={200} defaultValue={p.publicado_nota ?? ''} />
+            <Button type="submit">Guardar publicación</Button>
+          </form>
+        )}
         <div className={config.fieldGroup}>
           <span className={config.label}>Lo que compró</span>
           {p.activos.length === 0 && <p className={styles.suave}>Nada asignado todavía.</p>}

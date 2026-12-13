@@ -1412,6 +1412,11 @@
   --v200-ease-out:      cubic-bezier(0.23, 1, 0.32, 1);
   --v200-font-titulo:   var(--font-v200-titulo), Impact, sans-serif;
   --v200-font-acento:   var(--font-v200-acento), cursive;
+  /* La Ruta: el cielo cambia con el recorrido (amanecer en la salida, mediodia en Macanao, atardecer en la meta). */
+  --v200-cielo-alba:    linear-gradient(180deg, #F2B27A 0%, #F8D9AF 55%, var(--v200-arena) 100%);
+  --v200-cielo-dia:     linear-gradient(180deg, #BDDCE6 0%, #E3EEEA 55%, var(--v200-arena) 100%);
+  --v200-cielo-ocaso:   linear-gradient(180deg, #6E1F22 0%, #C8643A 52%, #EDB063 100%);
+  --v200-brillo:        linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
 }
 
 /* Cuadros de patrocinio del evento: ancho por nivel y tinta fija (el sitio público siempre es claro). */

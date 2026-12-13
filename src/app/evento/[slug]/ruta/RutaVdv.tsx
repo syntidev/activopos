@@ -1,0 +1,206 @@
+import Link from 'next/link'
+import { Apple, Candy, ChevronsDown, Droplets, HeartPulse, Toilet, Wrench, Zap, type LucideIcon } from 'lucide-react'
+import type { EventoPublico } from '@/lib/evento'
+import { RUTA, estacionesRuta, trazadoRuta } from '@/lib/evento-ruta'
+import type { MarcaPunto, PuntoPublico, ServicioPunto } from '@/types/evento-puntos'
+import { fuentesV200 } from '../fuentes'
+import Pedaleo from './Pedaleo'
+import PerfilRuta from './PerfilRuta'
+import styles from './ruta.module.css'
+
+/** Marcas pequeñas por punto: más de este tope se cortan y se dice cuántas faltan ("+N"). */
+const MAX_MARCAS_MOSAICO = 8
+
+const SERVICIO: Record<ServicioPunto, { texto: string; Icono: LucideIcon }> = {
+  agua:      { texto: 'Agua',      Icono: Droplets },
+  isotonico: { texto: 'Isotónico', Icono: Zap },
+  fruta:     { texto: 'Fruta',     Icono: Apple },
+  gel:       { texto: 'Gel',       Icono: Candy },
+  mecanica:  { texto: 'Mecánica',  Icono: Wrench },
+  medico:    { texto: 'Médico',    Icono: HeartPulse },
+  bano:      { texto: 'Baño',      Icono: Toilet },
+}
+
+const kmTexto = (km: number): string => (Number.isInteger(km) ? String(km) : km.toFixed(1))
+
+interface Props {
+  evento: EventoPublico
+  puntos: PuntoPublico[]
+  kitHref: string
+  inicioHref: string
+  /** Enlace de vista previa del dueño: franja fija. */
+  vistaPrevia: boolean
+  creditoSlug: string
+}
+
+/** Una marca: su logo (o su nombre si no dejó logo). Con enlace propio cuenta el clic (/r/[id]); sin él, no se finge uno. */
+function Marca({ m, grande = false }: { m: MarcaPunto; grande?: boolean }) {
+  const interior = m.logo
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={m.logo} alt={m.empresa} className={grande ? styles.logoGrande : styles.logoMosaico} loading="lazy" />
+    : <span className={styles.marcaNombre}>{m.empresa}</span>
+  return m.url
+    ? <a href={m.url} target="_blank" rel="sponsored noopener" className={styles.marca} title={m.empresa}>{interior}</a>
+    : <span className={styles.marca} title={m.empresa}>{interior}</span>
+}
+
+function Estacion({ p }: { p: PuntoPublico }) {
+  // La API pone la principal primera en `marcas`: el resto va en el mosaico.
+  const otras = p.principal ? p.marcas.filter(m => m.empresa !== p.principal?.empresa || m.url !== p.principal?.url) : p.marcas
+  const visibles = otras.slice(0, MAX_MARCAS_MOSAICO)
+  const ocultas = otras.length - visibles.length
+  return (
+    <section id={`estacion-${p.numero}`} className={styles.estacion} aria-labelledby={`estacion-${p.numero}-t`} data-estacion={p.numero} data-km={p.km} data-testid="estacion-ruta">
+      <div className={styles.tarjeta} data-tarjeta="">
+        <div className={styles.cabecera}>
+          <span className={styles.numero} aria-hidden="true">{p.numero}</span>
+          <div>
+            <p className={styles.kmTexto}>Kilómetro {kmTexto(p.km)}</p>
+            <h2 id={`estacion-${p.numero}-t`} className={styles.nombre}>{p.nombre}</h2>
+            <p className={styles.lugar}>{[p.lugar, p.referencia].filter(Boolean).join(' · ')}</p>
+          </div>
+        </div>
+        {p.servicios.length > 0 && (
+          <ul className={styles.servicios} aria-label="Servicios del punto">
+            {p.servicios.map(s => {
+              const { texto, Icono } = SERVICIO[s]
+              return <li key={s}><Icono size={18} strokeWidth={2} aria-hidden="true" /><span>{texto}</span></li>
+            })}
+          </ul>
+        )}
+        {(p.principal || visibles.length > 0) && (
+          <div className={styles.muro} data-testid="estacion-marcas">
+            {p.principal && (
+              <div className={styles.principal}>
+                <span className={styles.etiqueta}>Presentado por</span>
+                <Marca m={p.principal} grande />
+              </div>
+            )}
+            {visibles.length > 0 && (
+              <ul className={styles.mosaico}>
+                {visibles.map((m, i) => <li key={`${m.empresa}-${i}`}><Marca m={m} /></li>)}
+                {ocultas > 0 && <li className={styles.mas} aria-label={`${ocultas} marcas más`}>+{ocultas}</li>}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** "La Ruta": la hidratación como un viaje. El servidor pinta todo (también sirve sin JS); Pedaleo lo mueve con el scroll. */
+export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrevia, creditoSlug }: Props) {
+  const { nombre, organizador, direccion, cifras } = evento
+  const km = cifras.kilometros
+  const estaciones = estacionesRuta(puntos, km)
+  const trazo = trazadoRuta(RUTA.ruta)
+  const salida = RUTA.ruta[0]
+  const anuncios = puntos.map(p => `Punto ${p.numero} de ${puntos.length}: ${p.nombre}, kilómetro ${kmTexto(p.km)}`)
+  const referencial = RUTA.referencial
+
+  return (
+    <div className={`${styles.sitio} ${fuentesV200} ${vistaPrevia ? styles.conFranja : ''}`} data-testid="ruta-vdv">
+      {vistaPrevia && (
+        <div className={styles.franja} role="status" data-testid="franja-vista-previa">VISTA PREVIA · el público ve el telón</div>
+      )}
+      <header className={styles.encabezado}>
+        <div className={styles.cabFila}>
+          <Link className={styles.logotipo} href={inicioHref} aria-label={`${nombre}, inicio`}>200K</Link>
+          <span className={styles.titulo}>La Ruta</span>
+          <Link href={kitHref} className={styles.btn} data-testid="cta-encabezado">Reserva tu kit</Link>
+        </div>
+        {puntos.length > 0 && (
+          <nav className={styles.navPuntos} aria-label="Puntos de hidratación" data-testid="ruta-nav">
+            <ol>
+              {puntos.map(p => (
+                <li key={p.numero}>
+                  <a href={`#estacion-${p.numero}`} data-nav={p.numero} aria-label={`Punto ${p.numero}, kilómetro ${kmTexto(p.km)}, ${p.nombre}`}>{p.numero}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
+      </header>
+
+      <main id="viaje" className={styles.viaje} data-testid="viaje">
+        <div className={styles.escenario} aria-hidden="true" data-testid="ruta-escenario">
+          <div className={`${styles.cielo} ${styles.cieloDia}`} />
+          <div className={`${styles.cielo} ${styles.cieloAlba}`} data-cielo="alba" />
+          <div className={`${styles.cielo} ${styles.cieloOcaso}`} data-cielo="ocaso" />
+          <div className={styles.escenaVida} data-vivo="">
+            <div className={styles.fila}>
+              <p className={styles.contador}><b data-contador="">0</b><span>km</span><small>de {kmTexto(km)}</small></p>
+              {referencial && <p className={styles.pastilla}>Recorrido referencial</p>}
+            </div>
+            <div className={styles.mapa}>
+              <svg viewBox={`-40 -40 ${RUTA.ancho + 80} ${RUTA.alto + 80}`} preserveAspectRatio="xMidYMid meet" focusable="false">
+                <path className={styles.trazoFondo} d={trazo} />
+                <path className={styles.trazo} d={trazo} pathLength="1" data-trazo="" />
+                {estaciones.map(e => (
+                  <g key={e.numero} className={styles.parada} transform={`translate(${e.x} ${e.y})`} data-parada-mapa={e.numero}>
+                    <circle r="28" />
+                    <text y="11" textAnchor="middle">{e.numero}</text>
+                  </g>
+                ))}
+                <g className={styles.ciclista} transform={`translate(${salida[0]} ${salida[1]}) scale(1.6)`} data-ciclista="">
+                  <circle className={styles.halo} r="24" cy="-2" />
+                  <circle cx="-13" cy="5" r="9" />
+                  <circle cx="13" cy="5" r="9" />
+                  <path d="M-13 5 L-2 5 L-6 -7 L7 -7 L13 5 M-2 5 L7 -7 M-7 -10 L-3 -10 M7 -7 L5 -12 L10 -12" />
+                </g>
+              </svg>
+            </div>
+            <PerfilRuta estaciones={estaciones} id="escenario" animado className={styles.perfilEscenario} />
+          </div>
+        </div>
+
+        <div className={styles.pasos}>
+          <section className={styles.apertura} aria-labelledby="ruta-titulo" data-apertura="" data-testid="ruta-apertura">
+            <p className={styles.kicker}>{organizador} presenta</p>
+            <h1 id="ruta-titulo" className={styles.h1}>{kmTexto(km)} km por Margarita</h1>
+            <p className={styles.lead}>La Ruta, punto por punto{puntos.length > 0 ? `: ${puntos.length} ${puntos.length === 1 ? 'parada' : 'paradas'} de hidratación` : ''}. Desliza para pedalear.</p>
+            {referencial && <p className={styles.aviso} data-testid="ruta-referencial">Recorrido referencial: el trazado oficial lo confirma el organizador.</p>}
+            <span className={styles.deslizar} aria-hidden="true"><ChevronsDown size={32} strokeWidth={2.2} /></span>
+          </section>
+
+          {puntos.map(p => <Estacion key={p.numero} p={p} />)}
+
+          <section className={styles.meta} aria-labelledby="ruta-meta-t" data-meta="" data-testid="ruta-meta">
+            <p className={styles.kicker}>Meta</p>
+            <h2 id="ruta-meta-t" className={styles.h1Meta}>{kmTexto(km)} km · Lo lograste</h2>
+            {puntos.length > 0 && (
+              <ol className={styles.resumen} aria-label="Resumen de las estaciones">
+                {puntos.map(p => (
+                  <li key={p.numero}>
+                    <a href={`#estacion-${p.numero}`}>
+                      <b>{kmTexto(p.km)}</b>
+                      <span>{p.nombre}</span>
+                      {p.principal && <small>{p.principal.empresa}</small>}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {referencial && <p className={styles.avisoMeta}>Recorrido referencial.</p>}
+            <Link href={kitHref} className={styles.btnClaro} data-testid="cta-meta">Reserva tu kit</Link>
+            <Link href={inicioHref} className={styles.volver}>Volver al inicio</Link>
+          </section>
+        </div>
+      </main>
+
+      <p id="ruta-aviso" className={styles.soloLectores} aria-live="polite" role="status" />
+
+      <footer className={styles.pieSitio}>
+        <p><b>{organizador}</b>{direccion ? ` · ${direccion}` : ''}</p>
+        <p className={styles.credito} data-testid="platform-credit">
+          <a href={`https://activopos.com/?utm_source=${encodeURIComponent(creditoSlug)}&utm_medium=evento`} target="_blank" rel="noopener">
+            Desarrollado por <b>ActivoPOS.com</b>
+          </a>
+        </p>
+      </footer>
+
+      <Pedaleo ruta={RUTA.ruta} estaciones={estaciones} kilometros={km} anuncios={anuncios} />
+    </div>
+  )
+}

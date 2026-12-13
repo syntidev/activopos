@@ -323,66 +323,11 @@
 .aliados { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .aliados .logo { min-height: 96px; }
 
-/* ---------- Puntos de hidratación ---------- */
-.ruta { padding: 16px 14px 10px; margin-bottom: 18px; border-radius: 20px; background: rgb(255 255 255 / 0.7); }
-.ruta svg { display: block; width: 100%; height: auto; max-height: 120px; }
-.rutaTrazo { fill: none; stroke: var(--v200-dorado); stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; stroke-linejoin: round; }
-.rutaMarca { fill: var(--v200-vino); }
-.rutaNumero { fill: var(--v200-blanco); font-size: 8px; font-weight: 700; font-family: var(--font-sans), system-ui, sans-serif; }
-.rutaExtremos { display: flex; justify-content: space-between; margin-top: 4px !important; font-size: 12px; font-weight: 700; color: var(--v200-texto-suave) !important; }
-
-.puntos { display: grid; gap: 12px; }
-
-.punto {
-  display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
-  gap: 12px 14px;
-  align-items: center;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: var(--v200-blanco);
-  box-shadow: var(--v200-sombra-tarjeta);
-}
-
-.km {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: var(--v200-vino);
-  color: var(--v200-blanco);
-  line-height: 1;
-}
-
-.km b { font-size: 17px; font-variant-numeric: tabular-nums; }
-.km small { font-size: 9px; opacity: 0.85; }
-
-.puntoCuerpo h3 { margin: 0; font-size: 16px; line-height: 1.25; }
-.puntoCuerpo p { margin-top: 2px !important; font-size: 13px; color: var(--v200-texto-suave) !important; }
-
-.servicios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px !important; }
-.servicios li { padding: 3px 9px; border-radius: 999px; background: var(--v200-arena); font-size: 12px; font-weight: 700; }
-
-.marcas { grid-column: 1 / -1; display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--v200-arena-2); }
-.marcaPrincipal { display: flex; align-items: center; gap: 10px; }
-.marcaPrincipal > span { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--v200-texto-suave); }
-
-.marca { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; }
-.marcaLogoGrande { display: block; max-width: 120px; max-height: 40px; object-fit: contain; }
-.marcaLogo { display: block; max-width: 60px; max-height: 30px; object-fit: contain; }
-.marcaNombre { font-size: 12px; font-weight: 700; }
-
-.marcasFila { display: flex; flex-wrap: wrap; gap: 6px; }
-.marcasFila li { display: flex; align-items: center; justify-content: center; width: 60px; min-height: 34px; }
-.marcasFila .marcasMas { font-size: 13px; font-weight: 700; color: var(--v200-vino); }
-
-@media (min-width: 760px) {
-  .punto { grid-template-columns: 54px minmax(0, 1fr) minmax(200px, 340px); }
-  .marcas { grid-column: auto; padding-top: 0; border-top: 0; }
-}
+/* ---------- Puntos de hidratación (adelanto de La Ruta) ---------- */
+.adelanto { padding: 14px 14px 10px; margin-bottom: 18px; border-radius: 20px; background: rgb(255 255 255 / 0.7); }
+.adelanto svg { display: block; width: 100%; height: auto; }
+.adelantoExtremos { display: flex; justify-content: space-between; margin-top: 4px !important; font-size: 12px; font-weight: 700; color: var(--v200-texto-suave) !important; }
+.referencial { width: fit-content; margin-top: 8px !important; padding: 4px 10px; border-radius: 999px; background: var(--v200-dorado-claro); color: var(--v200-tinta) !important; font-size: 12px; font-weight: 700; }
 
 /* ---------- Tu marca ---------- */
 .vitrina { padding: 30px 22px; border-radius: 24px; background: var(--v200-tinta); color: var(--v200-arena); }

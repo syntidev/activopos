@@ -208,14 +208,14 @@ test('Puntos: crear, editar, ordenar, asignar marcas y principal', async ({ page
 
   // En la landing: Alfa se ve (publicada por acuerdo); Beta no (sin pago ni acuerdo).
   const publico = await page.context().newPage()
-  await publico.goto(`/evento/${slug}`, { waitUntil: 'networkidle' })
-  const tarjetas = publico.getByTestId('punto-hidratacion')
-  // La landing ordena por kilómetro (es una ruta); el orden manual solo manda en el panel.
+  await publico.goto(`/evento/${slug}/ruta`, { waitUntil: 'networkidle' })
+  const tarjetas = publico.getByTestId('estacion-ruta')
+  // La ruta ordena por kilómetro (es una ruta); el orden manual solo manda en el panel.
   await expect(tarjetas.first()).toContainText('ZZ Punto Uno')
   await expect(tarjetas.nth(1)).toContainText('ZZ Punto Dos')
   const uno = tarjetas.filter({ hasText: 'ZZ Punto Uno' })
-  await expect(uno.getByTestId('punto-marcas')).toContainText('ZZ Marca Alfa')
-  await expect(uno.getByTestId('punto-marcas')).not.toContainText('ZZ Marca Beta')
+  await expect(uno.getByTestId('estacion-marcas')).toContainText('ZZ Marca Alfa')
+  await expect(uno.getByTestId('estacion-marcas')).not.toContainText('ZZ Marca Beta')
   await foto(publico, '13-landing-puntos')
   await publico.close()
 })

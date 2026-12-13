@@ -739,11 +739,11 @@
 .v200 { --onbike-blue: var(--v200-vino); --v200-font-titulo: var(--font-v200-titulo), Impact, sans-serif; --v200-font-acento: var(--font-v200-acento), cursive; font-family: var(--font-sans), system-ui, sans-serif; background: var(--v200-arena); color: var(--v200-tinta); }
 .v200 .disp { font-family: var(--v200-font-titulo); font-weight: 400; word-spacing: 0.1em; }
 .v200 .hero {
-  background: var(--v200-vino-profundo);
+  background: var(--v200-oliva-profundo);
 }
 
 .v200 .heroScrim {
-  background: linear-gradient(180deg, rgb(var(--v200-vino-rgb) / 0.15) 0%, rgb(var(--v200-vino-rgb) / 0.85) 100%);
+  background: linear-gradient(180deg, rgb(var(--v200-oliva-rgb) / 0.35) 0%, rgb(var(--v200-oliva-rgb) / 0.75) 100%);
 }
 
 .v200 .btnPrimary {
@@ -760,11 +760,11 @@
 }
 
 .v200 .showroomBadge {
-  background: var(--v200-vino);
+  background: var(--v200-oliva-profundo);
 }
 
 .v200 .reservaSection {
-  background: var(--v200-vino-profundo);
+  background: var(--v200-oliva-profundo);
 }
 
 .v200 .stepperDotActive {
@@ -796,5 +796,9 @@
 }
 
 .v200 .confirmWrap {
-  background: var(--v200-vino-profundo);
+  background: var(--v200-oliva-profundo);
 }
+
+.v200 .heroBadge { color: var(--v200-dorado-claro); }
+.v200 .heroTitle { color: var(--v200-arena-clara); }
+.v200 .heroDesc { color: var(--v200-arena-clara); }

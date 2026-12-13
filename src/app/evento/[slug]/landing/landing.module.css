@@ -69,7 +69,7 @@
 .sitio a:focus-visible { outline: 3px solid var(--v200-dorado); outline-offset: 3px; }
 
 @media (hover: hover) and (pointer: fine) {
-  .btn:hover { background: var(--v200-vino-profundo); }
+  .btn:hover { background: var(--v200-oliva-profundo); }
 }
 
 /* ---------- Vista previa y encabezado ---------- */
@@ -132,7 +132,7 @@
   align-items: flex-end;
   min-height: 78svh;
   overflow: hidden;
-  background: var(--v200-vino-profundo);
+  background: var(--v200-oliva-profundo);
 }
 
 .heroImagen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -140,7 +140,7 @@
 .heroVelo {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(var(--v200-tinta-rgb) / 0) 30%, rgb(var(--v200-tinta-rgb) / 0.85));
+  background: linear-gradient(180deg, rgb(var(--v200-oliva-rgb) / 0) 30%, rgb(var(--v200-oliva-rgb) / 0.85));
 }
 
 .heroTexto {
@@ -311,7 +311,7 @@
   justify-content: center;
   row-gap: 18px;
   padding: 28px 12px;
-  background: var(--v200-vino-profundo);
+  background: var(--v200-oliva-profundo);
   color: var(--v200-blanco);
   text-align: center;
 }
@@ -333,7 +333,7 @@
 .referencial { width: fit-content; margin-top: 8px !important; padding: 4px 10px; border-radius: 999px; background: var(--v200-dorado-claro); color: var(--v200-tinta) !important; font-size: 12px; font-weight: 700; }
 
 /* ---------- Tu marca ---------- */
-.vitrina { padding: 30px 22px; border-radius: 24px; background: var(--v200-tinta); color: var(--v200-arena); }
+.vitrina { padding: 30px 22px; border-radius: 24px; background: var(--v200-oliva-profundo); color: var(--v200-arena); }
 .vitrina .h2 { color: var(--v200-dorado-claro); }
 .vitrina > p { max-width: 62ch; }
 .niveles { display: flex; gap: 12px; margin: 20px -22px; padding: 4px 22px 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 22px; list-style: none; }
@@ -378,7 +378,7 @@
   gap: 12px;
   min-height: var(--barra-h);
   padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-  background: rgb(var(--v200-tinta-rgb) / 0.96);
+  background: rgb(var(--v200-oliva-rgb) / 0.96);
   color: var(--v200-arena);
   transform: translateY(100%);
   visibility: hidden;
@@ -446,3 +446,6 @@
   .revelacion { display: none; }
   .btn { transition: none; }
 }
+
+/* Sobre el bloque oscuro el botón va en dorado claro: el vino queda para el CTA principal. */
+.vitrina .btn { background: var(--v200-dorado-claro); color: var(--v200-oliva-profundo) !important; box-shadow: none; }

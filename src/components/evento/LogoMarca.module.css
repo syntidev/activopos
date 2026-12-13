@@ -22,7 +22,7 @@
 .pequeno   { --alto: var(--v200-logo-alto-pequeno);   --pad: var(--v200-logo-pad-pequeno); }
 
 /* Logo claro: fondo oscuro de marca. */
-.casilla[data-tono='claro'] { background: var(--v200-vino-profundo); border-color: transparent; color: var(--v200-arena); }
+.casilla[data-tono='claro'] { background: var(--v200-oliva-profundo); border-color: transparent; color: var(--v200-arena); }
 
 .logo {
   display: block;

@@ -1373,10 +1373,10 @@
 /* Antesala del evento 200K (temporal): telón, oro y luz de escenario. */
 :root {
   --telon-noche:       var(--v200-noche);
-  --telon-tela:        var(--v200-vino-profundo);
-  --telon-tela-luz:    var(--v200-vino);
-  --telon-tela-sombra: var(--v200-vino-sombra);
-  --telon-oro:         var(--v200-dorado-claro);
+  --telon-tela:        #6E1F22;
+  --telon-tela-luz:    #8E2B2B;
+  --telon-tela-sombra: #2A0508;
+  --telon-oro:         #E8C27A;
   --telon-oro-rgb:     232 194 122;
   --telon-tinta:       #1B1206;
   --telon-texto:       #F4EFE6;
@@ -1390,22 +1390,30 @@
 
 /* Sistema de diseno 200K (.doc/evento-200k/SISTEMA_Diseno_200K.md): una marca, dos momentos (noche = antesala, dia = landing). */
 :root {
-  --v200-vino:          #8E2B2B;
-  --v200-vino-profundo: #6E1F22;
+  /* Paleta del maillot 2027 (PROMPT_200K_Paleta_Maillot): arena dominante, tinta/oliva en oscuros, vino y mostaza solo como acento. */
+  --v200-arena:         #CCC09C;
+  --v200-arena-clara:   #E4DCC3;
+  --v200-papel:         #F4EFE2;
+  --v200-tinta:         #544830;
+  --v200-tinta-suave:   #58492E;
+  --v200-oliva-profundo: #3A3222;
+  --v200-vino:          #601818;
+  --v200-mostaza:       #D88400;
+  /* Alias de los nombres anteriores (consumidores existentes), apuntando a la paleta nueva. */
+  --v200-arena-2:       var(--v200-arena-clara);
+  --v200-arena-3:       #BBAE88;
+  --v200-texto-suave:   var(--v200-tinta-suave);
+  --v200-vino-profundo: var(--v200-oliva-profundo);
   --v200-vino-sombra:   #2A0508;
-  --v200-dorado:        #D98A32;
+  --v200-dorado:        var(--v200-mostaza);
   --v200-dorado-claro:  #E8C27A;
-  --v200-arena:         #F3EBD6;
-  --v200-arena-2:       #E9DDBF;
-  --v200-arena-3:       #E2D2AE;
-  --v200-tinta:         #241812;
   --v200-noche:         #05070D;
-  --v200-texto-suave:   #6B5A4A;
   --v200-blanco:        #FFFFFF;
-  --v200-vino-rgb:      142 43 43;
-  --v200-tinta-rgb:     36 24 18;
-  --v200-arena-rgb:     243 235 214;
-  --v200-dorado-rgb:    217 138 50;
+  --v200-vino-rgb:      96 24 24;
+  --v200-tinta-rgb:     84 72 48;
+  --v200-oliva-rgb:     58 50 34;
+  --v200-arena-rgb:     204 192 156;
+  --v200-dorado-rgb:    216 132 0;
   --v200-ancho:         1100px;
   --v200-sombra-tarjeta: 0 2px 8px rgb(47 43 61 / 0.1);
   --v200-sombra-boton:  0 6px 18px rgb(var(--v200-vino-rgb) / 0.3);
@@ -1413,9 +1421,9 @@
   --v200-font-titulo:   var(--font-v200-titulo), Impact, sans-serif;
   --v200-font-acento:   var(--font-v200-acento), cursive;
   /* La Ruta: el cielo cambia con el recorrido (amanecer en la salida, mediodia en Macanao, atardecer en la meta). */
-  --v200-cielo-alba:    linear-gradient(180deg, #F2B27A 0%, #F8D9AF 55%, var(--v200-arena) 100%);
+  --v200-cielo-alba:    linear-gradient(180deg, #E4C98E 0%, var(--v200-arena-clara) 55%, var(--v200-arena) 100%);
   --v200-cielo-dia:     linear-gradient(180deg, #BDDCE6 0%, #E3EEEA 55%, var(--v200-arena) 100%);
-  --v200-cielo-ocaso:   linear-gradient(180deg, #6E1F22 0%, #C8643A 52%, #EDB063 100%);
+  --v200-cielo-ocaso:   linear-gradient(180deg, var(--v200-arena) 0%, #E4C98E 52%, #B8A57A 100%);
   --v200-brillo:        linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
   /* Radios de La Ruta. El interior de la tarjeta = --v200-radio-tarjeta − su padding (radios concéntricos). */
   --v200-radio-tarjeta: 24px;

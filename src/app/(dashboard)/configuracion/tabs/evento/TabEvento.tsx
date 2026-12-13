@@ -10,9 +10,10 @@ import { Selector, api, mensajeDe, texto, type DatosPatrocinio } from './comun'
 import { Cobranza } from './Cobranza'
 import { Activos, Paquetes } from './Inventario'
 import { Patrocinantes } from './Patrocinantes'
+import { Sitio } from './Sitio'
 import styles from './tabEvento.module.css'
 
-const VISTAS = ['Evento', 'Patrocinantes'] as const
+const VISTAS = ['Evento', 'Sitio', 'Patrocinantes'] as const
 const SECCIONES = ['Activos', 'Paquetes', 'Patrocinantes', 'Cobranza'] as const
 
 function Pestanas<T extends string>({ opciones, activa, onElegir, label }: { opciones: readonly T[]; activa: T; onElegir: (o: T) => void; label: string }) {
@@ -45,6 +46,7 @@ function DatosEvento({ evento, onGuardado }: { evento: EventoPanelDTO; onGuardad
       const res = await api<{ evento: EventoPanelDTO }>(`/api/evento/${evento.id}`, 'PATCH', {
         nombre:            texto(d, 'nombre'),
         fecha_evento:      texto(d, 'fecha_evento'),
+        tema:              texto(d, 'tema'),
         datos_pago:        llenos.length ? llenos : null,
         whatsapp_contacto: texto(d, 'whatsapp') || null,
       })
@@ -64,8 +66,9 @@ function DatosEvento({ evento, onGuardado }: { evento: EventoPanelDTO; onGuardad
           <Input id="ev-nombre" name="nombre" label="Nombre del evento" required maxLength={120} defaultValue={evento.nombre} />
           <Input id="ev-fecha" name="fecha_evento" label="Fecha del evento" type="date" required defaultValue={evento.fecha_evento} />
           <Input id="ev-whatsapp" name="whatsapp" label="WhatsApp del evento" type="tel" maxLength={30} defaultValue={evento.whatsapp_contacto ?? ''} hint="Si lo dejas vacío, se usa el teléfono del negocio." />
-          <Selector label="Diseño del sitio" value="clasico" disabled>
+          <Selector label="Diseño del sitio" name="tema" defaultValue={evento.tema}>
             <option value="clasico">Clásico</option>
+            <option value="vdv2027">Gran Fondo VDV 2027</option>
           </Selector>
         </div>
         <div className={styles.card}>
@@ -141,6 +144,7 @@ export function TabEvento() {
         <>
           <Pestanas opciones={VISTAS} activa={vista} onElegir={setVista} label="Evento" />
           {vista === 'Evento' && <DatosEvento evento={datos.evento} onGuardado={setEvento} />}
+          {vista === 'Sitio' && <Sitio datos={datos} />}
           {vista === 'Patrocinantes' && (
             <>
               <Pestanas opciones={SECCIONES} activa={seccion} onElegir={setSeccion} label="Patrocinantes" />

@@ -6,13 +6,50 @@ import { parseKitConfig, type KitConfig } from '@/lib/kit-config'
 import { getCustomDomains, type CustomDomain } from '@/lib/custom-domains'
 import { siteOrigin } from '@/lib/og/site-url'
 import { fechaKey } from '@/lib/patrocinios-reglas'
+import { distanciaEventoKm } from '@/lib/evento-puntos'
 import type { PagoDestino } from '@/types/patrocinios'
 
 /** Sitio público del evento (/evento/[slug]). Lo enciende el módulo del negocio y Evento.activo; la venta del kit va aparte. */
 const SLUG_RE = /^[a-z0-9-]{3,50}$/
 
+/** Imágenes del sitio, subidas desde el panel (Evento › Imágenes). Sin ellas la landing muestra "Muy pronto". */
+export const IMAGENES_EVENTO = ['portada', 'kit', 'kit_detalle'] as const
+export type ImagenEvento = (typeof IMAGENES_EVENTO)[number]
+export type ImagenesEvento = Partial<Record<ImagenEvento, string>>
+const RUTA_IMAGEN_RE = /^\/storage\/tenants\/\d+\/evento\/[0-9a-f-]+\.webp$/
+
+/** Solo rutas propias de /storage: lo guardado en la base nunca se confía tal cual. */
+export function parseImagenesEvento(json: unknown): ImagenesEvento {
+  const o = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>
+  const salida: ImagenesEvento = {}
+  for (const k of IMAGENES_EVENTO) {
+    const v = o[k]
+    if (typeof v === 'string' && RUTA_IMAGEN_RE.test(v)) salida[k] = v
+  }
+  return salida
+}
+
+/** Cifras de la franja oscura: kilómetros (por defecto 200) y ciclistas (solo si el organizador la cargó). */
+export interface CifrasEvento { kilometros: number; ciclistas: string | null }
+
+function cifrasDe(json: unknown): CifrasEvento {
+  const c = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>
+  const ciclistas = typeof c.ciclistas === 'number' || typeof c.ciclistas === 'string' ? String(c.ciclistas).trim() : ''
+  return { kilometros: distanciaEventoKm(json), ciclistas: ciclistas || null }
+}
+
 export interface EventoPublico {
   nombre: string
+  /** Organizador (nombre del negocio) y su dirección, para el kicker y el pie de la landing. */
+  organizador: string
+  direccion: string | null
+  tema: 'clasico' | 'vdv2027'
+  /** Fecha del evento AAAA-MM-DD (para la cuenta regresiva). */
+  fecha: string
+  imagenes: ImagenesEvento
+  cifras: CifrasEvento
+  /** Versión vigente de los enlaces de vista previa (lib/evento-preview.ts). */
+  previewVersion: number
   config: KitConfig
   /** WhatsApp del evento; si no tiene, el teléfono del negocio. */
   telefono: string | null
@@ -42,7 +79,7 @@ export const loadEvento = cache(async (slug: string): Promise<EventoPublico | nu
   if (!SLUG_RE.test(slug)) return null
   const business = await prisma.business.findFirst({
     where:  { catalog_slug: slug, catalog_active: true, active: true, evento_enabled: true },
-    select: { id: true, phone: true, kit200k_config: true, reservas_enabled: true },
+    select: { id: true, name: true, address: true, phone: true, kit200k_config: true, reservas_enabled: true },
   })
   if (!business) return null
   const evento = await prisma.evento.findFirst({ where: { business_id: business.id, activo: true }, orderBy: { edicion: 'desc' } })
@@ -53,6 +90,13 @@ export const loadEvento = cache(async (slug: string): Promise<EventoPublico | nu
     : null
   return {
     nombre:     evento.nombre,
+    organizador: business.name,
+    direccion:  business.address?.trim() || null,
+    tema:       evento.tema,
+    fecha:      fechaKey(evento.fecha_evento),
+    imagenes:   parseImagenesEvento(evento.imagenes),
+    cifras:     cifrasDe(evento.cifras),
+    previewVersion: evento.preview_version,
     config:     { ...config, fecha_texto: fechaLarga(evento.fecha_evento) },
     telefono:   evento.whatsapp_contacto || business.phone,
     eventoId:   evento.id,

@@ -25,6 +25,21 @@ export async function convertirLogo(file: Blob, extra: readonly string[] = []): 
   }
 }
 
+export const MAX_IMAGEN_SITIO_BYTES = 6 * 1024 * 1024
+
+/** Foto del sitio (portada, kit): WebP de máximo 1920 px de ancho. Mismas validaciones que el logo; null si no se puede leer. */
+export async function convertirImagenSitio(file: Blob): Promise<Buffer | null> {
+  const buffer = Buffer.from(await file.arrayBuffer())
+  try {
+    const opciones = { limitInputPixels: 40_000_000 }
+    const meta = await sharp(buffer, opciones).metadata()
+    if (!meta.format || !FORMATOS.has(meta.format)) return null
+    return await sharp(buffer, opciones).rotate().resize(1920, 1920, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer()
+  } catch {
+    return null
+  }
+}
+
 /** Guarda con nombre aleatorio y devuelve la ruta pública. */
 export async function guardarLogo(businessId: number, webp: Buffer): Promise<string> {
   const nombre = `${randomUUID()}.webp`

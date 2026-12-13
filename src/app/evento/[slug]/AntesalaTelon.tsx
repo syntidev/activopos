@@ -1,11 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import localFont from 'next/font/local'
+import { fuentesAntesala } from './fuentes'
 import styles from './AntesalaTelon.module.css'
-
-// Inter ya es la fuente global (--font-sans); aquí solo se suma Bebas Neue, local (sin CDN).
-const bebas = localFont({ src: '../../../fonts/bebas-neue-latin.woff2', weight: '400', variable: '--font-bebas', display: 'swap' })
 
 const TOQUE_MS = 1800
 const UNIDADES = [['días', 86400], ['horas', 3600], ['min', 60], ['seg', 1]] as const
@@ -107,7 +104,7 @@ export default function AntesalaTelon({ reservaHref, avisarUrl, patrocinarUrl, r
   })
 
   return (
-    <main ref={escena} className={`${styles.escena} ${bebas.variable}`}>
+    <main ref={escena} className={`${styles.escena} ${fuentesAntesala}`}>
       <div className={`${styles.telon} ${styles.izq}`} data-telon onClick={asomar} />
       <div className={`${styles.telon} ${styles.der}`} data-telon onClick={asomar} />
       <div className={styles.rendija} />

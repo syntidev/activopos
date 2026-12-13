@@ -136,7 +136,7 @@
   background: var(--v200-vino-profundo);
 }
 
-.heroImagen { object-fit: cover; }
+.heroImagen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 .heroVelo {
   position: absolute;
@@ -169,6 +169,7 @@
   font-family: var(--v200-font-titulo);
   font-weight: 400;
   font-size: clamp(46px, 9vw, 96px);
+  word-spacing: 0.14em;
   line-height: 0.98;
   color: inherit;
   text-wrap: balance;
@@ -224,6 +225,7 @@
   font-family: var(--v200-font-titulo);
   font-weight: 400;
   font-size: clamp(30px, 5vw, 44px);
+  word-spacing: 0.14em;
   line-height: 1.05;
   color: var(--v200-vino);
   text-wrap: balance;
@@ -250,9 +252,9 @@
 /* ---------- Kit ---------- */
 .kit { display: grid; gap: 22px; align-items: center; }
 .kitFoto { position: relative; aspect-ratio: 4 / 3; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgb(var(--v200-tinta-rgb) / 0.2); }
-.kitFoto img { object-fit: cover; }
+.kitFoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .kitDetalle { position: relative; aspect-ratio: 16 / 9; margin-top: 20px; border-radius: 20px; overflow: hidden; background: var(--v200-blanco); }
-.kitDetalle img { object-fit: contain; }
+.kitDetalle img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 
 .items { display: grid; gap: 10px; margin: 16px 0 20px !important; }
 .items li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--v200-blanco); font-weight: 700; box-shadow: var(--v200-sombra-tarjeta); }

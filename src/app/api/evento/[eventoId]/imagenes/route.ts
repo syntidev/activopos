@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { EventoError, handleEventoError, requireEvento } from '@/lib/evento-admin'
 import { IMAGENES_EVENTO, parseImagenesEvento } from '@/lib/evento'
-import { MAX_IMAGEN_SITIO_BYTES, borrarLogo, convertirImagenSitio, guardarLogo } from '@/lib/evento-logo'
+import { MAX_IMAGEN_SITIO_BYTES, borrarImagenSitio, convertirImagenSitio, guardarImagenSitio } from '@/lib/evento-logo'
 import { uploadLimiter } from '@/lib/rate-limit'
 
 interface Ctx { params: { eventoId: string } }
@@ -11,7 +11,7 @@ interface Ctx { params: { eventoId: string } }
 const tipoSchema = z.enum(IMAGENES_EVENTO)
 
 /** Quita un archivo viejo sin tumbar la petición: si ya no existe, no importa. */
-const olvidar = (ruta: string | undefined): void => { if (ruta) void borrarLogo(ruta).catch(() => undefined) }
+const olvidar = (ruta: string | undefined): void => { if (ruta) void borrarImagenSitio(ruta) }
 
 export async function GET(_req: Request, { params }: Ctx) {
   try {
@@ -40,7 +40,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const webp = await convertirImagenSitio(file)
     if (!webp) throw new EventoError(400, 'Solo se aceptan PNG, JPG o WebP')
 
-    const ruta = await guardarLogo(session.businessId, webp)
+    const ruta = await guardarImagenSitio(session.businessId, webp)
     const previas = parseImagenesEvento(evento.imagenes)
     const imagenes = { ...previas, [tipo.data]: ruta }
     await db.evento.update({ where: { id: evento.id }, data: { imagenes } })

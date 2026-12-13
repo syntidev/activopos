@@ -159,4 +159,36 @@ test.describe('vista previa (antesala encendida)', () => {
     await expect(page.getByTestId('landing-vdv')).toHaveCount(0)
     await publico.close()
   })
+
+  test('vista previa con 0 patrocinantes y 0 puntos visibles: landing completa, sin franjas ni hidratación', async ({ browser, baseURL }) => {
+    const base = baseURL ?? 'http://localhost:3000'
+    fijarTema('clasico')
+    sql(`DELETE FROM patrocinios WHERE evento_id=${eventoId}`)
+    sql(`DELETE FROM evento_puntos WHERE evento_id=${eventoId}`)
+    // Un punto oculto no cuenta: 0 visibles.
+    sql(`INSERT INTO evento_puntos (business_id,evento_id,numero,nombre,km,lugar,servicios,visible,orden,updated_at) VALUES (${BID},${eventoId},1,'ZZ Oculto',50,'Nadie','[]',0,1,NOW(3))`)
+    const query = await crear(browser, base)
+    const publico = await browser.newContext({ baseURL: base })
+    const page = await publico.newPage()
+    const errores: string[] = []
+    page.on('pageerror', e => errores.push(e.message))
+    for (const [w, h] of [[390, 844], [1280, 900]] as const) {
+      await page.setViewportSize({ width: w, height: h })
+      await abrir(page, query)
+      await expect(page.getByTestId('landing-vdv')).toBeVisible()
+      await expect(page.getByTestId('franja-vista-previa')).toBeVisible()
+      for (const ausente of ['seccion-hidratacion', 'franja-oficial', 'seccion-aliados', 'franja-pie', 'punto-hidratacion']) {
+        await expect(page.getByTestId(ausente), ausente).toHaveCount(0)
+      }
+      await expect(page.getByTestId('seccion-portada')).toBeVisible()
+      await expect(page.getByTestId('seccion-kit')).toBeVisible()
+      await expect(page.getByTestId('seccion-marca')).toBeVisible()
+      await expect(page.getByTestId('cifras')).not.toContainText('hidrataci')
+      await expect(page.getByText('ZZ Oculto')).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.screenshot({ path: `${DIR}/vista-previa-vacia-${w}.png`, fullPage: true })
+    }
+    expect(errores).toEqual([])
+    await publico.close()
+  })
 })

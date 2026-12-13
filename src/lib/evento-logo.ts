@@ -50,3 +50,23 @@ export async function guardarLogo(businessId: number, webp: Buffer): Promise<str
 }
 
 export const borrarLogo = (logoPath: string): Promise<void> => unlink(join(process.cwd(), logoPath))
+
+/** Anchos extra de las fotos del sitio (srcset). El archivo base es el de 1920 px. */
+export const ANCHOS_IMAGEN_SITIO = [768, 1280] as const
+
+/** Guarda la foto base (1920) y sus variantes <uuid>-768.webp y <uuid>-1280.webp junto a ella. Devuelve la ruta base. */
+export async function guardarImagenSitio(businessId: number, webp1920: Buffer): Promise<string> {
+  const ruta = await guardarLogo(businessId, webp1920)
+  const base = ruta.replace(/.webp$/, '')
+  await Promise.all(ANCHOS_IMAGEN_SITIO.map(async ancho => {
+    const variante = await sharp(webp1920).resize(ancho, null, { withoutEnlargement: true }).webp({ quality: 80 }).toBuffer()
+    await writeFile(join(process.cwd(), `${base}-${ancho}.webp`), variante)
+  }))
+  return ruta
+}
+
+/** Borra la foto base y sus variantes; lo que ya no exista se ignora. */
+export async function borrarImagenSitio(ruta: string): Promise<void> {
+  const base = ruta.replace(/.webp$/, '')
+  await Promise.all([ruta, ...ANCHOS_IMAGEN_SITIO.map(a => `${base}-${a}.webp`)].map(r => borrarLogo(r).catch(() => undefined)))
+}

@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import type { EventoPublico } from '@/lib/evento'
 import type { NivelInformativo } from '@/lib/evento-landing'
@@ -7,6 +6,7 @@ import type { PuntoPublico } from '@/types/evento-puntos'
 import { whatsappUrl } from '@/lib/whatsapp-message'
 import { fuentesV200 } from '../fuentes'
 import Cuenta from './Cuenta'
+import ImagenSitio from './ImagenSitio'
 import { Escena } from './Escena'
 import { Hidratacion } from './Hidratacion'
 import Revelacion from './Revelacion'
@@ -57,6 +57,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, puntos, oficial,
   const cifrasVisibles: { valor: string; etiqueta: string }[] = [
     { valor: String(cifras.kilometros), etiqueta: 'kilómetros' },
     ...(cifras.ciclistas ? [{ valor: cifras.ciclistas, etiqueta: 'ciclistas' }] : []),
+    ...(cifras.ediciones ? [{ valor: cifras.ediciones, etiqueta: cifras.ediciones === '1' ? 'edición' : 'ediciones' }] : []),
     ...(puntos.length > 0 ? [{ valor: String(puntos.length), etiqueta: puntos.length === 1 ? 'hidratación' : 'hidrataciones' }] : []),
     { valor: '1', etiqueta: 'isla' },
   ]
@@ -83,7 +84,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, puntos, oficial,
       <main id="inicio">
         <section className={styles.hero} data-testid="seccion-portada">
           {imagenes.portada
-            ? <Image src={imagenes.portada} alt="" fill priority sizes="100vw" unoptimized className={styles.heroImagen} />
+            ? <ImagenSitio ruta={imagenes.portada} alt="" sizes="100vw" prioridad className={styles.heroImagen} />
             : <MuyPronto clase={styles.heroPronto} />}
           <div className={styles.heroVelo} />
           <div className={styles.heroTexto}>
@@ -105,7 +106,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, puntos, oficial,
         <section id="kit" className={styles.seccion} data-testid="seccion-kit">
           <div className={styles.kit}>
             {imagenes.kit
-              ? <div className={styles.kitFoto}><Image src={imagenes.kit} alt={`Kit oficial ${anio}`} fill sizes="(min-width: 760px) 50vw, 100vw" unoptimized /></div>
+              ? <div className={styles.kitFoto}><ImagenSitio ruta={imagenes.kit} alt={`Kit oficial ${anio}`} sizes="(min-width: 760px) 50vw, 100vw" /></div>
               : <MuyPronto clase={styles.kitPronto} />}
             <div>
               <h2 className={styles.h2}>Kit oficial {anio}</h2>
@@ -119,7 +120,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, puntos, oficial,
             </div>
           </div>
           {imagenes.kit_detalle && (
-            <div className={styles.kitDetalle}><Image src={imagenes.kit_detalle} alt="Kit oficial: detalle" fill sizes="(min-width: 1100px) 1100px, 100vw" unoptimized /></div>
+            <div className={styles.kitDetalle}><ImagenSitio ruta={imagenes.kit_detalle} alt="Kit oficial: detalle" sizes="(min-width: 1100px) 1100px, 100vw" /></div>
           )}
         </section>
 

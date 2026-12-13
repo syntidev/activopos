@@ -29,13 +29,19 @@ export function parseImagenesEvento(json: unknown): ImagenesEvento {
   return salida
 }
 
-/** Cifras de la franja oscura: kilómetros (por defecto 200) y ciclistas (solo si el organizador la cargó). */
-export interface CifrasEvento { kilometros: number; ciclistas: string | null }
+/** srcset de una foto del sitio: base de 1920 px y sus variantes -768 / -1280 (lib/evento-logo.ts). */
+export const srcSetImagen = (ruta: string): string => {
+  const base = ruta.replace(/.webp$/, '')
+  return `${base}-768.webp 768w, ${base}-1280.webp 1280w, ${ruta} 1920w`
+}
+
+/** Cifras de la franja oscura: kilómetros (por defecto 200); ciclistas y ediciones solo si el organizador las cargó. */
+export interface CifrasEvento { kilometros: number; ciclistas: string | null; ediciones: string | null }
 
 function cifrasDe(json: unknown): CifrasEvento {
   const c = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>
-  const ciclistas = typeof c.ciclistas === 'number' || typeof c.ciclistas === 'string' ? String(c.ciclistas).trim() : ''
-  return { kilometros: distanciaEventoKm(json), ciclistas: ciclistas || null }
+  const texto = (v: unknown): string | null => (typeof v === 'number' || typeof v === 'string' ? String(v).trim() || null : null)
+  return { kilometros: distanciaEventoKm(json), ciclistas: texto(c.ciclistas), ediciones: texto(c.ediciones) }
 }
 
 export interface EventoPublico {

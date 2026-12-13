@@ -96,6 +96,8 @@ export interface EventoPanelDTO {
   fecha_evento: string
   tema: 'clasico' | 'vdv2027'
   activo: boolean
+  /** Cifras de la landing (kilometros, ciclistas, ediciones); null = valores por defecto. */
+  cifras: Record<string, string | number> | null
   datos_pago: PagoDestino[] | null
   whatsapp_contacto: string | null
   /** Solicitudes del formulario sin atender. Solo en GET /api/evento. */

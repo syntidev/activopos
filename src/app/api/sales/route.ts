@@ -276,6 +276,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // client_id llega del body: solo vale si el cliente pertenece al negocio de la sesión (IDOR: sin esto la venta —y su deuda
+    // a crédito— quedaba colgada de un cliente de OTRO negocio).
+    if (body.client_id !== undefined) {
+      const ownClient = await prisma.client.findFirst({ where: { id: body.client_id, business_id: session.businessId }, select: { id: true } })
+      if (!ownClient) return NextResponse.json({ error: 'Cliente no encontrado', field: 'client_id' }, { status: 422 })
+    }
+
     // Validate price override authorization before the transaction
     const hasOverride = body.items.some(i => i.unit_price_override != null)
     if (hasOverride) {

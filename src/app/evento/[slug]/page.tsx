@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { FranjaPatrocinantes, cargarPatrocinantes } from '@/components/evento/Patrocinantes'
 import { currentCustomDomain } from '@/lib/catalog-links-server'
-import { antesala, eventoMetadata, loadEvento } from '@/lib/evento'
+import { ANTESALA_DESCRIPCION, ANTESALA_TITULO, antesala, eventoMetadata, loadEvento } from '@/lib/evento'
 import { kitIncluye, nivelesInformativos } from '@/lib/evento-landing'
 import { VISTA_PREVIA_PARAM, vistaPreviaValida } from '@/lib/evento-preview'
 import { puntosPublicos } from '@/lib/evento-puntos'
@@ -22,10 +22,6 @@ interface Props {
   params: { slug: string }
   searchParams: { [VISTA_PREVIA_PARAM]?: string | string[] }
 }
-
-// ponytail: textos fijos de ESTA edición; la antesala se borra al revelar.
-const ANTESALA_TITULO = '200K · Gran Fondo Virgen del Valle 2027 · Muy pronto'
-const ANTESALA_DESCRIPCION = 'Detrás de este telón se está cosiendo algo grande. Muy pronto se levanta.'
 
 export function generateViewport(): Viewport {
   return antesala(Date.now())

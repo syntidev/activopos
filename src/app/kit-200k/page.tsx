@@ -1,7 +1,11 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { parseKitConfig } from '@/lib/kit-config'
+import { kitAcceso } from '@/lib/evento'
+import { VISTA_PREVIA_PARAM } from '@/lib/evento-preview'
 import KitReserva from './KitReserva'
+import TelonKit, { TELON_KIT_META } from './TelonKit'
 
 // Landing standalone de preventa — un solo tenant (OnBike), un solo kit visible.
 // Ruta fija, sin [slug]: es el patrón "página de evento", no una feature
@@ -17,7 +21,15 @@ export const dynamic = 'force-dynamic'
 const FALLBACK_TITLE       = 'Kit Oficial 200K — Reserva | OnBike Margarita'
 const FALLBACK_DESCRIPTION = 'Reserva tu Kit Oficial 200K del Gran Fondo Virgen del Valle — Maillot y Medias oficiales del evento, franela incluida.'
 
-export async function generateMetadata(): Promise<Metadata> {
+interface Props { searchParams: { [VISTA_PREVIA_PARAM]?: string | string[] } }
+
+const tokenDe = (sp: Props['searchParams']): string | undefined => (typeof sp[VISTA_PREVIA_PARAM] === 'string' ? sp[VISTA_PREVIA_PARAM] : undefined)
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  // Kit apagado: telón (noindex). Vista previa: privada, nunca indexable.
+  const acceso = await kitAcceso(SLUG, tokenDe(searchParams))
+  if (acceso === 'oculto') return TELON_KIT_META
+  if (acceso === 'invalida') return { robots: { index: false, follow: false } }
   const business = await prisma.business.findFirst({
     where:  { catalog_slug: SLUG, active: true },
     select: { kit200k_config: true },
@@ -26,10 +38,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title:       config.seo_title || FALLBACK_TITLE,
     description: config.seo_description || FALLBACK_DESCRIPTION,
-    robots:      { index: true, follow: true },
+    robots:      acceso === 'previa' ? { index: false, follow: false } : { index: true, follow: true },
   }
 }
 
-export default function Kit200KPage() {
-  return <KitReserva slug={SLUG} />
+export default async function Kit200KPage({ searchParams }: Props) {
+  const token = tokenDe(searchParams)
+  const acceso = await kitAcceso(SLUG, token)
+  if (acceso === 'oculto') return <TelonKit slug={SLUG} />
+  if (acceso === 'invalida') notFound()
+  return <KitReserva slug={SLUG} vistaPrevia={acceso === 'previa' ? token : undefined} />
 }

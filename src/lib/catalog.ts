@@ -1,4 +1,5 @@
 import { revalidatePath, revalidateTag } from 'next/cache'
+import type { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { PLAN_LIMITS, type PlanTier } from './plan-limits'
 
@@ -97,9 +98,24 @@ export function computeAvailability(product: {
 // oculto, y no había forma de notarlo desde el panel. Se elimina de toda
 // decisión pública -- la columna sigue en DB (la lee el admin), pero ya no
 // decide nada acá.
-export const CATALOG_WHERE_FILTER = {
-  catalog_visibility: { not: 'hidden' as const },
-} as const
+//
+// Kit 200K apagado (Configuración › Kit 200K, kit200k_config.activo = false con las reservas encendidas): el combo, sus componentes
+// (maillot, medalla, medias) y las franelas de la colección "200k" no salen en grilla, búsqueda, ficha, sitemap ni OG. Va aquí, en
+// el filtro único, para cubrir de una vez TODAS las superficies del catálogo. Solo afecta a negocios con kit200k_config guardado
+// con activo=false: sin config (NULL) no se toca nada (otros negocios tienen combos propios). La vista previa del kit los ve
+// dentro de la propia página del kit, que consulta sin este filtro.
+const PRODUCTO_DEL_KIT: Prisma.ProductWhereInput = {
+  OR: [
+    { product_type: 'combo' },
+    { usedIn: { some: {} } },
+    { name: { contains: 'Franela' }, collections: { some: { collection: { slug: '200k' } } } },
+  ],
+}
+
+export const CATALOG_WHERE_FILTER: Pick<Prisma.ProductWhereInput, 'catalog_visibility' | 'NOT'> = {
+  catalog_visibility: { not: 'hidden' },
+  NOT: { AND: [{ business: { reservas_enabled: true, kit200k_config: { path: '$.activo', equals: false } } }, PRODUCTO_DEL_KIT] },
+}
 
 // Invalida el cache de 60s del catálogo público al editar/crear/borrar un
 // producto — sin esto, el dueño vería su cambio recién a los 60s.

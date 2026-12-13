@@ -30,7 +30,15 @@ function firstInternalImage(raw: string | null): string | null {
   }
 }
 
-export default async function KitReserva({ slug, patrocinio, marco }: { slug: string; patrocinio?: ReactNode; marco?: { encabezado: ReactNode; pie: ReactNode } }) {
+interface KitReservaProps {
+  slug: string
+  patrocinio?: ReactNode
+  marco?: { encabezado: ReactNode; pie: ReactNode }
+  /** Token de vista previa YA validado por la página (kitAcceso = 'previa'): deja ver el kit apagado, con la banda y las reservas marcadas como prueba. */
+  vistaPrevia?: string
+}
+
+export default async function KitReserva({ slug, patrocinio, marco, vistaPrevia }: KitReservaProps) {
   const business = await prisma.business.findFirst({
     where:  { catalog_slug: slug, active: true },
     select: {
@@ -57,7 +65,7 @@ export default async function KitReserva({ slug, patrocinio, marco }: { slug: st
   // = EMPTY_KIT_CONFIG (activo false) => 404 también: sembrar
   // scripts/seed-kit200k-config.ts antes de desplegar.
   const config = parseKitConfig(business.kit200k_config)
-  if (!config.activo) notFound()
+  if (!config.activo && !vistaPrevia) notFound()
 
   const kit = await prisma.product.findFirst({
     where:  { business_id: business.id, product_type: 'combo', active: true },
@@ -121,8 +129,11 @@ export default async function KitReserva({ slug, patrocinio, marco }: { slug: st
   const catalogDesc  = business.catalog_desc_enabled ? (business.catalog_desc ?? null) : null
 
   return (
+    <>
+    {vistaPrevia && <div className={styles.vistaPrevia} role="status" data-testid="franja-vista-previa">VISTA PREVIA · el público no ve el kit</div>}
     <Kit200KForm
       slug={slug}
+      vp={vistaPrevia}
       kitId={kit.id}
       kitImage={firstInternalImage(kit.images)}
       badgeHero={config.badge_hero}
@@ -146,5 +157,6 @@ export default async function KitReserva({ slug, patrocinio, marco }: { slug: st
       patrocinio={patrocinio}
       marco={marco}
     />
+    </>
   )
 }

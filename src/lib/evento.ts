@@ -6,6 +6,7 @@ import { parseKitConfig, type KitConfig } from '@/lib/kit-config'
 import { getCustomDomains, type CustomDomain } from '@/lib/custom-domains'
 import { siteOrigin } from '@/lib/og/site-url'
 import { fechaKey } from '@/lib/patrocinios-reglas'
+import { vistaPreviaValida } from '@/lib/evento-preview'
 import { distanciaEventoKm } from '@/lib/evento-puntos'
 import type { PagoDestino } from '@/types/patrocinios'
 
@@ -73,11 +74,20 @@ export const serializeEvento = (e: Evento) => ({ ...e, fecha_evento: fechaKey(e.
 const fechaLarga = (d: Date): string =>
   new Intl.DateTimeFormat('es-VE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d)
 
+/** Textos del telón (portada del evento y reserva del kit apagado). */
+export const ANTESALA_TITULO = '200K · Gran Fondo Virgen del Valle 2027 · Muy pronto'
+export const ANTESALA_DESCRIPCION = 'Detrás de este telón se está cosiendo algo grande. Muy pronto se levanta.'
+
 /** Antesala temporal ("se levanta el telón"): se enciende por variables de entorno, sin migración. null = portada normal. */
 export function antesala(ahora: number): { revelacion: number | null } | null {
   if (process.env.EVENTO_200K_ANTESALA !== '1') return null
+  return { revelacion: fechaRevelacion(ahora) }
+}
+
+/** Fecha de revelación (EVENTO_200K_REVELACION) si todavía no llegó; null = "Muy pronto". La usa también el telón del kit apagado. */
+export function fechaRevelacion(ahora: number): number | null {
   const fecha = Date.parse(process.env.EVENTO_200K_REVELACION ?? '')
-  return { revelacion: fecha > ahora ? fecha : null }
+  return fecha > ahora ? fecha : null
 }
 
 /** null = 404: negocio o catálogo apagados, módulo Evento apagado o sin evento activo. La config del kit NO apaga el sitio. */
@@ -111,6 +121,25 @@ export const loadEvento = cache(async (slug: string): Promise<EventoPublico | nu
     ventaKit:   kit !== null,
   }
 })
+
+/**
+ * Quién puede ver la reserva del kit de `slug`:
+ *  - 'publico'      el kit está activo (Configuración › Kit 200K): todos.
+ *  - 'previa'       kit apagado + vista previa firmada válida (la misma de La Ruta): solo quien trae el enlace.
+ *  - 'oculto'       kit apagado y sin token: el público ve el telón (las APIs responden 404).
+ *  - 'invalida'     kit apagado y token vencido, revocado o falso: 404 (fail-closed).
+ */
+export type KitAcceso = 'publico' | 'previa' | 'oculto' | 'invalida'
+
+export async function kitAcceso(slug: string, token?: string): Promise<KitAcceso> {
+  if (!SLUG_RE.test(slug)) return 'oculto'
+  const negocio = await prisma.business.findFirst({ where: { catalog_slug: slug, active: true }, select: { kit200k_config: true } })
+  if (!negocio) return 'oculto'
+  if (parseKitConfig(negocio.kit200k_config).activo) return 'publico'
+  if (!token) return 'oculto'
+  const evento = await loadEvento(slug)
+  return evento && vistaPreviaValida(token, evento.eventoId, evento.previewVersion) ? 'previa' : 'invalida'
+}
 
 export const eventoDomain = (slug: string): CustomDomain | undefined =>
   getCustomDomains().find(d => d.kind === 'evento' && d.slug === slug)

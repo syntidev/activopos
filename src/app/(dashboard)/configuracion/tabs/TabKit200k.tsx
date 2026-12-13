@@ -11,6 +11,42 @@ import own from './TabKit200k.module.css'
 
 interface Props { businessId: number }
 
+/** Vista previa firmada del kit apagado: 7 días, revocable. Mismo token que Evento › Sitio. */
+function VistaPrevia() {
+  const { toast } = useToast()
+  const [link, setLink] = useState<{ url: string; expira: string } | null>(null)
+  const llamar = async (method: 'POST' | 'DELETE'): Promise<{ url?: string; expira?: string } | null> => {
+    try {
+      const res  = await fetch('/api/config/kit200k/vista-previa', { method })
+      const data = await res.json().catch(() => null) as ({ url?: string; expira?: string } & ServerError) | null
+      if (!res.ok) { toast(serverMessage(data), 'error'); return null }
+      return data ?? {}
+    } catch {
+      toast('Error de conexión. Intenta de nuevo.', 'error')
+      return null
+    }
+  }
+  const crear = async (): Promise<void> => {
+    const r = await llamar('POST')
+    if (!r?.url) return
+    setLink({ url: r.url, expira: r.expira ?? '' })
+    try { await navigator.clipboard.writeText(r.url); toast('Enlace de vista previa copiado (vale 7 días).', 'success') } catch { toast('Enlace creado: cópialo del campo.', 'success') }
+  }
+  const revocar = async (): Promise<void> => {
+    if (await llamar('DELETE')) { setLink(null); toast('Enlaces de vista previa revocados.', 'success') }
+  }
+  return (
+    <div>
+      <p className={styles.toggleHint}>Con el Kit apagado el público ve el telón. Este enlace privado (7 días, no se indexa) te deja ver y probar el Kit; las reservas de prueba salen marcadas [PRUEBA].</p>
+      <div className={own.chips}>
+        <button type="button" className={own.mini} onClick={() => void crear()} data-testid="kit-vp-crear">Copiar enlace de vista previa</button>
+        <button type="button" className={own.mini} onClick={() => void revocar()} data-testid="kit-vp-revocar">Revocar enlaces</button>
+      </div>
+      {link && <Input id="kit-vp-url" label="Enlace de vista previa" readOnly value={link.url} onFocus={e => e.currentTarget.select()} />}
+    </div>
+  )
+}
+
 const EMPTY: KitConfig = {
   nombre_evento: '', fecha_texto: '', badge_hero: '', seo_title: '', seo_description: '',
   activo: false, mostrar_en_header: false,
@@ -210,6 +246,7 @@ export function TabKit200k({ businessId: _b }: Props) {
             <span className={`${styles.toggleKnob} ${config.mostrar_en_header ? styles.toggleKnobOn : ''}`} />
           </button>
         </div>
+        <VistaPrevia />
       </div>
 
       <div className={styles.saveRow}>

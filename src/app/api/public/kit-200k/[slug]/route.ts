@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { catalogLimiter, getClientIp } from '@/lib/rate-limit'
 import { parseKitConfig } from '@/lib/kit-config'
+import { kitAcceso } from '@/lib/evento'
+import { VISTA_PREVIA_PARAM } from '@/lib/evento-preview'
 
 // GET público (sin sesión) — componentes reales del Kit 200K + config editable.
 // Reemplaza los paths estáticos hardcodeados de Kit200KForm.tsx: el consumidor
@@ -40,6 +42,10 @@ export async function GET(req: NextRequest, { params }: { params: { slug: string
   } catch {
     return NextResponse.json({ error: 'Demasiadas solicitudes, intenta más tarde' }, { status: 429 })
   }
+
+  // Kit apagado (Configuración › Kit 200K): la API solo existe con una vista previa firmada válida; si no, 404 (nunca el telón).
+  const acceso = await kitAcceso(parsedSlug.data, req.nextUrl.searchParams.get(VISTA_PREVIA_PARAM) ?? undefined)
+  if (acceso !== 'publico' && acceso !== 'previa') return NextResponse.json({ error: 'Negocio no encontrado' }, { status: 404 })
 
   const business = await prisma.business.findFirst({
     where:  { catalog_slug: parsedSlug.data, active: true },

@@ -63,6 +63,8 @@ interface Props {
   /** Cortes de franela del kit con sus tallas (kit200k_config.franela_cortes). */
   cortes: FranelaCorte[]
   slug:             string
+  /** Token de vista previa (kit apagado; es VISTA_PREVIA_PARAM de lib/evento-preview, que no se importa aquí por usar crypto): el POST de la reserva lo lleva para que la API lo deje pasar y marque la prueba. */
+  vp?:              string
   kitId:            number
   kitImage:         string | null
   badgeHero:        string
@@ -125,7 +127,7 @@ function Stepper({ value, onChange, max = 20 }: { value: number; onChange: (v: n
 }
 
 export function Kit200KForm({
-  slug, kitId, kitImage, badgeHero, cortes, showKitLink, componentes, businessName, businessLogo, businessCity,
+  slug, vp, kitId, kitImage, badgeHero, cortes, showKitLink, componentes, businessName, businessLogo, businessCity,
   catalogDesc, rif, address, location, waPhone, phone, catalogInstagram, catalogHours,
   franelaDamas, franelaCaballeros, franelaNinos, patrocinio, marco,
 }: Props) {
@@ -205,7 +207,7 @@ export function Kit200KForm({
     setSubmitting(true)
     setError('')
     try {
-      const res = await fetch(`/api/public/reservas/${slug}`, {
+      const res = await fetch(`/api/public/reservas/${slug}${vp ? `?vp=${encodeURIComponent(vp)}` : ''}`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

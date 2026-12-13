@@ -8,7 +8,8 @@ const TOQUE_MS = 1800
 const UNIDADES = [['días', 86400], ['horas', 3600], ['min', 60], ['seg', 1]] as const
 
 interface Props {
-  reservaHref: string
+  /** Sin enlace (telón del kit apagado) no se pinta "Reserva tu cupo": llevaría a la misma página. */
+  reservaHref?: string
   /** null = el negocio no tiene un teléfono válido: no se pinta un botón que no abre ningún chat. */
   avisarUrl: string | null
   patrocinarUrl: string | null
@@ -137,7 +138,7 @@ export default function AntesalaTelon({ reservaHref, avisarUrl, patrocinarUrl, r
             </a>
           )}
           {/* <a> y no <Link>: así no se precarga nada de la reserva desde la antesala. */}
-          <a className={`${styles.btn} ${styles.secundario}`} href={reservaHref}>Reserva tu cupo</a>
+          {reservaHref && <a className={`${styles.btn} ${styles.secundario}`} href={reservaHref}>Reserva tu cupo</a>}
         </div>
       </section>
 

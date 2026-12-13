@@ -6,6 +6,8 @@ import { codigoNuevo, enviarCorreoReserva, resolverExtrasPublicos, resumenPedido
 import { hashCodigo } from '@/lib/reserva-codigo'
 import { reservaPublicLimiter, getClientIp } from '@/lib/rate-limit'
 import { parseKitConfig, validateFranelaCorte } from '@/lib/kit-config'
+import { kitAcceso } from '@/lib/evento'
+import { VISTA_PREVIA_PARAM } from '@/lib/evento-preview'
 import {
   RESERVA_INCLUDE,
   TICKET_MAX_RETRIES,
@@ -31,6 +33,14 @@ import {
 // kit en particular -- se guardan en la primera Reserva del grupo.
 const slugSchema = z.string().regex(/^[a-z0-9-]{3,50}$/)
 
+/** Prefijo del nombre en una reserva hecha con vista previa (la tabla no tiene campo de nota): se ve y se busca en el panel ("prueba"). */
+const MARCA_PRUEBA = '[PRUEBA] '
+
+async function esCorreoDeAdmin(businessId: number, correo: string): Promise<boolean> {
+  const admin = await prisma.user.findFirst({ where: { business_id: businessId, role: { in: ['admin', 'super_admin'] }, is_active: true, email: correo }, select: { id: true } })
+  return admin !== null
+}
+
 export async function POST(req: NextRequest, { params }: { params: { slug: string } }) {
   const parsedSlug = slugSchema.safeParse(params.slug)
   if (!parsedSlug.success) return NextResponse.json({ error: 'Slug inválido' }, { status: 400 })
@@ -48,6 +58,11 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
   if (!business || !business.reservas_enabled) {
     return NextResponse.json({ error: 'Reservas no disponibles' }, { status: 404 })
   }
+
+  // Kit apagado: solo se reserva con una vista previa firmada válida, y esa reserva queda marcada como PRUEBA (borrable, sin correo al cliente).
+  const acceso = await kitAcceso(parsedSlug.data, req.nextUrl.searchParams.get(VISTA_PREVIA_PARAM) ?? undefined)
+  if (acceso !== 'publico' && acceso !== 'previa') return NextResponse.json({ error: 'Reservas no disponibles' }, { status: 404 })
+  const esPrueba = acceso === 'previa'
 
   try {
     let json: unknown
@@ -128,7 +143,7 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
                 data: {
                   business_id:        business.id,
                   ticket_number:      ticket,
-                  cliente_nombre:     data.cliente_nombre,
+                  cliente_nombre:     esPrueba ? `${MARCA_PRUEBA}${data.cliente_nombre}`.slice(0, 120) : data.cliente_nombre,
                   cliente_telefono:   data.cliente_telefono?.replace(/[^\d+]/g, '') || null,
                   cliente_cedula:     data.cliente_cedula,
                   cliente_correo:     data.cliente_correo,
@@ -161,7 +176,8 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
 
     // Correo con el resumen completo, totales y el QR de retiro. Nunca lanza: si el SMTP falla la reserva ya existe, queda
     // correo_estado='fallo' en cada fila y el panel ofrece "Reenviar correo".
-    await enviarCorreoReserva(business.id, rows)
+    // Prueba: el correo solo sale si el email es el de un admin del negocio (nunca a un cliente real).
+    if (!esPrueba || await esCorreoDeAdmin(business.id, data.cliente_correo)) await enviarCorreoReserva(business.id, rows)
     const [pedido, registradas] = await Promise.all([
       resumenPedido(business.id, rows),
       prisma.reserva.findMany({ where: { id: { in: rows.map(r => r.id) }, business_id: business.id }, include: RESERVA_INCLUDE, orderBy: { id: 'asc' } }),

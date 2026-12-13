@@ -802,3 +802,19 @@
 .v200 .heroBadge { color: var(--v200-dorado-claro); }
 .v200 .heroTitle { color: var(--v200-arena-clara); }
 .v200 .heroDesc { color: var(--v200-arena-clara); }
+
+/* Banda de la vista previa del kit apagado: fija abajo para no chocar con el encabezado. */
+.vistaPrevia {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 8px 12px;
+  text-align: center;
+  background: var(--v200-dorado-claro);
+  color: var(--v200-tinta);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}

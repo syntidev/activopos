@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { handleReservaError, requireReservasAccess } from '@/lib/reservas'
 import { KitConfigSchema, parseKitConfig } from '@/lib/kit-config'
+import { revalidateCatalogCache } from '@/lib/catalog'
 
 // Admin GET/PATCH de la config del microsite /kit-200k. business_id SIEMPRE
 // de getSession() (vía requireReservasAccess) -- nunca de body/query (regla
@@ -52,6 +53,8 @@ export async function PATCH(req: Request) {
       select: { kit200k_config: true },
     })
 
+    // El kit apagado saca sus productos del catálogo (CATALOG_WHERE_FILTER): sin esto el cambio tardaría hasta 60 s en verse.
+    await revalidateCatalogCache(session.businessId)
     return NextResponse.json({ ok: true, config: business.kit200k_config })
   } catch (err) {
     return handleReservaError(err, 'PATCH /api/config/kit200k')

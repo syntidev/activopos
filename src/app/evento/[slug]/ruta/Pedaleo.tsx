@@ -13,11 +13,38 @@ interface Props {
 }
 
 interface Hito { y: number; km: number }
-interface Parada { sec: HTMLElement; top: number; ini: number; fin: number; km: number }
+interface Parada { sec: HTMLElement; top: number; alto: number; ini: number; fin: number; km: number }
 
-const ANTICIPO_VH = 0.35 // la tarjeta se "activa" cuando ya asoma, un poco antes de quedar fija
 const ESCALA_CICLISTA = 1.6
+const MUESTRA_LOGO = 24 // px del lienzo con que se mide el tono de un logo
+const LOGO_OPACO = 0.85 // proporción de píxeles opacos: el logo trae su propio fondo
+const LOGO_CLARO = 0.62 // luminancia media (0-1) desde la que un logo se considera claro
 const acotar = (n: number): number => Math.min(1, Math.max(0, n))
+const lineal = (c: number): number => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+
+/** Tono de un logo: 'claro' si es casi blanco sobre transparente (pide fondo oscuro); si no, 'oscuro'. null si no se puede leer. */
+function tonoDeLogo(img: HTMLImageElement): 'claro' | 'oscuro' | null {
+  try {
+    const lienzo = document.createElement('canvas')
+    lienzo.width = MUESTRA_LOGO
+    lienzo.height = MUESTRA_LOGO
+    const ctx = lienzo.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0, MUESTRA_LOGO, MUESTRA_LOGO)
+    const { data } = ctx.getImageData(0, 0, MUESTRA_LOGO, MUESTRA_LOGO)
+    let opacos = 0
+    let visibles = 0
+    let luz = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] > 250) opacos++
+      if (data[i + 3] > 40) { visibles++; luz += 0.2126 * lineal(data[i]) + 0.7152 * lineal(data[i + 1]) + 0.0722 * lineal(data[i + 2]) }
+    }
+    if (visibles === 0 || opacos / (data.length / 4) > LOGO_OPACO) return 'oscuro'
+    return luz / visibles > LOGO_CLARO ? 'claro' : 'oscuro'
+  } catch {
+    return null // imagen de otro origen: el lienzo queda marcado y no se puede leer
+  }
+}
 
 /**
  * Scroll = pedalear. Un solo escritor por cuadro (rAF): lee scrollY y mueve DOM directo (stroke-dashoffset, transform,
@@ -25,6 +52,23 @@ const acotar = (n: number): number => Math.min(1, Math.max(0, n))
  * prefers-reduced-motion: no hace nada y el CSS muestra la lista estática con la ruta dibujada.
  */
 export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Props) {
+  // Aparte del recorrido (corre también con movimiento reducido): el bloque "Presentado por" pasa a fondo oscuro si el logo es claro.
+  useEffect(() => {
+    const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('img[data-logo-principal]'))
+    const poner = (img: HTMLImageElement): void => {
+      const tono = tonoDeLogo(img)
+      const bloque = img.closest<HTMLElement>('[data-principal]')
+      if (tono && bloque) bloque.dataset.tono = tono
+    }
+    const pendientes = imgs.map(img => {
+      if (img.complete && img.naturalWidth > 0) { poner(img); return null }
+      const alCargar = (): void => poner(img)
+      img.addEventListener('load', alCargar, { once: true })
+      return () => img.removeEventListener('load', alCargar)
+    })
+    return () => pendientes.forEach(quitar => quitar?.())
+  }, [])
+
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const viaje = document.getElementById('viaje')
@@ -63,11 +107,11 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
     const medir = (): void => {
       vh = window.innerHeight
       paradas = Array.from(viaje.querySelectorAll<HTMLElement>('[data-estacion]')).map(sec => {
-        const tarjeta = sec.querySelector<HTMLElement>('[data-tarjeta]')
+        const tarjeta = sec.querySelector<HTMLElement>('[data-fijo]')
         const fijo = tarjeta ? parseFloat(getComputedStyle(tarjeta).top) || 0 : 0
         const top = topDoc(sec)
         const alto = tarjeta ? tarjeta.offsetHeight : 0
-        return { sec, top, ini: top - fijo, fin: Math.max(top - fijo, top + sec.offsetHeight - alto - fijo), km: Number(sec.dataset.km) }
+        return { sec, top, alto, ini: top - fijo, fin: Math.max(top - fijo, top + sec.offsetHeight - alto - fijo), km: Number(sec.dataset.km) }
       })
       const lista: Hito[] = [{ y: 0, km: 0 }, { y: apertura.offsetHeight * 0.5, km: 0 }]
       for (const p of paradas) lista.push({ y: p.ini, km: p.km }, { y: p.fin, km: p.km })
@@ -106,8 +150,12 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
 
       let idx = 0
       paradas.forEach((p, i) => {
-        const activa = y >= p.ini - vh * ANTICIPO_VH
+        // Activa cuando la tarjeta ya cabe entera en pantalla (su borde inferior sube del fondo): nunca asoma cortada por abajo.
+        const activa = y >= Math.min(p.ini, p.top + p.alto - vh)
+        // Sale (se apaga) en cuanto suelta el tramo fijo: así no sube cortada bajo el encabezado.
+        const salida = y > p.fin + 2
         if (activa !== p.sec.hasAttribute('data-activo')) p.sec.toggleAttribute('data-activo', activa)
+        if (salida !== p.sec.hasAttribute('data-salida')) p.sec.toggleAttribute('data-salida', salida)
         if (activa) idx = i + 1
       })
       for (const g of marcas) {
@@ -135,7 +183,13 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
 
     medir()
     const salto = /^#estacion-(\d+)$/.exec(window.location.hash)
-    if (salto && paradas[Number(salto[1]) - 1]) window.scrollTo({ top: paradas[Number(salto[1]) - 1].top, behavior: 'instant' })
+    const saltar = (): void => { const p = salto && paradas[Number(salto[1]) - 1]; if (p) window.scrollTo({ top: p.top, behavior: 'instant' }) }
+    saltar()
+    // Fuentes e imágenes pueden mover las alturas tras montar: si el lector aún no se movió, se reajusta el aterrizaje.
+    const yAterrizaje = window.scrollY
+    const alCargar = (): void => { medir(); if (Math.abs(window.scrollY - yAterrizaje) < 2) saltar(); pedir() }
+    window.addEventListener('load', alCargar, { once: true })
+    void document.fonts.ready.then(alCargar)
     cuadro()
     window.addEventListener('scroll', pedir, { passive: true })
     window.addEventListener('resize', alCambiarTamano)
@@ -143,6 +197,7 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
     observador.observe(viaje)
     enlaces.forEach(a => a.addEventListener('click', alPulsar))
     return () => {
+      window.removeEventListener('load', alCargar)
       window.removeEventListener('scroll', pedir)
       window.removeEventListener('resize', alCambiarTamano)
       observador.disconnect()

@@ -6,9 +6,9 @@
   --franja-h: 0px;
   --fila-h: 44px;
   --tope: calc(var(--franja-h) + var(--cab-h) + var(--nav-h));
-  --mapa-h: min(calc((100vw - 32px) * 0.54), 30svh);
-  --perfil-h: 64px;
-  --tarjeta-top: calc(var(--tope) + var(--fila-h) + var(--mapa-h) + var(--perfil-h) + 36px);
+  --mapa-h: min(calc((100vw - 32px) * 0.42), 22svh);
+  --perfil-h: 56px;
+  --tarjeta-top: calc(var(--tope) + var(--fila-h) + var(--mapa-h) + var(--perfil-h) + 48px);
   /* Las variables de next/font existen solo en este elemento: se re-resuelven aqui, no en :root. */
   --v200-font-titulo: var(--font-v200-titulo), Impact, sans-serif;
   --v200-font-logo: var(--font-v200-logo), Impact, sans-serif;
@@ -50,7 +50,7 @@
   justify-content: center;
   min-height: 46px;
   padding: 0 22px;
-  border-radius: 999px;
+  border-radius: var(--v200-radio-pill);
   font-weight: 700;
   box-shadow: var(--v200-sombra-boton);
   transition: transform 160ms var(--v200-ease-out), background-color 160ms ease;
@@ -90,16 +90,9 @@
   left: 0;
   right: 0;
   z-index: 10;
-  border-bottom: 2px solid var(--v200-vino);
-}
-
-/* Fondo casi opaco en pseudo-elemento (sin backdrop-filter: repinta todo el escenario en cada cuadro de scroll). */
-.encabezado::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgb(var(--v200-arena-rgb) / 0.94);
-  z-index: -1;
+  height: calc(var(--cab-h) + var(--nav-h));
+  background: var(--v200-arena);
+  border-bottom: 1px solid var(--v200-borde);
 }
 
 .cabFila {
@@ -142,7 +135,7 @@
   place-items: center;
   min-width: 44px;
   min-height: 44px;
-  border-radius: 50%;
+  border-radius: var(--v200-radio-circulo);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   transition: background-color 200ms ease, color 200ms ease;
@@ -151,7 +144,8 @@
 .navPuntos a[aria-current='step'] { background: var(--v200-vino); color: var(--v200-blanco); }
 
 /* ---------- Escenario fijo ---------- */
-.viaje { position: relative; }
+/* Sin anclaje de scroll: Pedaleo calcula el avance con posiciones absolutas y el navegador no debe corregirlas por su cuenta. */
+.viaje { position: relative; overflow-anchor: none; }
 
 .escenario {
   position: sticky;
@@ -190,7 +184,7 @@
   gap: 6px;
   height: 44px;
   padding: 0 16px;
-  border-radius: 999px;
+  border-radius: var(--v200-radio-pill);
   background: var(--v200-vino);
   color: var(--v200-dorado-claro);
   box-shadow: var(--v200-sombra-tarjeta);
@@ -212,7 +206,7 @@
 .aviso {
   width: fit-content;
   padding: 6px 12px;
-  border-radius: 14px;
+  border-radius: var(--v200-radio-chip);
   background: var(--v200-dorado-claro);
   color: var(--v200-tinta);
   font-size: 12px;
@@ -222,7 +216,7 @@
 .mapa {
   height: var(--mapa-h);
   padding: 8px;
-  border-radius: 20px;
+  border-radius: var(--v200-radio-panel);
   background: rgb(var(--v200-arena-rgb) / 0.78);
   box-shadow: var(--v200-sombra-tarjeta);
 }
@@ -231,13 +225,18 @@
 
 .trazoFondo,
 .trazo { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.trazoFondo { stroke: var(--v200-arena-3); stroke-width: 16; }
+.trazoFondo { stroke: var(--v200-ruta-pendiente); stroke-width: 8; stroke-dasharray: 22 20; }
 .trazo { stroke: var(--v200-vino); stroke-width: 12; stroke-dasharray: 1; stroke-dashoffset: 1; }
 
 .parada circle { fill: var(--v200-blanco); stroke: var(--v200-vino); stroke-width: 6; transition: fill 200ms ease; }
 .parada text { fill: var(--v200-vino); font-size: 32px; font-weight: 700; transition: fill 200ms ease; }
 .parada[data-llegada] circle { fill: var(--v200-vino); }
 .parada[data-llegada] text { fill: var(--v200-blanco); }
+
+/* Dos paradas casi encimadas: el punto queda donde está (más chico) y el número sale afuera, con halo para leerse sobre la ruta. */
+.parada.paradaCercana circle { stroke-width: 5; }
+.parada.paradaCercana text,
+.parada.paradaCercana[data-llegada] text { fill: var(--v200-vino); stroke: var(--v200-arena); stroke-width: 7; paint-order: stroke; stroke-linejoin: round; }
 
 .ciclista .halo { fill: var(--v200-dorado-claro); stroke: none; }
 .ciclista circle:not(.halo) { fill: var(--v200-blanco); stroke: var(--v200-tinta); stroke-width: 3.2; }
@@ -257,7 +256,7 @@
 .perfilEscenario {
   height: var(--perfil-h);
   padding: 8px 10px;
-  border-radius: 16px;
+  border-radius: var(--v200-radio-panel);
   background: rgb(var(--v200-arena-rgb) / 0.78);
   box-shadow: var(--v200-sombra-tarjeta);
 }
@@ -305,14 +304,18 @@
 
 .estacion { min-height: 112svh; margin-top: 38svh; }
 
-.tarjeta {
+.fijo {
   position: sticky;
   top: var(--tarjeta-top);
+  margin: 0 12px;
+}
+
+.tarjeta {
+  --pad: var(--v200-pad-tarjeta);
   display: grid;
   gap: 12px;
-  margin: 0 12px;
-  padding: 14px;
-  border-radius: 20px;
+  padding: var(--pad);
+  border-radius: var(--v200-radio-tarjeta);
   background: var(--v200-blanco);
   box-shadow: var(--v200-sombra-tarjeta);
 }
@@ -340,7 +343,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-radius: 999px;
+  border-radius: var(--v200-radio-pill);
   background: var(--v200-arena-2);
   font-size: 12px;
   font-weight: 700;
@@ -358,10 +361,15 @@
   align-items: center;
   gap: 4px;
   padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--v200-arena);
+  border-radius: calc(var(--v200-radio-tarjeta) - var(--pad));
+  background: var(--v200-blanco);
+  border: 1px solid var(--v200-borde);
   text-align: center;
 }
+
+/* Regla: logo claro (casi blanco sobre transparente) → fondo vino profundo (contraste ~11:1 con blanco); logo oscuro u opaco → blanco. */
+.principal[data-tono='claro'] { background: var(--v200-vino-profundo); border-color: transparent; }
+.principal[data-tono='claro'] .etiqueta { color: var(--v200-arena); }
 
 .etiqueta { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--v200-texto-suave); }
 
@@ -375,21 +383,44 @@
   pointer-events: none;
 }
 
-.mosaico { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-
-.mosaico li {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 2 / 1;
-  min-height: 44px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--v200-arena);
+.mosaico {
+  --gap: 8px;
+  --cols: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
 }
 
-.marca { display: grid; place-items: center; width: 100%; height: 100%; min-height: 44px; }
-.logoGrande { max-width: 70%; max-height: 52px; object-fit: contain; }
-.logoMosaico { max-width: 80%; max-height: 70%; object-fit: contain; }
+/* Casillas por fila (móvil): 4 → 2+2, 5 → 3+2, 6 → 3+3, 7 → 4+3, 8 → 4+4. Nunca una sola en la última fila. */
+.mosaico[data-n='1'] { --cols: 1; }
+.mosaico[data-n='2'],
+.mosaico[data-n='4'] { --cols: 2; }
+.mosaico[data-n='3'],
+.mosaico[data-n='5'],
+.mosaico[data-n='6'] { --cols: 3; }
+
+.mosaico li {
+  flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 2;
+  min-height: 44px;
+  max-height: 56px;
+  padding: 6px 8px;
+  overflow: hidden;
+  border-radius: calc(var(--v200-radio-tarjeta) - var(--pad));
+  background: var(--v200-blanco);
+  border: 1px solid var(--v200-borde);
+}
+
+.marca { display: grid; place-items: center; width: 100%; height: 100%; }
+/* La casilla fija su alto con aspect-ratio; el logo se ajusta a un hueco absoluto (un % de alto no resuelve sin alto definido). */
+.mosaico li { position: relative; }
+.mosaico .marca { position: absolute; inset: 6px 8px; width: auto; height: auto; grid: minmax(0, 1fr) / minmax(0, 1fr); }
+/* Logos: siempre contain (nunca recortados). El principal mide más del doble que los de la grilla. */
+.logoGrande { width: 100%; max-width: 220px; height: 64px; object-fit: contain; }
+.logoMosaico { width: 100%; height: 100%; object-fit: contain; }
 .marcaNombre { padding: 0 4px; font-size: 11px; font-weight: 700; line-height: 1.2; text-align: center; }
 .mas { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--v200-texto-suave); }
 
@@ -412,6 +443,8 @@
 .viaje[data-js] .estacion[data-activo] .servicios li,
 .viaje[data-js] .estacion[data-activo] .principal,
 .viaje[data-js] .estacion[data-activo] .mosaico li { opacity: 1; transform: none; }
+
+.viaje[data-js] .estacion[data-activo][data-salida] .tarjeta { opacity: 0; transform: translateY(-16px); transition-duration: 140ms; }
 
 .viaje[data-js] .estacion[data-activo] .principal::after { animation: brillo 1.3s 0.7s var(--v200-ease-out) forwards; }
 
@@ -472,7 +505,7 @@
   align-items: center;
   min-height: 44px;
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: var(--v200-radio-chip);
   background: rgb(var(--v200-arena-rgb) / 0.08);
 }
 
@@ -500,7 +533,10 @@
   .mapa { flex: 1 1 auto; height: auto; min-height: 0; }
   .perfilEscenario { display: block; height: auto; max-height: 140px; }
   .estacion { padding: 0 24px 0 54%; }
-  .tarjeta { margin: 0; padding: 20px; }
+  .fijo { margin: 0; height: calc(100svh - var(--tope) - 32px); display: grid; align-content: center; }
+  .estacion { min-height: calc(100svh - var(--tope) - 32px + 70svh); }
+  .tarjeta { --pad: var(--v200-pad-tarjeta-lg); }
+  .mosaico[data-n='4'] { --cols: 4; }
   .apertura { padding-left: 8vw; padding-right: 44%; }
   .nombre { font-size: 22px; }
 }
@@ -510,11 +546,10 @@
   .sitio { --cab-h: 64px; --nav-h: 0px; }
   .cabFila { padding: 0 24px; }
   .escenaVida { padding-right: 46%; }
-  .estacion { padding: 0 84px 0 56%; }
-  .tarjeta { padding: 22px; }
+  .estacion { padding: 0 72px 0 55%; }
   .nombre { font-size: 24px; }
   .navPuntos { position: fixed; right: 16px; top: 50%; z-index: 9; transform: translateY(-50%); }
-  .navPuntos ol { flex-direction: column; gap: 6px; height: auto; padding: 8px; border-radius: 999px; background: rgb(var(--v200-arena-rgb) / 0.92); box-shadow: var(--v200-sombra-tarjeta); }
+  .navPuntos ol { flex-direction: column; gap: 6px; height: auto; padding: 8px; border-radius: var(--v200-radio-pill); background: rgb(var(--v200-arena-rgb) / 0.92); box-shadow: var(--v200-sombra-tarjeta); }
 }
 
 /* ---------- Sin animación: lista estática con la ruta ya dibujada ---------- */
@@ -534,7 +569,8 @@
   .apertura { min-height: 0; padding-bottom: 32px; }
   .deslizar { display: none; }
   .estacion { min-height: 0; margin-top: 0; padding-bottom: 16px; }
-  .tarjeta { position: static; }
+  .fijo { position: static; height: auto; display: block; }
   .meta { min-height: 0; }
+  .parada.paradaCercana text { fill: var(--v200-vino); }
   .perfilEscenario { display: block; height: auto; }
 }

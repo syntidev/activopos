@@ -64,6 +64,9 @@ GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'127.0.0.1';
 -- Las specs (tests/alta-helpers.ts) consultan con \`mysql -uroot -h127.0.0.1\` sin clave: root sin clave SOLO por loopback.
 CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY '';
 GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;
+-- MariaDB resuelve 127.0.0.1 como root@localhost (unix_socket) y el login por TCP daba "Access denied": se permite también clave vacía.
+-- Sandbox desechable con MariaDB solo en loopback; nunca replicar esto fuera de la nube.
+ALTER USER 'root'@'localhost' IDENTIFIED VIA unix_socket OR mysql_native_password USING PASSWORD('');
 FLUSH PRIVILEGES;
 SQL
 
@@ -73,9 +76,14 @@ npm ci --legacy-peer-deps --no-audit --no-fund
 log "prisma generate + db push"
 set -a; . ./.env.local; set +a
 npx prisma generate
-npx prisma db push --skip-generate
+npx prisma db push
 # Semilla mínima (negocio 80 / admin 79 / medios de pago / tasa): lo que las specs asumen del tenant base. Sin datos reales.
 mysql -uroot -h127.0.0.1 "${DB_NAME}" < scripts/cloud-seed.sql
+
+# next-env.d.ts lo genera `next dev`/`next build` y está en .gitignore: sin él `tsc` falla con los imports de imágenes (.jpg).
+if [ ! -f next-env.d.ts ]; then
+  printf '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\n\n// NOTE: This file should not be edited\n// see https://nextjs.org/docs/basic-features/typescript for more information.\n' > next-env.d.ts
+fi
 
 # ── 5. Playwright ────────────────────────────────────────────────────────────────────────
 log "playwright chromium"
@@ -86,6 +94,19 @@ if ! command -v graphify >/dev/null 2>&1; then
   log "instalando graphify (PyPI: graphifyy)"
   { pip3 install --quiet graphifyy || pip install --quiet graphifyy; } 2>/dev/null \
     || echo "[cloud-setup] graphify no se pudo instalar: se omite (los hooks no bloquean sin él)"
+fi
+
+# ── 7. Plugins de Claude Code (best-effort: .claude/settings.json los HABILITA, pero no los registra ni instala solos) ──
+if command -v claude >/dev/null 2>&1; then
+  log "plugins de Claude Code (best-effort)"
+  for m in affaan-m/ECC DietrichGebert/ponytail JuliusBrussee/caveman nextlevelbuilder/ui-ux-pro-max-skill; do
+    timeout 120 claude plugin marketplace add "$m" >/dev/null 2>&1 || echo "[cloud-setup] marketplace $m no se pudo añadir: se omite"
+  done
+  for p in ecc@ecc ponytail@ponytail caveman@caveman ui-ux-pro-max@ui-ux-pro-max-skill \
+           security-guidance@claude-plugins-official code-review@claude-plugins-official superpowers@claude-plugins-official \
+           frontend-design@claude-plugins-official playwright@claude-plugins-official; do
+    timeout 150 claude plugin install "$p" >/dev/null 2>&1 || echo "[cloud-setup] plugin $p no se pudo instalar: se omite"
+  done
 fi
 
 log "listo en $(( $(date +%s) - START ))s — usar: TEST_DB=${DB_NAME} E2E_BASE_URL=http://localhost:3001 npx playwright test <spec>"

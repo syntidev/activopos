@@ -36,8 +36,6 @@ export interface ReservaDTO {
   /** USD. El Bs se calcula al mostrar con la tasa vigente. */
   pagado_monto:     number | null
   pagado_metodo:    string | null
-  /** Código de retiro del pedido (el del QR). null en reservas anteriores a la v2 hasta que se reenvía el correo. */
-  codigo_retiro:    string | null
   entregado_at:     string | null
   /** users.id de quien entregó. */
   entregado_por:    number | null

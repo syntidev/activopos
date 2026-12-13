@@ -71,7 +71,11 @@ export async function PATCH(
       }
       entrega = { entregado_at: new Date(), entregado_por: session.userId, entrega_motivo: codigoOk ? null : parsed.data.motivo ?? null }
     } else if (parsed.data.entregado === false) {
-      entrega = { entregado_at: null, entregado_por: null, entrega_motivo: null }
+      // Deshacer una entrega borra el rastro de quién y cuándo: solo admin (el operador no puede reabrir una reserva entregada).
+      if (session.role !== 'admin' && session.role !== 'super_admin') {
+        return NextResponse.json({ error: 'Solo un admin puede deshacer una entrega' }, { status: 403 })
+      }
+      entrega ={ entregado_at: null, entregado_por: null, entrega_motivo: null }
     }
 
     const update = buildFlagUpdate(

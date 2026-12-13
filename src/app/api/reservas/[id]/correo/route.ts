@@ -19,7 +19,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
 
     const resultado = await enviarCorreoReserva(session.businessId, await reservasDelPedido(session.businessId, row))
     return NextResponse.json(
-      { ok: resultado.ok, correo_estado: resultado.ok ? 'enviado' : 'fallo', ...(resultado.ok ? {} : { error: resultado.error }) },
+      { ok: resultado.ok, correo_estado: resultado.ok ? 'enviado' : 'fallo', ...(resultado.ok ? {} : { error: 'No se pudo enviar el correo. Intenta de nuevo o revisa la configuración SMTP.' }) },
       { status: resultado.ok ? 200 : 502 },
     )
   } catch (err) {

@@ -331,7 +331,6 @@ export function serializeReserva(row: ReservaRow): ReservaDTO {
     pagado:           row.pagado,
     pagado_monto:     row.pagado_monto === null ? null : Number(row.pagado_monto),
     pagado_metodo:    row.pagado_metodo,
-    codigo_retiro:    row.codigo_retiro,
     entregado_at:     row.entregado_at?.toISOString() ?? null,
     entregado_por:    row.entregado_por,
     entrega_motivo:   row.entrega_motivo,

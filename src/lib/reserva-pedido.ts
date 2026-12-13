@@ -149,12 +149,12 @@ export async function enviarCorreoReserva(businessId: number, rows: ReservaRow[]
       total_usd: resumen.total_usd,
       total_bs:  resumen.total_bs,
     })
-    await (r.ok ? guardar('enviado', null) : guardar('fallo', r.error))
+    await (r.ok ? guardar('enviado', null) : guardar('fallo', 'Fallo de envío SMTP (detalle en el log del servidor)'))
     return r
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
     console.error('[reservas] armar correo de confirmación falló:', error)
-    await guardar('fallo', error)
+    await guardar('fallo', 'No se pudo armar el correo (detalle en el log del servidor)')
     return { ok: false, error }
   }
 }

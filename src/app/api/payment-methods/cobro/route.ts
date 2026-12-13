@@ -12,11 +12,12 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
  */
 export async function GET() {
   try {
-    const { db } = await getAuthenticatedTenant()
+    const { db, session } = await getAuthenticatedTenant()
 
     const [business, methods] = await Promise.all([
-      db.business.findFirst({
-        // business_id inyectado por el tenant layer
+      // Business no tiene business_id: el tenant layer NO lo filtra, el id va a mano.
+      db.business.findUnique({
+        where:  { id: session.businessId },
         select: { name: true, cobro_data: true },
       }),
       db.paymentMethod.findMany({

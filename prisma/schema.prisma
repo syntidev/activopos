@@ -718,14 +718,33 @@ model Reserva {
   pagado_monto   Decimal? @db.Decimal(10, 2)
   pagado_metodo  String?  @db.VarChar(30)
 
+  // Retiro validado (kit-reserva v2). El código lo comparten las reservas de un mismo pedido (grupo_pedido): una sola
+  // persona retira todo con un QR. codigo_retiro_hash = sha256(business_id:código), para buscar sin recorrer la tabla.
+  codigo_retiro      String?   @db.VarChar(8)
+  codigo_retiro_hash String?   @db.VarChar(64)
+  entregado_at       DateTime?
+  // users.id de quien marcó la entrega; sin FK (el usuario puede borrarse y la entrega queda).
+  entregado_por      Int?
+  // Cédula + motivo cuando el cliente perdió el código.
+  entrega_motivo     String?   @db.VarChar(200)
+  // Correo de confirmación: enviado | fallo (null = aún no se intentó).
+  correo_estado      String?   @db.VarChar(10)
+  correo_error       String?   @db.VarChar(200)
+  correo_at          DateTime?
+  // Venta del POS que cobró esta reserva (nullable; SET NULL si se borra el borrador).
+  sale_id            Int?
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
   business Business @relation(fields: [business_id], references: [id])
   kit      Product  @relation(fields: [kit_id], references: [id])
+  sale     Sale?    @relation(fields: [sale_id], references: [id], onDelete: SetNull)
 
   @@unique([business_id, ticket_number])
   @@index([business_id, kit_id])
+  @@index([business_id, codigo_retiro_hash])
+  @@index([sale_id])
   @@map("reservas")
 }
 
@@ -874,6 +893,7 @@ model Sale {
   client         Client?       @relation(fields: [client_id], references: [id])
   discount_auth  User?         @relation("SaleDiscountAuth", fields: [discount_auth_by], references: [id])
   quotation      Quotation?    @relation(fields: [quotation_id], references: [id])
+  reservas       Reserva[]
   items          SaleItem[]
   payments       SalePayment[]
   abonos         SaleAbono[]

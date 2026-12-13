@@ -4,6 +4,7 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
 import { checkCedula } from '@/lib/cedula'
+import { marcarReservasPagadas } from '@/lib/reserva-pedido'
 import { FinancingError, assertPaymentMatchesFinancing } from '@/lib/ticket-financing'
 
 class InsufficientStockError extends Error {}
@@ -306,6 +307,9 @@ export async function PATCH(
           data:  { status: 'converted' },
         })
       }
+
+      // Reservas cobradas desde "Cobrar en POS" (reservas.sale_id = esta venta): pasan a pagado en la misma transacción.
+      await marcarReservasPagadas(tx, session.businessId, saleId, paidSale)
 
       await tx.activityLog.create({
         data: {

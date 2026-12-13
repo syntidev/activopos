@@ -5,9 +5,9 @@ import {
   alertaModeloIaEmail,
   recordatorioVencimientoEmail,
   modulosBloqueadosEmail,
-  reservaConfirmadaEmail,
   resetPasswordEmail,
 } from './email/templates'
+import { correoReserva, type CorreoReserva } from './email/reserva-correo'
 
 // Bloquea inyección de headers SMTP vía CR/LF en campos que llegan a subject
 function sanitizeHeader(s: string): string {
@@ -118,22 +118,21 @@ export async function sendModulesBlockedEmail(to: string, businessName: string):
 }
 
 /**
- * Confirmación de reserva (Kit 200K y futuras preventas). Igual criterio que
- * sendAiModelAlertEmail: NO relanza el error -- la reserva ya quedó creada en
- * DB, un SMTP caído no puede tumbar una reserva ya confirmada.
+ * Confirmación de reserva (Kit 200K y futuras preventas). NO relanza el error -- la reserva ya quedó creada en DB y un
+ * SMTP caído no puede tumbarla --, pero SÍ lo devuelve: quien llama lo guarda en la reserva para que el panel muestre
+ * "correo enviado / falló" y se pueda reenviar.
  */
-export async function sendReservaConfirmationEmail(
-  to: string,
-  tickets: { ticketNumber: string; resumen: { nombre: string; cantidad: number; talla: string | null }[] }[],
-  kitNombre: string,
-): Promise<void> {
-  const ticketsTxt = tickets.map(t => t.ticketNumber).join(', ')
-  const { subject, html, text } = reservaConfirmadaEmail(tickets, kitNombre)
+export async function sendReservaConfirmationEmail(to: string, data: CorreoReserva): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ticketsTxt = data.kits.map(k => k.ticket_number).join(', ')
   try {
-    const info = await getTransporter().sendMail({ from: getFrom(), to, subject: sanitizeHeader(subject), text, html })
+    const { subject, html, text, attachments } = await correoReserva(data)
+    const info = await getTransporter().sendMail({ from: getFrom(), to, subject: sanitizeHeader(subject), text, html, attachments })
     console.log(`[mail] confirmación de reserva(s) ${ticketsTxt} enviada a ${to} — messageId=${info.messageId} response="${info.response}"`)
+    return { ok: true }
   } catch (err) {
-    console.error(`[mail] FALLO confirmación de reserva(s) ${ticketsTxt} a ${to}:`, err instanceof Error ? err.message : err)
+    const error = err instanceof Error ? err.message : String(err)
+    console.error(`[mail] FALLO confirmación de reserva(s) ${ticketsTxt} a ${to}:`, error)
+    return { ok: false, error }
   }
 }
 

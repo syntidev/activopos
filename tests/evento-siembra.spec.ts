@@ -4,13 +4,13 @@ import path from 'path'
 import { test, expect } from '@playwright/test'
 import sharp from 'sharp'
 import { sql } from './alta-helpers'
-import { ownBusiness } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
 
 /** Siembra de activos y prospectos 2026. SOLO en base temporal: TEST_DB = la del server. Usa los logos reales. */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3001'
 const DB = process.env.TEST_DB ?? ''
 const LOGOS = process.env.LOGOS_200K ?? path.join('referencia_catalogo', 'vps', 'logos-200k-2026')
-const { businessId: BID, slug: SLUG } = ownBusiness()
+const { businessId: BID, slug: SLUG } = ensureOwnBusinessA({ guardarEnv: false })
 const CARPETA = path.join('storage', 'tenants', String(BID), 'evento')
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })

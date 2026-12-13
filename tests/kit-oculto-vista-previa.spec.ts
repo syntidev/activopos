@@ -3,7 +3,7 @@ import net from 'net'
 import { test, expect, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
-import { ensureOwnBusinessA } from './helpers/own-business'
+import { ensureOwnBusinessA, ensureOnbikeTemporal, estadoNegocio } from './helpers/own-business'
 import { firmarVistaPrevia } from '../src/lib/evento-preview'
 
 /**
@@ -27,6 +27,7 @@ let kitId = 0
 let componenteId = 0
 let franelaId = 0
 let admin: APIRequestContext
+let restaurar: () => void = () => {}
 const q = (query: string): string => sql(query.replace(/@BID/g, String(bid)))
 
 const correos: string[] = []
@@ -81,8 +82,9 @@ test.beforeAll(async () => {
   process.env.JWT_SECRET = envValue('JWT_SECRET')
   await new Promise<void>(res => sink.listen(SMTP_PORT, '127.0.0.1', res))
   fs.mkdirSync(DIR, { recursive: true })
-  const b = ensureOwnBusinessA()
+  const b = ensureOwnBusinessA({ guardarEnv: false })
   bid = b.businessId; adminId = b.adminId; slug = b.slug
+  restaurar = estadoNegocio(bid)
   adminEmail = q('SELECT email FROM users WHERE id=' + adminId)
   limpiar()
   q("UPDATE businesses SET reservas_enabled=1, catalog_active=1, evento_enabled=1, phone='0414-0000000' WHERE id=@BID")
@@ -99,7 +101,7 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => {
   limpiar()
-  q('UPDATE businesses SET reservas_enabled=0, evento_enabled=0, kit200k_config=NULL WHERE id=@BID')
+  restaurar()
   await new Promise<void>(res => sink.close(() => res()))
 })
 
@@ -127,7 +129,7 @@ test.describe('kit apagado, sin token: telón', () => {
   // /kit-200k es del negocio de slug fijo "onbike" (87): su kit se apaga SOLO en una base temporal (TEST_DB) y se restaura al terminar.
   test('/kit-200k → 200 + noindex (telón)', async ({ page }) => {
     test.skip(!process.env.TEST_DB || process.env.TEST_DB === 'activopos', 'solo en base temporal: no se toca el negocio 87 real')
-    const previo = sql("SELECT IFNULL(HEX(kit200k_config),'') FROM businesses WHERE catalog_slug='onbike'")
+    const restaurarOnbike = ensureOnbikeTemporal()
     try {
       sql("UPDATE businesses SET kit200k_config=" + CONFIG(false) + " WHERE catalog_slug='onbike'")
       const res = await page.goto('/kit-200k', { waitUntil: 'networkidle' })
@@ -137,7 +139,7 @@ test.describe('kit apagado, sin token: telón', () => {
       const falso = await page.request.get('/kit-200k?vp=basura')
       expect(falso.status()).toBe(404)
     } finally {
-      sql("UPDATE businesses SET kit200k_config=" + (previo ? "CONVERT(UNHEX('" + previo + "') USING utf8mb4)" : 'NULL') + " WHERE catalog_slug='onbike'")
+      restaurarOnbike()
     }
   })
 
@@ -222,6 +224,9 @@ test.describe('kit apagado, con vista previa', () => {
     const { url } = await r.json() as { url: string }
     expect(url).toMatch(/\/kit\?vp=/)
     const local = url.replace(/^https?:\/\/[^/]+/, '')
+    // Con CUSTOM_DOMAINS el enlace apunta al subdominio del evento (/kit): se pide con ese host.
+    const host = new URL(url).host
+    if (host !== new URL(BASE).host) await page.context().setExtraHTTPHeaders({ 'x-forwarded-host': host, 'x-forwarded-proto': 'https' })
     const res = await page.goto(local, { waitUntil: 'networkidle' })
     expect(res?.status()).toBe(200)
     await expect(page.locator('[data-testid="franja-vista-previa"]')).toBeVisible()

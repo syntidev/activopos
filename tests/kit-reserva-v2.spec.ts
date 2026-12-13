@@ -2,11 +2,11 @@ import net from 'net'
 import { test, expect, request as pwRequest, type APIRequestContext } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
-import { ensureOwnBusinessA } from './helpers/own-business'
+import { ensureOwnBusinessA, estadoNegocio } from './helpers/own-business'
 import { openOwnCashRegister, closeOwnCashRegister } from './cash-helpers'
 
 /**
- * Kit Reserva v2 parte A (backend). Negocio propio ZZ A. Correr con el servidor de prueba apuntando SMTP a este sumidero:
+ * Kit Reserva v2 parte A (backend). Negocios propios que el spec siembra (ZZ A y "ZZ D Ajeno"): no depende de ningún otro. Correr con el servidor de prueba apuntando SMTP a este sumidero:
  *   SMTP_HOST=127.0.0.1 SMTP_PORT=2599 SMTP_USER=u SMTP_PASSWORD=p SMTP_FROM=pruebas@example.com
  * Cubre: correo con QR (SMTP simulado), búsqueda por cada criterio, entrega con código malo 422, doble entrega 409,
  * cobro en POS → sale_id + pagado.
@@ -22,6 +22,9 @@ let slug = ''
 let kitId = 0
 let admin: APIRequestContext
 let abriCaja = false
+let ajenoBid = 0
+let restaurar: () => void = () => {}
+const AJENO_SLUG = 'zzd-ajeno'
 const q = (query: string): string => sql(query.replace(/@BID/g, String(bid)))
 
 /* Sumidero SMTP mínimo: acepta AUTH y guarda el mensaje crudo. */
@@ -68,8 +71,8 @@ let franelaId = 0
 let otroId = 0
 let ajenoId = 0
 const limpiarExtras = (): void => {
-  sql("DELETE v FROM product_variants v JOIN products p ON p.id=v.product_id WHERE p.name IN ('ZZA Franela','ZZA Otro','ZZA Ajeno') AND p.business_id IN (" + bid + ", 80)")
-  sql("DELETE FROM products WHERE name IN ('ZZA Franela','ZZA Otro','ZZA Ajeno') AND business_id IN (" + bid + ", 80)")
+  sql("DELETE v FROM product_variants v JOIN products p ON p.id=v.product_id WHERE p.name IN ('ZZA Franela','ZZA Otro','ZZA Ajeno') AND p.business_id IN (" + bid + "," + ajenoBid + ")")
+  sql("DELETE FROM products WHERE name IN ('ZZA Franela','ZZA Otro','ZZA Ajeno') AND business_id IN (" + bid + "," + ajenoBid + ")")
 }
 
 const token = (role: string): Promise<string> =>
@@ -79,20 +82,26 @@ const token = (role: string): Promise<string> =>
 
 test.beforeAll(async () => {
   await new Promise<void>(res => sink.listen(SMTP_PORT, '127.0.0.1', res))
-  const b = ensureOwnBusinessA()
+  const b = ensureOwnBusinessA({ guardarEnv: false })
   bid = b.businessId; adminId = b.adminId; slug = b.slug
+  restaurar = estadoNegocio(bid)
+  // El "otro negocio" de las pruebas de extras también es del spec.
+  if (sql(`SELECT COUNT(*) FROM businesses WHERE catalog_slug='${AJENO_SLUG}'`) === '0') {
+    sql(`INSERT INTO businesses (name,email,catalog_slug,settings,updated_at) VALUES ('ZZ D Ajeno','ajeno@zzd.test','${AJENO_SLUG}','{}',NOW(3))`)
+  }
+  ajenoBid = Number(sql(`SELECT id FROM businesses WHERE catalog_slug='${AJENO_SLUG}'`))
   q("UPDATE businesses SET reservas_enabled=1, kit200k_config=" + CONFIG + " WHERE id=@BID")
   q("DELETE FROM products WHERE business_id=@BID AND name='ZZA Kit 200K'")
   q("INSERT INTO products (business_id, name, updated_at, price_per_unit_usd, product_type, active) VALUES (@BID, 'ZZA Kit 200K', NOW(3), 100, 'combo', 1)")
   kitId = Number(q("SELECT id FROM products WHERE business_id=@BID AND name='ZZA Kit 200K'"))
   limpiarExtras()
-  // Franela propia (talla M, $30), otro producto propio y un producto AJENO (negocio 80) con variante a $1.
+  // Franela propia (talla M, $30), otro producto propio y un producto AJENO (otro negocio de prueba) con variante a $1.
   q("INSERT INTO products (business_id, name, updated_at, price_per_unit_usd, product_type, active) VALUES (@BID, 'ZZA Franela', NOW(3), 30, 'simple', 1), (@BID, 'ZZA Otro', NOW(3), 5, 'simple', 1)")
   franelaId = Number(q("SELECT id FROM products WHERE business_id=@BID AND name='ZZA Franela'"))
   otroId = Number(q("SELECT id FROM products WHERE business_id=@BID AND name='ZZA Otro'"))
   q(`INSERT INTO product_variants (product_id, tipo, valor, price_usd, is_active) VALUES (${franelaId}, 'talla', 'M', 30, 1), (${otroId}, 'talla', 'S', 5, 1)`)
-  q("INSERT INTO products (business_id, name, updated_at, price_per_unit_usd, product_type, active) VALUES (80, 'ZZA Ajeno', NOW(3), 1, 'simple', 1)")
-  ajenoId = Number(sql("SELECT id FROM products WHERE business_id=80 AND name='ZZA Ajeno'"))
+  q("INSERT INTO products (business_id, name, updated_at, price_per_unit_usd, product_type, active) VALUES (" + ajenoBid + ", 'ZZA Ajeno', NOW(3), 1, 'simple', 1)")
+  ajenoId = Number(sql("SELECT id FROM products WHERE business_id=" + ajenoBid + " AND name='ZZA Ajeno'"))
   q(`INSERT INTO product_variants (product_id, tipo, valor, price_usd, is_active) VALUES (${ajenoId}, 'talla', 'XL', 1, 1)`)
   limpiar()
   admin = await pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { cookie: 'activopos_session=' + await token('admin') } })
@@ -103,7 +112,7 @@ test.afterAll(async () => {
   limpiar()
   limpiarExtras()
   q("DELETE FROM products WHERE business_id=@BID AND name='ZZA Kit 200K'")
-  q('UPDATE businesses SET reservas_enabled=0, kit200k_config=NULL WHERE id=@BID')
+  restaurar()
   await new Promise<void>(res => sink.close(() => res()))
 })
 

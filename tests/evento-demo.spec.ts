@@ -3,13 +3,14 @@ import { existsSync, rmSync } from 'fs'
 import path from 'path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sql } from './alta-helpers'
-import { ownBusiness } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
+import { servirStorage } from './helpers/storage-publico'
 
 /** Paquetes y demo visible del 200K. SOLO en base temporal: TEST_DB = la del server. El negocio propio hace de OnBike. */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3001'
 const DB = process.env.TEST_DB ?? ''
 const LOGOS = process.env.LOGOS_200K ?? path.join('referencia_catalogo', 'vps', 'logos-200k-2026')
-const { businessId: BID, slug: SLUG } = ownBusiness()
+const { businessId: BID, slug: SLUG } = ensureOwnBusinessA({ guardarEnv: false })
 const CARPETA = path.join('storage', 'tenants', String(BID), 'evento')
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
@@ -30,6 +31,10 @@ const limpiar = (): void => {
   sql(`UPDATE businesses SET evento_enabled=0 WHERE id=${BID}`)
   rmSync(CARPETA, { recursive: true, force: true })
 }
+
+let quitarStorage: () => void = () => {}
+test.beforeAll(() => { quitarStorage = servirStorage() })
+test.afterAll(() => { quitarStorage() })
 
 test.beforeAll(() => {
   if (!DB || DB === 'activopos') throw new Error('Este spec escribe: define TEST_DB con una base TEMPORAL')

@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import { sql } from './alta-helpers'
-import { ownBusinessId } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
+import { servirStorage } from './helpers/storage-publico'
 import { login } from './helpers/restaurante-kds'
 
 /**
@@ -8,7 +9,7 @@ import { login } from './helpers/restaurante-kds'
  *   sin EVENTO_200K_ANTESALA   → landing pública, tema 'clasico' intacto
  *   con EVENTO_200K_ANTESALA=1 → telón para el público, landing solo con enlace de vista previa
  */
-const BID = ownBusinessId()
+const BID = ensureOwnBusinessA({ guardarEnv: false }).businessId
 const ENCENDIDA = process.env.EVENTO_200K_ANTESALA === '1'
 const DIR = '.doc/evento-200k/capturas/L1'
 const ANCHOS = [[390, 844], [768, 1024], [1280, 900]] as const
@@ -22,6 +23,10 @@ let antes: string[] = []
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
 
 const fijarTema = (tema: 'clasico' | 'vdv2027'): void => { sql(`UPDATE eventos SET tema='${tema}' WHERE id=${eventoId}`) }
+
+let quitarStorage: () => void = () => {}
+test.beforeAll(() => { quitarStorage = servirStorage() })
+test.afterAll(() => { quitarStorage() })
 
 test.beforeAll(() => {
   slug = sql(`SELECT catalog_slug FROM businesses WHERE id=${BID}`)

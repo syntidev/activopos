@@ -4,7 +4,8 @@ import { test, expect, request as pwRequest, type APIRequestContext, type Page }
 import { SignJWT } from 'jose'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
-import { ownBusinessId } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
+import { servirStorage } from './helpers/storage-publico'
 import { businessDateKey, shiftDateKey } from '../src/lib/business-day'
 import { whatsappUrl } from '../src/lib/whatsapp-message'
 
@@ -14,7 +15,7 @@ import { whatsappUrl } from '../src/lib/whatsapp-message'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3001'
 const DB = process.env.TEST_DB ?? ''
-const BID = ownBusinessId()
+const BID = ensureOwnBusinessA({ guardarEnv: false }).businessId
 const HOY = businessDateKey()
 const ANTESALA = process.env.EVENTO_200K_ANTESALA === '1'
 const CAPTURAS = path.join('.doc', 'evento-200k', 'capturas', 'L2')
@@ -67,6 +68,10 @@ async function logosSanos(page: Page, donde: string): Promise<void> {
 }
 
 const foto = (page: Page, nombre: string) => page.screenshot({ path: path.join(CAPTURAS, `${nombre}.png`), fullPage: true })
+
+let quitarStorage: () => void = () => {}
+test.beforeAll(() => { quitarStorage = servirStorage() })
+test.afterAll(() => { quitarStorage() })
 
 test.beforeAll(async () => {
   if (!DB || DB === 'activopos') throw new Error('Este spec escribe: define TEST_DB con una base TEMPORAL')

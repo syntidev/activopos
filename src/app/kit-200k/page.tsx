@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { parseKitConfig } from '@/lib/kit-config'
-import { kitAcceso } from '@/lib/evento'
+import { kitAcceso, loadEvento } from '@/lib/evento'
+import EventoKitPage from '@/app/evento/[slug]/kit/page'
 import { VISTA_PREVIA_PARAM } from '@/lib/evento-preview'
 import KitReserva from './KitReserva'
 import TelonKit, { TELON_KIT_META } from './TelonKit'
@@ -47,5 +48,7 @@ export default async function Kit200KPage({ searchParams }: Props) {
   const acceso = await kitAcceso(SLUG, token)
   if (acceso === 'oculto') return <TelonKit slug={SLUG} />
   if (acceso === 'invalida') notFound()
+  // El kit visto desde el dominio de la tienda (/200k, /kit-200k) es el MISMO del sitio del evento: mismo encabezado 200K, fondo claro y paleta v2.
+  if (await loadEvento(SLUG)) return <EventoKitPage params={{ slug: SLUG }} searchParams={searchParams} />
   return <KitReserva slug={SLUG} vistaPrevia={acceso === 'previa' ? token : undefined} />
 }

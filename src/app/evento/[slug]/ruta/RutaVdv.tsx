@@ -7,6 +7,8 @@ import type { PuntoPublico, ServicioPunto } from '@/types/evento-puntos'
 import GrillaLogos from '@/components/evento/GrillaLogos'
 import LogoMarca from '@/components/evento/LogoMarca'
 import { fuentesV200 } from '../fuentes'
+import Celebracion from './Celebracion'
+import MetaDecor from './MetaDecor'
 import Pedaleo from './Pedaleo'
 import PerfilRuta from './PerfilRuta'
 import styles from './ruta.module.css'
@@ -184,7 +186,7 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
           {puntos.map(p => <Estacion key={p.numero} p={p} />)}
 
           <section className={styles.meta} aria-labelledby="ruta-meta-t" data-meta="" data-testid="ruta-meta">
-            <p className={styles.kicker}>Meta</p>
+            <MetaDecor />
             <h2 id="ruta-meta-t" className={styles.h1Meta}>{kmTexto(km)} km · Lo lograste</h2>
             {puntos.length > 0 && (
               <ol className={styles.resumen} aria-label="Resumen de las estaciones">
@@ -194,13 +196,14 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
                       <b>{kmTexto(p.km)}</b>
                       <span>{p.nombre}</span>
                       {p.lugar && <small>{p.lugar}</small>}
+                      <svg className={styles.check} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 13.5 9 19 21 5" /></svg>
                     </a>
                   </li>
                 ))}
               </ol>
             )}
             {referencial && <p className={styles.avisoMeta}>Recorrido referencial.</p>}
-            <Link href={kitHref} className={styles.btnClaro} data-testid="cta-meta">Reserva tu kit</Link>
+            <Link href={kitHref} className={styles.btn} data-testid="cta-meta">Reserva tu kit</Link>
             <Link href={inicioHref} className={styles.volver}>Volver al inicio</Link>
           </section>
         </div>
@@ -217,6 +220,7 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
         </p>
       </footer>
 
+      <Celebracion />
       <Pedaleo ruta={RUTA.ruta} estaciones={estaciones} kilometros={km} anuncios={anuncios} />
     </div>
   )

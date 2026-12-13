@@ -1397,6 +1397,7 @@
   --v200-tinta:         #544830;
   --v200-tinta-suave:   #58492E;
   --v200-oliva-profundo: #3A3222;
+  --v200-sepia:         #6C603C;
   --v200-vino:          #601818;
   --v200-mostaza:       #D88400;
   /* Alias de los nombres anteriores (consumidores existentes), apuntando a la paleta nueva. */
@@ -1412,6 +1413,12 @@
   --v200-vino-rgb:      96 24 24;
   --v200-tinta-rgb:     84 72 48;
   --v200-oliva-rgb:     58 50 34;
+  --v200-papel-rgb:     244 239 226;
+  /* Confeti de la meta: franja multicolor de la manga del maillot (valores aproximados del brief; el arte plano es privado). */
+  --v200-confeti-rojo:     #C8362E;
+  --v200-confeti-amarillo: #E8B53A;
+  --v200-confeti-azul:     #2F7FC1;
+  --v200-confeti-turquesa: #3BAFA8;
   --v200-arena-rgb:     204 192 156;
   --v200-dorado-rgb:    216 132 0;
   --v200-ancho:         1100px;
@@ -1423,7 +1430,7 @@
   /* La Ruta: el cielo cambia con el recorrido (amanecer en la salida, mediodia en Macanao, atardecer en la meta). */
   --v200-cielo-alba:    linear-gradient(180deg, #E4C98E 0%, var(--v200-arena-clara) 55%, var(--v200-arena) 100%);
   --v200-cielo-dia:     linear-gradient(180deg, #BDDCE6 0%, #E3EEEA 55%, var(--v200-arena) 100%);
-  --v200-cielo-ocaso:   linear-gradient(180deg, var(--v200-arena) 0%, #E4C98E 52%, #B8A57A 100%);
+  --v200-cielo-ocaso:   linear-gradient(180deg, var(--v200-arena-clara) 0%, var(--v200-papel) 60%, var(--v200-blanco) 100%);
   --v200-brillo:        linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
   /* Radios de La Ruta. El interior de la tarjeta = --v200-radio-tarjeta − su padding (radios concéntricos). */
   --v200-radio-tarjeta: 24px;

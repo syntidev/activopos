@@ -250,6 +250,39 @@ test.describe('La Ruta (antesala apagada)', () => {
     }
   })
 
+  test('meta luminosa: fondo claro, ≤ 60 piezas, celebración una sola vez y destellos espaciados', async ({ page }) => {
+    fijarTema('vdv2027')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await abrir(page)
+    const meta = page.getByTestId('ruta-meta')
+    await expect(meta).toHaveAttribute('data-fiesta', 'espera') // sin disparar hasta entrar
+    expect(await meta.locator('[class*="pieza"]').count()).toBeLessThanOrEqual(60)
+    await meta.scrollIntoViewIfNeeded()
+    await expect(meta).toHaveAttribute('data-fiesta', 'va')
+    // fondo = papel (token --v200-papel), nunca oliva ni vino: se compara contra un sondeo con el mismo token
+    const esPapel = await meta.evaluate(e => {
+      const sonda = document.createElement('i')
+      sonda.style.backgroundColor = 'var(--v200-papel)'
+      e.appendChild(sonda)
+      const igual = getComputedStyle(sonda).backgroundColor === getComputedStyle(e).backgroundColor
+      sonda.remove()
+      return igual
+    })
+    expect(esPapel).toBe(true)
+    // WCAG 2.3.1: cada destello dura ≤ 150 ms y entre uno y el siguiente pasan ≥ 0,34 s (≤ 3 por segundo)
+    const flashes = await meta.locator('[class*="flash"]:not([class*="flashes"])').evaluateAll(els => els.map(e => { const c = getComputedStyle(e); return { dur: parseFloat(c.animationDuration) * 1000, ret: parseFloat(c.animationDelay) * 1000 } }))
+    expect(flashes.length).toBeGreaterThanOrEqual(2)
+    expect(flashes.length).toBeLessThanOrEqual(3)
+    for (const fl of flashes) expect(fl.dur).toBeLessThanOrEqual(150)
+    const t = flashes.map(fl => fl.ret).sort((x, y) => x - y)
+    for (let i = 1; i < t.length; i++) expect(t[i] - t[i - 1]).toBeGreaterThanOrEqual(340)
+    // una sola vez: salir y volver no la reinicia
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForTimeout(200)
+    await meta.scrollIntoViewIfNeeded()
+    await expect(meta).toHaveAttribute('data-fiesta', 'va')
+  })
+
   test('barra de puntos: tocar uno salta a esa estación y la marca como actual', async ({ page }) => {
     for (const [w, h] of [[390, 844], [1280, 900]] as const) {
       await page.setViewportSize({ width: w, height: h })

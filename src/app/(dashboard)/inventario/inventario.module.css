@@ -1301,3 +1301,25 @@
     margin-right: var(--space-2);
   }
 }
+
+/* ── Móvil 390px: export y escáner dentro de viewport ── */
+@media (max-width: 639px) {
+  .exportBtn {
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .pageHeader {
+    flex-wrap: wrap;
+  }
+
+  .pageHeaderActions {
+    flex-wrap: wrap;
+  }
+
+  .scanBtn {
+    max-width: 100%;
+    min-height: var(--touch-min);
+  }
+}

@@ -672,7 +672,7 @@ function PedidosContent() {
         />
       ) : (
         <ErrorBoundary>
-          <div className={styles.kanban} role="region" aria-label="Tablero Kanban de pedidos">
+          <div className={styles.kanban} data-scroll="ok" role="region" aria-label="Tablero Kanban de pedidos">
             {KANBAN_COLS.map(({ status, label, color }) => (
               <KanbanColumn
                 key={status}

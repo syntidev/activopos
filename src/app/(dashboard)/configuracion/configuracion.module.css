@@ -1828,3 +1828,44 @@
 }
 
 .destinoProbar:hover { text-decoration: underline; }
+
+/* ── Móvil: el interruptor mide 44 px de alto (zona táctil) y dibuja su pista de 24 px centrada ── */
+@media (max-width: 639px) {
+  .toggleBtn,
+  .toggleBtnOn { height: var(--ctl-h); background-color: transparent; }
+  .toggleBtn::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc((var(--ctl-h) - var(--space-6)) / 2);
+    height: var(--space-6);
+    border-radius: var(--radius-full);
+    background-color: var(--ctl-toggle-off);
+    transition: background-color var(--transition-normal);
+  }
+  .toggleBtnOn::before { background-color: var(--ctl-toggle-on); }
+  .toggleKnob { top: calc((var(--ctl-h) - 18px) / 2); }
+}
+
+/* ── Móvil (<640px): enlace QZ de 44 px de alto y acciones de usuario que parten línea sin desbordar ── */
+@media (max-width: 639px) {
+  .statusLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+
+  .userActions {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .actionBtn {
+    height: auto;
+    min-height: var(--touch-min);
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
+}

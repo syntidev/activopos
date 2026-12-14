@@ -418,7 +418,7 @@ export function ResumenSection({ month, rate }: Props) {
       </div>
 
       {/* ── Estado de Resultados visual ── */}
-      <div className={styles.erCard}>
+      <div className={styles.erCard} data-scroll="ok">
         <h3 className={styles.erTitle}>Estado de Resultados</h3>
         {data.insight && <p className={styles.erInsight}>{data.insight}</p>}
 

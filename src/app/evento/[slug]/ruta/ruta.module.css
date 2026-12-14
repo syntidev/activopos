@@ -246,6 +246,16 @@
 .ciclista .giro { transform-box: fill-box; transform-origin: center; transition: transform 200ms var(--v200-ease-out); }
 .ciclista .giro[data-sentido='izq'] { transform: scaleX(-1); }
 
+/* Salida y meta: banderines doodle en los extremos del trazo; no son paradas y no llevan número. */
+.mastil { fill: none; stroke: var(--v200-tinta); stroke-width: 4; stroke-linecap: round; }
+.banderin { fill: var(--v200-mostaza); stroke: var(--v200-tinta); stroke-width: 3; stroke-linejoin: round; }
+.bandera { fill: var(--v200-blanco); stroke: var(--v200-tinta); stroke-width: 3; }
+.cuadro { fill: var(--v200-tinta); }
+.marca text,
+.marcaPerfil text { fill: var(--v200-vino); font-family: var(--v200-font-acento); font-size: 30px; stroke: var(--v200-papel); stroke-width: 7; paint-order: stroke; stroke-linejoin: round; }
+.marcaPerfil text { font-size: 22px; stroke-width: 6; }
+.marcaPerfil .mastil { stroke-width: 2; stroke-dasharray: 4 4; }
+
 /* ---------- Perfil de elevación ---------- */
 .perfil { display: block; width: 100%; height: auto; }
 .perfilFondo { fill: none; stroke: var(--v200-arena-3); stroke-width: 3; vector-effect: non-scaling-stroke; }
@@ -307,6 +317,23 @@
 }
 
 .estacion { min-height: 112svh; margin-top: 38svh; }
+
+/* Tramo final: transparente (se ve el escenario); su alto lo fija Pedaleo según los km que faltan hasta la meta. */
+.rumbo { min-height: 60svh; display: flex; justify-content: center; align-items: flex-start; padding: 0 20px; }
+.rumboTitulo {
+  margin-top: 12svh;
+  padding: 8px 18px;
+  border-radius: var(--v200-radio-pill);
+  background: var(--v200-papel);
+  box-shadow: var(--v200-sombra-tarjeta);
+  color: var(--v200-vino);
+  font-family: var(--v200-font-acento);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+}
 
 .fijo {
   position: sticky;
@@ -651,6 +678,8 @@
   .estacion { min-height: 0; margin-top: 0; padding-bottom: 16px; }
   .fijo { position: static; height: auto; display: block; }
   .meta { min-height: 0; }
+  .rumbo { min-height: 0; padding: 8px 20px 16px; }
+  .rumboTitulo { margin-top: 0; }
   .parada.paradaCercana text { fill: var(--v200-vino); }
   .perfilEscenario { display: block; height: auto; }
 }

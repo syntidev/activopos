@@ -346,6 +346,7 @@ test.describe('La Ruta (antesala apagada)', () => {
     expect(estilo.brillo).toBe('none')
     await expect(page.getByTestId('estacion-ruta')).toHaveCount(PUNTOS.length)
     for (const n of [1, 2, 7]) await expect(page.locator(`#estacion-${n} [data-tarjeta]`)).toBeVisible()
+    for (const clave of ['salida', 'meta']) await expect(page.locator(`[data-marca="${clave}"]`).first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.screenshot({ path: `${DIR}/ruta-movimiento-reducido-390.png`, fullPage: true })
     await ctx.close()
@@ -426,6 +427,69 @@ test.describe('La Ruta (antesala apagada)', () => {
     await ctx.close()
   })
 
+  for (const [w, h] of [[390, 844], [1280, 900]] as const) {
+    test(`tramo final: la bici recorre el trazo hasta la meta, contador = total y sin compresión a ${w}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      fijarTema('vdv2027')
+      await abrir(page)
+      const f = (): Promise<number> => page.locator('[data-trazo]').evaluate(e => 1 - parseFloat((e as SVGPathElement).style.strokeDashoffset))
+      // y en que la sección de la meta asoma por abajo (aún no visible)
+      const yMeta = (): Promise<number> => page.evaluate(() => Math.floor((document.querySelector('[data-meta]') as HTMLElement).getBoundingClientRect().top + scrollY - innerHeight))
+
+      await scrollA(page, await retenida(page, 7))
+      const f7 = await f()
+      expect(await kmMostrado(page)).toBe(190)
+      // Entre la última parada y la meta el escenario sigue visible y la bici avanza.
+      await expect(page.getByTestId('ruta-escenario')).toBeInViewport()
+      const ym = await yMeta()
+      await scrollA(page, ym - 2)
+      expect(await page.locator('[data-meta]').evaluate(e => e.getBoundingClientRect().top)).toBeGreaterThan(h) // la meta aún no asoma
+      const fAntes = await f()
+      expect(fAntes - f7, 'recorre ≥ 90 % de lo que falta antes de la meta').toBeGreaterThanOrEqual(0.9 * (1 - f7))
+      // Al llegar a la meta: contador = total y bici a ≤ 2 % del final del trazo.
+      await scrollA(page, ym + 1)
+      expect(await kmMostrado(page)).toBe(200)
+      expect(1 - (await f())).toBeLessThanOrEqual(0.02)
+      const dist = await page.evaluate(() => {
+        const t = document.querySelector('[data-trazo]') as SVGPathElement
+        const fin = t.getPointAtLength(t.getTotalLength())
+        const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(document.querySelector('[data-ciclista]')!.getAttribute('transform')!)!.map(Number) as number[]
+        return { d: Math.hypot(x - fin.x, y - fin.y), largo: t.getTotalLength() }
+      })
+      expect(dist.d / dist.largo).toBeLessThanOrEqual(0.02)
+
+      // Sin compresión: scroll por km del tramo final ≥ 0,6 × el del traslado más largo entre paradas.
+      const porKm = await page.evaluate(() => {
+        const secs = Array.from(document.querySelectorAll<HTMLElement>('[data-estacion]'))
+        const info = secs.map(sec => {
+          const t = sec.querySelector('[data-fijo]') as HTMLElement
+          const fijo = parseFloat(getComputedStyle(t).top)
+          const top = sec.getBoundingClientRect().top + scrollY
+          return { km: Number(sec.dataset.km), ini: top - fijo, fin: top + sec.offsetHeight - t.offsetHeight - fijo }
+        })
+        const entre = info.slice(1).map((p, i) => (p.ini - info[i].fin) / (p.km - info[i].km))
+        const meta = Math.floor((document.querySelector('[data-meta]') as HTMLElement).getBoundingClientRect().top + scrollY - innerHeight)
+        const ult = info[info.length - 1]
+        return { entre: Math.max(...entre), final: (meta - ult.fin) / (200 - ult.km) }
+      })
+      expect(porKm.final, `final ${porKm.final.toFixed(1)} px/km vs entre paradas ${porKm.entre.toFixed(1)}`).toBeGreaterThanOrEqual(0.6 * porKm.entre)
+    })
+  }
+
+  test('salida y meta marcadas en el mapa y en el perfil, sin número; la meta no es un punto', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    fijarTema('vdv2027')
+    await abrir(page)
+    for (const [clave, texto] of [['salida', 'Salida'], ['meta', 'Meta']] as const) {
+      const marcas = page.locator(`[data-testid="ruta-escenario"] [data-marca="${clave}"]`)
+      await expect(marcas, `${clave} en mapa y perfil`).toHaveCount(2)
+      for (const t of await marcas.locator('text').allTextContents()) { expect(t).toContain(texto); expect(t).not.toMatch(/\d/) }
+    }
+    await expect(page.locator('[data-parada-mapa]')).toHaveCount(PUNTOS.length)
+    await expect(page.getByTestId('ruta-nav').locator('a')).toHaveCount(PUNTOS.length)
+    await expect(page.getByTestId('ruta-rumbo')).toContainText('Rumbo a la meta')
+  })
+
   test('con 6 puntos visibles la barra muestra 6 números', async ({ page }) => {
     fijarTema('vdv2027')
     sql(`UPDATE evento_puntos SET visible=0 WHERE evento_id=${eventoId} AND numero=7`)
@@ -435,6 +499,8 @@ test.describe('La Ruta (antesala apagada)', () => {
       const enlaces = page.getByTestId('ruta-nav').locator('a')
       await expect(enlaces).toHaveCount(6)
       expect(await enlaces.allInnerTexts()).toEqual(['1', '2', '3', '4', '5', '6'])
+      await expect(page.locator('[data-parada-mapa]')).toHaveCount(6)
+      await expect(page.locator('[data-marca="meta"]').first()).toBeAttached() // la meta es una marca, no un punto
     } finally {
       sql(`UPDATE evento_puntos SET visible=1 WHERE evento_id=${eventoId}`)
     }

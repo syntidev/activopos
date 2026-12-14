@@ -19,6 +19,11 @@ const ESCALA_CICLISTA = 1.6
 /** Tramo del trazo (unidades del dibujo) sobre el que se mide hacia dónde va, y desvío horizontal mínimo para voltear (histéresis). */
 const VENTANA_TANGENTE = 24
 const UMBRAL_VOLTEO = 8
+/** Traslado natural entre paradas (el margen del CSS, en alturas de pantalla) y, sin paradas, scroll por km (en alturas de pantalla). */
+const TRASLADO_BASE = 0.38
+const PX_POR_KM_SIN_PARADAS = 0.03
+/** Mínimo del tramo final (alturas de pantalla), para que la bici se vea llegar aunque falten pocos km. */
+const RUMBO_MINIMO = 0.6
 const acotar = (n: number): number => Math.min(1, Math.max(0, n))
 
 /**
@@ -44,9 +49,10 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
     const aviso = document.getElementById('ruta-aviso')
     const apertura = q<HTMLElement>('[data-apertura]')
     const meta = q<HTMLElement>('[data-meta]')
+    const rumbo = q<HTMLElement>('[data-rumbo]')
     const enlaces = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav]'))
     const marcas = Array.from(viaje.querySelectorAll<SVGGElement>('[data-parada-mapa], [data-perfil-punto]'))
-    if (!trazo || !ciclista || !giro || !contador || !vivo || !apertura || !meta) return
+    if (!trazo || !ciclista || !giro || !contador || !vivo || !apertura || !meta || !rumbo) return
 
     viaje.dataset.js = ''
     // globals.css pone overflow-x: hidden en <html> y <body> (móvil): eso los vuelve contenedores de scroll y rompe position: sticky.
@@ -65,9 +71,37 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
 
     const topDoc = (el: Element): number => el.getBoundingClientRect().top + window.scrollY
 
+    /**
+     * El recorrido es uno solo (km 0 → total): el scroll de cada traslado va en proporción a sus km y el tramo final
+     * hasta la meta no se comprime. Las paradas conservan su pausa fija (la tarjeta), que no cuenta como km.
+     */
+    const repartir = (secs: HTMLElement[]): void => {
+      const infos = secs.map(sec => {
+        const tarjeta = sec.querySelector<HTMLElement>('[data-fijo]')
+        return { sec, alto: tarjeta ? tarjeta.offsetHeight : 0, fijo: tarjeta ? parseFloat(getComputedStyle(tarjeta).top) || 0 : 0, km: Number(sec.dataset.km) }
+      })
+      // Scroll por km: el del traslado más exigente (tarjeta anterior + margen natural) fija la escala de todos.
+      let porKm = 0
+      for (let i = 1; i < infos.length; i++) {
+        const d = infos[i].km - infos[i - 1].km
+        if (d > 0) porKm = Math.max(porKm, (infos[i - 1].alto + TRASLADO_BASE * vh) / d)
+      }
+      if (porKm === 0) porKm = PX_POR_KM_SIN_PARADAS * vh
+      for (let i = 1; i < infos.length; i++) {
+        const d = infos[i].km - infos[i - 1].km
+        if (d > 0) infos[i].sec.style.marginTop = `${Math.max(0, Math.round(d * porKm - infos[i - 1].alto))}px`
+      }
+      const ultima = infos[infos.length - 1]
+      const restante = Math.max(0, kilometros - (ultima ? ultima.km : 0))
+      const previo = ultima ? ultima.alto + ultima.fijo : apertura.offsetHeight * 0.5
+      rumbo.style.height = `${Math.round(Math.max(RUMBO_MINIMO * vh, restante * porKm - previo + vh))}px`
+    }
+
     const medir = (): void => {
       vh = window.innerHeight
-      paradas = Array.from(viaje.querySelectorAll<HTMLElement>('[data-estacion]')).map(sec => {
+      const secs = Array.from(viaje.querySelectorAll<HTMLElement>('[data-estacion]'))
+      repartir(secs)
+      paradas = secs.map(sec => {
         const tarjeta = sec.querySelector<HTMLElement>('[data-fijo]')
         const fijo = tarjeta ? parseFloat(getComputedStyle(tarjeta).top) || 0 : 0
         const top = topDoc(sec)
@@ -76,7 +110,8 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
       })
       const lista: Hito[] = [{ y: 0, km: 0 }, { y: apertura.offsetHeight * 0.5, km: 0 }]
       for (const p of paradas) lista.push({ y: p.ini, km: p.km }, { y: p.fin, km: p.km })
-      lista.push({ y: topDoc(meta) - vh * 0.25, km: kilometros })
+      // La bici llega al final del trazo justo antes de que la sección de la meta asome por abajo.
+      lista.push({ y: topDoc(meta) - vh, km: kilometros })
       // y nunca retrocede: un tramo corto no puede invertir el avance.
       hitos = lista.map((h, i) => ({ y: i === 0 ? h.y : Math.max(h.y, lista[i - 1].y), km: h.km }))
       for (let i = 1; i < hitos.length; i++) hitos[i] = { y: Math.max(hitos[i].y, hitos[i - 1].y), km: hitos[i].km }
@@ -171,6 +206,8 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
       observador.disconnect()
       enlaces.forEach(a => a.removeEventListener('click', alPulsar))
       delete viaje.dataset.js
+      viaje.querySelectorAll<HTMLElement>('[data-estacion]').forEach(sec => { sec.style.marginTop = '' })
+      rumbo.style.height = ''
       raiz.style.overflowX = previoRaiz
       cuerpo.style.overflowX = previoCuerpo
     }

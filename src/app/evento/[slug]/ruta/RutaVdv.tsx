@@ -30,6 +30,11 @@ const SERVICIO: Record<ServicioPunto, { texto: string; Icono: LucideIcon }> = {
   bano:      { texto: 'Baño',      Icono: Toilet },
 }
 
+/** Nombre de la meta: los datos del recorrido no lo traen. */
+const META_NOMBRE = 'El Valle'
+/** Cuadros de la bandera de meta (4 × 2 en 44 × 30): los pares de columna+fila alternan. */
+const CUADROS_META = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => (i + Math.floor(i / 4)) % 2 === 0)
+
 const kmTexto = (km: number): string => (Number.isInteger(km) ? String(km) : km.toFixed(1))
 
 /** Si otra parada queda a menos de DISTANCIA_CERCANA, devuelve dónde poner el número (lejos de la vecina); el punto no se mueve. */
@@ -112,6 +117,7 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
   const estaciones = estacionesRuta(puntos, km)
   const trazo = trazadoRuta(RUTA.ruta)
   const salida = RUTA.ruta[0]
+  const llegada = RUTA.ruta[RUTA.ruta.length - 1]
   const anuncios = puntos.map(p => `Punto ${p.numero} de ${puntos.length}: ${p.nombre}, kilómetro ${kmTexto(p.km)}`)
   const referencial = RUTA.referencial
 
@@ -162,6 +168,18 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
                     </g>
                   )
                 })}
+                {/* Salida y meta: son el inicio y el fin del trazo, no puntos de hidratación (sin número). */}
+                <g className={styles.marca} transform={`translate(${salida[0]} ${salida[1]})`} data-marca="salida">
+                  <path className={styles.mastil} d="M0 0V-78" />
+                  <path className={styles.banderin} d="M0 -78L-44 -63L0 -48Z" />
+                  <text x="-54" y="-56" textAnchor="end">Salida</text>
+                </g>
+                <g className={styles.marca} transform={`translate(${llegada[0]} ${llegada[1]})`} data-marca="meta">
+                  <path className={styles.mastil} d="M0 0V78" />
+                  <rect className={styles.bandera} x="-44" y="40" width="44" height="30" />
+                  {CUADROS_META.map(i => <rect key={i} className={styles.cuadro} x={-44 + (i % 4) * 11} y={40 + Math.floor(i / 4) * 15} width="11" height="15" />)}
+                  <text x="-54" y="64" textAnchor="end">Meta · {META_NOMBRE}</text>
+                </g>
                 <g className={styles.ciclista} transform={`translate(${salida[0]} ${salida[1]}) scale(1.6)`} data-ciclista="">
                   <g className={styles.giro} data-giro="" data-sentido="der">
                     <circle className={styles.halo} r="24" cy="-2" />
@@ -186,6 +204,11 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
           </section>
 
           {puntos.map(p => <Estacion key={p.numero} p={p} />)}
+
+          {/* Tramo final: el escenario sigue fijo y la bici recorre el trazo hasta su final; Pedaleo le da el alto en proporción a los km que faltan. */}
+          <section className={styles.rumbo} aria-labelledby="ruta-rumbo-t" data-rumbo="" data-testid="ruta-rumbo">
+            <h2 id="ruta-rumbo-t" className={styles.rumboTitulo}>Rumbo a la meta · {META_NOMBRE}</h2>
+          </section>
 
           <section className={styles.meta} aria-labelledby="ruta-meta-t" data-meta="" data-testid="ruta-meta">
             <MetaDecor />

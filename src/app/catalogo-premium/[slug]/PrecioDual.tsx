@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { useCobroFlags } from '@/components/catalog/CobroFlags'
+import { fmtBsNumero } from '@/lib/format-bs'
 import { fmtBs } from './catalogUtils'
 import styles from './PrecioDual.module.css'
 
@@ -38,7 +39,7 @@ export function PrecioDual({ priceUsd, priceBs, divisaUsd = null, catalogVisibil
       <div className={`${styles.carta} ${styles['carta_' + size]}`}>
         {desde && <span className={styles.cartaDesde}>Desde</span>}
         <span className={styles.cartaUsd} data-testid={testids?.usd ?? 'precio-principal'}>{'$' + fmtNum(principal)}</span>
-        {priceBs !== null && <span className={styles.cartaBs} data-testid={testids?.bs ?? 'precio-bs'}>{'Bs. ' + fmtNum(priceBs)}</span>}
+        {priceBs !== null && <span className={styles.cartaBs} data-testid={testids?.bs ?? 'precio-bs'}>{'Bs. ' + fmtBsNumero(priceBs)}</span>}
       </div>
     )
   }

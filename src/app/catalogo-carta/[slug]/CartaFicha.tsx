@@ -4,7 +4,7 @@ import { useCatalogHref } from '@/components/catalog/CatalogLinks'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, Info, Utensils } from 'lucide-react'
+import { ChevronLeft, Info } from 'lucide-react'
 import { PrecioDual } from '@/app/catalogo-premium/[slug]/PrecioDual'
 import { useCart } from '@/app/catalogo-premium/[slug]/CartContext'
 import { CARTA_TAG_LABEL } from '@/lib/carta/vocab'
@@ -86,14 +86,11 @@ export function CartaFicha({ dish, slug, rate, related }: CartaFichaProps) {
           <ChevronLeft size={20} aria-hidden="true" />Volver al menú
         </Link>
       </nav>
-      <article className={cx(styles.ficha, !dish.image && styles.fichaSinFoto)} data-testid="carta-ficha">
-        {dish.image ? (
+      <article className={cx(styles.ficha, !dish.image && styles.fichaSinFoto)} data-testid="carta-ficha" data-sin-foto={dish.image ? undefined : 'true'}>
+        {dish.image && (
           <div className={styles.fichaFoto}>
             <CartaFoto src={dish.image} alt={dish.name} sizes="(min-width: 1024px) 560px, 100vw" priority />
           </div>
-        ) : (
-          // Sin foto: placeholder de cubiertos compacto (mismo lenguaje que la tarjeta del plato), sin bloque de acento vacío.
-          <div className={styles.fichaSinFotoIco} data-testid="carta-ficha-sin-foto" aria-hidden="true"><Utensils size={36} /></div>
         )}
         <div className={styles.fichaBody}>
           {(dish.tags.length > 0 || dish.soldOutToday) && (

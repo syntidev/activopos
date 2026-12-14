@@ -2,6 +2,7 @@
  * Mensaje de WhatsApp de la Carta (contrato de .doc/carta/TESTIDS.md): lo arma el cliente con lo que el servidor confirmó
  * (número de pedido) y lo que el comensal ve en su carrito. Puro y sin dependencias: lo usan la confirmación y el respaldo.
  */
+import { fmtBsTexto } from '@/lib/format-bs'
 
 export interface CartaWaLine {
   qty:         number
@@ -28,8 +29,8 @@ export interface CartaWaInput {
 
 const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100
 export const waUsd = (n: number): string => '$' + n.toFixed(2)
-/** Sellado: Bs. 8,951.73 (coma de miles, punto decimal), determinista. */
-export const waBs = (n: number): string => 'Bs. ' + round2(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/** Formato venezolano (Bs. 8.951,73), el mismo del panel y de la carta. */
+export const waBs = (n: number): string => fmtBsTexto(round2(n))
 
 export function buildCartaMessage(a: CartaWaInput): string {
   const total = round2(a.lines.reduce((s, l) => s + l.subtotalUsd, 0))

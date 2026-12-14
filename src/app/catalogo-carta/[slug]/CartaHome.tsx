@@ -12,6 +12,7 @@ import { CartaFoto } from './CartaFoto'
 import { CartaInfoPanel } from './CartaInfoPanel'
 import { CartaPagos } from './CartaPagos'
 import { CartaPortada } from './CartaPortada'
+import { CartaSubir } from './CartaSubir'
 import { PlatoCard } from './PlatoCard'
 import { useAddDish } from './useAddDish'
 import { cx, plano } from './util'
@@ -233,6 +234,8 @@ export function CartaHome({ slug, businessName, hoursText, city, data, shareUrl 
       </main>
 
       {infoAbierto && <CartaInfoPanel businessName={businessName} logo={data.brand.logo} info={data.info} horario={data.horario} whatsapp={data.whatsapp} shareUrl={shareUrl} onClose={cerrarInfo} />}
+
+      <CartaSubir />
 
       <footer className={styles.footer}>
         <strong>{businessName}</strong>{city ? ' · ' + city : ''}

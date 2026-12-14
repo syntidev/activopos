@@ -109,7 +109,7 @@ test('E10 + §13.3: ningún plato muestra chips [Bs]/[Cashea]; la franja "Cómo 
   await expect(platos.getByTestId('carta-chip-bs')).toHaveCount(0)
   const smash = platos.filter({ hasText: 'Smash Burger' })
   await expect(smash.getByTestId('carta-plato-precio-usd')).toHaveText('$11.00')
-  await expect(smash.getByTestId('carta-plato-precio-bs')).toHaveText(/^Bs\. [\d,]+\.\d{2}$/)
+  await expect(smash.getByTestId('carta-plato-precio-bs')).toHaveText(/^Bs\. [\d.]+,\d{2}$/)
   // Precio Divisa vigente (0 < divisa < lista): "Pechuga de Pollo Asada" lista $14 → Divisa $12.
   await expect(platos.filter({ hasText: 'Pechuga de Pollo Asada' }).getByTestId('carta-plato-precio-usd')).toHaveText('$12.00')
 })

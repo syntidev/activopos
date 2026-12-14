@@ -3,7 +3,7 @@
 import { useCatalogHref } from '@/components/catalog/CatalogLinks'
 import { useState } from 'react'
 import Link from 'next/link'
-import { Info, Utensils } from 'lucide-react'
+import { Info } from 'lucide-react'
 import { PrecioDual } from '@/app/catalogo-premium/[slug]/PrecioDual'
 import { CARTA_TAG_LABEL } from '@/lib/carta/vocab'
 import { CartaFoto } from './CartaFoto'
@@ -42,13 +42,12 @@ export function PlatoCard({ dish, slug, priority = false }: PlatoCardProps) {
           {agotado && <span className={styles.agot} data-testid="carta-agotado-hoy">{dish.soldOutToday ? 'Agotado hoy' : 'Agotado'}</span>}
         </Link>
       ) : (
-        // Sin foto: recuadro del mismo tamaño que la foto, con ícono de cubiertos; también abre la ficha.
-        <Link href={href} className={cx(styles.photo, styles.photoVacia)} aria-label={'Ver ' + dish.name} data-testid="carta-plato-foto-vacia" data-catalog-card>
-          <Utensils size={28} aria-hidden="true" />
-          {agotado && <span className={styles.agot} data-testid="carta-agotado-hoy">{dish.soldOutToday ? 'Agotado hoy' : 'Agotado'}</span>}
-        </Link>
+        // Sin foto: tarjeta de texto compacta, sin recuadro ni ícono. Este enlace es la capa tocable invisible de toda la tarjeta
+        // (duplica al del nombre, por eso queda fuera del orden de tabulación y del árbol de accesibilidad).
+        <Link href={href} className={styles.photoVacia} tabIndex={-1} aria-hidden="true" data-testid="carta-plato-foto-vacia" data-catalog-card />
       )}
       <div className={styles.info}>
+        {!dish.image && agotado && <span className={styles.agot} data-testid="carta-agotado-hoy">{dish.soldOutToday ? 'Agotado hoy' : 'Agotado'}</span>}
         <h3 className={styles.nombre}><Link href={href} data-testid="carta-plato-nombre" data-catalog-card>{dish.name}</Link></h3>
         {dish.description && <p className={styles.desc}>{dish.description}</p>}
         {dish.tags.length > 0 && (

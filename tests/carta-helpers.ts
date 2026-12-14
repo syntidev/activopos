@@ -56,7 +56,7 @@ export function platosQueCoinciden(consulta: string): Plato[] {
 }
 
 export const usd = (n: number): string => `$${n.toFixed(2)}`
-export const bs = (n: number): string => `Bs. ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export const bs = (n: number): string => `Bs. ${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 export const redondeo = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100
 
 /** Tasa BCV vigente tal como la lee el servidor (última fila activa de dollar_rates, fuente bcv). */

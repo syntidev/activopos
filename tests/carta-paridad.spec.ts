@@ -183,15 +183,13 @@ test('identidad: tarjeta sin foto compacta (sin letra gigante, acento en el bord
   await page.goto('/catalogo-carta/' + OWN_SLUG)
   const tarjeta = page.locator('[data-testid="carta-plato"][data-sin-foto="true"]').first()
   expect(await tarjeta.evaluate(el => getComputedStyle(el).borderLeftWidth)).toBe('1px') // sin el borde izquierdo de acento
-  const vacia = tarjeta.getByTestId('carta-plato-foto-vacia') // recuadro con ícono, del mismo tamaño que una foto (96 px de ancho en móvil)
-  await expect(vacia).toBeVisible()
-  expect((await vacia.boundingBox())!.width).toBe(96)
-  expect(await vacia.locator('svg').count()).toBe(1)
+  // Sin foto = tarjeta de texto: sin recuadro ni ícono de relleno; el enlace de la foto vacía es solo la capa tocable invisible de la tarjeta.
+  await expect(tarjeta.locator('svg[data-lucide="utensils"]')).toHaveCount(0)
+  expect(await tarjeta.getByTestId('carta-plato-foto-vacia').count()).toBe(1)
   await ficha(page, idOf('Smash Burger'))
-  const sinFoto = page.getByTestId('carta-ficha-sin-foto')
-  await expect(sinFoto).toBeVisible()
-  expect((await sinFoto.boundingBox())!.height).toBeLessThanOrEqual(160) // placeholder compacto, no una franja de acento de pantalla completa
-  await expect(sinFoto.locator('svg')).toHaveCount(1)
+  const sinFoto = page.getByTestId('carta-ficha')
+  await expect(sinFoto).toHaveAttribute('data-sin-foto', 'true')
+  await expect(sinFoto.locator('svg[data-lucide="utensils"]')).toHaveCount(0) // sin ícono de relleno ni bloque de acento
   await expect(page.locator('h1')).toHaveText('Smash Burger')
   await expect(page.locator('h1')).toHaveCount(1)
 })

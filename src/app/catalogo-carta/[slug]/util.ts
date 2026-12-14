@@ -1,3 +1,4 @@
+import { fmtBsNumero, fmtBsTexto } from '@/lib/format-bs'
 import { CARTA_ALLERGEN_LABEL, type CartaAllergen, type CartaTag } from '@/lib/carta/vocab'
 
 export const cx = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(' ')
@@ -10,11 +11,11 @@ export const TAG_CLASS: Record<CartaTag, 'tagPicante' | 'tagVeg' | 'tagKeto' | '
 
 export const allergenText = (list: readonly CartaAllergen[]): string => list.map(a => CARTA_ALLERGEN_LABEL[a]).join(', ')
 
-/** Formato sellado del proyecto: $11.00 y Bs. 1,234.56 (coma de miles, punto decimal). */
+/** USD como siempre ($11.00); Bs en formato venezolano (Bs. 1.234,56) con el formateador único de src/lib/format-bs.ts, igual que el panel. */
 export const fmtUsd = (n: number): string => '$' + n.toFixed(2)
-export const fmtBs = (n: number): string => 'Bs. ' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const fmtBs = fmtBsTexto
 
-export const fmtRate = (rate: number): string => rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const fmtRate = fmtBsNumero
 
 /** Sin acentos ni mayúsculas: "maria" encuentra "María" (convención de búsqueda del proyecto). */
 export const plano = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()

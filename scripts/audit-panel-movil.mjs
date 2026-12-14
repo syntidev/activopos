@@ -81,7 +81,7 @@ for (const [w, h] of VIEWS) {
       const res = await pagina.goto(BASE + url, { waitUntil: 'domcontentloaded', timeout: 90000 })
       await pagina.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})
       if (accion) await accion()
-      await pagina.waitForTimeout(accion ? 500 : 2500)
+      await pagina.waitForTimeout(accion ? 500 : Number(process.env.AUDIT_ESPERA ?? 2500))
       await pagina.screenshot({ path: path.join(dir, nombre + '.png'), fullPage: false })
       hallazgos[clave][nombre] = { status: res?.status() ?? 0, ...(await pagina.evaluate(detectar)) }
     } catch (e) {

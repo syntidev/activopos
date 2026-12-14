@@ -26,3 +26,15 @@ export { KpiCard }   from './KpiCard'
 export type { KpiCardProps, KpiIconVariant } from './KpiCard'
 
 export { ErrorBoundary } from './ErrorBoundary'
+
+export { Campo, CampoConAccion } from './Campo'
+export type { CampoProps, AccionCampo } from './Campo'
+
+export { GrupoChips } from './GrupoChips'
+
+export { Seccion, FilaSwitch, BarraGuardar } from './Seccion'
+
+export { Pestanas, FilaScroll, MAX_PESTANAS_MOVIL } from './Pestanas'
+export type { PestanaItem } from './Pestanas'
+
+export { BarraBusqueda, ResumenContraible } from './Busqueda'

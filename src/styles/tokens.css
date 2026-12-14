@@ -237,6 +237,14 @@
   --touch-comfy:        48px;
   --touch-large:        56px;
 
+  /* Librería interna del panel (src/components/ui): única fuente de tamaños de control */
+  --ctl-h:              var(--touch-min);  /* alto de input, select, botón y chip */
+  --ctl-font-size:      var(--text-base);  /* 16px: iOS no hace zoom al enfocar */
+  --ctl-radius:         var(--radius-md);
+  --ctl-fade-w:         var(--space-6);    /* degradado que avisa "hay más" en filas con scroll */
+  --ctl-fab:            var(--touch-large);
+  --bar-guardar-pad:    var(--space-3);
+
   /* Stepper de cantidad (editor de cotización): botón compacto con puntero fino y un campo que muestra 4 cifras con decimales */
   --qty-btn-fine:       var(--space-9);   /* 36px: solo hover:hover + pointer:fine; en táctil el botón sigue en --touch-min */
   --qty-field-w:        4.5rem;           /* 72px táctil: "10000.5" completo, sin padding lateral */

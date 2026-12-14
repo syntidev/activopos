@@ -1,0 +1,18 @@
+.pagina { display: flex; flex-direction: column; gap: var(--space-3); }
+.titulo { margin: 0; font-size: var(--text-xl); }
+.nota { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
+.dos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.sub { margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); }
+.marco { width: 390px; height: 844px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-bg); }
+.escritorio { min-width: 0; }
+
+@media (max-width: 1023px) {
+  .dos { grid-template-columns: minmax(0, 1fr); }
+  .marco { width: 100%; max-width: 390px; }
+}
+
+.demo { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.kpi { padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-elevation); font-size: var(--text-sm); }
+.chipFiltro { display: inline-flex; align-items: center; min-height: var(--ctl-h); padding: 0 var(--space-3); border: var(--ctl-border-w) solid var(--ctl-border); border-radius: var(--radius-full); background: var(--ctl-bg); color: var(--ctl-text); font: inherit; font-size: var(--text-sm); white-space: nowrap; cursor: pointer; }
+@media (max-width: 639px) { .kpis { grid-template-columns: minmax(0, 1fr); } }

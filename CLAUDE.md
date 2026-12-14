@@ -184,6 +184,16 @@ sharp              → Procesamiento de imágenes WebP
 - Login: siempre dark navy — forzado, nunca hereda tema del cliente
 - Catálogo público: siempre light — forzado, nunca hereda dark mode del OS
 
+### UI del panel (`app/(dashboard)`)
+- Toda UI nueva del panel usa `src/components/ui/` (Campo, CampoConAccion, GrupoChips, Seccion, FilaSwitch,
+  BarraBusqueda, ResumenContraible, Pestanas, BarraGuardar, Button, Input, Modal…). Catálogo vivo: `/dev/ui`.
+- Prohibido `<input>`, `<button>` o `<select>` sueltos con estilos propios en `app/(dashboard)`, salvo
+  justificación escrita en un comentario `ui-ok: <motivo>` (misma línea o la anterior).
+  `node scripts/check-ui.mjs --por-archivo` lista los usos sueltos.
+- Tamaños de control solo desde `tokens.css` (`--ctl-h`, `--ctl-font-size`, `--ctl-radius`, `--touch-min`…).
+  Inputs a 16 px, interactivos de 44 px mínimo. Si falta un token, se crea primero.
+- Una sola tarjeta por sección: prohibida la tarjeta dentro de tarjeta en móvil.
+
 ### Next.js App Router
 - Server Components por defecto — `'use client'` solo cuando sea necesario y justificado
 - Lógica de negocio en API routes — NUNCA en componentes

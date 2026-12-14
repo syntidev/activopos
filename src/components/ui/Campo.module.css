@@ -1,0 +1,39 @@
+.campo { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
+
+.label { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-text-primary); line-height: var(--leading-normal); }
+
+.control {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ctl-h);
+  padding: 0 var(--space-3);
+  border: var(--ctl-border-w) solid var(--ctl-border);
+  border-radius: var(--ctl-radius);
+  background: var(--ctl-bg);
+  color: var(--ctl-text);
+  font-family: var(--font-sans);
+  font-size: var(--ctl-font-size);
+  box-sizing: border-box;
+}
+.control::placeholder { color: var(--ctl-placeholder); }
+.control:hover:not(:disabled):not(:focus) { border-color: var(--ctl-border-hover); }
+.control:focus-visible { outline: var(--ctl-focus-width) solid var(--ctl-focus-ring); outline-offset: var(--ctl-focus-offset); border-color: var(--ctl-focus-ring); }
+.control:disabled { background: var(--ctl-bg-disabled); border-color: var(--ctl-border-disabled); color: var(--ctl-text-disabled); cursor: not-allowed; }
+.control[aria-invalid='true'] { border-color: var(--input-border-error); }
+
+.select { padding-right: var(--space-8); text-overflow: ellipsis; }
+.textarea { padding: var(--space-3); line-height: var(--leading-normal); resize: vertical; min-height: calc(var(--ctl-h) * 2); }
+
+.hint { margin: 0; font-size: var(--text-xs); color: var(--color-text-muted); line-height: var(--leading-normal); }
+.error { margin: 0; font-size: var(--text-xs); color: var(--color-danger-text); line-height: var(--leading-normal); }
+
+/* Input + botón: el contenedor decide, no la ventana (la tarjeta puede ser angosta en escritorio). */
+.conAccionWrap { container-type: inline-size; }
+.conAccion > * { min-width: 0; }
+.conAccionCampo { min-width: 0; }
+.accion { width: 100%; margin-top: var(--space-2); }
+
+@container (min-width: 480px) {
+  .conAccion { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }
+  .accion { width: auto; margin-top: 0; }
+}

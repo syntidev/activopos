@@ -1,13 +1,13 @@
 import { test, expect, type Page } from '@playwright/test'
 import { sql } from './alta-helpers'
-import { ownBusinessId } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
 
 /**
  * Antesala "Se levanta el telón" (L0b 200K). El servidor y la prueba van con LAS MISMAS variables:
  *   EVENTO_200K_ANTESALA / EVENTO_200K_REVELACION. Se corre tres veces: encendida con fecha futura,
  *   encendida con fecha vencida y apagada. TEST_DB = la base temporal del servidor.
  */
-const BID = ownBusinessId()
+const BID = ensureOwnBusinessA({ guardarEnv: false }).businessId
 const ENCENDIDA = process.env.EVENTO_200K_ANTESALA === '1'
 const FECHA = Date.parse(process.env.EVENTO_200K_REVELACION ?? '')
 const CON_CUENTA = FECHA > Date.now()

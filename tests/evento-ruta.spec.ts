@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import { sql } from './alta-helpers'
-import { ownBusinessId } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
+import { servirStorage } from './helpers/storage-publico'
 import { login } from './helpers/restaurante-kds'
 import fs from 'fs'
 import path from 'path'
@@ -12,7 +13,7 @@ import ruta from '../src/data/ruta-vdv-2027.json'
  *   sin EVENTO_200K_ANTESALA   → ruta pública, progreso, estaciones, barra de puntos, movimiento reducido
  *   con EVENTO_200K_ANTESALA=1 → la ruta solo existe con enlace de vista previa
  */
-const BID = ownBusinessId()
+const BID = ensureOwnBusinessA({ guardarEnv: false }).businessId
 const ENCENDIDA = process.env.EVENTO_200K_ANTESALA === '1'
 const DIR = '.doc/evento-200k/capturas/L1c'
 const ANCHOS = [[390, 844], [768, 1024], [1280, 900]] as const
@@ -57,6 +58,10 @@ test.describe.configure({ mode: 'serial', timeout: 180_000 })
 
 const fijarTema = (tema: 'clasico' | 'vdv2027'): void => { sql(`UPDATE eventos SET tema='${tema}' WHERE id=${eventoId}`) }
 
+let quitarStorage: () => void = () => {}
+test.beforeAll(() => { quitarStorage = servirStorage() })
+test.afterAll(() => { quitarStorage() })
+
 test.beforeAll(async () => {
   await sembrarLogos()
   slug = sql(`SELECT catalog_slug FROM businesses WHERE id=${BID}`)
@@ -97,8 +102,25 @@ const kmMostrado = (page: Page): Promise<number> => page.locator('[data-contador
 const scrollA = async (page: Page, y: number): Promise<void> => {
   // globals.css pone scroll-behavior: smooth en <html>: aquí el salto debe ser instantáneo
   await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), y)
-  await page.waitForTimeout(160) // scroll → rAF de Pedaleo → pintado
+  // El evento scroll sale en el cuadro siguiente y Pedaleo pinta en su rAF: se esperan cuadros, no milisegundos.
+  await page.evaluate(() => new Promise<void>(res => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => res())))))
+  // La tarjeta entra con transición: se espera a que terminen las finitas antes de medir o capturar.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(x => Number.isFinite(x.effect?.getComputedTiming().endTime as number))
+    .map(x => x.finished.catch(() => undefined))))
 }
+/** El salto de la barra es suave: el km coincide al entrar en la meseta, antes de parar. Se espera a que el scroll esté quieto. */
+const scrollQuieto = (page: Page): Promise<unknown> => page.waitForFunction(() => new Promise<boolean>(res => {
+  let previo = window.scrollY
+  let iguales = 0
+  const paso = (): void => {
+    if (window.scrollY !== previo) { res(false); return }
+    previo = window.scrollY
+    if (++iguales >= 12) res(true)
+    else requestAnimationFrame(paso)
+  }
+  requestAnimationFrame(paso)
+}), undefined, { timeout: 15_000 })
 /** scrollY donde la estación n está "frenada" (tarjeta fija, km constante): su inicio de tramo fijo + 30% del tramo. */
 const retenida = (page: Page, n: number): Promise<number> => page.evaluate(num => {
   const sec = document.getElementById(`estacion-${num}`) as HTMLElement
@@ -234,6 +256,8 @@ test.describe('La Ruta (antesala apagada)', () => {
       await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })); await page.waitForTimeout(1200); await page.screenshot({ path: `.doc/evento-200k/capturas/L1c-fix/cierre-${w}.png` })
       // F4: principal ≥ 2× la casilla de la grilla, y fondo con contraste ≥ 3:1 con su logo (blanco → bloque oscuro)
       await scrollA(page, await retenida(page, 1))
+      // El tono lo pone el cliente al cargar el logo (perezoso): se espera antes de medir.
+      await expect(page.locator('#estacion-1 [data-testid="logo-principal"]')).toHaveAttribute('data-tono', 'claro')
       const medidas = await page.locator('#estacion-1').evaluate(e => {
         const g = e.querySelector('[data-testid="logo-principal"] img')!.getBoundingClientRect()
         const m = e.querySelector('ul[data-n] li img')!.getBoundingClientRect()
@@ -292,6 +316,7 @@ test.describe('La Ruta (antesala apagada)', () => {
       await expect(enlaces).toHaveCount(PUNTOS.length)
       for (const n of [5, 2, 7]) {
         await enlaces.nth(n - 1).click()
+        await scrollQuieto(page)
         await expect.poll(() => kmMostrado(page), { message: `punto ${n} a ${w}`, timeout: 15_000 }).toBe(PUNTOS[n - 1][2])
         await expect(enlaces.nth(n - 1)).toHaveAttribute('aria-current', 'step')
         await expect(page.locator(`#estacion-${n}`).getByRole('heading', { level: 2 })).toBeInViewport()

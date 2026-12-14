@@ -1,16 +1,23 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sql } from './alta-helpers'
-import { ownBusiness } from './helpers/own-business'
+import { ensureOnbikeTemporal, ensureOwnBusinessA } from './helpers/own-business'
 import { cleanToNative, legacyToClean, nativeToClean, parseCustomDomains, rewriteTarget } from '../src/lib/custom-domains'
 
 /**
- * Subdominio del evento (L0 200K). Unitarios: puros. HTTP: `next dev` en una base temporal con
- *   CUSTOM_DOMAINS="premium.zza.test=zza-pruebas:premium,200k.zza.test=zza-pruebas:evento"
+ * Subdominio del evento (L0 200K). Unitarios: puros, corren siempre.
+ * HTTP: necesitan CUSTOM_DOMAINS en el servidor Y en el proceso de Playwright (si falta aquí, se saltan con aviso):
+ *   export CUSTOM_DOMAINS="premium.zza.test=zza-pruebas:premium,200k.zza.test=zza-pruebas:evento"
+ *   export TEST_DB=<base temporal> DB_NAME=<la misma> DATABASE_URL=mysql://root@127.0.0.1:3306/<la misma>
+ *   npx next dev -p 3001                      # en una terminal, con esas variables
+ *   E2E_BASE_URL=http://localhost:3001 npx playwright test evento-dominio   # en otra, con las mismas
  * Datos propios (negocio ZZA): activa kit y catálogo, y restaura al final. TEST_DB = la base del dev server.
  */
-const { businessId: BID, slug: SLUG } = ownBusiness()
+const { businessId: BID, slug: SLUG } = ensureOwnBusinessA({ guardarEnv: false })
 const HOST = '200k.zza.test'
 const EV = { host: HOST, slug: SLUG, kind: 'evento' as const }
+const MAPEADO = (process.env.CUSTOM_DOMAINS ?? '').includes(`${HOST}=${SLUG}:evento`)
+const SIN_MAPEO = `evento-dominio (HTTP) SALTADA: falta CUSTOM_DOMAINS con ${HOST}=${SLUG}:evento (ver cabecera del spec)`
+if (!MAPEADO) console.warn(SIN_MAPEO)
 
 test.describe('mapa de rutas del evento', () => {
   test('se acepta el tipo evento', () => {
@@ -42,6 +49,9 @@ async function get(request: APIRequestContext, host: string | null, path: string
 }
 
 test.describe('subdominio del evento (HTTP)', () => {
+  test.skip(!MAPEADO, SIN_MAPEO)
+  // Páginas y APIs públicas: sin la sesión guardada del config (ese archivo no existe en un entorno limpio).
+  test.use({ storageState: { cookies: [], origins: [] } })
   test.describe.configure({ mode: 'serial', timeout: 180_000 })
   let before: string[] = []
 
@@ -70,11 +80,12 @@ test.describe('subdominio del evento (HTTP)', () => {
     expect(r.text).toContain('href="/kit"')
   })
 
-  test('/kit es la reserva; la tienda enlaza a SU dominio', async ({ request }) => {
+  test('/kit es la reserva con el encabezado 200K; ningún enlace relativo a la tienda (404 en el subdominio)', async ({ request }) => {
     const r = await get(request, HOST, '/kit')
     expect(r.status).toBe(200)
     expect(r.text).toContain('Reservar mi kit')
-    expect(r.text).toContain('href="https://premium.zza.test/tienda"')
+    // Desde ed28360 la reserva usa el encabezado y pie del sitio 200K: ya no enlaza a la tienda.
+    expect(r.text).toContain('data-testid="cta-encabezado"')
     expect(r.text).not.toContain('href="/tienda"')
   })
 
@@ -91,12 +102,18 @@ test.describe('subdominio del evento (HTTP)', () => {
   })
 
   test('/kit-200k y activopos.com siguen igual', async ({ request }) => {
-    // /kit-200k es de OnBike (solo lectura): 200 si en esta base tiene combo de kit activo; si no, 404, como siempre.
-    const combos = Number(sql("SELECT COUNT(*) FROM products p JOIN businesses b ON b.id=p.business_id WHERE b.catalog_slug='onbike' AND p.product_type='combo' AND p.active=1"))
-    const kit = await get(request, null, '/kit-200k')
-    expect(kit.status).toBe(combos > 0 ? 200 : 404)
-    if (combos > 0) expect(kit.text).toContain('Reservar mi kit')
-    expect((await get(request, null, `/evento/${SLUG}`)).status).toBe(200)
+    // /kit-200k es del slug fijo "onbike": 200 si tiene combo de kit activo; si no, 404. Con la venta abierta (sin telón).
+    const restaurarOnbike = ensureOnbikeTemporal()
+    sql(`UPDATE businesses SET kit200k_config='${JSON.stringify({ nombre_evento: 'ZZ', fecha_texto: '', badge_hero: '', seo_title: '', seo_description: '', activo: true, mostrar_en_header: false })}' WHERE catalog_slug='onbike'`)
+    try {
+      const combos = Number(sql("SELECT COUNT(*) FROM products p JOIN businesses b ON b.id=p.business_id WHERE b.catalog_slug='onbike' AND p.product_type='combo' AND p.active=1"))
+      const kit = await get(request, null, '/kit-200k')
+      expect(kit.status).toBe(combos > 0 ? 200 : 404)
+      if (combos > 0) expect(kit.text).toContain('Reservar mi kit')
+      expect((await get(request, null, `/evento/${SLUG}`)).status).toBe(200)
+    } finally {
+      restaurarOnbike()
+    }
   })
 
   test('reservar desde el subdominio crea la reserva, igual que en activopos.com', async ({ request }) => {
@@ -127,7 +144,7 @@ test.describe('subdominio del evento (HTTP)', () => {
       await page.screenshot({ path: `.doc/evento-200k/capturas/L0/portada-${width}.png` })
       await page.getByRole('link', { name: 'Reserva tu kit' }).click()
       await expect(page).toHaveURL(/\/kit$/)
-      await expect(page.getByText('Kit Oficial 200K').first()).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Kit oficial 2027' })).toBeVisible()
       await page.screenshot({ path: `.doc/evento-200k/capturas/L0/kit-${width}.png` })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `overflow ${width}`).toBeLessThanOrEqual(0)
     }

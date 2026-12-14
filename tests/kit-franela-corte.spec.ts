@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
 import { ensureOwnBusiness, OWN_SLUG } from './helpers/own-business-carta'
+import { estadoNegocio } from './helpers/own-business'
 
 /**
  * Kit 200K: corte de la franela (Dama/Caballero…). Negocio propio 217 (prefijo ZZB) con un combo de prueba.
@@ -14,6 +15,7 @@ test.describe.configure({ mode: 'serial', timeout: 120_000 })
 
 let bid = 0
 let kitId = 0
+let restaurar: () => void = () => {}
 const q = (query: string): string => sql(query.replace(/@BID/g, String(bid)))
 const OLD_CONFIG = `JSON_OBJECT('nombre_evento','ZZB Evento','fecha_texto','x','badge_hero','','seo_title','','seo_description','','activo',true,'mostrar_en_header',false)`
 
@@ -23,6 +25,7 @@ function limpiar(): void {
 
 test.beforeAll(() => {
   bid = ensureOwnBusiness()
+  restaurar = estadoNegocio(bid)
   q("UPDATE businesses SET reservas_enabled=1, kit200k_config=" + OLD_CONFIG + " WHERE id=@BID")
   q("DELETE FROM products WHERE business_id=@BID AND name='ZZB Kit 200K'")
   q("INSERT INTO products (business_id, name, updated_at, price_per_unit_usd, product_type, active) VALUES (@BID, 'ZZB Kit 200K', NOW(3), 100, 'combo', 1)")
@@ -32,7 +35,7 @@ test.beforeAll(() => {
 test.afterAll(() => {
   limpiar()
   q("DELETE FROM products WHERE business_id=@BID AND name='ZZB Kit 200K'")
-  q('UPDATE businesses SET reservas_enabled=0, kit200k_config=NULL WHERE id=@BID')
+  restaurar()
   ensureOwnBusiness()
 })
 

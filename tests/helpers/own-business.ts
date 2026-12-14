@@ -85,7 +85,8 @@ export function ownBusiness(): OwnBusiness {
 const q = (s: string): string => s.replace(/\\/g, '\\\\').replace(/'/g, "''")
 
 /** Crea (si falta) el negocio propio de la carpeta A con admin, cajero y los medios de pago del 80, y escribe .env.test.local. */
-export function ensureOwnBusinessA(): OwnBusiness {
+/** `guardarEnv: false` para los specs del 200K: siembran su negocio sin reescribir el .env.test.local de la carpeta. */
+export function ensureOwnBusinessA({ guardarEnv = true } = {}): OwnBusiness {
   let businessId = Number(sql(`SELECT COALESCE(MAX(id),0) FROM businesses WHERE catalog_slug='${SLUG_A}'`))
   if (businessId === 0) {
     sql(`INSERT INTO businesses (name,email,catalog_slug,catalog_active,catalog_title,onboarding_completed,segment,catalog_plan,catalog_template,settings,updated_at)
@@ -99,12 +100,44 @@ export function ensureOwnBusinessA(): OwnBusiness {
     sql(`INSERT INTO payment_methods (business_id,name,type,is_active,is_financing,sort_order)
          SELECT ${businessId},name,type,is_active,is_financing,sort_order FROM payment_methods WHERE business_id=${DEFAULT_BUSINESS} AND is_active=1 AND name NOT LIKE 'ZZ%'`)
   }
+  // Base temporal sin el 80: no hay de dónde copiar, se siembran los mínimos.
+  if (sql(`SELECT COUNT(*) FROM payment_methods WHERE business_id=${businessId}`) === '0') {
+    sql(`INSERT INTO payment_methods (business_id,name,type,is_active,is_financing,sort_order) VALUES (${businessId},'Efectivo USD','cash',1,0,1),(${businessId},'Zelle','zelle',1,0,2)`)
+  }
   const adminId = Number(sql(`SELECT id FROM users WHERE business_id=${businessId} AND role='admin' ORDER BY id LIMIT 1`))
   const cashierId = Number(sql(`SELECT id FROM users WHERE business_id=${businessId} AND role='cashier' ORDER BY id LIMIT 1`))
+  if (!guardarEnv) return { businessId, adminId, cashierId, slug: SLUG_A }
   const keep = Object.entries(fileValues()).filter(([k]) => !k.startsWith('E2E_BUSINESS_') && k !== 'E2E_ADMIN_ID' && k !== 'E2E_CASHIER_ID')
   const lines = [...keep.map(([k, v]) => `${k}=${v}`), `E2E_BUSINESS_ID=${businessId}`, `E2E_ADMIN_ID=${adminId}`, `E2E_CASHIER_ID=${cashierId}`]
   fs.writeFileSync(ENV_FILE, lines.join('\n') + '\n')
   return { businessId, adminId, cashierId, slug: SLUG_A }
+}
+
+/* ───────────────────────── 200K ───────────────────────── */
+
+/** Foto de las columnas que los specs del 200K cambian; la función devuelta las deja como estaban. */
+export function estadoNegocio(businessId: number): () => void {
+  const numeros = ['catalog_active', 'reservas_enabled', 'evento_enabled']
+  const textos = ['phone', 'kit200k_config']
+  const foto = [
+    ...numeros.map(c => `IFNULL(${c},'NULL')`),
+    ...textos.map(c => `IFNULL(CONCAT('CONVERT(UNHEX(''',HEX(${c}),''') USING utf8mb4)'),'NULL')`),
+  ]
+  const antes = sql(`SELECT CONCAT_WS('|',${foto.join(',')}) FROM businesses WHERE id=${businessId}`).split('|')
+  const set = [...numeros, ...textos].map((c, i) => `${c}=${antes[i]}`).join(',')
+  return () => { sql(`UPDATE businesses SET ${set} WHERE id=${businessId}`) }
+}
+
+/**
+ * /kit-200k es del slug fijo "onbike". En una base temporal sin ese negocio se siembra uno de prueba y la función
+ * devuelta lo borra; si ya existe, se restaura su estado. Nunca sobre la base real.
+ */
+export function ensureOnbikeTemporal(): () => void {
+  if (!process.env.TEST_DB || process.env.TEST_DB === 'activopos') throw new Error('onbike solo se siembra o toca en una base temporal (TEST_DB)')
+  const id = Number(sql("SELECT COALESCE(MAX(id),0) FROM businesses WHERE catalog_slug='onbike'"))
+  if (id > 0) return estadoNegocio(id)
+  sql("INSERT INTO businesses (name,email,catalog_slug,catalog_active,onboarding_completed,settings,updated_at) VALUES ('ZZ D OnBike de prueba','onbike@zzd.test','onbike',1,1,'{}',NOW(3))")
+  return () => { sql("DELETE FROM businesses WHERE catalog_slug='onbike' AND email='onbike@zzd.test'") }
 }
 
 if (require.main === module) {

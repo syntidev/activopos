@@ -4,12 +4,12 @@ import { test, expect, request as pwRequest, type APIRequestContext, type APIRes
 import { SignJWT } from 'jose'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
-import { ownBusiness } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
 
 /** Solicitud pública "Sé patrocinante" y puerta del sitio (L3-A). SOLO en base temporal: TEST_DB = la del server. */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3001'
 const DB = process.env.TEST_DB ?? ''
-const { businessId: BID, adminId: ADMIN, slug: SLUG } = ownBusiness()
+const { businessId: BID, adminId: ADMIN, slug: SLUG } = ensureOwnBusinessA({ guardarEnv: false })
 /** Cada corrida usa IPs propias: el límite vive en la memoria del servidor. */
 const RED = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`
 
@@ -92,7 +92,8 @@ test('venta del kit pausada: solo /kit lo dice; el resto del sitio sigue en pie'
     await sesiones()
     const kit = await ver('/kit')
     expect(kit.status, pausa).toBe(200)
-    expect(kit.texto, pausa).toContain('Reservas pausadas')
+    // Kit apagado en su configuración → telón (commit 54a0afe). Módulo de reservas apagado → aviso de pausa.
+    expect(kit.texto, pausa).toContain(pausa.startsWith('kit200k_config') ? 'data-telon' : 'Reservas pausadas')
     expect(kit.texto, pausa).not.toContain('Reservar mi kit')
     expect((await ver('')).status, pausa).toBe(200)
     expect((await ver('/patrocinantes')).status, pausa).toBe(200)

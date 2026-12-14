@@ -5,7 +5,7 @@ import { test, expect, request as pwRequest, type APIRequestContext, type APIRes
 import { SignJWT } from 'jose'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
-import { ownBusiness } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
 import { businessDateKey, shiftDateKey } from '../src/lib/business-day'
 
 /**
@@ -14,7 +14,7 @@ import { businessDateKey, shiftDateKey } from '../src/lib/business-day'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3001'
 const DB = process.env.TEST_DB ?? ''
-const { businessId: BID, adminId: ADMIN, cashierId: CAJERO, slug: SLUG } = ownBusiness()
+const { businessId: BID, adminId: ADMIN, cashierId: CAJERO, slug: SLUG } = ensureOwnBusinessA({ guardarEnv: false })
 const HOY = businessDateKey()
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })

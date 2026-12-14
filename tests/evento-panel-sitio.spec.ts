@@ -4,7 +4,8 @@ import { test, expect, request as pwRequest, type APIRequestContext, type Page }
 import { SignJWT } from 'jose'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
-import { ownBusinessId } from './helpers/own-business'
+import { ensureOwnBusinessA } from './helpers/own-business'
+import { servirStorage } from './helpers/storage-publico'
 
 /**
  * Recorrido del panel Evento › Sitio (L1): cifras, imágenes con srcset, puntos, marcas, publicar por acuerdo,
@@ -12,7 +13,7 @@ import { ownBusinessId } from './helpers/own-business'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3001'
 const DB = process.env.TEST_DB ?? ''
-const BID = ownBusinessId()
+const BID = ensureOwnBusinessA({ guardarEnv: false }).businessId
 const CAPTURAS = path.join('.doc', 'evento-200k', 'capturas', 'L1', 'panel')
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 900 } })
@@ -43,6 +44,10 @@ async function abrirSitio(page: Page): Promise<void> {
 
 const png = (ancho: number, alto: number, r: number, g: number, b: number): Promise<Buffer> =>
   sharp({ create: { width: ancho, height: alto, channels: 3, background: { r, g, b } } }).png().toBuffer()
+
+let quitarStorage: () => void = () => {}
+test.beforeAll(() => { quitarStorage = servirStorage() })
+test.afterAll(() => { quitarStorage() })
 
 test.beforeAll(async () => {
   if (!DB || DB === 'activopos') throw new Error('Este spec escribe: define TEST_DB con una base TEMPORAL')

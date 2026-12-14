@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { canUse, loadEntitlementSource } from '@/lib/entitlements'
 import { getActiveRate } from '@/lib/bcv'
 import {
   catalogLimiter, catalogOrderCedulaLimiter, catalogOrderIpLimiter, catalogOrderPhoneLimiter, getClientIp,
@@ -280,7 +279,6 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
       sale_mode:          true,
       price_per_unit_usd: true,
       price_per_kg_usd:   true,
-      category:           { select: { requires_preparation: true } },
       catalog_visibility: true,
       sold_out_date:      true,
     },
@@ -308,10 +306,8 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
     }
   }
 
-  // A cocina solo si hay algo que preparar Y el negocio puede USAR el KDS (derecho del plan/add-on, suscripción vigente, módulo encendido).
-  // Sin derecho el pedido del cliente se acepta igual: solo no se envía a la pantalla de cocina (nunca se rechaza una compra por el plan).
-  const kdsSource = await loadEntitlementSource(business.id)
-  const needsKds = dbProducts.some(p => p.category?.requires_preparation === true) && !!kdsSource && canUse(kdsSource, 'kds')
+  // Un pedido web NUNCA va a cocina solo por haber entrado (decisión de Carlos): nace en Pedidos (received, send_to_kds=false) y una
+  // persona lo envía tras confirmar el pago o autorizar el crédito (POST /api/orders/[id]/enviar-cocina, lib/carta-cocina.ts).
 
   const { rate } = await getActiveRate(business.id)
 
@@ -501,7 +497,7 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
         total_usd:      totalUsd,
         total_bs:       totalBs,
         rate_used:      rate,
-        send_to_kds:    needsKds,
+        send_to_kds:    false,
         // Lo declarado en el checkout; con Cashea queda 'requested' y el snapshot de proveedor y frase.
         payment_kind:   paymentKind,
         ...(financingSnapshot

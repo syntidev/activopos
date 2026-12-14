@@ -1,31 +1,35 @@
 import { prisma } from '@/lib/prisma'
-import { canUse, loadEntitlementSource } from '@/lib/entitlements'
+import { canUse, canUseRestaurante, loadEntitlementSource } from '@/lib/entitlements'
 
 /**
- * Pedido de la carta que NO llegó a la pantalla de cocina. send_to_kds se decide al crear el pedido (algún plato en una categoría con
- * "requiere preparación" Y derecho/módulo KDS) y falla en silencio: el pedido se acepta, la cocina nunca lo ve. Este aviso lo hace visible
- * en el panel SIN guardar nada (se deriva de los platos del pedido y de la configuración actual) y sin rechazar la compra.
- * null = no hay nada que avisar (el pedido sí fue a cocina, no es de la carta, ya terminó, o ningún plato lleva preparación).
+ * Aviso "No enviado a cocina" de un pedido de la carta. Regla de Carlos: un pedido web nunca va a cocina solo por haber entrado; una
+ * persona lo envía tras confirmar el pago o autorizar el crédito (POST /api/orders/[id]/enviar-cocina). Mientras no esté enviado, el
+ * panel lo dice y explica por qué (derivado, sin guardar nada). null = nada que avisar (ya enviado, no es de la carta, o ya terminó).
  */
 
 export interface PedidoParaAviso {
-  id:          number
-  origin:      string | null
-  status:      string
-  send_to_kds: boolean
-  items:       ReadonlyArray<{ product_id: number }>
+  id:           number
+  origin:       string | null
+  status:       string
+  send_to_kds:  boolean
+  /** Derivado de la venta enlazada (derivePago). */
+  pago_estado?: string
+  items:        ReadonlyArray<{ product_id: number; kds_status?: string | null }>
 }
 
-const ACTIVOS: readonly string[] = ['received', 'preparing', 'ready']
+const ACTIVOS: readonly string[] = ['received']
 
-export const MOTIVO_SIN_PREPARACION = 'ningún plato está en una categoría con "Requiere preparación" (Productos › Categorías)'
+export const MOTIVO_PENDIENTE = 'Pendiente de validación (pago o crédito)'
+export const MOTIVO_FALTA_ENVIAR = 'Validado: falta enviarlo a cocina'
 export const MOTIVO_SIN_KDS = 'la cocina en pantalla (KDS) no está activa en tu plan o en Configuración › Módulos'
-export const MOTIVO_ANTES_DE_ACTIVAR = 'el pedido entró antes de activar la cocina para estos platos'
 
-/** Mapa pedido → motivo, solo con los pedidos que merecen aviso. Una consulta de negocio + una de platos, por lote. */
+export const yaEnCocina = (p: Pick<PedidoParaAviso, 'send_to_kds' | 'items'>): boolean => p.send_to_kds || p.items.some(i => i.kds_status != null)
+export const validado = (pagoEstado: string | undefined): boolean => pagoEstado === 'cobrado' || pagoEstado === 'a_credito'
+
+/** Mapa pedido → motivo, solo con los pedidos que merecen aviso. Una consulta de negocio por lote. */
 export async function avisosNoEnviadoACocina(businessId: number, pedidos: readonly PedidoParaAviso[]): Promise<Map<number, string>> {
   const out = new Map<number, string>()
-  const candidatos = pedidos.filter(p => p.origin === 'catalog' && !p.send_to_kds && ACTIVOS.includes(p.status))
+  const candidatos = pedidos.filter(p => p.origin === 'catalog' && ACTIVOS.includes(p.status) && !yaEnCocina(p))
   if (candidatos.length === 0) return out
 
   const [business, source] = await Promise.all([
@@ -33,20 +37,10 @@ export async function avisosNoEnviadoACocina(businessId: number, pedidos: readon
     loadEntitlementSource(businessId),
   ])
   if (business?.catalog_template !== 'carta') return out // solo la carta vende platos de cocina; una tienda no necesita cocina
-
-  const productIds = Array.from(new Set(candidatos.flatMap(p => p.items.map(i => i.product_id))))
-  const products = await prisma.product.findMany({
-    where: { id: { in: productIds }, business_id: businessId },
-    select: { id: true, category: { select: { requires_preparation: true } } },
-  })
-  const prep = new Map(products.map(p => [p.id, p.category?.requires_preparation === true]))
-  const kdsOk = !!source && canUse(source, 'kds')
+  const kdsOk = !!source && (canUseRestaurante(source) || canUse(source, 'kds'))
 
   for (const p of candidatos) {
-    const llevaPreparacion = p.items.some(i => prep.get(i.product_id) === true)
-    // Un pedido de bebidas o de platos que no se cocinan no necesita cocina (no se avisa); sí uno donde ningún plato tiene la marca:
-    // en una carta eso casi siempre es la configuración que falta.
-    out.set(p.id, !llevaPreparacion ? MOTIVO_SIN_PREPARACION : !kdsOk ? MOTIVO_SIN_KDS : MOTIVO_ANTES_DE_ACTIVAR)
+    out.set(p.id, !kdsOk ? MOTIVO_SIN_KDS : validado(p.pago_estado) ? MOTIVO_FALTA_ENVIAR : MOTIVO_PENDIENTE)
   }
   return out
 }

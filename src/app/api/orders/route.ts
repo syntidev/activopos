@@ -109,7 +109,7 @@ export async function GET(req: NextRequest) {
     ])
 
     // Carta: pedido que no llegó a cocina (aviso derivado, nunca rechaza nada).
-    const avisos = await avisosNoEnviadoACocina(session.businessId, orders)
+    const avisos = await avisosNoEnviadoACocina(session.businessId, orders.map(({ sale, ...o }) => ({ ...o, pago_estado: derivePago({ ...o, sale }).pago_estado })))
 
     return NextResponse.json({
       ok: true,

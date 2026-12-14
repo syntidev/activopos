@@ -77,7 +77,7 @@ export function toStation(s: Prisma.PrepStationGetPayload<object>, extra: { user
 
 /** Comandas vivas (enviadas, en preparación o listas sin servir) de una estación. Con alguna, la estación no se desactiva ni se elimina. */
 export async function assertNoLiveTickets(db: TenantPrisma, businessId: number, stationId: number): Promise<void> {
-  const live = await db.orderItem.count({ where: { station_id: stationId, kds_status: { in: ['sent', 'preparing', 'ready'] }, order: { business_id: businessId, origin: 'table', account_status: { in: [...OPEN_ACCOUNT_STATUSES] } } } })
+  const live = await db.orderItem.count({ where: { station_id: stationId, kds_status: { in: ['sent', 'preparing', 'ready'] }, order: { business_id: businessId, OR: [{ origin: 'table', account_status: { in: [...OPEN_ACCOUNT_STATUSES] } }, { origin: 'catalog', status: { in: [...CATALOG_LIVE_STATUSES] } }] } } })
   if (live > 0) throw new AccountError(409, `La estación tiene ${live} ${live === 1 ? 'ítem' : 'ítems'} en cocina: termínalos o muévelos antes de desactivarla`, { code: 'STATION_BUSY', live_items: live })
 }
 
@@ -213,6 +213,23 @@ export async function fireCourse(db: TenantPrisma, businessId: number, userId: n
 
 const UNDO_WINDOW_MS = 30_000
 
+/** Pedidos de la carta (origin 'catalog') que ya validó una persona y están en cocina: los estados en que sus platos siguen en las estaciones. */
+const CATALOG_LIVE_STATUSES = ['received', 'preparing', 'ready'] as const
+
+/**
+ * El estado de un pedido de la carta SALE de sus platos (decisión de Carlos): todos listos → 'ready'; alguno ya en marcha → 'preparing'.
+ * Solo mueve entre received/preparing/ready: un pedido despachado, entregado o cancelado no se toca.
+ */
+async function syncCatalogOrderStatus(tx: Tx, businessId: number, orderId: number): Promise<void> {
+  const order = await tx.order.findFirst({ where: { id: orderId, business_id: businessId, origin: 'catalog' }, select: { status: true } })
+  if (!order || !(CATALOG_LIVE_STATUSES as readonly string[]).includes(order.status)) return
+  const items = (await tx.orderItem.findMany({ where: { order_id: orderId }, select: { kds_status: true } })).filter(i => i.kds_status !== 'void')
+  if (items.length === 0) return
+  const done = (s: string | null): boolean => s === 'ready' || s === 'served'
+  const target = items.every(i => done(i.kds_status)) ? 'ready' : items.some(i => i.kds_status === 'preparing' || done(i.kds_status)) ? 'preparing' : 'received'
+  if (target !== order.status) await tx.order.update({ where: { id: orderId }, data: { status: target } })
+}
+
 /**
  * Iniciar (sent→preparing), Listo (preparing→ready), Deshacer (el último paso, 30 s) y Visto (cocina confirma un ítem anulado).
  * scope 'comanda' aplica a todos los ítems de la estación en esa cuenta que estén en el estado de origen. Si nada cambia, 409
@@ -221,7 +238,7 @@ const UNDO_WINDOW_MS = 30_000
 export async function advanceItem(
   db: TenantPrisma, businessId: number, access: KdsAccess, itemId: number, action: 'iniciar' | 'listo' | 'deshacer' | 'visto' | 'entregado', scope: 'item' | 'comanda',
 ): Promise<{ order_id: number; changed: number }> {
-  const first = await db.orderItem.findFirst({ where: { id: itemId, order: { business_id: businessId, origin: 'table' } }, select: { id: true, order_id: true, station_id: true } })
+  const first = await db.orderItem.findFirst({ where: { id: itemId, order: { business_id: businessId, origin: { in: ['table', 'catalog'] } } }, select: { id: true, order_id: true, station_id: true } })
   if (!first || first.station_id === null) throw new AccountError(404, 'Ítem no encontrado')
   assertStation(access, first.station_id)
   const stationId = first.station_id
@@ -266,6 +283,7 @@ export async function advanceItem(
       }
     }
     if (changed === 0) throw new AccountError(409, 'El ítem ya cambió: se actualizó la pantalla', { code: 'STALE' })
+    await syncCatalogOrderStatus(tx, businessId, first.order_id)
     return { order_id: first.order_id, changed }
   })
 }
@@ -333,14 +351,22 @@ export async function loadBoard(db: TenantPrisma, businessId: number, access: Kd
   const live: Prisma.OrderItemWhereInput = {
     station_id: { in: targets },
     // Una mesa cancelada sigue visible un rato: la cocina ve sus platos tachados y deja de prepararlos.
-    order:      { business_id: businessId, origin: 'table', OR: [{ account_status: { in: [...OPEN_ACCOUNT_STATUSES] } }, { account_status: 'void', closed_at: { gte: new Date(Date.now() - VOID_VISIBLE_MS) } }] },
+    order:      {
+      business_id: businessId,
+      OR: [
+        { origin: 'table', OR: [{ account_status: { in: [...OPEN_ACCOUNT_STATUSES] } }, { account_status: 'void', closed_at: { gte: new Date(Date.now() - VOID_VISIBLE_MS) } }] },
+        // Pedidos de la carta ya validados (pago o crédito) y enviados; uno cancelado sigue visible un rato con sus platos tachados.
+        { origin: 'catalog', status: { in: [...CATALOG_LIVE_STATUSES] } },
+        { origin: 'catalog', status: 'cancelled', updated_at: { gte: new Date(Date.now() - VOID_VISIBLE_MS) } },
+      ],
+    },
     OR:         [{ kds_status: { in: ['sent', 'preparing', 'ready'] } }, { kds_status: 'void', sent_at: { not: null }, served_at: null }],
   }
 
   let changed: number[] | null = null
   if (since !== null && targets.length > 0) {
     const rows = await db.orderItem.findMany({
-      where:    { station_id: { in: targets }, kds_updated_at: { gt: since }, order: { business_id: businessId, origin: 'table' } },
+      where:    { station_id: { in: targets }, kds_updated_at: { gt: since }, order: { business_id: businessId, origin: { in: ['table', 'catalog'] } } },
       select:   { order_id: true }, distinct: ['order_id'], take: CHANGED_LIMIT + 1,
     })
     // Más cambios de los que cabe devolver: se avisa al cliente para que haga un refresco completo (nunca se pierde un cambio en silencio).

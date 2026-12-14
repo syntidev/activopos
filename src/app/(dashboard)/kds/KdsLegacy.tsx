@@ -19,6 +19,9 @@ interface OrderItem {
   product_name: string
   variant_label?: string | null
   quantity: number | string
+  /** Carta: opciones elegidas ("Término: medio") y nota del plato ("sin cebolla"); la cocina las necesita para preparar. */
+  modifiers?: Array<{ group?: string; option?: string }> | null
+  note?: string | null
 }
 
 interface Order {
@@ -33,6 +36,7 @@ interface Order {
 
 /* ── Constants ── */
 
+const POLL_MS        = 3_000    // refresco de la lista (2 consultas livianas por pantalla, acotadas al negocio)
 const OVERFLOW_SECS  = 45 * 60  // 45 min → warning (orange)
 const EMERGENCY_SECS = 90 * 60  // 90 min → danger (red, pulsing)
 
@@ -189,6 +193,10 @@ function OrderCard({ order, now, onAdvance, advancing }: CardProps) {
             <span className={styles.itemName}>
               {it.product_name}
               {it.variant_label && <span className={styles.variant}> · {it.variant_label}</span>}
+              {Array.isArray(it.modifiers) && it.modifiers.filter(m => m.option).map((m, i) => (
+                <span key={i} className={styles.variant} data-testid="kds-opcion"> · {m.group ? `${m.group}: ` : ''}{m.option}</span>
+              ))}
+              {it.note && <span className={styles.variant} data-testid="kds-nota-plato"> · Nota: {it.note}</span>}
             </span>
           </li>
         ))}
@@ -273,7 +281,8 @@ function KDSBoard() {
 
   useEffect(() => {
     fetchOrders()
-    intervalRef.current = setInterval(() => fetchOrders(true), 30_000)
+    // Un pedido de la carta debe verse en cocina en pocos segundos (antes 30 s): sondeo cada POLL_MS.
+    intervalRef.current = setInterval(() => fetchOrders(true), POLL_MS)
     return () => { if (intervalRef.current) clearInterval(intervalRef.current) }
   }, [fetchOrders])
 

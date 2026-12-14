@@ -110,7 +110,7 @@ export async function resolveStationId(tx: Tx, businessId: number, r: RoutingInp
   return def.id
 }
 
-export async function loadRouting(db: TenantPrisma): Promise<RoutingDTO> {
+export async function loadRouting(db: TenantPrisma): Promise<Omit<RoutingDTO, 'is_carta'>> {
   const [categories, overrides, def] = await Promise.all([
     db.category.findMany({ where: { active: true }, orderBy: [{ sort_order: 'asc' }, { name: 'asc' }], select: { id: true, name: true, station_id: true, requires_preparation: true } }),
     db.product.findMany({ where: { active: true, station_id: { not: null } }, orderBy: { name: 'asc' }, take: 200, select: { id: true, name: true, station_id: true, category: { select: { name: true } } } }),

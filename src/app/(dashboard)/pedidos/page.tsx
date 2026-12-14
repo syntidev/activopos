@@ -27,7 +27,7 @@ import { DespachoBloqueadoModal } from './DespachoBloqueadoModal'
 import { PagoBadge } from './PagoBadge'
 import type { ApiErrorBody, PedidoPagoFields } from './pago'
 import { ShippingActions } from '@/components/comprobante/ShippingActions'
-import { ShippingEditor, CedulaAlertBadge, ShippingMethodTag } from '@/components/comprobante/ShippingEditor'
+import { ShippingEditor, CedulaAlertBadge, KdsAvisoBadge, ShippingMethodTag } from '@/components/comprobante/ShippingEditor'
 import type { OrderShippingFields } from '@/types/pedidos'
 import { OrderDetalleModal, type OrderDetail } from './OrderDetalleModal'
 import { FinancingBadge } from '@/components/financing/FinancingBadge'
@@ -217,6 +217,7 @@ function OrderCard({
       </div>
 
       <CedulaAlertBadge show={order.cedula_alert} />
+      <KdsAvisoBadge motivo={order.kds_aviso} />
 
       {order.pago_estado && <PagoBadge estado={order.pago_estado} pago={order.pago} />}
 

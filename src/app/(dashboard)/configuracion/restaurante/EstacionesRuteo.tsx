@@ -200,6 +200,11 @@ export function EstacionesRuteo() {
               <Link href="/productos" className={styles.btn}>Ir a Productos</Link>
             </>
           )}
+          {routing.is_carta && routing.categories.some(c => !c.requires_preparation) && (
+            <p className={styles.hint} role="alert" data-testid="aviso-categorias-sin-preparacion">
+              Sin «Hay que prepararlo», los pedidos de la carta con platos de estas categorías no llegan a la cocina: {routing.categories.filter(c => !c.requires_preparation).map(c => c.name).join(', ')}.
+            </p>
+          )}
           <ul className={styles.list}>
             {routing.categories.map(c => (
               <li key={c.id} className={styles.routeRow}>

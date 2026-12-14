@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { rejectIfTableOrder } from '@/lib/table-order-guard'
 import { ORDER_PAGO_INCLUDE, derivePago } from '@/lib/order-payment'
 import { clientDebt } from '@/lib/client-credit'
+import { avisosNoEnviadoACocina } from '@/lib/kds-aviso'
 
 // PERMISOS — INTENCIONAL: sin guard de rol. cashier edita/cancela pedidos como admin.
 // Atención al cliente, no dato sensible. Sellado en MATRIZ_ROLES_PERMISOS_SELLADA.md (#2).
@@ -85,7 +86,8 @@ export async function GET(
       return { ...i, image_url: firstImage(p?.images ?? null), sku: variants.find((v) => v.id === i.variant_id)?.sku ?? p?.sku ?? null }
     })
 
-    return NextResponse.json({ ok: true, order: { ...order, client, items, pago_estado: pago.pago_estado, pago } })
+    const kdsAviso = (await avisosNoEnviadoACocina(session.businessId, [order])).get(order.id) ?? null
+    return NextResponse.json({ ok: true, order: { ...order, client, items, pago_estado: pago.pago_estado, pago, kds_aviso: kdsAviso } })
   } catch (e) {
     if (e instanceof TenantError) return NextResponse.json({ error: e.message }, { status: e.status })
     throw e

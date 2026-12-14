@@ -22,6 +22,8 @@ export interface OrderShippingFields {
   ship_metodo_label?: string | null
   /** true = la cédula coincide con un cliente registrado con otro nombre. */
   cedula_alert?:     boolean
+  /** Carta: motivo por el que el pedido NO llegó a la pantalla de cocina (null/undefined = no hay aviso). */
+  kds_aviso?:        string | null
 }
 
 export interface CobrarPedidoData extends OrderShippingFields, FinancingColumns {

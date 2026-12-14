@@ -276,6 +276,8 @@ export interface RoutingDTO {
   /** Productos con estación propia (override del ruteo de su categoría). */
   overrides:  Array<{ id: number; name: string; station_id: number; category_name: string | null }>
   default_station_id: number | null
+  /** El negocio usa la plantilla Carta: una categoría sin "requires_preparation" deja sus pedidos fuera de la pantalla de cocina. */
+  is_carta: boolean
 }
 
 /* ── Reportes del restaurante (R5) ── */

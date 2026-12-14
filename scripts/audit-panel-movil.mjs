@@ -31,13 +31,18 @@ function detectar() {
     return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'
   }
   const desc = el => (el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '') + ' "' + (el.innerText || el.getAttribute('aria-label') || el.placeholder || '').trim().slice(0, 28) + '"')
+  // Una fila con scroll es intencional si es FilaScroll (data-scroll=ok) o si lleva degradado de borde (mask-image).
+  const filaOk = a => { const cs = getComputedStyle(a); return a.dataset.scroll === 'ok' || (/(auto|scroll)/.test(cs.overflowX) && cs.maskImage !== 'none' && cs.maskImage !== '') }
+  const enFilaIntencional = el => { for (let a = el; a && a !== document.body; a = a.parentElement) if (filaOk(a)) return true; return false }
   const out = { scrollH: document.documentElement.scrollWidth > vw + 1, chicos: [], cortadosBorde: [], truncados: [], scrollInterno: [], inputs16: [], modales: [] }
   const inter = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=tab],summary')].filter(visible)
   for (const el of inter) {
+    if (el.matches('.skip-link, [data-scroll-ignore]')) continue // enlace de salto: oculto fuera de foco
+    const enFila = enFilaIntencional(el) // fila con scroll intencional (FilaScroll o degradado): lo que asoma es esperado
     const r = el.getBoundingClientRect()
     const dentroDeLabel = el.tagName === 'INPUT' && (el.type === 'checkbox' || el.type === 'radio') && el.closest('label')
     if (!dentroDeLabel && (r.width < 43.5 || r.height < 43.5)) out.chicos.push(desc(el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))
-    if (r.right > vw + 1 || r.left < -1) out.cortadosBorde.push(desc(el) + ' right=' + Math.round(r.right))
+    if (!enFila && (r.right > vw + 1 || r.left < -1)) out.cortadosBorde.push(desc(el) + ' right=' + Math.round(r.right))
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) && !['checkbox', 'radio', 'range', 'file', 'color'].includes(el.type) && parseFloat(getComputedStyle(el).fontSize) < 15.99) out.inputs16.push(desc(el) + ' ' + getComputedStyle(el).fontSize)
   }
   for (const el of document.querySelectorAll('button,[role=tab],[class*=chip],[class*=pill],[class*=badge]')) {
@@ -49,7 +54,7 @@ function detectar() {
     if (el === document.body || el === document.documentElement) continue
     const cs = getComputedStyle(el)
     if (!/(auto|scroll)/.test(cs.overflowX) || !visible(el)) continue
-    if (el.scrollWidth > el.clientWidth + 1 && !el.closest('[data-scroll="ok"]')) out.scrollInterno.push(desc(el) + ' sw=' + el.scrollWidth + ' cw=' + el.clientWidth)
+    if (el.scrollWidth > el.clientWidth + 1 && !enFilaIntencional(el)) out.scrollInterno.push(desc(el) + ' sw=' + el.scrollWidth + ' cw=' + el.clientWidth)
   }
   for (const el of document.querySelectorAll('[role=dialog],[aria-modal=true]')) {
     if (visible(el) && el.getBoundingClientRect().height > vh + 1) out.modales.push(desc(el) + ' h=' + Math.round(el.getBoundingClientRect().height))
@@ -76,7 +81,7 @@ for (const [w, h] of VIEWS) {
       const res = await pagina.goto(BASE + url, { waitUntil: 'domcontentloaded', timeout: 90000 })
       await pagina.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {})
       if (accion) await accion()
-      await pagina.waitForTimeout(500)
+      await pagina.waitForTimeout(accion ? 500 : 2500)
       await pagina.screenshot({ path: path.join(dir, nombre + '.png'), fullPage: false })
       hallazgos[clave][nombre] = { status: res?.status() ?? 0, ...(await pagina.evaluate(detectar)) }
     } catch (e) {
@@ -88,7 +93,7 @@ for (const [w, h] of VIEWS) {
   const tabs = await pagina.evaluate(() => [...new Set([...document.querySelectorAll('[data-tab]')].map(e => e.getAttribute('data-tab')))])
   await medir('config_menu', '/configuracion')
   for (const t of tabs) {
-    await medir('config_' + t, '/configuracion', async () => { await pagina.locator(`[data-tab="${t}"]`).first().click({ timeout: 5000 }); await pagina.waitForTimeout(800) })
+    await medir('config_' + t, '/configuracion', async () => { await pagina.waitForTimeout(1500); await pagina.locator(`[data-tab="${t}"]`).first().click({ timeout: 5000 }); await pagina.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {}); await pagina.waitForTimeout(2000) })
   }
   await ctx.close()
 }

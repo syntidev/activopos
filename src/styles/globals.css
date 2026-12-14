@@ -448,3 +448,58 @@ input, textarea, select {
 @media (prefers-reduced-motion: reduce) {
   :where(#dashboard-root input[type="checkbox"], #dashboard-root input[type="radio"])::before { transition: none; }
 }
+
+/* ══ Panel en móvil (<640 px): patrón global de controles ══
+   Un solo lugar para lo que se rompía pantalla por pantalla: inputs a 16 px (iOS no hace zoom
+   al enfocar) y controles táctiles de al menos 44 px. Los tamaños salen de tokens.css (--ctl-*).
+   El id le gana a cualquier .module.css; no afecta a catálogos públicos, login ni marketing. ══ */
+@media (max-width: 639px) {
+  #dashboard-root input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='hidden']),
+  #dashboard-root select,
+  #dashboard-root textarea {
+    font-size: var(--ctl-font-size);
+  }
+
+  #dashboard-root input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='hidden']),
+  #dashboard-root select,
+  #dashboard-root button,
+  #dashboard-root [role='button'],
+  #dashboard-root [role='tab'],
+  #dashboard-root summary {
+    min-height: var(--ctl-h);
+  }
+
+  /* Botones de solo icono: cuadrado táctil de 44 px */
+  #dashboard-root button:has(> svg:only-child) {
+    min-width: var(--ctl-h);
+  }
+
+  /* Filas de pestañas: una sola fila, sin barra visible */
+  #dashboard-root [role='tablist'] {
+    scrollbar-width: none;
+  }
+  #dashboard-root [role='tablist']::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Filas con scroll horizontal (pestañas y segmentos) en móvil: degradado en el borde que avisa
+   "hay más", que aparece/desaparece según el scroll (scroll-driven animations; sin soporte
+   queda la fila sin degradado, igual de usable). */
+@property --fade-ini { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-fin { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes fade-ini { from { --fade-ini: 0px; } to { --fade-ini: var(--ctl-fade-w); } }
+@keyframes fade-fin { from { --fade-fin: var(--ctl-fade-w); } to { --fade-fin: 0px; } }
+
+@media (max-width: 639px) {
+  @supports (animation-timeline: scroll()) {
+    #dashboard-root [role='tablist'],
+    #dashboard-root [role='group'] {
+      animation: fade-ini linear both, fade-fin linear both;
+      animation-timeline: scroll(self inline), scroll(self inline);
+      animation-range: 0 var(--ctl-fade-w), calc(100% - var(--ctl-fade-w)) 100%;
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-ini), #000 calc(100% - var(--fade-fin)), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 var(--fade-ini), #000 calc(100% - var(--fade-fin)), transparent);
+    }
+  }
+}

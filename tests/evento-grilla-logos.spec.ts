@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { columnasSinHuerfano } from '../src/components/evento/GrillaLogos'
 
 /** B2: el reparto de logos nunca deja una casilla sola en la última fila (salvo 1 casilla en total). */

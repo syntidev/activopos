@@ -1,4 +1,5 @@
-import { test, expect, type APIRequestContext } from '@playwright/test'
+import { test, type APIRequestContext } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
 import { ensureOwnBusiness, OWN_SLUG } from './helpers/own-business-carta'

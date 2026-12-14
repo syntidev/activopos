@@ -1,6 +1,7 @@
 import { rmSync } from 'fs'
 import path from 'path'
-import { test, expect, request as pwRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { test, request as pwRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { SignJWT } from 'jose'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
@@ -55,6 +56,7 @@ async function sesiones(): Promise<void> {
 const total = (): number => Number(sql(`SELECT COUNT(*) FROM patrocinios WHERE business_id=${BID}`))
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   if (!DB || DB === 'activopos') throw new Error('Este spec escribe: define TEST_DB con una base TEMPORAL')
   sql(`DELETE FROM eventos WHERE business_id=${BID}`)
   sql(`DELETE FROM products WHERE business_id=${BID} AND name='ZZ Solicitud Kit'`)

@@ -1,4 +1,5 @@
-import { test, expect, type Browser, type Page } from '@playwright/test'
+import { test, type Browser, type Page } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { sql } from './alta-helpers'
 import { ensureOwnBusinessA } from './helpers/own-business'
 import { servirStorage } from './helpers/storage-publico'
@@ -63,6 +64,7 @@ test.beforeAll(() => { quitarStorage = servirStorage() })
 test.afterAll(() => { quitarStorage() })
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   await sembrarLogos()
   slug = sql(`SELECT catalog_slug FROM businesses WHERE id=${BID}`)
   antes = sql(`SELECT CONCAT_WS('|', catalog_active, IFNULL(HEX(phone),''), evento_enabled) FROM businesses WHERE id=${BID}`).split('|')

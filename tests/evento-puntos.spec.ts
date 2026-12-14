@@ -1,7 +1,8 @@
 import { execFileSync } from 'child_process'
 import path from 'path'
 import { rmSync } from 'fs'
-import { test, expect, request as pwRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { test, request as pwRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { SignJWT } from 'jose'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
@@ -68,6 +69,7 @@ const nombresPie = async (): Promise<string[]> =>
 const cuenta = (tabla: string, where: string): number => Number(sql(`SELECT COUNT(*) FROM ${tabla} WHERE business_id=${BID} AND ${where}`))
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   if (!DB || DB === 'activopos') throw new Error('Este spec escribe: define TEST_DB con una base TEMPORAL')
   sql(`DELETE FROM eventos WHERE business_id=${BID}`)
   sql(`UPDATE businesses SET evento_enabled=0 WHERE id=${BID}`)

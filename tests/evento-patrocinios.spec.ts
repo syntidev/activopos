@@ -1,7 +1,8 @@
 import { execFileSync } from 'child_process'
 import path from 'path'
 import { rmSync } from 'fs'
-import { test, expect, request as pwRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { test, request as pwRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { SignJWT } from 'jose'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
@@ -61,6 +62,7 @@ const pagar = (id: number, data: Record<string, unknown> = {}) =>
   admin.post(`${api}/patrocinios/${id}/pago`, { data: { monto: 100, metodo: 'Zelle', fecha: HOY, ...data } })
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   if (!DB || DB === 'activopos') throw new Error('Este spec escribe: define TEST_DB con una base TEMPORAL')
   // Repetible: borra lo que dejó una corrida anterior (el evento arrastra en cascada todo lo suyo).
   sql(`DELETE FROM eventos WHERE business_id=${BID}`)

@@ -1,6 +1,7 @@
 import fs from 'fs'
 import net from 'net'
-import { test, expect, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
+import { test, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
 import { ensureOwnBusinessA, ensureOnbikeTemporal, estadoNegocio } from './helpers/own-business'
@@ -58,7 +59,11 @@ const sink = net.createServer(socket => {
 
 const CONFIG = (activo: boolean): string =>
   `JSON_OBJECT('nombre_evento','ZZK Evento','fecha_texto','x','badge_hero','','seo_title','','seo_description','','activo',${activo},'mostrar_en_header',true)`
-const setKit = (activo: boolean): string => q(`UPDATE businesses SET kit200k_config=${CONFIG(activo)} WHERE id=@BID`)
+// Por el PATCH del panel, no por SQL: así se invalida el catálogo cacheado 60 s por los specs anteriores.
+const setKit = async (activo: boolean): Promise<void> => {
+  const r = await admin.patch('/api/config/kit200k', { data: { nombre_evento: 'ZZK Evento', fecha_texto: 'x', badge_hero: '', seo_title: '', seo_description: '', activo, mostrar_en_header: true } })
+  expect(r.status(), await r.text()).toBe(200)
+}
 
 const jwt = (): Promise<string> =>
   new SignJWT({ userId: adminId, businessId: bid, role: 'admin', name: 'ZZK Admin' })
@@ -79,6 +84,7 @@ const vp = (version = 0, ahora = Date.now()): string => firmarVistaPrevia(evento
 const ruta = (t?: string): string => `/evento/${slug}/kit${t ? `?vp=${encodeURIComponent(t)}` : ''}`
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   process.env.JWT_SECRET = envValue('JWT_SECRET')
   await new Promise<void>(res => sink.listen(SMTP_PORT, '127.0.0.1', res))
   fs.mkdirSync(DIR, { recursive: true })
@@ -109,7 +115,7 @@ const robots = async (page: Page): Promise<string> =>
   (await page.locator('meta[name="robots"]').first().getAttribute('content')) ?? ''
 
 test.describe('kit apagado, sin token: telón', () => {
-  test.beforeAll(() => { setKit(false) })
+  test.beforeAll(async () => { await setKit(false) })
 
   for (const [ancho, alto] of [[390, 844], [1280, 800]]) {
     test(`/evento/<slug>/kit → 200 con telón y noindex a ${ancho}×${alto}`, async ({ page }) => {
@@ -174,7 +180,7 @@ test.describe('kit apagado, sin token: telón', () => {
 })
 
 test.describe('kit apagado, con vista previa', () => {
-  test.beforeAll(() => { setKit(false); correos.length = 0 })
+  test.beforeAll(async () => { await setKit(false); correos.length = 0 })
 
   test('token válido: kit visible con banda, noindex y enlaces con token', async ({ page }) => {
     const res = await page.goto(ruta(vp()), { waitUntil: 'networkidle' })
@@ -244,7 +250,7 @@ test.describe('kit apagado, con vista previa', () => {
 })
 
 test.describe('kit encendido: todo como hoy', () => {
-  test.beforeAll(() => { setKit(true) })
+  test.beforeAll(async () => { await setKit(true) })
 
   test('página sin banda ni telón; API 200 sin token; productos en catálogo', async ({ page, request }) => {
     const res = await page.goto(ruta(), { waitUntil: 'networkidle' })

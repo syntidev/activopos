@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import { expect } from './helpers/expect'
 import {
   esVisible, estadoEfectivo, generarCuotas, keyFecha, ocupaCupo, parseFechaEvento, resumenPagos, siguienteEstado, situacionCuota,
   type PatrocinioReglas,

@@ -71,6 +71,16 @@ test('producto inexistente: 404 real, noindex y con la marca de la tienda', asyn
   expect(await tienda.evaluate(e => getComputedStyle(e).getPropertyValue('--biz-color').trim().toLowerCase())).toBe(COLOR.toLowerCase())
 })
 
+test('ruta inexistente de la tienda (/categoria/x, /otra/cosa): 404 con título del negocio', async ({ page, request }) => {
+  for (const [ruta, titulo] of [['categoria/x', 'Categoría no encontrada'], ['otra/cosa', 'Página no encontrada'], ['no-existe', 'Página no encontrada']]) {
+    const url = `/catalogo-premium/${slug}/${ruta}`
+    expect((await request.get(url)).status(), url).toBe(404)
+    await page.goto(url)
+    await expect(page, url).toHaveTitle(`${titulo} | ${NOMBRE}`)
+    await expect(page.getByTestId('tienda-404'), url).toBeVisible()
+  }
+})
+
 test('buscador, sugeridos, Ir a la tienda y WhatsApp', async ({ page }) => {
   await page.goto(`/catalogo-premium/${slug}/p/99999999`)
   const buscador = page.getByRole('search')
@@ -109,6 +119,7 @@ test('dominio propio: ruta vieja y producto inexistente muestran la 404 de la ti
     await expect(tienda.getByRole('heading', { level: 1, name: 'Este producto ya no está disponible' }), ruta).toBeVisible()
     await expect(tienda.locator('header'), ruta).toContainText(NOMBRE)
     await expect(page.getByText('cerró su caja'), ruta).toHaveCount(0)
+    await expect(page, ruta).toHaveTitle(new RegExp(`^(Página|Categoría|Producto) no encontrad[ao] \\| ${NOMBRE}$`))   // negocio del dominio, no ActivoPOS
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first(), ruta).toHaveCount(1)
     await expect(tienda.getByTestId('tienda-404-ir'), ruta).toHaveAttribute('href', '/')   // dominio propio: ruta limpia
   }
@@ -121,4 +132,5 @@ test('activopos.com (sin dominio propio): la 404 de ActivoPOS no cambia', async 
   const html = await res.text()
   expect(html).toContain('cerró su caja')
   expect(html).not.toContain('Este producto ya no está disponible')
+  expect(html).toContain('<title>Página no encontrada | ActivoPOS</title>')
 })

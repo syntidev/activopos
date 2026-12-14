@@ -242,6 +242,9 @@
 .ciclista .halo { fill: var(--v200-mostaza); stroke: none; }
 .ciclista circle:not(.halo) { fill: var(--v200-blanco); stroke: var(--v200-tinta); stroke-width: 3.2; }
 .ciclista path { fill: none; stroke: var(--v200-tinta); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+/* El ciclista se dibuja mirando a la derecha; Pedaleo pone data-sentido="izq" cuando el trazo avanza hacia la izquierda. */
+.ciclista .giro { transform-box: fill-box; transform-origin: center; transition: transform 200ms var(--v200-ease-out); }
+.ciclista .giro[data-sentido='izq'] { transform: scaleX(-1); }
 
 /* ---------- Perfil de elevación ---------- */
 .perfil { display: block; width: 100%; height: auto; }
@@ -637,6 +640,7 @@
   .trazo { stroke-dashoffset: 0; }
   .ciclista,
   .contador { display: none; }
+  .ciclista .giro { transition: none; }
   .parada circle,
   .perfilPunto circle { fill: var(--v200-vino); }
   .parada text,

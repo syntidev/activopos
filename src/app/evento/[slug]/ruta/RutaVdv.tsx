@@ -163,10 +163,12 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
                   )
                 })}
                 <g className={styles.ciclista} transform={`translate(${salida[0]} ${salida[1]}) scale(1.6)`} data-ciclista="">
-                  <circle className={styles.halo} r="24" cy="-2" />
-                  <circle cx="-13" cy="5" r="9" />
-                  <circle cx="13" cy="5" r="9" />
-                  <path d="M-13 5 L-2 5 L-6 -7 L7 -7 L13 5 M-2 5 L7 -7 M-7 -10 L-3 -10 M7 -7 L5 -12 L10 -12" />
+                  <g className={styles.giro} data-giro="" data-sentido="der">
+                    <circle className={styles.halo} r="24" cy="-2" />
+                    <circle cx="-13" cy="5" r="9" />
+                    <circle cx="13" cy="5" r="9" />
+                    <path d="M-13 5 L-2 5 L-6 -7 L7 -7 L13 5 M-2 5 L7 -7 M-7 -10 L-3 -10 M7 -7 L5 -12 L10 -12" />
+                  </g>
                 </g>
               </svg>
             </div>

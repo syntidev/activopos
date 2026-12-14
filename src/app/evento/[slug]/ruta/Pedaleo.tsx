@@ -16,6 +16,9 @@ interface Hito { y: number; km: number }
 interface Parada { sec: HTMLElement; top: number; alto: number; ini: number; fin: number; km: number }
 
 const ESCALA_CICLISTA = 1.6
+/** Tramo del trazo (unidades del dibujo) sobre el que se mide hacia dónde va, y desvío horizontal mínimo para voltear (histéresis). */
+const VENTANA_TANGENTE = 24
+const UMBRAL_VOLTEO = 8
 const acotar = (n: number): number => Math.min(1, Math.max(0, n))
 
 /**
@@ -31,6 +34,7 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
     const q = <T extends Element>(sel: string): T | null => viaje.querySelector<T>(sel)
     const trazo = q<SVGPathElement>('[data-trazo]')
     const ciclista = q<SVGGElement>('[data-ciclista]')
+    const giro = q<SVGGElement>('[data-giro]')
     const contador = q<HTMLElement>('[data-contador]')
     const vivo = q<HTMLElement>('[data-vivo]')
     const alba = q<HTMLElement>('[data-cielo="alba"]')
@@ -42,7 +46,7 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
     const meta = q<HTMLElement>('[data-meta]')
     const enlaces = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav]'))
     const marcas = Array.from(viaje.querySelectorAll<SVGGElement>('[data-parada-mapa], [data-perfil-punto]'))
-    if (!trazo || !ciclista || !contador || !vivo || !apertura || !meta) return
+    if (!trazo || !ciclista || !giro || !contador || !vivo || !apertura || !meta) return
 
     viaje.dataset.js = ''
     // globals.css pone overflow-x: hidden en <html> y <body> (móvil): eso los vuelve contenedores de scroll y rompe position: sticky.
@@ -56,6 +60,8 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
     let vh = window.innerHeight
     let pendiente = false
     let actual = 0
+    let sentido: 'der' | 'izq' = 'der'
+    const largo = trazo.getTotalLength()
 
     const topDoc = (el: Element): number => el.getBoundingClientRect().top + window.scrollY
 
@@ -97,6 +103,13 @@ export default function Pedaleo({ ruta, estaciones, kilometros, anuncios }: Prop
       trazo.style.strokeDashoffset = String(1 - f)
       const { x, y: yy } = posicionEn(ruta, f)
       ciclista.setAttribute('transform', `translate(${x.toFixed(1)} ${yy.toFixed(1)}) scale(${ESCALA_CICLISTA})`)
+      // Tangente del trazo en la posición actual: getPointAtLength en L y L+ε (en el final, L-ε y L). Solo cuenta el sentido del trazo, no el del scroll.
+      const L = f * largo
+      const desde = Math.min(L, Math.max(0, largo - VENTANA_TANGENTE))
+      const dx = trazo.getPointAtLength(desde + VENTANA_TANGENTE).x - trazo.getPointAtLength(desde).x
+      if (sentido === 'der' && dx < -UMBRAL_VOLTEO) sentido = 'izq'
+      else if (sentido === 'izq' && dx > UMBRAL_VOLTEO) sentido = 'der'
+      if (giro.dataset.sentido !== sentido) giro.dataset.sentido = sentido
       clip?.setAttribute('width', String(Math.round(f * 1000)))
       if (cursor) { cursor.setAttribute('x1', String(f * 1000)); cursor.setAttribute('x2', String(f * 1000)) }
       if (alba) alba.style.opacity = String(acotar(1 - f / 0.45))

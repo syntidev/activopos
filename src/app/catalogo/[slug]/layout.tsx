@@ -6,6 +6,7 @@ import { CartProvider } from './CartContext'
 import { CheckoutFinancingProvider } from '@/components/catalog/CheckoutFinancing'
 import { CobroFlagsProvider } from '@/components/catalog/CobroFlags'
 import { loadCheckoutFinancing, loadCobroFlags } from '@/lib/catalog-checkout-financing'
+import { fijarTienda } from '@/lib/tienda-404'
 
 interface LayoutProps {
   children: ReactNode
@@ -20,6 +21,7 @@ export const generateViewport = ({ params }: LayoutProps): Promise<Viewport> => 
 // el CartProvider vive aquí para que el carrito no se resetee al navegar
 // entre esas 3 rutas (cada una desmonta el componente de la anterior).
 export default async function CatalogoSlugLayout({ children, params }: LayoutProps) {
+  fijarTienda(params.slug)   // el not-found del catálogo no recibe params
   // Cashea en el checkout: solo si el negocio tiene financiamiento activo; los excluidos se cruzan con el carrito.
   const { financing, excludedIds } = await loadCheckoutFinancing(params.slug)
   // Formas de pago del carrito ya filtradas por "Cobro y precios" (Divisa, Bs real o Bs genérico).

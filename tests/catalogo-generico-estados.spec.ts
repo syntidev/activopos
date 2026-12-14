@@ -61,10 +61,10 @@ test('producto inexistente responde 404', async ({ page }) => {
   expect(res?.status()).toBe(404)
 })
 
-// BUG línea base: no hay src/app/catalogo/[slug]/not-found.tsx; notFound() cae en src/app/not-found.tsx (marca ActivoPOS).
-test.fail('el 404 de un producto muestra la marca del negocio', async ({ page }) => {
+test('el 404 de un producto muestra la marca del negocio', async ({ page }) => {
   await page.goto(`${HOME}/p/999999999`)
   await expect(page.getByText('ZZ D Catalogo Generico').first()).toBeVisible({ timeout: 8_000 })
+  await expect(page.getByRole('link', { name: 'Volver al catálogo' })).toHaveAttribute('href', HOME)
 })
 
 test.describe('tasa en cero', () => {

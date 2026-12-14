@@ -64,6 +64,9 @@ export interface EventoPublico {
   businessId: number
   /** Formas de pago que se muestran al patrocinante. */
   datosPago: PagoDestino[]
+  /** Nombres de salida y meta (Evento › Sitio); null = "Salida" / "Meta" a secas. */
+  salidaNombre: string | null
+  metaNombre: string | null
   /** false = venta del kit pausada: solo /kit lo dice; el resto del sitio sigue en pie. */
   ventaKit: boolean
 }
@@ -118,6 +121,8 @@ export const loadEvento = cache(async (slug: string): Promise<EventoPublico | nu
     eventoId:   evento.id,
     businessId: business.id,
     datosPago:  (evento.datos_pago as PagoDestino[] | null) ?? [],
+    salidaNombre: evento.salida_nombre,
+    metaNombre:   evento.meta_nombre,
     ventaKit:   kit !== null,
   }
 })

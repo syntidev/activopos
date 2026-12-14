@@ -77,3 +77,6 @@ export function estacionesRuta(puntos: readonly { numero: number; km: number }[]
     return { numero: p.numero, km: p.km, f: Math.round(f * 1e4) / 1e4, x: r1(x), y: r1(y), yPerfil: m === null ? PERFIL_ALTO / 2 : yDelPerfil(m, datosRuta) }
   })
 }
+
+/** Rótulo de un extremo de La Ruta: "Meta · El Valle", o "Meta" si el panel no le puso nombre. */
+export const etiquetaExtremo = (base: string, nombre: string | null): string => (nombre ? `${base} · ${nombre}` : base)

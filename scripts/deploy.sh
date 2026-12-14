@@ -23,6 +23,7 @@ GENERATED=(package-lock.json tsconfig.json tsconfig.deploy.json)
 
 STAGE=start   # start → merged → swapping → swapped → done
 PREV=""
+PREV_ORIGEN=""
 
 # Va al log (stdout) y a la terminal (fd 3). Si la terminal se cerró, el deploy no se entera.
 log() {
@@ -96,6 +97,23 @@ cleanup() {
   exit "$code"
 }
 
+# Punto de retorno = el commit que está sirviendo el sitio, NO el HEAD de ahora.
+# Si Carlos ya mergeó a mano (git pull / git merge origin/main), HEAD ya es el commit nuevo y un rollback a HEAD no volvería a nada.
+# Entonces se usa, en orden: .next/.commit (lo que se compiló), ORIG_HEAD o HEAD@{1} (reflog); el candidato debe ser ancestro de HEAD.
+# Lee $pending y $built; fija PREV y PREV_ORIGEN (para el log).
+resolver_prev() {
+  PREV="$(git rev-parse HEAD)"
+  if [ "$pending" != 0 ] || [ "$built" = "$PREV" ]; then PREV_ORIGEN="HEAD (el merge lo hace este script)"; return 0; fi
+  local c src
+  for src in .next/.commit ORIG_HEAD 'HEAD@{1}'; do
+    if [ "$src" = .next/.commit ]; then c="$built"; else c="$(git rev-parse -q --verify "$src" 2>/dev/null || true)"; fi
+    if [ -n "$c" ] && [ "$c" != "$PREV" ] && git merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+      PREV="$c"; PREV_ORIGEN="$src (merge a mano detectado)"; return 0
+    fi
+  done
+  PREV_ORIGEN="HEAD (sin otro punto de retorno disponible)"
+}
+
 main() {
   trap '' PIPE   # una terminal o tubería cerrada no aborta el deploy
   cd "$APP_DIR" || { echo "no existe $APP_DIR" >&2; exit 1; }
@@ -121,21 +139,21 @@ main() {
   [ "$branch" = main ] || die "la rama actual es '$branch': el deploy solo corre en main"
   dirty="$(git status --porcelain --untracked-files=no)"
   [ -z "$dirty" ] || die "hay cambios locales en archivos versionados:"$'\n'"$dirty"
-  PREV="$(git rev-parse HEAD)"
-  log "commit anterior (rollback): $PREV"
 
   git fetch origin
   pending="$(git rev-list --count HEAD..origin/main)"
   built="$(cat .next/.commit 2>/dev/null || true)"   # commit desde el que se compiló lo que está sirviendo
-  if [ "$pending" = 0 ] && [ "$built" = "$PREV" ] && [ "${FORCE:-0}" != 1 ]; then
+  resolver_prev
+  log "commit anterior (rollback): $PREV  [origen: $PREV_ORIGEN]"
+  if [ "$pending" = 0 ] && [ "$built" = "$(git rev-parse HEAD)" ] && [ "${FORCE:-0}" != 1 ]; then
     log "nada que desplegar: origin/main no trae commits nuevos y .next ya es de este commit (FORCE=1 para recompilar)"
     STAGE=done
     exit 0
   fi
-  if [ "${SCHEMA_APPLIED:-0}" != 1 ] && ! git diff --quiet HEAD...origin/main -- prisma/schema.prisma; then
+  if [ "${SCHEMA_APPLIED:-0}" != 1 ] && ! git diff --quiet "$PREV" origin/main -- prisma/schema.prisma; then
     die "prisma/schema.prisma cambió: respaldo + db push manual primero (runbook) y repetir con SCHEMA_APPLIED=1"
   fi
-  if [ "${DEPS_OK:-0}" != 1 ] && ! git diff --quiet HEAD...origin/main -- package.json package-lock.json; then
+  if [ "${DEPS_OK:-0}" != 1 ] && ! git diff --quiet "$PREV" origin/main -- package.json package-lock.json; then
     die "cambian package.json / package-lock.json: desplegar en horario de poco tráfico (runbook) con DEPS_OK=1"
   fi
 
@@ -167,4 +185,4 @@ main() {
 }
 
 # En una sola línea: bash ya leyó todo el archivo antes de que el merge pueda reemplazar este script.
-main "$@"; exit $?
+[ "${DEPLOY_SOURCE_ONLY:-0}" = 1 ] || { main "$@"; exit $?; }   # DEPLOY_SOURCE_ONLY=1: solo definir funciones (scripts/simular-deploy-retorno.sh)

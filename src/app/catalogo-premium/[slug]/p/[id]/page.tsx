@@ -15,6 +15,7 @@ import { brandSlug, resolveVitrinaBrand } from '@/lib/vitrina'
 import type { VitrinaContext } from '@/types/vitrina'
 import { isCatalogLive, isOutOfStock, CATALOG_WHERE_FILTER , stockDisplayOf } from '@/lib/catalog'
 import { isFinancingEffective, readFinancingConfig, toPublicFinancing } from '@/lib/financing'
+import { recordarCategoria } from '@/lib/tienda-404'
 import { ProductoDetalle } from '../../ProductoDetalle'
 import type { PaymentMethod } from '../../CatalogoGrid'
 import { CatalogFooter } from '../../CatalogFooter'
@@ -106,7 +107,10 @@ export default async function ProductoPage({ params, searchParams }: PageProps) 
       orderBy: { sort_order: 'asc' },
     }),
   ])
-  if (!product) notFound()
+  if (!product) {
+    await recordarCategoria(business.id, productId)   // ordena los sugeridos del 404 de la tienda
+    notFound()
+  }
   const isGarminProduct = isGarminBrand(product.brand?.name)
   const garminModelIdx = isGarminProduct ? matchModelIndex(product.name) : null
 

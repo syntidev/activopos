@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, type Page } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { sql } from './alta-helpers'
 import { ensureOwnBusinessA } from './helpers/own-business'
 

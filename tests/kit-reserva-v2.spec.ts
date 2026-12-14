@@ -1,5 +1,6 @@
 import net from 'net'
-import { test, expect, request as pwRequest, type APIRequestContext } from '@playwright/test'
+import { test, request as pwRequest, type APIRequestContext } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
 import { ensureOwnBusinessA, estadoNegocio } from './helpers/own-business'
@@ -81,6 +82,7 @@ const token = (role: string): Promise<string> =>
     .sign(new TextEncoder().encode(envValue('JWT_SECRET')))
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   await new Promise<void>(res => sink.listen(SMTP_PORT, '127.0.0.1', res))
   const b = ensureOwnBusinessA({ guardarEnv: false })
   bid = b.businessId; adminId = b.adminId; slug = b.slug

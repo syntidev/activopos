@@ -1,6 +1,7 @@
 import path from 'path'
 import { rmSync } from 'fs'
-import { test, expect, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
+import { test, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { SignJWT } from 'jose'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
@@ -74,6 +75,7 @@ test.beforeAll(() => { quitarStorage = servirStorage() })
 test.afterAll(() => { quitarStorage() })
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   if (!DB || DB === 'activopos') throw new Error('Este spec escribe: define TEST_DB con una base TEMPORAL')
   slug = sql(`SELECT catalog_slug FROM businesses WHERE id=${BID} AND name LIKE 'ZZ%'`)
   if (!slug) throw new Error(`El negocio ${BID} no es de pruebas`)

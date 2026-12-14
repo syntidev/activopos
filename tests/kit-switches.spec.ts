@@ -1,7 +1,8 @@
-import { test, expect, request as pwRequest, type APIRequestContext } from '@playwright/test'
+import { test, request as pwRequest, type APIRequestContext } from '@playwright/test'
+import { expect } from './helpers/expect'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
-import { ensureOwnBusinessA } from './helpers/own-business'
+import { ensureOwnBusinessA, ensureOnbikeTemporal, estadoNegocio } from './helpers/own-business'
 
 /**
  * Los dos switches del Kit 200K, en sus 4 combinaciones (menú on/off × venta on/off). Negocio propio ZZ A, base temporal:
@@ -21,7 +22,8 @@ let adminId = 0
 let slug = ''
 let admin: APIRequestContext
 let plantillaPrevia = ''
-let onbikePrevio = ''
+let restaurarOnbike: () => void = () => {}
+let restaurar: () => void = () => {}
 const q = (query: string): string => sql(query.replace(/@BID/g, String(bid)))
 const enTemporal = (): boolean => !!process.env.TEST_DB && process.env.TEST_DB !== 'activopos'
 
@@ -41,9 +43,11 @@ const limpiar = (): void => {
 }
 
 test.beforeAll(async () => {
-  const b = ensureOwnBusinessA()
+  test.setTimeout(120_000)
+  const b = ensureOwnBusinessA({ guardarEnv: false })
   bid = b.businessId; adminId = b.adminId; slug = b.slug
   plantillaPrevia = q('SELECT catalog_template FROM businesses WHERE id=@BID')
+  restaurar = estadoNegocio(bid)
   limpiar()
   // El menú con el enlace "200K" es el del catálogo premium.
   q("UPDATE businesses SET catalog_template='premium', reservas_enabled=1, catalog_active=1, evento_enabled=1 WHERE id=@BID")
@@ -52,8 +56,8 @@ test.beforeAll(async () => {
   const kit = Number(q("SELECT id FROM products WHERE business_id=@BID AND name='ZZS Kit 200K'"))
   const comp = Number(q("SELECT id FROM products WHERE business_id=@BID AND name='ZZS Maillot'"))
   q(`INSERT INTO product_components (business_id,parent_id,component_id,quantity) VALUES (@BID,${kit},${comp},1)`)
-  if (enTemporal()) onbikePrevio = sql("SELECT IFNULL(HEX(kit200k_config),'') FROM businesses WHERE catalog_slug='onbike'")
-  if (enTemporal()) { // la copia temporal de onbike no trae el kit: se siembra uno mínimo para ver la tienda y se borra al final
+  if (enTemporal()) { // base temporal: se siembra onbike si falta, con un kit mínimo para ver la tienda
+    restaurarOnbike = ensureOnbikeTemporal()
     const ob = Number(sql("SELECT id FROM businesses WHERE catalog_slug='onbike'"))
     sql(`DELETE FROM product_components WHERE business_id=${ob} AND parent_id IN (SELECT id FROM products WHERE business_id=${ob} AND name LIKE 'ZZS %')`)
     sql(`DELETE FROM products WHERE business_id=${ob} AND name LIKE 'ZZS %'`)
@@ -67,13 +71,14 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => {
   limpiar()
-  q(`UPDATE businesses SET catalog_template='${plantillaPrevia}', reservas_enabled=0, evento_enabled=0, kit200k_config=NULL WHERE id=@BID`)
+  q(`UPDATE businesses SET catalog_template='${plantillaPrevia}' WHERE id=@BID`)
+  restaurar()
   if (enTemporal()) {
     const ob = Number(sql("SELECT id FROM businesses WHERE catalog_slug='onbike'"))
     sql(`DELETE FROM product_components WHERE business_id=${ob} AND parent_id IN (SELECT id FROM products WHERE business_id=${ob} AND name LIKE 'ZZS %')`)
     sql(`DELETE FROM products WHERE business_id=${ob} AND name LIKE 'ZZS %'`)
   }
-  if (enTemporal()) sql("UPDATE businesses SET kit200k_config=" + (onbikePrevio ? `CONVERT(UNHEX('${onbikePrevio}') USING utf8mb4)` : 'NULL') + " WHERE catalog_slug='onbike'")
+  restaurarOnbike()
 })
 
 const COMBOS: Array<{ menu: boolean; venta: boolean }> = [

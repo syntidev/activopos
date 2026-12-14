@@ -27,6 +27,14 @@ export default function PerfilRuta({ estaciones, id, animado = false, className 
         <path className={styles.perfilLinea} d={linea} />
       </g>
       {animado && <line className={styles.perfilCursor} x1="0" x2="0" y1="0" y2={PERFIL_ALTO} data-perfil-cursor="" />}
+      <g className={styles.marcaPerfil} data-marca="salida">
+        <path className={styles.mastil} d={`M0 0V${PERFIL_ALTO}`} />
+        <text x="8" y="22">Salida</text>
+      </g>
+      <g className={styles.marcaPerfil} data-marca="meta">
+        <path className={styles.mastil} d={`M${PERFIL_ANCHO} 0V${PERFIL_ALTO}`} />
+        <text x={PERFIL_ANCHO - 8} y="22" textAnchor="end">Meta · El Valle</text>
+      </g>
       {estaciones.map(e => (
         <g key={e.numero} className={styles.perfilPunto} transform={`translate(${Math.round(e.f * PERFIL_ANCHO)} ${e.yPerfil})`} data-perfil-punto={e.numero}>
           <circle r="15" />

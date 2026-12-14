@@ -36,6 +36,7 @@ import {
 import { useScanner } from '@/hooks/useScanner'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
+import { BarraBusqueda, FilaScroll, ResumenContraible } from '@/components/ui'
 import { ProductModal } from '@/components/products/ProductModal'
 import { CategoryModal } from '@/components/products/CategoryModal'
 import { CategoryManagerModal } from '@/components/products/CategoryManagerModal'
@@ -714,6 +715,10 @@ export default function ProductosPage() {
 
       {/* ── KPIs de inventario (USD + Bs, regla monetaria sellada) ── */}
       {!isLoading && products.length > 0 && (
+        <ResumenContraible
+          clave="productos"
+          resumen={`Inversión ${fmtUsd(kpis.inversion)} · Venta est. ${fmtUsd(kpis.estimadoVenta)}`}
+        >
         <div className={styles.kpiRow}>
           <div className={styles.kpiCard}>
             <span className={styles.kpiLabel}>Inversión en inventario</span>
@@ -736,30 +741,28 @@ export default function ProductosPage() {
             <span className={styles.kpiSub}>Margen: {kpis.margen.toFixed(1)}%</span>
           </div>
         </div>
+        </ResumenContraible>
       )}
 
       {/* ── Filter row: search + status tabs + count ── */}
-      <div className={styles.filterRow}>
-        <div className={styles.searchWrapper}>
-          <Search size={15} className={styles.searchIcon} aria-hidden="true" />
-          <input
-            type="search"
-            className={styles.searchInput}
-            placeholder="Nombre, SKU o código de barras…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Buscar productos"
-          />
+      <BarraBusqueda
+        valor={search}
+        onChange={setSearch}
+        placeholder="Nombre, SKU o código de barras…"
+        ariaLabel="Buscar productos"
+        lateral={
           <button
             type="button"
-            className={styles.searchScanBtn}
+            className={styles.btnScanLateral}
             onClick={() => setIsScanning(true)}
             aria-label="Escanear código de barras"
           >
             <ScanBarcode size={18} aria-hidden="true" />
           </button>
-        </div>
-
+        }
+        accion={{ texto: 'Nuevo producto', icono: <Plus size={18} aria-hidden="true" />, onClick: () => router.push('/productos/nuevo'), soloMovil: true }}
+        filtros={
+          <>
         <div className={styles.statusTabsBar} role="tablist" aria-label="Filtrar por estado">
           {(['all', 'active', 'inactive'] as const).map(s => (
             <button
@@ -795,12 +798,15 @@ export default function ProductosPage() {
             {displayProducts.length} {displayProducts.length === 1 ? 'producto' : 'productos'}
           </span>
         )}
-      </div>
+          </>
+        }
+      />
 
       {/* ── Category tabs ── */}
       {categories.length > 0 && (
         <>
-        <div className={styles.tabsBar} role="tablist" aria-label="Filtrar por categoría">
+        <FilaScroll>
+        <div className={styles.tabsBar} role="tablist" aria-label="Filtrar por categoría" data-reordenando={reorderMode}>
           <button
             role="tab"
             type="button"
@@ -904,6 +910,7 @@ export default function ProductosPage() {
             Gestionar categorías
           </button>
         </div>
+        </FilaScroll>
         {reorderMode && (
           <p className={styles.catReorderHint}>
             Usa las flechas para ordenar. Las primeras categorías con productos aparecen en la portada del catálogo (hasta 4).

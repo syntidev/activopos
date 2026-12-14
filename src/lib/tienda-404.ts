@@ -30,6 +30,15 @@ const imagenDe = (raw: string | null): string | null => {
   try { return (JSON.parse(raw ?? '[]') as string[])[0] ?? null } catch { return null }
 }
 
+/** Nombre del negocio para el título de la pestaña. null = no es una tienda premium viva. */
+export async function nombreTienda404(slug: string): Promise<string | null> {
+  if (!SLUG_RE.test(slug)) return null
+  const b = await prisma.business.findFirst({
+    where: { catalog_slug: slug, catalog_active: true, active: true, catalog_template: 'premium' }, select: { name: true },
+  })
+  return b?.name ?? null
+}
+
 /** Datos de la 404 con marca de la tienda. null = no es una tienda premium viva → queda la 404 de ActivoPOS. */
 export async function cargarTienda404(slug: string, categoriaId: number | null): Promise<Tienda404Datos | null> {
   if (!SLUG_RE.test(slug)) return null

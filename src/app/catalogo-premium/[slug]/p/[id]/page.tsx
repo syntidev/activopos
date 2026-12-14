@@ -34,22 +34,24 @@ function parseImages(raw: string | null): string[] {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const productId = parseInt(params.id, 10)
-  if (isNaN(productId)) return { title: 'Producto no encontrado' }
 
   // SEC: sin scope por business_id, esta query filtraba por id de producto
   // solamente — un product_id de OTRO tenant filtraba nombre/desc/imagen en
   // el <title>/OG de este slug (IDOR cross-tenant). Mismo scope que la page.
   const business = await prisma.business.findFirst({
     where:  { catalog_slug: params.slug, catalog_active: true, active: true },
-    select: { id: true, catalog_plan: true, subscription_active: true, subscription_expires_at: true },
+    select: { id: true, name: true, catalog_plan: true, subscription_active: true, subscription_expires_at: true },
   })
   if (!business || !isCatalogLive(business)) return { title: 'Producto no encontrado' }
+  // La 404 de la tienda: el título termina en el negocio, no en "| ActivoPOS".
+  const noEncontrado: Metadata = { title: { absolute: `Producto no encontrado | ${business.name}` } }
+  if (isNaN(productId)) return noEncontrado
 
   const product = await prisma.product.findFirst({
     where: { id: productId, business_id: business.id, active: true, ...CATALOG_WHERE_FILTER },
     select: { name: true, description: true, updated_at: true },
   })
-  if (!product) return { title: 'Producto no encontrado' }
+  if (!product) return noEncontrado
 
   // Tarjeta 1200×630 generada (JPEG liviano, URL absoluta); ?v= cambia al editar el producto y WhatsApp renueva la vista previa.
   return shareMetadata({

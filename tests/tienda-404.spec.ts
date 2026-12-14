@@ -62,6 +62,7 @@ test('producto inexistente: 404 real, noindex y con la marca de la tienda', asyn
   expect(noindex(res, await res.text())).toBe(true)
 
   await page.goto(url)
+  await expect(page).toHaveTitle(`Producto no encontrado | ${NOMBRE}`)  // termina en el negocio, no en "| ActivoPOS"
   const tienda = page.getByTestId('tienda-404')
   await expect(tienda.getByRole('heading', { level: 1, name: 'Este producto ya no está disponible' })).toBeVisible()
   await expect(tienda.locator('header')).toContainText(NOMBRE)               // encabezado del tenant

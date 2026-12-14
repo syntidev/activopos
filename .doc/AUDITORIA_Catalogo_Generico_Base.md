@@ -3,20 +3,25 @@ Fecha: 2026-12-14 · CLI-C (solo reporta; no se corrigió nada) · Código audit
 Rama: `audit/catalogo-generico-base` · Script del detector: `scripts/audit-catalogo-publico.mjs` (sin versionar, ver «Entrega»)
 
 ## 0. Alcance real y límites (leer primero)
-- **Muestra: 3 negocios demo, no 8.** No tengo acceso a la BD de producción. La BD local tiene 14 negocios `generic`, de los cuales solo 3 tienen productos
-  (`multi-demo` 56 productos/14 categorías, `boutique-demo` 50/4, `demo-tienda` 6/3; todos con foto). Faltan los casos «pocas fotos» y «sin fotos».
-  Los mismos 3 slugs existen en producción (HTTP 200) y se usaron para Lighthouse. **Carlos: pásame la salida de esta consulta (solo lectura, VPS) y completo los 8 negocios reales:**
-  ```sql
-  SELECT b.id, b.catalog_slug,
-         COUNT(p.id) productos,
-         SUM(p.images IS NOT NULL AND p.images NOT IN ('[]','','null')) con_foto,
-         COUNT(DISTINCT p.category_id) categorias
-  FROM businesses b LEFT JOIN products p ON p.business_id=b.id AND p.active=1 AND p.show_in_catalog=1
-  WHERE b.catalog_template='generic' AND b.catalog_active=1
-  GROUP BY b.id ORDER BY productos DESC;
-  ```
-- Capturas y detector: servidor `next dev` del código de `main` contra la BD local (solo GET; el único «pedido» fue abrir el formulario, nunca se envió).
-  Lighthouse: producción (`activopos.com/catalogo/<slug>`), solo GET, móvil, simulado Slow 4G.
+- **Muestra: 9 negocios, todos medidos contra producción** (`https://activopos.com/catalogo/<slug>`, solo GET), a partir de la consulta de solo lectura que pasó Carlos.
+  **Producción tiene 11 negocios `generic` con `catalog_active=1`, no 50** (los demás no están activos o ya migraron: confirmar el «50» del plan). Dos de los 11 no tienen productos (`cert-mail-route-bodega`, `bodega-la-chiquita`) y no se midieron.
+
+  | Slug | Productos | Con foto | Categorías | Caso que cubre |
+  |---|---|---|---|---|
+  | dental-apolonia2003 | 145 | 144 | 7 | muchas fotos, muchas filas |
+  | multi-demo | 56 | 56 | 14 | muchas categorías |
+  | boutique-demo | 53 | 53 | 5 | muchas fotos + variantes (tallas) |
+  | demo | 35 | 3 | 6 | **pocas fotos** |
+  | heladeriabolivar | 9 | 1 | 5 | pocas fotos — **catálogo no disponible** (ver §8) |
+  | bodega-demo-negocio | 8 | 0 | 5 | **sin fotos** |
+  | cafetin-demo-mostrador | 6 | 0 | 3 | **sin fotos**, pocas categorías |
+  | demo-tienda | 6 | 6 | 3 | pocos productos, sin portada |
+  | camila-shop | 1 | 1 | 1 | **mínimo** (1 producto) |
+
+  Los datos de §1 de `multi-demo`, `boutique-demo` y `demo-tienda` se midieron primero en local (código de `main`, BD de desarrollo); los 6 restantes salen de producción. Las 3 demos coinciden en estructura con producción.
+- Capturas y detector: Playwright (390, 360, 1280), solo GET; «carrito» y «pedido» se abren en el navegador sin enviar nada (el carrito vive en `localStorage`). Visitar el catálogo puede disparar la analítica propia del sitio (igual que cualquier visita).
+  Lighthouse: producción, móvil, simulado Slow 4G, 1 corrida por negocio.
+- **TBT poco fiable:** en esta máquina varió 740–5 860 ms entre corridas del mismo sitio (Chrome headless en Windows, con 2 cierres `TARGET_CRASHED`/`EPERM` y una tanda corrida junto a las capturas). **LCP, peso, JS y CLS sí son estables entre corridas**; TBT/Perf se reportan solo como orden de magnitud.
 - El build local de verificación **no compiló** (`src/lib/evento.ts:124 salida_nombre`): el cliente Prisma del `node_modules` compartido está desactualizado respecto al schema de `main`. Es de entorno, no se tocó (regenerarlo afecta a otro worktree). Por eso LCP/CLS salen de producción.
 - Los hallazgos de seguridad H1–H3 los confirmé leyendo el código (`order/route.ts:33, 365-380, 427-433`); **no se ejecutaron** (no se escribe en producción).
 
@@ -44,6 +49,40 @@ Sin scroll horizontal, sin imágenes rotas, sin huecos > 120 px, **0 USD sin Bs*
 | demo-tienda | carrito | 18 (21) | 30 (26) | 2 | 12 / 19 / 1+1 |
 | demo-tienda | pedido (paso 1) | 22 (25) | 34 (30) | 6 | 12 / 21 / 5+1 |
 | demo-tienda | legales | 1 | 0 | 0 | 3 / 0 / 0 |
+
+**Negocios de producción (solo 390 px; 1280 en `hallazgos-prod.json`, local).** Mismo resultado cualitativo: 0 scroll horizontal, 0 imágenes rotas, 0 huecos > 120 px, 0 USD sin Bs.
+
+| Negocio | Pantalla | tact<44 | txt<12 | in<16 | enlaces / botones / inputs |
+|---|---|---|---|---|---|
+| dental-apolonia2003 | portada | **189** | **851** | 0 | 180 / 190 / 0 |
+| dental-apolonia2003 | listado | 42 | 120 | 2 | 30 / 35 / 1+1 |
+| dental-apolonia2003 | ficha | 16 | 1 | 0 | 19 / 7 / 0 |
+| dental-apolonia2003 | carrito | 42 | 122 | 2 | 30 / 39 / 1+1 |
+| dental-apolonia2003 | pedido (paso 1) | 46 | 126 | 6 | 30 / 41 / 5+1 |
+| demo | portada | 55 | 170 | 0 | 48 / 55 / 0 |
+| demo | listado | 40 | 91 | 2 | 30 / 33 / 1+1 |
+| demo | ficha | 14 | 1 | 0 | 14 / 9 / 0 |
+| demo | carrito | 40 | 93 | 2 | 30 / 37 / 1+1 |
+| demo | pedido (paso 1) | 44 | 97 | 6 | 30 / 39 / 5+1 |
+| bodega-demo-negocio | portada | 21 | 44 | 0 | 15 / 24 / 0 |
+| bodega-demo-negocio | listado | 22 | 40 | 2 | 15 / 19 / 1+1 |
+| bodega-demo-negocio | ficha | 9 | 0 | 0 | 10 / 6 / 0 |
+| bodega-demo-negocio | carrito | 22 | 42 | 2 | 15 / 23 / 1+1 |
+| bodega-demo-negocio | pedido (paso 1) | 26 | 46 | 6 | 15 / 25 / 5+1 |
+| cafetin-demo-mostrador | portada | 17 | 34 | 0 | 13 / 18 / 0 |
+| cafetin-demo-mostrador | listado | 18 | 32 | 2 | 13 / 15 / 1+1 |
+| cafetin-demo-mostrador | ficha | 11 | 1 | 0 | 12 / 6 / 0 |
+| cafetin-demo-mostrador | carrito | 18 | 34 | 2 | 13 / 19 / 1+1 |
+| cafetin-demo-mostrador | pedido (paso 1) | 22 | 38 | 6 | 13 / 21 / 5+1 |
+| camila-shop | portada | 10 | 13 | 0 | 8 / 9 / 0 |
+| camila-shop | listado | 11 | 8 | 2 | 7 / 8 / 1+1 |
+| camila-shop | ficha | 10 | 1 | 0 | 9 / 6 / 0 |
+| camila-shop | carrito | 11 | 10 | 2 | 7 / 12 / 1+1 |
+| camila-shop | pedido (paso 1) | 15 | 14 | 6 | 7 / 14 / 5+1 |
+| heladeriabolivar | todas | — | — | — | **no medible: «Este catálogo no está disponible»** (§8) |
+| *(todos)* | legales | 1 | 0 | 0 | 3 / 0 / 0 |
+
+La escala del problema crece con el catálogo: la portada de `dental-apolonia2003` (145 productos) tiene 190 botones, 189 táctiles chicos y 851 textos < 12 px renderizados a la vez en la portada.
 
 360 px es prácticamente idéntico a 390 (diferencia de 1 elemento en `multi-demo` portada). El script no detecta overflow ni nada nuevo a 360.
 Nota: en carrito/pedido el conteo incluye la página que queda detrás del drawer (todo lo visible), no solo el modal.
@@ -85,8 +124,16 @@ Los pasos 2 y 3 del checkout y los botones de la fila «Pedido» salen de la lec
 | multi-demo | 48 | **7.2 s** | 2.4 s | 0 | 930 ms | 2 199 KB | 221 KB | 41 / 1 838 KB (máx 107 KB) |
 | boutique-demo | 57 | **9.9 s** | 2.7 s | 0 | 370 ms | 2 757 KB | 221 KB | 39 / 2 397 KB (máx 201 KB) |
 | demo-tienda | 78 | **5.0 s** | 1.8 s | 0 | 170 ms | 675 KB | 221 KB | 7 / 323 KB (máx 136 KB) |
+| dental-apolonia2003 | 40 | **5.0 s** (9.5 s en otra corrida) | 2.4 s | 0 | ~3 460 ms* | 2 186 KB | 221 KB | 28 / 1 800 KB |
+| demo | 49 | **4.3 s** (5.1 s) | 2.3 s | 0 (0.001) | ~2 470 ms* | 526 KB | 222 KB | 5 / 169 KB |
+| bodega-demo-negocio | 68 | **3.8 s** | 1.8 s | 0 | 740 ms* | 353 KB | 220 KB | 1 / 1 KB |
+| cafetin-demo-mostrador | 47 | **5.0 s** (corrida con carga) | 2.4 s | 0 | n/f* | 354 KB | 222 KB | 1 / 1 KB |
+| camila-shop | 52 | **4.4 s** (4.8 s) | 1.9 s | 0 | ~2 320 ms* | 413 KB | 220 KB | 2 / 62 KB |
+| heladeriabolivar | — | — (redirige a «no disponible»; 3.0 s de esa página) | — | — | — | — | — | — |
 
-- **Meta del plan: LCP ≤ 2.5 s, CLS ≤ 0.05.** CLS ya cumple (0); **LCP incumple en los tres (2–4× la meta)** y crece con el nº de productos (se cargan 39–41 imágenes en portada).
+\* TBT/Perf poco fiables en esta máquina (ver §0). Donde hubo dos corridas se muestra la última y entre paréntesis la otra.
+
+- **Meta del plan: LCP ≤ 2.5 s, CLS ≤ 0.05.** CLS cumple en los 8 medidos (0 a 0.001). **LCP incumple en los 8 (3.8–9.9 s, 1.5–4× la meta)**, incluso en negocios **sin fotos** (`bodega-demo-negocio` 3.8 s con 1 KB de imágenes): el cuello no son solo las imágenes, también FCP 1.7–2.7 s y 220 KB de JS que hidratan toda la página. Con muchas fotos se suma el peso (hasta 2.7 MB).
 - Causas visibles en el código: **cero `next/image`** en el directorio y 12 `<img>` sin `width/height/sizes/srcset` (`CatalogoGrid.tsx:702, 962, 1014, 1224, 1279, 1535`, `ProductoDetalle.tsx:150, 189, 221, 442`, `CartDrawer.tsx:394`, `CatalogFooter.tsx:52`); `CatalogoGrid` es un solo componente cliente de 1 645 líneas, así que hero, sidebar y panel de info también hidratan.
 - JS inicial 221 KB de transferencia (igual en los tres; no medido por ruta separada). Una sola corrida: la varianza de Lighthouse es ±10 %.
 
@@ -139,10 +186,17 @@ Relacionado (código): el catálogo clásico **no llama a `cart-check`** (premiu
 Limitación: los specs se asignaron por nombre (no verifiqué cuáles apuntan al clásico); la similitud sale de conteo de diff; el CLS por código se estimó por ausencia de atributos (el CLS medido en producción fue 0).
 
 ## 7. Decisiones/pendientes para Carlos
-1. Pasar los slugs reales (consulta de §0) para cerrar los 8 negocios y los casos «pocas fotos / sin fotos».
+1. Confirmar el «50 negocios `generic`» del plan: producción devuelve 11 con `catalog_active=1` (9 con productos). Cambia la escala del impacto del rediseño y de la migración F4.
 2. Priorizar **H1–H4** (P1) antes del rediseño: el rediseño no toca la API, pero F3 cablea el pedido y deben ir antes de multiplicar tráfico.
 3. Decidir si el genérico adopta `cart-check` (clásico no lo llama): afecta el «piso» del plan 360.
-4. Medir LCP con la meta del plan: hoy 5.0–9.9 s contra 2.5 s; la causa principal son imágenes sin optimizar, no el JS (221 KB).
+4. LCP hoy 3.8–9.9 s contra la meta 2.5 s en los 8 medidos, también sin fotos: hay que atacar imágenes (peso, `next/image`, `sizes`) **y** hidratación (un solo componente cliente de 1 645 líneas, 220 KB de JS).
+
+## 8. Hallazgos de datos y casos límite de la muestra real
+1. **`heladeriabolivar` (9 productos, `catalog_active=1`, template `generic`) no está disponible:** `/catalogo/heladeriabolivar` responde 307 a `/catalogo/no-disponible` y `/productos` da 404. `catalog_active=1` no basta: `isCatalogLive` (`src/lib/catalog.ts:11-22`, usado en `page.tsx:104`) lo rechaza: plan sin catálogo, `subscription_active=0` o `subscription_expires_at` vencida (cuál de las tres, no se puede ver desde fuera). Revisar si es intencional; un negocio activo en la lista de «generic» que el cliente final no puede ver.
+2. **Texto corrupto en datos de producción:** `cafetin-demo-mostrador` muestra «Cafet�n» (título, hero y `<title>`) y la descripción de `bodega-demo-negocio` «Bodega de barrio � cuenta demo»: el carácter de reemplazo U+FFFD está **guardado en la BD** (el HTML trae los bytes `EF BF BD`), no es un problema de render. Los datos se cargaron con codificación incorrecta; el rediseño no lo arregla, hay que limpiar esas filas.
+3. **Sin fotos (`bodega-demo-negocio`, `cafetin-demo-mostrador`):** el estado vacío es un cuadro gris con la inicial del producto («A», «C»); funciona pero es plano y se ve igual de «roto» en cada tarjeta. En la ficha de móvil el texto «Agregar al carrito» llega a tocar el borde del botón (390 px) → `bodega-demo-negocio/390/ficha.png`.
+4. **Portada de la clínica dental (145 productos):** 7 categorías con círculos (3 columnas + 1 sola en la última fila), hero rotativo, luego «Productos destacados» y estantes; la portada concentra 190 botones y 851 textos < 12 px. Es el caso de estrés para el rediseño. → `dental-apolonia2003/390/portada.png`
+5. **Negocio mínimo (`camila-shop`, 1 producto):** la portada tiene 8 enlaces y 9 botones; el rediseño debe verse bien con 1 producto y 1 categoría, sin estantes vacíos.
 
 ## Entrega
 - Este archivo es lo único que se commitea. Capturas, `hallazgos.json` y `scripts/audit-catalogo-publico.mjs` quedan locales sin versionar en el worktree `C:\laragon\www\activopos-c-audit` (el prompt pidió capturas locales y solo el .md en el commit).

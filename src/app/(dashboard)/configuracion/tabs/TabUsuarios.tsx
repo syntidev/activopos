@@ -156,6 +156,7 @@ export function TabUsuarios({ businessId: _businessId, currentUserId }: Props) {
           </Button>
         </div>
 
+        <div className={styles.usersTableWrap} data-scroll="ok">
         <table className={styles.usersTable}>
           <thead className={styles.usersThead}>
             <tr>
@@ -215,6 +216,7 @@ export function TabUsuarios({ businessId: _businessId, currentUserId }: Props) {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* ── Add User Modal ── */}

@@ -361,7 +361,7 @@ function KanbanColumn({
 /* ── Loading skeleton ── */
 function KanbanSkeleton() {
   return (
-    <div className={styles.kanban} aria-busy="true" aria-label="Cargando pedidos">
+    <div className={styles.kanban} data-scroll="ok" aria-busy="true" aria-label="Cargando pedidos">
       {KANBAN_COLS.map(({ status }) => (
         <div key={status} className={styles.column}>
           <div className={`${styles.skeleton} ${styles.skeletonColHeader}`} />
@@ -672,7 +672,7 @@ function PedidosContent() {
         />
       ) : (
         <ErrorBoundary>
-          <div className={styles.kanban} role="region" aria-label="Tablero Kanban de pedidos">
+          <div className={styles.kanban} data-scroll="ok" role="region" aria-label="Tablero Kanban de pedidos">
             {KANBAN_COLS.map(({ status, label, color }) => (
               <KanbanColumn
                 key={status}

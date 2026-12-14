@@ -123,54 +123,6 @@
 }
 
 /* ── Filter row: search + status tabs + count (single row) ── */
-.filterRow {
-  display:     flex;
-  flex-wrap:   wrap;  /* dos selectores (estado + catálogo): bajan de línea si no caben */
-  align-items: center;
-  gap:         var(--space-3);
-}
-
-.searchWrapper {
-  position:    relative;
-  display:     flex;
-  align-items: center;
-  flex:        1;
-  min-width:   200px;
-  max-width:   360px;
-}
-
-.searchIcon {
-  position: absolute;
-  left: var(--space-3);
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-text-muted);
-  pointer-events: none;
-}
-
-.searchInput {
-  height: var(--touch-min);
-  width: 100%;
-  padding: 0 var(--space-11) 0 var(--space-9);
-  background: var(--input-bg);
-  border: var(--ctl-border-w) solid var(--ctl-border);
-  border-radius: var(--radius-md);
-  color: var(--input-text);
-  font-size: var(--text-sm);
-  font-family: inherit;
-  outline: none;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.searchInput:focus {
-  border-color: var(--input-border-focus);
-  box-shadow: var(--shadow-brand);
-}
-
-.searchInput::placeholder {
-  color: var(--ctl-placeholder);
-}
-
 .categoryFilter {
   height: var(--touch-min);
   min-width: 180px;
@@ -561,9 +513,6 @@
     flex: 1;
   }
 
-  .searchWrapper {
-    max-width: 100%;
-  }
 }
 
 @media (max-width: 480px) {
@@ -1022,24 +971,6 @@
 .deleteBtnForce:hover:not(:disabled) { background: var(--color-danger); color: #fff; }
 .deleteBtnForce:disabled { opacity: 0.6; cursor: not-allowed; }
 
-/* ── Mobile: filter row wraps to 2 lines ── */
-@media (max-width: 640px) {
-  .filterRow {
-    flex-wrap: wrap;
-  }
-  .filterRow .searchWrapper {
-    flex: 0 0 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-  .filterRow .statusTabsBar {
-    flex: 1;
-    width: auto;
-    max-width: 100%;
-    overflow-x: auto;  /* el selector de catálogo (4 opciones) se desliza en 375px */
-  }
-}
-
 @media (max-width: 480px) {
   .deletePanelActions { flex-direction: column-reverse; }
   .deleteBtnCancel, .deleteBtnDeactivate, .deleteBtnForce { width: 100%; text-align: center; }
@@ -1048,40 +979,6 @@
 @media (prefers-reduced-motion: reduce) {
   .toggle .toggleTrack, .toggle .toggleThumb { transition: none; }
   .statusTab, .deleteBtnCancel, .deleteBtnDeactivate, .deleteBtnForce { transition: none; }
-}
-
-/* ── Search bar scanner button — inside input wrapper, mobile-only ── */
-
-/* Hidden on desktop */
-@media (hover: hover) and (pointer: fine) {
-  .searchScanBtn { display: none; }
-}
-
-.searchScanBtn {
-  position: absolute;
-  right: var(--space-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--touch-min);
-  height: var(--touch-min);
-  background: none;
-  border: none;
-  color: var(--ctl-icon);
-  cursor: pointer;
-  border-radius: var(--radius-md);
-  transition: color var(--transition-fast), background var(--transition-fast);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .searchScanBtn:hover {
-    color: var(--color-text-primary);
-    background: var(--color-surface-2);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .searchScanBtn { transition: none; }
 }
 
 /* ══ Mobile barcode scanner — scan button + overlay ══ */
@@ -1336,4 +1233,33 @@
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+/* ── Móvil: buscador arriba y fijo, filtros en UNA fila con scroll, sin cajas anidadas ── */
+.btnScanLateral {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border: var(--ctl-border-w) solid var(--ctl-border);
+  border-radius: var(--ctl-radius);
+  background: var(--ctl-bg);
+  color: var(--ctl-icon);
+  cursor: pointer;
+}
+@media (hover: none), (pointer: coarse) { .btnScanLateral { display: inline-flex; } }
+
+.tabsBar { overflow: visible; min-width: 100%; width: max-content; }
+
+@media (max-width: 639px) {
+  .pageSub { display: none; }
+  .btnPrimaryAction { display: none; }
+  .statusTabsBar { padding: 0; border: 0; border-radius: 0; background: transparent; gap: var(--space-2); }
+  .statusTab { border: var(--ctl-border-w) solid var(--ctl-border); border-radius: var(--radius-full); background: var(--ctl-bg); }
+  .statusTab.statusTabActive { border-color: var(--ctl-tab-active-bg); background: var(--ctl-tab-active-bg); color: var(--ctl-tab-active-text); }
+  .countInfo { align-self: center; white-space: nowrap; padding-left: var(--space-2); }
+  .tabsBar[data-reordenando='false'] .catEditBtn { display: none; }
+  .catEditBtn { min-width: var(--touch-min); min-height: var(--touch-min); }
 }

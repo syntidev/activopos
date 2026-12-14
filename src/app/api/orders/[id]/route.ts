@@ -6,6 +6,8 @@ import { prisma } from '@/lib/prisma'
 import { rejectIfTableOrder } from '@/lib/table-order-guard'
 import { ORDER_PAGO_INCLUDE, derivePago } from '@/lib/order-payment'
 import { clientDebt } from '@/lib/client-credit'
+import { avisosNoEnviadoACocina } from '@/lib/kds-aviso'
+import { releaseCancelledOrder } from '@/lib/order-cancel'
 
 // PERMISOS — INTENCIONAL: sin guard de rol. cashier edita/cancela pedidos como admin.
 // Atención al cliente, no dato sensible. Sellado en MATRIZ_ROLES_PERMISOS_SELLADA.md (#2).
@@ -85,7 +87,8 @@ export async function GET(
       return { ...i, image_url: firstImage(p?.images ?? null), sku: variants.find((v) => v.id === i.variant_id)?.sku ?? p?.sku ?? null }
     })
 
-    return NextResponse.json({ ok: true, order: { ...order, client, items, pago_estado: pago.pago_estado, pago } })
+    const kdsAviso = (await avisosNoEnviadoACocina(session.businessId, [{ ...order, pago_estado: pago.pago_estado }])).get(order.id) ?? null
+    return NextResponse.json({ ok: true, order: { ...order, client, items, pago_estado: pago.pago_estado, pago, kds_aviso: kdsAviso } })
   } catch (e) {
     if (e instanceof TenantError) return NextResponse.json({ error: e.message }, { status: e.status })
     throw e
@@ -112,7 +115,7 @@ export async function PATCH(
 
     const order = await prisma.order.findFirst({
       where: { id, business_id: session.businessId },
-      select: { id: true, status: true, origin: true, total_usd: true, financing_status: true, ...ORDER_PAGO_INCLUDE },
+      select: { id: true, status: true, origin: true, order_number: true, total_usd: true, financing_status: true, ...ORDER_PAGO_INCLUDE },
     })
 
     if (!order) return NextResponse.json({ error: 'Pedido no encontrado' }, { status: 404 })
@@ -147,18 +150,21 @@ export async function PATCH(
       }
     }
 
-    const [updated] = await prisma.$transaction([
-      prisma.order.update({ where: { id }, data: { status }, include: { items: true } }),
-      ...(overridden
-        ? [prisma.activityLog.create({
-            data: {
-              business_id: session.businessId, user_id: session.userId, action: 'order_dispatch_override',
-              model_type: 'Order', model_id: id, reason: override_reason,
-              old_values: { status: order.status }, new_values: { status, pago_estado: 'por_cobrar' },
-            },
-          })]
-        : []),
-    ])
+    // Cancelar por aquí tiene los mismos efectos que POST /cancelar: libera la reserva y tacha los platos que ya estaban en cocina.
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.order.update({ where: { id }, data: { status }, include: { items: true } })
+      if (overridden) {
+        await tx.activityLog.create({
+          data: {
+            business_id: session.businessId, user_id: session.userId, action: 'order_dispatch_override',
+            model_type: 'Order', model_id: id, reason: override_reason,
+            old_values: { status: order.status }, new_values: { status, pago_estado: 'por_cobrar' },
+          },
+        })
+      }
+      if (status === 'cancelled') await releaseCancelledOrder(tx, { businessId: session.businessId, userId: session.userId }, order)
+      return u
+    })
 
     return NextResponse.json({ ok: true, order: updated, ...(overridden ? { override: true } : {}) })
   } catch (err) {

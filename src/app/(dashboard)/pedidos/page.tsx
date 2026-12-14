@@ -14,6 +14,7 @@ import {
   DollarSign,
   Check,
   Search,
+  Utensils,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -27,7 +28,7 @@ import { DespachoBloqueadoModal } from './DespachoBloqueadoModal'
 import { PagoBadge } from './PagoBadge'
 import type { ApiErrorBody, PedidoPagoFields } from './pago'
 import { ShippingActions } from '@/components/comprobante/ShippingActions'
-import { ShippingEditor, CedulaAlertBadge, ShippingMethodTag } from '@/components/comprobante/ShippingEditor'
+import { ShippingEditor, CedulaAlertBadge, KdsAvisoBadge, ShippingMethodTag } from '@/components/comprobante/ShippingEditor'
 import type { OrderShippingFields } from '@/types/pedidos'
 import { OrderDetalleModal, type OrderDetail } from './OrderDetalleModal'
 import { FinancingBadge } from '@/components/financing/FinancingBadge'
@@ -112,6 +113,7 @@ function OrderCard({
   onCobrar,
   onCobrarDeuda,
   onEntregar,
+  onEnviarCocina,
   onCancelar,
   onOpenDetail,
 }: {
@@ -122,6 +124,7 @@ function OrderCard({
   onCobrar: (order: Order) => void
   onCobrarDeuda: (order: Order) => void
   onEntregar: (order: Order) => void
+  onEnviarCocina: (order: Order) => void
   onCancelar: (order: Order) => void
   onOpenDetail: (order: Order) => void
 }) {
@@ -217,6 +220,20 @@ function OrderCard({
       </div>
 
       <CedulaAlertBadge show={order.cedula_alert} />
+      <KdsAvisoBadge motivo={order.kds_aviso} />
+      {order.kds_aviso && (
+        // Validación humana: sin pago confirmado o crédito autorizado la acción no procede (el servidor también lo exige).
+        <button
+          className={styles.advanceBtn}
+          onClick={(e) => { e.stopPropagation(); onEnviarCocina(order) }}
+          disabled={order.pago_estado !== 'cobrado' && order.pago_estado !== 'a_credito'}
+          title={order.pago_estado === 'cobrado' || order.pago_estado === 'a_credito' ? 'Enviar el pedido a la cocina' : 'Primero confirma el pago o autoriza el crédito'}
+          aria-label={`Enviar a cocina el pedido ${order.order_number}`}
+          data-testid="enviar-cocina"
+        >
+          <Utensils size={13} aria-hidden="true" /> Enviar a cocina
+        </button>
+      )}
 
       {order.pago_estado && <PagoBadge estado={order.pago_estado} pago={order.pago} />}
 
@@ -282,6 +299,7 @@ function KanbanColumn({
   onCobrar,
   onCobrarDeuda,
   onEntregar,
+  onEnviarCocina,
   onCancelar,
   onOpenDetail,
 }: {
@@ -299,6 +317,7 @@ function KanbanColumn({
   onCobrar: (order: Order) => void
   onCobrarDeuda: (order: Order) => void
   onEntregar: (order: Order) => void
+  onEnviarCocina: (order: Order) => void
   onCancelar: (order: Order) => void
   onOpenDetail: (order: Order) => void
 }) {
@@ -345,6 +364,7 @@ function KanbanColumn({
                 onCobrar={onCobrar}
                 onCobrarDeuda={onCobrarDeuda}
                 onEntregar={onEntregar}
+                onEnviarCocina={onEnviarCocina}
                 onCancelar={onCancelar}
                 onOpenDetail={onOpenDetail}
               />
@@ -551,6 +571,18 @@ function PedidosContent() {
     return data.sale_id
   }
 
+  const handleEnviarCocina = async (order: Order) => {
+    try {
+      const res = await fetch(`/api/orders/${order.id}/enviar-cocina`, { method: 'POST' })
+      const data = await res.json() as { error?: string }
+      if (!res.ok) { toast(data.error ?? 'No se pudo enviar a cocina', 'error'); return }
+      toast(`Pedido ${order.order_number} enviado a cocina`, 'success')
+      void fetchOrders()
+    } catch {
+      toast('Error de conexión', 'error')
+    }
+  }
+
   const handleCancelarOrder = async (order: Order) => {
     if (!(await confirmAction({ title: 'Cancelar pedido', message: `¿Cancelar el pedido ${order.order_number}? El pedido saldrá de la lista de pendientes.`, confirmLabel: 'Cancelar pedido', cancelLabel: 'No, volver' }))) return
     // Optimistic remove
@@ -690,6 +722,7 @@ function PedidosContent() {
                 onCobrar={handleCobrarOrder}
                 onCobrarDeuda={(o) => setDeudaOrder(o)}
                 onEntregar={handleEntregar}
+                onEnviarCocina={handleEnviarCocina}
                 onCancelar={handleCancelarOrder}
                 onOpenDetail={handleOpenDetail}
               />

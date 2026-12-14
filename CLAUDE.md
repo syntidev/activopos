@@ -230,6 +230,19 @@ sharp              → Procesamiento de imágenes WebP
 ### Inventario
 - Stock descuenta SOLO cuando `sale.status = 'paid'`
 - Tickets abiertos NO afectan el stock
+- **Reservar ≠ descontar.** Un pedido del catálogo/carta RESERVA stock al crearse (`InventoryEntry.entry_type='reservation'`,
+  vinculada por `notes` al `order_number`); eso aparta existencias pero no es una venta. El descuento real es la deducción
+  `entry_type='sale'` que crea el cobro o el cierre a crédito (`deductOrderStockTx`, que además borra la reserva). Cancelar el
+  pedido libera la reserva (`lib/order-cancel.ts`, usado por `POST /cancelar` y `PATCH status=cancelled`). Un pedido nunca
+  deja una reserva viva si se cancela.
+
+### Cocina — pedidos de la carta (regla de Carlos, 2026-12-14)
+- Un pedido web NUNCA va a cocina solo por haber entrado: nace en Pedidos (`received`, `send_to_kds=false`, sin ítems en estaciones).
+- Va a cocina SOLO tras validación humana en el panel: pago confirmado (venta + stock) o crédito autorizado (la bitácora guarda
+  quién y cuándo). Acción: `POST /api/orders/[id]/enviar-cocina` (`lib/carta-cocina.ts`). Sin una de las dos señales no procede.
+- Con el módulo Restaurante los platos se crean en las estaciones (`resolveStationId`); sin él, `send_to_kds=true` y sale en `/kds`.
+  Platos de categorías sin `requires_preparation` nacen listos. El estado del pedido sale de sus platos (todos listos → `ready`).
+- Cancelar desde el panel tacha los platos en las estaciones (aviso a cocina) y libera la reserva.
 
 ### Arquitectura
 - Sin `branch_id` en tablas transaccionales (v1)

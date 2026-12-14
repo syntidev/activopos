@@ -1,3 +1,4 @@
+import { avisosNoEnviadoACocina } from '@/lib/kds-aviso'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
@@ -107,12 +108,15 @@ export async function GET(req: NextRequest) {
       db.order.count({ where }),
     ])
 
+    // Carta: pedido que no llegó a cocina (aviso derivado, nunca rechaza nada).
+    const avisos = await avisosNoEnviadoACocina(session.businessId, orders.map(({ sale, ...o }) => ({ ...o, pago_estado: derivePago({ ...o, sale }).pago_estado })))
+
     return NextResponse.json({
       ok: true,
       // Estado de pago derivado (por_cobrar | cobrado | a_credito) y su desglose; la venta enlazada no se expone aquí.
       orders: orders.map(({ sale, ...o }) => {
         const pago = derivePago({ ...o, sale })
-        return { ...o, pago_estado: pago.pago_estado, pago }
+        return { ...o, pago_estado: pago.pago_estado, pago, kds_aviso: avisos.get(o.id) ?? null }
       }),
       pagination: {
         page: query.page,

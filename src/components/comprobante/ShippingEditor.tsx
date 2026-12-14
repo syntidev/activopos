@@ -46,6 +46,17 @@ export function CedulaAlertBadge({ show }: { show: boolean | undefined }) {
   )
 }
 
+/** Aviso al operador: pedido de la carta que no llegó a cocina (la compra se aceptó; falta configuración). */
+export function KdsAvisoBadge({ motivo }: { motivo: string | null | undefined }) {
+  if (!motivo) return null
+  return (
+    <span className={styles.alertBadge} data-testid="kds-aviso-badge" title="El pedido se recibió, pero la pantalla de cocina no lo muestra">
+      <AlertTriangle size={12} aria-hidden="true" />
+      No enviado a cocina: {motivo}
+    </span>
+  )
+}
+
 /** Método de envío tal como se eligió al crear el pedido (congelado: no cambia si el negocio lo renombra o borra). */
 export function ShippingMethodTag({ label }: { label: string | null | undefined }) {
   if (!label) return null

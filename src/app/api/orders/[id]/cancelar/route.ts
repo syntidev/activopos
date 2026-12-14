@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
+import { prisma } from '@/lib/prisma'
 import { rejectIfTableOrder } from '@/lib/table-order-guard'
+import { releaseCancelledOrder } from '@/lib/order-cancel'
 
 type Context = { params: { id: string } }
 
@@ -14,7 +16,7 @@ export async function POST(_req: NextRequest, { params }: Context) {
   if (!Number.isFinite(orderId)) return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
 
   try {
-    const { db } = await getAuthenticatedTenant()
+    const { session, db } = await getAuthenticatedTenant()
     const blocked = await rejectIfTableOrder(orderId)
     if (blocked) return blocked
 
@@ -32,20 +34,10 @@ export async function POST(_req: NextRequest, { params }: Context) {
       )
     }
 
-    await db.order.update({
-      where: { id: orderId }, // business_id inyectado por el tenant layer
-      data:  { status: 'cancelled' },
-    })
-
-    // Revertir la reserva de inventario creada al hacer el pedido de catálogo.
-    // Se vincula por notes igual que cobrar/route.ts:127 — InventoryEntry no tiene order_id.
-    // Va después del update: si esto falla, el pedido queda cancelado con la reserva
-    // viva (comportamiento previo), nunca stock devuelto sobre un pedido no cancelado.
-    await db.inventoryEntry.deleteMany({
-      where: {
-        entry_type: 'reservation', // business_id inyectado por el tenant layer
-        notes:      { endsWith: order.order_number },
-      },
+    // Estado + reserva + platos de cocina en una sola transacción: nunca un pedido cancelado con la reserva viva.
+    await prisma.$transaction(async (tx) => {
+      await tx.order.update({ where: { id: orderId }, data: { status: 'cancelled' } })
+      await releaseCancelledOrder(tx, { businessId: session.businessId, userId: session.userId }, order)
     })
 
     return NextResponse.json({ ok: true })

@@ -370,6 +370,76 @@ test.describe('La Ruta (antesala apagada)', () => {
     }
   })
 
+  test('el ciclista mira en el sentido del trazo: inicio, extremo de Macanao y regreso; gira con 200 ms y sin transición con movimiento reducido', async ({ page, browser }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    fijarTema('vdv2027')
+    await abrir(page)
+    const sentido = (): Promise<string | null> => page.locator('[data-giro]').getAttribute('data-sentido')
+    // Rumbo esperado: dx del trazo entre L y L+24 (mismo criterio de la ventana, solo donde el desvío supera de sobra el umbral de 8).
+    const rumbo = (): Promise<{ f: number; dx: number; x: number; largo: number }> => page.evaluate(() => {
+      const t = document.querySelector('[data-trazo]') as SVGPathElement
+      const f = 1 - parseFloat(t.style.strokeDashoffset)
+      const largo = t.getTotalLength()
+      const desde = Math.min(f * largo, Math.max(0, largo - 24))
+      const a = t.getPointAtLength(desde); const b = t.getPointAtLength(desde + 24)
+      return { f, dx: b.x - a.x, x: t.getPointAtLength(f * largo).x, largo }
+    })
+    const inicio = await rumbo()
+    expect(inicio.largo).toBeGreaterThan(100)
+    expect(inicio.dx).toBeLessThan(-16)
+    expect(await sentido()).toBe('izq') // la salida (Pampatar, al este) arranca hacia la izquierda: voltea de entrada
+
+    const total = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+    const vistos = new Set<string>()
+    const muestras: Array<{ f: number; s: string }> = []
+    for (let i = 0; i <= 80; i++) {
+      await scrollA(page, Math.round((total * i) / 80))
+      const r = await rumbo()
+      const s = (await sentido()) ?? ''
+      if (Math.abs(r.dx) > 16) expect(s, `f=${r.f.toFixed(3)} dx=${r.dx.toFixed(1)}`).toBe(r.dx > 0 ? 'der' : 'izq')
+      vistos.add(s)
+      muestras.push({ f: r.f, s })
+    }
+    expect(vistos).toEqual(new Set(['der', 'izq']))
+    // Extremo oeste del trazo (Macanao): antes del giro mira a la izquierda; de regreso, a la derecha.
+    const fOeste = await page.evaluate(() => {
+      const t = document.querySelector('[data-trazo]') as SVGPathElement
+      const largo = t.getTotalLength(); let fMin = 0; let xMin = Infinity
+      for (let i = 0; i <= 2000; i++) { const x = t.getPointAtLength((i / 2000) * largo).x; if (x < xMin) { xMin = x; fMin = i / 2000 } }
+      return fMin
+    })
+    expect(muestras.some(m => m.f > fOeste - 0.12 && m.f < fOeste - 0.01 && m.s === 'izq'), 'llegando a Macanao').toBe(true)
+    expect(muestras.some(m => m.f > fOeste + 0.01 && m.f < fOeste + 0.12 && m.s === 'der'), 'de regreso de Macanao').toBe(true)
+
+    // Giro: scaleX(-1) con transición de 200 ms.
+    const giro = await page.locator('[data-giro]').evaluate(e => { const c = getComputedStyle(e); return { dur: c.transitionDuration, prop: c.transitionProperty } })
+    expect(giro.dur).toBe('0.2s')
+    expect(giro.prop).toBe('transform')
+    await scrollA(page, 0)
+    expect(await sentido()).toBe('izq')
+
+    // Movimiento reducido: sin transición al voltear.
+    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } })
+    const quieta = await ctx.newPage()
+    await quieta.goto(`/evento/${slug}/ruta`, { waitUntil: 'networkidle' })
+    expect(parseFloat(await quieta.locator('[data-giro]').evaluate(e => getComputedStyle(e).transitionDuration))).toBeLessThan(0.001) // 0s o el 0.00001s global
+    await ctx.close()
+  })
+
+  test('con 6 puntos visibles la barra muestra 6 números', async ({ page }) => {
+    fijarTema('vdv2027')
+    sql(`UPDATE evento_puntos SET visible=0 WHERE evento_id=${eventoId} AND numero=7`)
+    try {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await abrir(page)
+      const enlaces = page.getByTestId('ruta-nav').locator('a')
+      await expect(enlaces).toHaveCount(6)
+      expect(await enlaces.allInnerTexts()).toEqual(['1', '2', '3', '4', '5', '6'])
+    } finally {
+      sql(`UPDATE evento_puntos SET visible=1 WHERE evento_id=${eventoId}`)
+    }
+  })
+
   test('tema clásico: La Ruta no existe (404)', async ({ page }) => {
     fijarTema('clasico')
     const r = await page.goto(`/evento/${slug}/ruta`)

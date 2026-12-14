@@ -1869,3 +1869,9 @@
     text-align: left;
   }
 }
+
+/* ── Móvil: el contenido puede encogerse (flex) y la tabla de usuarios hace scroll dentro de su caja ── */
+@media (max-width: 639px) {
+  .configContent { min-width: 0; }
+  .usersTableWrap { max-width: 100%; }
+}

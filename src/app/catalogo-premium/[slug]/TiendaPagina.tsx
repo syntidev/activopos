@@ -220,7 +220,7 @@ export async function TiendaPagina({ params, searchParams, modo }: PageProps & {
         categoryColors={categoryColors}
         categoryImages={categoryImages}
         brands={brandRows}
-        showKitLink={(() => { const k = parseKitConfig(business.kit200k_config); return k.activo && k.mostrar_en_header })()}
+        showKitLink={(() => { const k = parseKitConfig(business.kit200k_config); return k.mostrar_en_header })()}
         slug={params.slug}
         rate={rate}
         currency={business.catalog_default_currency}

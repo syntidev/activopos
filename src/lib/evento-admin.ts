@@ -93,6 +93,8 @@ export const eventoPatchSchema = z.object({
   cifras:            z.record(texto(40), z.union([texto(40), z.number()])).refine(o => Object.keys(o).length <= 20, 'Máximo 20 cifras').nullable(),
   datos_pago:        z.array(formaDePago).max(10).nullable(),
   whatsapp_contacto: telefono.nullable(),
+  salida_nombre:     texto(60).nullable(),
+  meta_nombre:       texto(60).nullable(),
 }).strict().partial()
 
 export const activoSchema = z.object({

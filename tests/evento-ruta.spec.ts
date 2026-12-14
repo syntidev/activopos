@@ -490,6 +490,24 @@ test.describe('La Ruta (antesala apagada)', () => {
     await expect(page.getByTestId('ruta-rumbo')).toContainText('Rumbo a la meta')
   })
 
+  test('nombres de salida y meta del panel: se leen en el mapa y el perfil; vacíos, "Salida" y "Meta" a secas', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    fijarTema('vdv2027')
+    sql(`UPDATE eventos SET salida_nombre='ZZ Pampatar Sur', meta_nombre='ZZ El Valle' WHERE id=${eventoId}`)
+    try {
+      await abrir(page)
+      const marcas = (clave: string) => page.locator(`[data-testid="ruta-escenario"] [data-marca="${clave}"] text`)
+      for (const t of await marcas('meta').allTextContents()) expect(t).toBe('Meta · ZZ El Valle')
+      for (const t of await marcas('salida').allTextContents()) expect(t).toBe('Salida · ZZ Pampatar Sur')
+      await expect(page.getByTestId('ruta-rumbo')).toContainText('Rumbo a la meta · ZZ El Valle')
+    } finally {
+      sql(`UPDATE eventos SET salida_nombre=NULL, meta_nombre=NULL WHERE id=${eventoId}`)
+    }
+    await abrir(page)
+    for (const t of await page.locator('[data-testid="ruta-escenario"] [data-marca="meta"] text').allTextContents()) expect(t).toBe('Meta')
+    await expect(page.getByTestId('ruta-rumbo')).toHaveText(/Rumbo a la meta$/)
+  })
+
   test('con 6 puntos visibles la barra muestra 6 números', async ({ page }) => {
     fijarTema('vdv2027')
     sql(`UPDATE evento_puntos SET visible=0 WHERE evento_id=${eventoId} AND numero=7`)

@@ -100,6 +100,8 @@ export interface EventoPanelDTO {
   cifras: Record<string, string | number> | null
   datos_pago: PagoDestino[] | null
   whatsapp_contacto: string | null
+  salida_nombre: string | null
+  meta_nombre: string | null
   /** Solicitudes del formulario sin atender. Solo en GET /api/evento. */
   solicitudes_nuevas?: number
 }

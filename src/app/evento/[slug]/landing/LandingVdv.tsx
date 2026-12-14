@@ -141,7 +141,7 @@ export default function LandingVdv({ evento, kitHref, muroHref, rutaHref, puntos
           </section>
         )}
 
-        <Hidratacion puntos={puntos} kilometros={cifras.kilometros} rutaHref={rutaHref} />
+        <Hidratacion puntos={puntos} kilometros={cifras.kilometros} rutaHref={rutaHref} salida={evento.salidaNombre} meta={evento.metaNombre} />
 
         <section id="patro" className={styles.seccion} data-testid="seccion-marca">
           <div className={styles.vitrina}>

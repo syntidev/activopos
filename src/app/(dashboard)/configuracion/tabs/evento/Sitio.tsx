@@ -55,6 +55,30 @@ function VistaPrevia({ eventoId }: { eventoId: number }) {
   )
 }
 
+/** Nombres de la salida y la meta de La Ruta. Vacío = el sitio dice "Salida" / "Meta" a secas. */
+function Extremos({ evento }: { evento: DatosPatrocinio['evento'] }) {
+  const { toast } = useToast()
+  const guardar = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
+    e.preventDefault()
+    const d = new FormData(e.currentTarget)
+    try {
+      await api(`/api/evento/${evento.id}`, 'PATCH', { salida_nombre: texto(d, 'salida') || null, meta_nombre: texto(d, 'meta') || null })
+      toast('Salida y meta guardadas.', 'success')
+    } catch (err) {
+      toast(mensajeDe(err), 'error')
+    }
+  }
+  return (
+    <form className={styles.card} onSubmit={e => void guardar(e)} data-testid="form-extremos">
+      <span className={config.label}>Salida y meta</span>
+      <p className={styles.suave}>Los nombres que se leen en La Ruta y en el perfil. Vacíos, el sitio dice “Salida” y “Meta”.</p>
+      <Input id="ex-salida" name="salida" label="Nombre de la salida (opcional)" maxLength={60} defaultValue={evento.salida_nombre ?? ''} />
+      <Input id="ex-meta" name="meta" label="Nombre de la meta (opcional)" maxLength={60} defaultValue={evento.meta_nombre ?? ''} />
+      <div className={config.saveRow}><Button type="submit">Guardar</Button></div>
+    </form>
+  )
+}
+
 function Imagenes({ eventoId }: { eventoId: number }) {
   const { toast } = useToast()
   const [rutas, setRutas] = useState<Partial<Record<TipoImagen, string>>>({})
@@ -198,6 +222,7 @@ export function Sitio({ datos }: { datos: DatosPatrocinio }) {
       <div className={styles.grid}>
         <VistaPrevia eventoId={datos.evento.id} />
         <Imagenes eventoId={datos.evento.id} />
+        <Extremos evento={datos.evento} />
       </div>
       <h3 className={config.pageTitle}>Puntos de hidratación</h3>
       <Puntos datos={datos} />

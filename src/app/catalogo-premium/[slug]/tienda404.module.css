@@ -1,0 +1,90 @@
+/* 404 de la tienda: va dentro de .root/.rootDetail de catalogo.module.css (fondo claro fijo); aquí solo el cuerpo. */
+.cuerpo {
+  max-width:   72rem;
+  margin:      0 auto;
+  padding:     var(--space-10) var(--space-4) var(--space-8);
+  text-align:  center;
+}
+
+.titulo {
+  margin:      0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size:   var(--text-3xl);
+  line-height: 1.15;
+  color:       var(--color-text-primary);
+}
+
+.texto {
+  max-width:   34rem;
+  margin:      0 auto var(--space-6);
+  font-size:   var(--text-base);
+  color:       var(--color-text-secondary);
+}
+
+.buscador {
+  display:   flex;
+  gap:       var(--space-2);
+  max-width: 28rem;
+  margin:    0 auto var(--space-5);
+}
+
+.campo {
+  flex:          1;
+  min-width:     0;
+  min-height:    44px;
+  padding:       0 var(--space-4);
+  border:        1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background:    var(--color-white);
+  font:          inherit;
+  color:         var(--color-text-primary);
+}
+
+.campo:focus-visible { outline: 2px solid var(--biz-color, var(--color-brand)); outline-offset: 2px; }
+
+.acciones {
+  display:         flex;
+  flex-wrap:       wrap;
+  justify-content: center;
+  gap:             var(--space-3);
+  margin-bottom:   var(--space-10);
+}
+
+.primario,
+.secundario {
+  display:         inline-flex;
+  align-items:     center;
+  justify-content: center;
+  gap:             var(--space-2);
+  min-height:      44px;
+  padding:         0 var(--space-6);
+  border-radius:   var(--radius-full);
+  border:          1px solid var(--biz-color, var(--color-brand));
+  font:            inherit;
+  font-weight:     600;
+  text-decoration: none;
+  cursor:          pointer;
+}
+
+.primario   { background: var(--biz-color, var(--color-brand)); color: var(--color-white); }
+.secundario { background: var(--color-white); color: var(--biz-color, var(--color-brand)); }
+
+.primario:focus-visible,
+.secundario:focus-visible { outline: 2px solid var(--biz-color, var(--color-brand)); outline-offset: 2px; }
+
+.sugeridos {
+  text-align: left;
+}
+
+.subtitulo {
+  margin:      0 0 var(--space-4);
+  font-family: var(--font-display);
+  font-size:   var(--text-xl);
+  color:       var(--color-text-primary);
+  text-align:  center;
+}
+
+@media (max-width: 639px) {
+  .titulo { font-size: var(--text-2xl); }
+  .cuerpo { padding-top: var(--space-6); }
+}

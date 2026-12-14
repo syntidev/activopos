@@ -9,10 +9,13 @@ interface Props {
   /** El escenario lo anima: expone el recorte y el cursor al script. */
   animado?: boolean
   className?: string
+  /** Rótulos de los extremos (ya armados con etiquetaExtremo). */
+  salida?: string
+  meta?: string
 }
 
 /** Perfil de elevación con los puntos de hidratación en su km real. Sin elevación en el GPX no se pinta. */
-export default function PerfilRuta({ estaciones, id, animado = false, className = '' }: Props) {
+export default function PerfilRuta({ estaciones, id, animado = false, className = '', salida = 'Salida', meta = 'Meta' }: Props) {
   const { linea, area } = perfilRuta(RUTA)
   if (!linea) return null
   const clip = `perfil-clip-${id}`
@@ -29,11 +32,11 @@ export default function PerfilRuta({ estaciones, id, animado = false, className 
       {animado && <line className={styles.perfilCursor} x1="0" x2="0" y1="0" y2={PERFIL_ALTO} data-perfil-cursor="" />}
       <g className={styles.marcaPerfil} data-marca="salida">
         <path className={styles.mastil} d={`M0 0V${PERFIL_ALTO}`} />
-        <text x="8" y="22">Salida</text>
+        <text x="8" y="22">{salida}</text>
       </g>
       <g className={styles.marcaPerfil} data-marca="meta">
         <path className={styles.mastil} d={`M${PERFIL_ANCHO} 0V${PERFIL_ALTO}`} />
-        <text x={PERFIL_ANCHO - 8} y="22" textAnchor="end">Meta · El Valle</text>
+        <text x={PERFIL_ANCHO - 8} y="22" textAnchor="end">{meta}</text>
       </g>
       {estaciones.map(e => (
         <g key={e.numero} className={styles.perfilPunto} transform={`translate(${Math.round(e.f * PERFIL_ANCHO)} ${e.yPerfil})`} data-perfil-punto={e.numero}>

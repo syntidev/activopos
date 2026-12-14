@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Apple, Candy, ChevronsDown, Droplets, HeartPulse, Toilet, Wrench, Zap, type LucideIcon } from 'lucide-react'
 import type { EventoPublico } from '@/lib/evento'
-import { RUTA, estacionesRuta, trazadoRuta } from '@/lib/evento-ruta'
+import { RUTA, estacionesRuta, etiquetaExtremo, trazadoRuta } from '@/lib/evento-ruta'
 import type { EstacionRuta } from '@/types/evento-ruta'
 import type { PuntoPublico, ServicioPunto } from '@/types/evento-puntos'
 import GrillaLogos from '@/components/evento/GrillaLogos'
@@ -30,8 +30,6 @@ const SERVICIO: Record<ServicioPunto, { texto: string; Icono: LucideIcon }> = {
   bano:      { texto: 'Baño',      Icono: Toilet },
 }
 
-/** Nombre de la meta: los datos del recorrido no lo traen. */
-const META_NOMBRE = 'El Valle'
 /** Cuadros de la bandera de meta (4 × 2 en 44 × 30): los pares de columna+fila alternan. */
 const CUADROS_META = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => (i + Math.floor(i / 4)) % 2 === 0)
 
@@ -172,13 +170,13 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
                 <g className={styles.marca} transform={`translate(${salida[0]} ${salida[1]})`} data-marca="salida">
                   <path className={styles.mastil} d="M0 0V-78" />
                   <path className={styles.banderin} d="M0 -78L-44 -63L0 -48Z" />
-                  <text x="-54" y="-56" textAnchor="end">Salida</text>
+                  <text x="-54" y="-56" textAnchor="end">{etiquetaExtremo('Salida', evento.salidaNombre)}</text>
                 </g>
                 <g className={styles.marca} transform={`translate(${llegada[0]} ${llegada[1]})`} data-marca="meta">
                   <path className={styles.mastil} d="M0 0V78" />
                   <rect className={styles.bandera} x="-44" y="40" width="44" height="30" />
                   {CUADROS_META.map(i => <rect key={i} className={styles.cuadro} x={-44 + (i % 4) * 11} y={40 + Math.floor(i / 4) * 15} width="11" height="15" />)}
-                  <text x="-54" y="64" textAnchor="end">Meta · {META_NOMBRE}</text>
+                  <text x="-54" y="64" textAnchor="end">{etiquetaExtremo('Meta', evento.metaNombre)}</text>
                 </g>
                 <g className={styles.ciclista} transform={`translate(${salida[0]} ${salida[1]}) scale(1.6)`} data-ciclista="">
                   <g className={styles.giro} data-giro="" data-sentido="der">
@@ -190,7 +188,7 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
                 </g>
               </svg>
             </div>
-            <PerfilRuta estaciones={estaciones} id="escenario" animado className={styles.perfilEscenario} />
+            <PerfilRuta estaciones={estaciones} id="escenario" animado className={styles.perfilEscenario} salida={etiquetaExtremo('Salida', evento.salidaNombre)} meta={etiquetaExtremo('Meta', evento.metaNombre)} />
           </div>
         </div>
 
@@ -207,7 +205,7 @@ export default function RutaVdv({ evento, puntos, kitHref, inicioHref, vistaPrev
 
           {/* Tramo final: el escenario sigue fijo y la bici recorre el trazo hasta su final; Pedaleo le da el alto en proporción a los km que faltan. */}
           <section className={styles.rumbo} aria-labelledby="ruta-rumbo-t" data-rumbo="" data-testid="ruta-rumbo">
-            <h2 id="ruta-rumbo-t" className={styles.rumboTitulo}>Rumbo a la meta · {META_NOMBRE}</h2>
+            <h2 id="ruta-rumbo-t" className={styles.rumboTitulo}>Rumbo a la meta{evento.metaNombre ? ` · ${evento.metaNombre}` : ''}</h2>
           </section>
 
           <section className={styles.meta} aria-labelledby="ruta-meta-t" data-meta="" data-testid="ruta-meta">

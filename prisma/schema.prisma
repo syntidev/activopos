@@ -2049,6 +2049,9 @@ model Evento {
   preview_version   Int        @default(0)
   datos_pago        Json?
   whatsapp_contacto String?    @db.VarChar(30)
+  // Nombres de los extremos de La Ruta (Evento › Sitio); sin valor se muestra "Salida" / "Meta" a secas.
+  salida_nombre     String?    @db.VarChar(60)
+  meta_nombre       String?    @db.VarChar(60)
   created_at        DateTime   @default(now())
   updated_at        DateTime   @updatedAt
 

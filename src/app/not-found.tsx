@@ -1,4 +1,7 @@
 import type { Metadata } from 'next'
+import { currentCustomDomain } from '@/lib/catalog-links-server'
+import { cargarTienda404 } from '@/lib/tienda-404'
+import { TiendaNoEncontrada } from './catalogo-premium/[slug]/TiendaNoEncontrada'
 import styles from './not-found.module.css'
 
 // Next usa nuestro componente en vez del not-found interno (que sí traía
@@ -16,7 +19,11 @@ const GHOST_KPIS = [
   { label: 'Utilidad', value: '$0.00' },
 ]
 
-export default function NotFound() {
+/** Dominio propio de una tienda: un enlace viejo o una ruta que no existe muestra la 404 de LA TIENDA, no la de ActivoPOS. */
+export default async function NotFound() {
+  const dominio = currentCustomDomain()
+  const t = dominio?.kind === 'premium' ? await cargarTienda404(dominio.slug, null) : null
+  if (t) return <TiendaNoEncontrada t={t} conProveedores />
   return (
     <main className={styles.root}>
       <span className={styles.brand} aria-label="ActivoPOS">

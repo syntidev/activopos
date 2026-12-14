@@ -225,6 +225,20 @@ test('Puntos: crear, editar, ordenar, asignar marcas y principal', async ({ page
   await publico.close()
 })
 
+test('Salida y meta: se editan en Sitio, se guardan y vacíos quedan en null', async ({ page }) => {
+  await abrirSitio(page)
+  const form = page.getByTestId('form-extremos')
+  await form.getByLabel('Nombre de la salida (opcional)').fill('ZZ Pampatar')
+  await form.getByLabel('Nombre de la meta (opcional)').fill('ZZ El Valle')
+  await form.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByText('Salida y meta guardadas.')).toBeVisible()
+  expect(sql(`SELECT CONCAT(salida_nombre,'|',meta_nombre) FROM eventos WHERE id=${eventoId}`)).toBe('ZZ Pampatar|ZZ El Valle')
+  await form.getByLabel('Nombre de la salida (opcional)').fill('')
+  await form.getByLabel('Nombre de la meta (opcional)').fill('')
+  await form.getByRole('button', { name: 'Guardar' }).click()
+  await expect.poll(() => sql(`SELECT CONCAT(salida_nombre IS NULL, meta_nombre IS NULL) FROM eventos WHERE id=${eventoId}`)).toBe('11')
+})
+
 test('Vista previa: generar, abrir, copiar y revocar', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
   sql(`UPDATE eventos SET tema='clasico' WHERE id=${eventoId}`)

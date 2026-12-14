@@ -356,8 +356,13 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
     // — evita que un cliente mande el variant_id de OTRO producto para colar
     // un precio_extra ajeno (product_id ya viene tenant-verificado via dbProducts).
     const items: ResolvedItem[] = []
+    // El stock se valida contra la SUMA de las líneas: repetir un producto o una talla no puede sobrevender (H1).
+    const askedByVariant = new Map<number, number>()
     for (const item of body.items) {
       const p = productMap.get(item.product_id)!
+      if (p.sale_mode !== 'weight' && !Number.isInteger(item.qty)) {
+        throw new CheckoutError(422, 'La cantidad de ' + p.name + ' debe ser un número entero.', 'items')
+      }
 
       let variantLabel: string | null = null
       const variant = item.variant_id
@@ -366,9 +371,15 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
             select: { stock: true, valor: true, ...VARIANT_PRICING_SELECT },
           })
         : null
-      if (variant) {
+      // Sin esto una talla inactiva o ajena se cobraba al precio base y sin control de stock (H2).
+      if (item.variant_id && !variant) {
+        throw new CheckoutError(422, 'La opción elegida de ' + p.name + ' ya no está disponible.', 'items')
+      }
+      if (item.variant_id && variant) {
         variantLabel = variant.valor
-        if (tracksStock(p.sale_mode) && variant.stock < item.qty) {
+        const asked = (askedByVariant.get(item.variant_id) ?? 0) + item.qty
+        askedByVariant.set(item.variant_id, asked)
+        if (tracksStock(p.sale_mode) && variant.stock < asked) {
           throw new Error(`STOCK_INSUFICIENTE:${p.name} (${variant.valor})`)
         }
       }
@@ -389,12 +400,15 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
       }
       const finalPrice = Math.round((basePrice + picked.extraUsd) * 100) / 100
 
+      const subtotalUsd = Math.round(item.qty * finalPrice * 100) / 100
+      if (subtotalUsd <= 0) throw new CheckoutError(422, 'La cantidad o el precio de ' + p.name + ' deja la línea en $0.00.', 'items')
+
       items.push({
         product_id:    item.product_id,
         product_name:  p.name,
         qty:           item.qty,
         price_usd:     finalPrice,
-        subtotal_usd:  Math.round(item.qty * finalPrice * 100) / 100,
+        subtotal_usd:  subtotalUsd,
         variant_id:    item.variant_id ?? null,
         variant_label: variantLabel,
         note:          item.note ? item.note : null,
@@ -420,10 +434,14 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
     // (que se queda en 0) rechazaba con 409 "Stock insuficiente" todo pedido de
     // un producto con tallas, aunque las tallas tuvieran unidades. Misma regla
     // que effectiveStock() en lib/catalog.ts.
+    const askedByProduct = new Map<number, number>()
     for (const item of resolvedItems) {
       if (item.variant_id !== null || !tracksStock(productMap.get(item.product_id)!.sale_mode)) continue
       const available = stockMap.get(item.product_id) ?? 0
-      if (available < item.qty) {
+      // 3 decimales, como la columna: 0.1 + 0.2 no puede "pasarse" de 0.3.
+      const asked = Math.round(((askedByProduct.get(item.product_id) ?? 0) + item.qty) * 1000) / 1000
+      askedByProduct.set(item.product_id, asked)
+      if (available < asked) {
         throw new Error(`STOCK_INSUFICIENTE:${item.product_name}`)
       }
     }

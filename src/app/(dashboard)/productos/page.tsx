@@ -717,7 +717,7 @@ export default function ProductosPage() {
       {!isLoading && products.length > 0 && (
         <ResumenContraible
           clave="productos"
-          resumen={`Inversión ${fmtUsd(kpis.inversion)} · Venta est. ${fmtUsd(kpis.estimadoVenta)}`}
+          resumen={`Inversión ${fmtUsd(kpis.inversion)} (${fmtBs(kpis.inversion, bcvRate)}) · Venta est. ${fmtUsd(kpis.estimadoVenta)} (${fmtBs(kpis.estimadoVenta, bcvRate)})`}
         >
         <div className={styles.kpiRow}>
           <div className={styles.kpiCard}>

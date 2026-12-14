@@ -5,6 +5,7 @@ import TelonKit, { TELON_KIT_META } from '@/app/kit-200k/TelonKit'
 import { FranjaPatrocinantes, cargarPatrocinantes } from '@/components/evento/Patrocinantes'
 import SitioEvento, { EncabezadoEvento, PieEvento, TituloPagina } from '@/components/evento/SitioEvento'
 import { currentCustomDomain } from '@/lib/catalog-links-server'
+import { getStoreDomains } from '@/lib/custom-domains'
 import { eventoMetadata, kitAcceso, loadEvento } from '@/lib/evento'
 import { VISTA_PREVIA_PARAM } from '@/lib/evento-preview'
 
@@ -47,9 +48,12 @@ export default async function EventoKitPage({ params, searchParams }: Props) {
     </>
   )
   const enSubdominio = currentCustomDomain()?.kind === 'evento'
-  const inicio = conToken(enSubdominio ? '/' : `/evento/${params.slug}`)
-  const kit = conToken(enSubdominio ? '/kit' : `/evento/${params.slug}/kit`)
-  const muro = conToken(enSubdominio ? '/patrocinantes' : `/evento/${params.slug}/patrocinantes`)
+  // Visto desde el dominio de la tienda (/200k), los enlaces del sitio salen absolutos al subdominio del evento.
+  const dominioEvento = getStoreDomains().find(d => d.kind === 'evento' && d.slug === params.slug)
+  const raiz = enSubdominio ? '' : dominioEvento ? `https://${dominioEvento.host}` : `/evento/${params.slug}`
+  const inicio = conToken(raiz || '/')
+  const kit = conToken(`${raiz}/kit`)
+  const muro = conToken(`${raiz}/patrocinantes`)
   // Mismo encabezado y pie que el resto del sitio 200K; la reserva (tallas, pedido, pago) no cambia.
   if (evento.ventaKit || vistaPrevia) {
     return (

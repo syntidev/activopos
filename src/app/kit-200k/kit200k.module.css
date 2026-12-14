@@ -127,8 +127,8 @@
   font-size: 13px;
   font-weight: 700;
   border: none;
-  background: var(--onbike-blue);
-  color: #fff;
+  background: var(--v200-vino);
+  color: var(--v200-blanco);
   cursor: pointer;
 }
 
@@ -666,8 +666,8 @@
 }
 
 .confirmTitulo { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
-.confirmTicket { margin: 4px 0; font-weight: 700; color: var(--onbike-blue); }
-.confirmNota { font-size: 14px; color: #666; }
+.confirmTicket { margin: 4px 0; font-weight: 700; color: var(--v200-vino); }
+.confirmNota { font-size: 14px; color: var(--v200-tinta-suave); }
 
 .miniCartCta {
   composes: btnPrimary;
@@ -841,6 +841,38 @@
 .v200 .btnPrimary:disabled,
 .v200 .btnDark:disabled { opacity: 0.5; }
 .v200 .miniCartCta { background: var(--v200-vino); color: var(--v200-blanco); }
+
+/* Pase de skills: sensación de pulsado (emil), deshabilitado legible y foco visible (ui-ux-pro-max). */
+.v200 .btnPrimary,
+.v200 .btnDark,
+.v200 .btnContorno,
+.v200 .tallaChip,
+.v200 .stepBtn { transition: transform 160ms var(--v200-ease-out), background-color 160ms ease, border-color 160ms ease; }
+.v200 .tallaChip:active,
+.v200 .stepBtn:active { transform: scale(0.97); }
+.v200 .btnPrimary:disabled,
+.v200 .btnDark:disabled {
+  opacity: 1;
+  background: var(--v200-arena-clara);
+  border-color: var(--v200-arena);
+  color: var(--v200-tinta-suave);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+.v200 button:focus-visible,
+.v200 input:focus-visible,
+.v200 a:focus-visible { outline: 3px solid var(--v200-mostaza); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .v200 .btnPrimary:hover:not(:disabled),
+  .v200 .btnDark:hover:not(:disabled) { background: var(--v200-vino-profundo); border-color: var(--v200-vino-profundo); }
+  .v200 .btnContorno:hover,
+  .v200 .kitAddRow .btnDark:hover,
+  .v200 .btnBack:hover:not(:disabled) { background: var(--v200-arena-clara); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v200 .btnPrimary, .v200 .btnDark, .v200 .btnContorno, .v200 .tallaChip, .v200 .stepBtn { transition: none; }
+}
 
 /* Secciones: sin fondo propio, tarjetas blancas encima del degradado. */
 .v200 .section { padding: 40px 20px 32px; }

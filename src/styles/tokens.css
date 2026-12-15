@@ -1255,6 +1255,43 @@
   --carta-fondo-hover: color-mix(in srgb, var(--carta-card) 94%, var(--carta-acento) 6%);
 }
 
+/* ── Carta · Ley visual D (.doc/SISTEMA_Diseno_Carta.md, 2026-12-14): fusión cuadrado + recorte, línea del menú impreso.
+   Motivos comunes a toda Carta (carbón, plato-rueda, chevrones). La ley completa es el tema POR DEFECTO de la plantilla:
+   aplica con data-carta-ley="d", que el layout pone cuando el negocio no eligió otra paleta (Brasa + casual, sin acento).
+   Contraste AA medido: tinta-2/papel 6.1 · carbón/papel 11.8 · oro/carbón 5.2 · arena/carbón 8.6 · mostaza/carbón 7.1. */
+[data-carta-preset] {
+  --carta-carbon:   #2A2B30;
+  --carta-carbon-2: #34353B;
+  --carta-mostaza:  #F9A600;
+  --carta-kaki:     #7E6B45;
+  --carta-arena:    #D8C9A3;
+  --carta-sobre-carbon: #ECEBE6;
+  --carta-font-frase: var(--font-carta-fraunces), Georgia, serif;
+}
+[data-carta-preset][data-carta-ley="d"] {
+  --carta-papel:   #ECEBE6;  --carta-card: #ECEBE6;  --carta-strip: #ECEBE6;  --carta-linea: #D6D1C3;
+  --carta-tinta:   #2A2B30;  --carta-tinta-2: #55565C; --carta-muted: #55565C;
+  --carta-acento:  #F9A600;  --carta-sobre-acento: #2A2B30;
+  --carta-oro:     #B49A5E;  --carta-oro-soft: #D6D1C3;
+  --carta-neutro:  #55565C;  --carta-neutro-soft: #D6D1C3;
+  --carta-fab:     #2A2B30;  --carta-sobre-fab: #ECEBE6;
+  --carta-foto-fondo: #34353B;
+  --carta-radio: 16px;
+  --carta-font-display: var(--font-carta-barlow-cond), "Arial Narrow", sans-serif;
+  --carta-font-sans: var(--font-carta-barlow), system-ui, sans-serif;
+  --carta-peso-display: 800;
+  /* Sin sombras de color (ley D): solo sombra neutra. */
+  --carta-sombra: 0 1px 2px rgb(0 0 0 / 0.06);
+  --carta-sombra-hover: 0 6px 18px rgb(0 0 0 / 0.12);
+  --carta-borde-hover: #D6D1C3;
+  --carta-fondo-hover: #ECEBE6;
+  --carta-sombra-fab: 0 8px 24px rgb(0 0 0 / 0.28);
+  --carta-anillo-mostaza: 4px;
+  --carta-anillo-carbon: 12px;
+  --carta-anillo-kaki: 12px;
+  --carta-foto-lista: 72px;
+}
+
 /* ============================================================
    Restaurante — módulo opcional (flag por negocio) · "el color es atención"
    Libre = sin color · ocupada = navy · por cobrar = ámbar + pulso (único

@@ -20,7 +20,7 @@ const LOGO_WIDTH: Record<ThermalPaper, number> = { '58mm': 384, '80mm': 576 }
  * está apagada en este equipo (caso normal: no se muestra nada) o si es una
  * impresión automática y el negocio la tiene desactivada.
  */
-export async function printSaleThermal(saleId: number, opts: { auto?: boolean } = {}): Promise<ThermalPrintResult> {
+export async function printSaleThermal(saleId: number, opts: { auto?: boolean; reimpresion?: boolean } = {}): Promise<ThermalPrintResult> {
   // Sin ningún negocio activo en este equipo no se toca la red.
   if (!hasAnyThermalEnabled()) return { state: 'skipped' }
 
@@ -41,7 +41,7 @@ export async function printSaleThermal(saleId: number, opts: { auto?: boolean } 
       ? await loadLogoRaster(ticket.business.logo_url, LOGO_WIDTH[paper])
       : null
 
-    const bytes = encodeTicket(layoutSaleTicket(ticket, paper, { catalogUrl }), {
+    const bytes = encodeTicket(layoutSaleTicket(ticket, paper, { catalogUrl, reimpresion: opts.reimpresion }), {
       codepage: ticket.print.codepage, openDrawer: ticket.print.open_drawer, logo,
     })
     const result = await printBytes(settings.printer, toBase64(bytes))
@@ -88,4 +88,32 @@ export async function printTestTicketThermal(i: TestPrintInfo): Promise<ThermalP
   )
   const result = await printBytes(i.printer, toBase64(bytes))
   return result.ok ? { state: 'printed', printer: i.printer } : fail(result.message, result.sent)
+}
+
+/**
+ * Manda uno o más papeles ya armados (comanda, anulado, cuenta) a una impresora, en orden, cada uno como trabajo
+ * aparte. `impresora` = la de cocina si existe (PrepStation.printer_name); si no, la de caja de este equipo.
+ * `skipped` si la impresión térmica está apagada en este equipo. Nunca lanza.
+ */
+export async function printTrabajosThermal(
+  businessId: number,
+  armar: (paper: ThermalPaper) => Uint8Array[],
+  opts: { paper?: ThermalPaper | null; impresora?: string | null } = {},
+): Promise<ThermalPrintResult> {
+  if (!hasAnyThermalEnabled()) return { state: 'skipped' }
+  try {
+    const settings = loadThermalSettings(businessId)
+    if (!settings.enabled) return { state: 'skipped' }
+    const printer = opts.impresora || settings.printer
+    if (!printer) return fail('No hay una impresora elegida en Configuración → Impresión.')
+    let enviado = false
+    for (const bytes of armar(opts.paper ?? settings.paper)) {
+      const result = await printBytes(printer, toBase64(bytes))
+      if (!result.ok) return fail(result.message, enviado || result.sent)
+      enviado = true
+    }
+    return { state: 'printed', printer }
+  } catch (e) {
+    return fail(e instanceof Error && e.message ? e.message : 'Error inesperado al preparar la impresión.')
+  }
 }

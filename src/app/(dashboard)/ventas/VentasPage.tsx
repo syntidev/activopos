@@ -713,7 +713,7 @@ function VentasContent({ isAdmin }: VentasContentProps) {
                         Descargar cotización
                       </Button>
                     )}
-                    <ComprobanteActions saleId={selected.id} />
+                    <ComprobanteActions saleId={selected.id} reimpresion />
                     <ShippingActions saleId={selected.id} />
 
                     {isAdmin && selected.status !== 'cancelled' && !voidOpen && (

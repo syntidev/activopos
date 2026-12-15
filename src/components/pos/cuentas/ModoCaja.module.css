@@ -437,6 +437,11 @@
 .sugerencias { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 .menuWrap { position: relative; flex: 0 0 auto; }
+/* Barra de acciones de la cuenta: Marchar · Imprimir ▾ · ⋯ (una fila también a 390 px). */
+.accionesCuenta { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex: 0 0 auto; }
+.botonMarchar { font-weight: var(--weight-bold); }
+.menuSeparador { margin: var(--space-1) 0; border: 0; border-top: var(--border-width-thin) solid var(--color-border); }
+.cuentaMarchado { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--pos-cobro-text); font-variant-numeric: tabular-nums; }
 .menu {
   position: absolute;
   right: 0;

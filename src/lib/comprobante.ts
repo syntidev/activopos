@@ -24,9 +24,9 @@ export interface PrintOutcome {
  * en Configuración → Impresión. Regla `sent`: el ticket HTML del navegador solo
  * se abre si NADA llegó a la impresora (si no, saldría impreso dos veces).
  */
-export async function printComprobante(saleId: number): Promise<PrintOutcome> {
+export async function printComprobante(saleId: number, opts: { reimpresion?: boolean } = {}): Promise<PrintOutcome> {
   const htmlUrl = `/api/sales/${saleId}/ticket`
-  const r = await printSaleThermal(saleId)
+  const r = await printSaleThermal(saleId, { reimpresion: opts.reimpresion })
 
   if (r.state === 'printed') return { ok: true, message: `Impreso en ${r.printer}.` }
   if (r.state === 'skipped') {

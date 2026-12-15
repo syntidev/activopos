@@ -13,6 +13,7 @@ const PatchSchema = z.object({
   codepage:        z.enum(['cp858', 'cp850']).optional(),
   show_logo:       z.boolean().optional(),
   show_catalog_qr: z.boolean().optional(),
+  cuenta_con_comanda: z.boolean().optional(),
 }).refine(d => Object.keys(d).length > 0, { message: 'Nada que guardar' })
 
 async function requireAdmin() {

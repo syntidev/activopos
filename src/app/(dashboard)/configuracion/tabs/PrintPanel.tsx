@@ -335,6 +335,7 @@ export function PrintPanel({ businessId, businessName, config }: Props) {
         <Switch label="Abrir el cajón" hint="Manda el pulso al cajón de dinero conectado a la impresora." checked={print.open_drawer} onToggle={() => void savePrint({ open_drawer: !print.open_drawer })} />
         <Switch label="Logo del negocio" hint="Imprime tu logo arriba del nombre." checked={print.show_logo} onToggle={() => void savePrint({ show_logo: !print.show_logo })} />
         <Switch label="QR al catálogo" hint="Imprime un código QR que lleva a tu catálogo." checked={print.show_catalog_qr} onToggle={() => void savePrint({ show_catalog_qr: !print.show_catalog_qr })} />
+        <Switch label="Imprimir la cuenta junto con la comanda" hint="Modo Caja: al marchar salen dos papeles seguidos, la comanda para cocina y la cuenta con el total para el cliente." checked={print.cuenta_con_comanda} onToggle={() => void savePrint({ cuenta_con_comanda: !print.cuenta_con_comanda })} />
 
         <div className={`${styles.fieldGroup} ${styles.mt4}`}>
           <Input

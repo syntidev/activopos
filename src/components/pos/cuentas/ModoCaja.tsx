@@ -18,6 +18,7 @@ import { CuentasLista } from './CuentasLista'
 import { ProductosCaja } from './ProductosCaja'
 import { CuentaPanel } from './CuentaPanel'
 import { PedidoWebPanel } from './PedidoWebPanel'
+import { useComanda } from './useComanda'
 import type { CuentaFila, Seleccion } from './tipos'
 import s from './ModoCaja.module.css'
 
@@ -79,8 +80,10 @@ interface ModoCajaProps {
   onCobrar:       () => void
   /** Anula la cuenta activa (confirmación y borrado del borrador: el mismo flujo de cerrar pestaña). */
   onAnular:       () => Promise<void>
-  /** Acciones del POS de siempre (cliente, descuento, cargo, crédito, imprimir cuenta), en el menú de la cuenta. */
+  /** Acciones del POS de siempre (cliente, descuento, cargo, crédito), en ⋯ de la cuenta. */
   acciones:       ReadonlyArray<{ texto: string; onClick: () => void; deshabilitada?: boolean }>
+  /** Cuenta en PDF ("corte de consumo"): respaldo de Imprimir ▾ › Cuenta cuando este equipo no tiene impresora térmica. */
+  onCuentaPdf:    () => void
   children?:      ReactNode
 }
 
@@ -135,6 +138,13 @@ export function ModoCaja(props: ModoCajaProps) {
   const activa = drafts.tabs.find(t => t.id === drafts.activeId)
   const etiquetaActiva = activa?.named ? activa.label : null
   const conPlatos = !ticketVacio(ticket)
+  const comanda = useComanda({ draftId: drafts.activeId, ticket, totals, rate, etiqueta: etiquetaActiva, usuario, onCuentaPdf: props.onCuentaPdf })
+
+  /** La comanda lleva la etiqueta grande (Mesa 4 / Llevar · Dani): sin etiqueta, primero se nombra la cuenta. */
+  const marchar = (): void => {
+    if (etiquetaActiva === null) { setEditando(true); setErrorEtiqueta('Ponle una etiqueta antes de marchar: mesa, nombre o «Para llevar».'); return }
+    void comanda.marchar()
+  }
 
   /* ── Navegación entre cuentas ── */
 
@@ -336,6 +346,8 @@ export function ModoCaja(props: ModoCajaProps) {
               onQuitar={props.onQuitar}
               onAnular={() => { void anular() }}
               acciones={props.acciones}
+              comanda={comanda}
+              onMarchar={marchar}
             />
           )}
         </section>

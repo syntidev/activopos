@@ -12,6 +12,8 @@ import styles from './ComprobanteActions.module.css'
 
 interface ComprobanteActionsProps {
   saleId: number
+  /** Historial: la venta ya se imprimió al cobrar; esta copia sale con "REIMPRESIÓN". */
+  reimpresion?: boolean
 }
 
 type Busy = 'print' | 'image' | null
@@ -20,7 +22,7 @@ type Busy = 'print' | 'image' | null
  * Acciones del comprobante de venta: imprimir (QZ / navegador), enviar por
  * WhatsApp y descargar imagen. Compartido por Pedidos→Cobrar y el Historial.
  */
-export function ComprobanteActions({ saleId }: ComprobanteActionsProps) {
+export function ComprobanteActions({ saleId, reimpresion = false }: ComprobanteActionsProps) {
   const [ticket, setTicket]   = useState<ComprobanteTicket | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy]       = useState<Busy>(null)
@@ -41,10 +43,10 @@ export function ComprobanteActions({ saleId }: ComprobanteActionsProps) {
   const handlePrint = useCallback(async () => {
     setBusy('print')
     setStatus(null)
-    const r = await printComprobante(saleId)
+    const r = await printComprobante(saleId, { reimpresion })
     setStatus({ ok: r.ok, text: r.message })
     setBusy(null)
-  }, [saleId])
+  }, [saleId, reimpresion])
 
   const handleImage = useCallback(async () => {
     if (!ticket) return

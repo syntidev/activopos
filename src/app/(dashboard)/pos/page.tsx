@@ -416,8 +416,8 @@ function POSView() {
         onQuitar={pos.removeItem}
         onCobrar={openCobro}
         onAnular={handleAnularCuenta}
+        onCuentaPdf={handleImprimirCuenta}
         acciones={[
-          { texto: 'Imprimir cuenta', onClick: handleImprimirCuenta, deshabilitada: isEmpty },
           { texto: pos.ticket.client_name ? `Cliente: ${pos.ticket.client_name}` : 'Asignar cliente', onClick: () => pos.setShowCliente(true) },
           { texto: 'Descuento (PIN)', onClick: () => pos.setShowPinDescuento(true), deshabilitada: isEmpty },
           { texto: 'Cargo de servicio', onClick: () => pos.setShowCargo(true), deshabilitada: isEmpty },

@@ -6,6 +6,7 @@ import { Moon, Sun, Check, ImageUp } from 'lucide-react'
 import { Button }   from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
 import { ImageField } from '@/components/ui/ImageField'
+import { FilaSwitch } from '@/components/ui/Seccion'
 import { FinancingConfig } from './FinancingConfig'
 import { SearchSynonyms } from './SearchSynonyms'
 import { TrustStripEditor } from './TrustStripEditor'
@@ -50,13 +51,17 @@ export function TabTema({ businessId: _b }: Props) {
   const [coverPath3, setCoverPath3] = useState<string | null>(null)
   const [stockExact, setStockExact] = useState(true)
   const [stockBusy, setStockBusy]   = useState(false)
+  const [garmin, setGarmin]         = useState(false)
+  const [garminBusy, setGarminBusy] = useState(false)
 
   useEffect(() => {
     let active = true
     fetch('/api/config/catalog')
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { catalog?: { catalog_stock_display?: 'exact' | 'status' } } | null) => {
-        if (active) setStockExact(data?.catalog?.catalog_stock_display !== 'status')
+      .then((data: { catalog?: { catalog_stock_display?: 'exact' | 'status'; garmin_guide?: boolean } } | null) => {
+        if (!active) return
+        setStockExact(data?.catalog?.catalog_stock_display !== 'status')
+        setGarmin(data?.catalog?.garmin_guide === true)
       })
       .catch(() => {})
     return () => { active = false }
@@ -130,6 +135,25 @@ export function TabTema({ businessId: _b }: Props) {
       toast('No se pudo guardar el ajuste de existencias.', 'error')
     } finally {
       setStockBusy(false)
+    }
+  }
+
+  /* Guía "Tu Garmin, paso a paso" (settings.garmin_guide): enlace en la ficha premium de productos Garmin. Se guarda al instante. */
+  const toggleGarmin = async (next: boolean) => {
+    setGarminBusy(true)
+    try {
+      const res = await fetch('/api/config/catalog', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ garmin_guide: next }),
+      })
+      if (!res.ok) throw new Error()
+      setGarmin(next)
+      toast(next ? 'Guía Garmin activada.' : 'Guía Garmin desactivada.', 'success')
+    } catch {
+      toast('No se pudo guardar la guía Garmin.', 'error')
+    } finally {
+      setGarminBusy(false)
     }
   }
 
@@ -249,6 +273,17 @@ export function TabTema({ businessId: _b }: Props) {
             <span className={`${styles.toggleKnob} ${stockExact ? styles.toggleKnobOn : ''}`} />
           </button>
         </div>
+      </div>
+
+      <div className={styles.formCard}>
+        <h3 className={styles.formCardTitle}>Guía Garmin</h3>
+        <FilaSwitch
+          etiqueta="Mostrar la guía «Tu Garmin, paso a paso»"
+          ayuda="Solo catálogo Premium: la ficha de cada producto de la marca Garmin enlaza a una guía de configuración para tu cliente. Se guarda al instante."
+          activo={garmin}
+          onChange={(v) => { void toggleGarmin(v) }}
+          disabled={garminBusy}
+        />
       </div>
 
       <FinancingConfig />

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Campo } from '@/components/ui/Campo'
 import { useToast } from '@/components/ui/Toast'
 import type { CobroPatch, CobroPrecios, CollectIn } from '@/lib/cobro-precios'
 import styles from '../configuracion.module.css'
@@ -20,6 +21,9 @@ const COLLECT_OPTIONS: Array<{ key: CollectIn; label: string }> = [
   { key: 'bs',   label: 'Solo Bs' },
   { key: 'usd',  label: 'Solo $' },
 ]
+
+/** Mismo tope que src/lib/pedido-vence.ts (VENCE_HORAS_MAX); el servidor lo valida igual con Zod. */
+const VENCE_MAX = 720
 
 const fmtUsd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fmtBs  = (n: number): string => `Bs. ${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -72,6 +76,8 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
   const [form, setForm] = useState<CobroPrecios | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // Texto libre del campo de horas: se valida antes de entrar al patch (vacío o fuera de rango no se guarda).
+  const [venceTxt, setVenceTxt] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -80,6 +86,7 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
       if (!res.ok) throw new Error(j.error ?? 'No se pudo cargar')
       setLoaded(j)
       setForm(j.config)
+      setVenceTxt(String(j.config.pedido_vence_horas))
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar')
@@ -99,6 +106,9 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
   if (form.catalog_price_display !== base.catalog_price_display) patch.catalog_price_display = form.catalog_price_display
   if (form.template !== base.template) patch.template = form.template
   if (JSON.stringify([...form.divisa_method_ids].sort()) !== JSON.stringify([...base.divisa_method_ids].sort())) patch.divisa_method_ids = form.divisa_method_ids
+  const venceValida = /^\d{1,3}$/.test(venceTxt.trim()) && Number(venceTxt) <= VENCE_MAX
+  const venceHoras = venceValida ? Number(venceTxt) : null
+  if (venceHoras !== null && venceHoras !== base.pedido_vence_horas) patch.pedido_vence_horas = venceHoras
   const dirty = Object.keys(patch).length > 0
 
   const set = (p: Partial<CobroPrecios>): void => setForm({ ...form, ...p })
@@ -219,8 +229,26 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
         </div>
       </section>
 
+      {/* 6. Pedidos web sin pago */}
+      <section className={styles.formCard}>
+        <h3 className={styles.formCardTitle}>6. Pedidos web sin pago</h3>
+        <Campo
+          label="Los pedidos web sin pago se cancelan solos a las __ horas (0 = nunca)"
+          hint={`Un pedido del catálogo o la carta aparta inventario al crearse. Si nadie lo cobra ni lo cancela en ese plazo, se cancela solo como «Vencido sin pago» y libera esa reserva. 0 = nunca se cancela solo. Máximo ${VENCE_MAX} horas (30 días).`}
+          error={venceValida ? undefined : `Escribe un número entero de 0 a ${VENCE_MAX}.`}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={VENCE_MAX}
+          step={1}
+          value={venceTxt}
+          onChange={e => setVenceTxt(e.target.value)}
+          data-testid="cp-pedido-vence-horas"
+        />
+      </section>
+
       <div className={styles.saveRow}>
-        <Button variant="primary" onClick={() => { void save() }} loading={saving} disabled={!dirty}>Guardar cambios</Button>
+        <Button variant="primary" onClick={() => { void save() }} loading={saving} disabled={!dirty || !venceValida}>Guardar cambios</Button>
       </div>
     </div>
   )

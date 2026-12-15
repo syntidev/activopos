@@ -101,6 +101,8 @@ export async function PATCH(req: NextRequest) {
       cobro_precios: cobro,
       ...(patch.divisa_method_ids !== undefined ? { catalog_divisa_methods: patch.divisa_method_ids } : {}),
       ...(financing ? { financing, catalog_financing_badge: financing.enabled && financing.mode === 'cashea' ? 'cashea' : null } : {}),
+      // Clave raíz (la lee src/lib/pedido-vence.ts); se fusiona como el resto, nunca pisa otras claves.
+      ...(patch.pedido_vence_horas !== undefined ? { pedido_vence_horas: patch.pedido_vence_horas } : {}),
     }
 
     await prisma.$transaction([

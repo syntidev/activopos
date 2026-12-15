@@ -98,6 +98,8 @@ export function TabGeneral({ businessId: _businessId }: Props) {
   const [allowOverride, setAllowOverride]     = useState(false)
   const [savingOverride, setSavingOverride]   = useState(false)
   const [maxOpenTickets, setMaxOpenTickets]   = useState('5')
+  const [maxDiscountPct, setMaxDiscountPct]   = useState('0')
+  const [savingMaxDiscount, setSavingMaxDiscount] = useState(false)
   const [modoCuentas, setModoCuentas]         = useState(false)
   const [savingModoCuentas, setSavingModoCuentas] = useState(false)
   const [savingMaxTickets, setSavingMaxTickets] = useState(false)
@@ -127,6 +129,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       setManualRate(String(body.current_rate))
       setAllowOverride(body.business.allow_cashier_price_override ?? false)
       setMaxOpenTickets(String(body.business.max_open_tickets ?? 5))
+      setMaxDiscountPct(String(body.business.max_discount_pct ?? 0))
       setModoCuentas(body.business.pos_modo_cuentas === true)
       setFavModo(body.business.pos_favoritos_modo ?? FAVORITOS_MODO_DEFAULT)
       // Los fijados (Product.is_favorite) en el orden guardado; el orden se cambia aquí con subir / bajar.
@@ -295,6 +298,25 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       toast('Error al guardar la configuración.', 'error')
     } finally {
       setSavingOverride(false)
+    }
+  }
+
+  const handleSaveMaxDiscount = async () => {
+    const n = Number(maxDiscountPct)
+    if (maxDiscountPct.trim() === '' || !Number.isFinite(n) || n < 0 || n > 100) { toast('Ingresa un porcentaje entre 0 y 100.', 'error'); return }
+    setSavingMaxDiscount(true)
+    try {
+      const res = await fetch('/api/config/business', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ max_discount_pct: n }),
+      })
+      if (!res.ok) throw new Error()
+      toast(n === 0 ? 'Solo un administrador puede autorizar descuentos.' : `Un cajero puede autorizar hasta ${n}% de descuento.`, 'success')
+    } catch {
+      toast('Error al guardar la configuración.', 'error')
+    } finally {
+      setSavingMaxDiscount(false)
     }
   }
 
@@ -686,6 +708,24 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           >
             <span className={`${styles.toggleKnob} ${allowOverride ? styles.toggleKnobOn : ''}`} />
           </button>
+        </div>
+
+        <Input
+          label="Descuento máximo que puede autorizar un cajero (%)"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          max="100"
+          step="1"
+          value={maxDiscountPct}
+          onChange={(e) => setMaxDiscountPct(e.target.value)}
+          hint="Entre 0 y 100. Hasta este porcentaje basta el PIN de un cajero; por encima hace falta el PIN de un administrador. 0 = solo administradores."
+          data-testid="max-discount-pct"
+        />
+        <div className={styles.saveRow}>
+          <Button variant="primary" onClick={handleSaveMaxDiscount} loading={savingMaxDiscount}>
+            Guardar descuento máximo
+          </Button>
         </div>
 
       </div>

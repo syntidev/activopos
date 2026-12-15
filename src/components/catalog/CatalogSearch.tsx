@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useCobroFlags } from './CobroFlags'
 import Link from 'next/link'
 import { ArrowLeft, Clock, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -94,6 +95,7 @@ export function CatalogSearchOverlay({ slug, value, onChange, hits, onClose, pla
   sinResultados?: ReactNode
   slug: string; value: string; onChange: (v: string) => void; hits: SearchHit[]; onClose: () => void
 }) {
+  const { bsSoloTotal } = useCobroFlags()
   const [text, setText] = useState(value)
   const [recent, setRecent] = useState<string[]>([])
   const onChangeRef = useRef(onChange)
@@ -143,7 +145,7 @@ export function CatalogSearchOverlay({ slug, value, onChange, hits, onClose, pla
                   {h.priceUsd > 0 && (
                     <span className={styles.price}>
                       <b>${h.priceUsd.toFixed(2)}</b>
-                      {h.priceBs !== null && h.priceBs > 0 &&<small>Bs. {h.priceBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>}
+                      {!bsSoloTotal && h.priceBs !== null && h.priceBs > 0 &&<small>Bs. {h.priceBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>}
                     </span>
                   )}
                 </Link>

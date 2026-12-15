@@ -30,8 +30,10 @@ const fmtNum = (n: number): string => n.toLocaleString('en-US', { minimumFractio
  * Línea 1: Divisa en $ (o el precio Cashea en $ si no hay Divisa válida).
  * Línea 2: chip [Bs] + logo Cashea + ($ Cashea con Divisa | monto en Bs sin Divisa).
  */
-export function PrecioDual({ priceUsd, priceBs, divisaUsd = null, catalogVisibility, availability, size = 'card', variant = 'premium', desde = false, testids }: PrecioDualProps) {
-  const { casheaActive } = useCobroFlags()
+export function PrecioDual({ priceUsd, priceBs: priceBsProp, divisaUsd = null, catalogVisibility, availability, size = 'card', variant = 'premium', desde = false, testids }: PrecioDualProps) {
+  const { casheaActive, bsSoloTotal } = useCobroFlags()
+  // 'usd_total_bs': el producto va solo en $; el Bs aparece en el total del pedido.
+  const priceBs = bsSoloTotal ? null : priceBsProp
   if (variant === 'carta') {
     if (!(priceUsd > 0)) return <div className={styles.carta}><span className={styles.cartaConsultar}>Consultar precio</span></div>
     const principal = divisaUsd ?? priceUsd

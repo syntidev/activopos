@@ -58,6 +58,7 @@ import { DeportesVitrina } from './DeportesVitrina'
 import { Riel } from './Riel'
 import { SectionHeader } from './SectionHeader'
 import type { DeporteFoto } from '@/types/deportes'
+import { useCobroFlags } from '@/components/catalog/CobroFlags'
 
 /* ── Public interfaces ───────────────────────────────────────── */
 
@@ -239,7 +240,8 @@ export function CatalogoGrid({
   dayKey = '',
 }: Props) {
   const href = useCatalogHref(slug)
-  const { showUsd, showBs } = currencyVisibility(currency)
+  const { bsSoloTotal } = useCobroFlags()
+  const { showUsd, showBs } = currencyVisibility(currency, bsSoloTotal)
   const router = useRouter()
   // Ficha de producto: en vitrina conserva el contexto de marca (?vitrina=) para que la ficha siga acotada.
   const productHref = (id: number): string => {

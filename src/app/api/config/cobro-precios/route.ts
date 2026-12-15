@@ -87,7 +87,10 @@ export async function PATCH(req: NextRequest) {
       ...(patch.collect_in !== undefined ? { collect_in: patch.collect_in } : {}),
       ...(patch.divisa_enabled !== undefined ? { divisa_enabled: patch.divisa_enabled } : {}),
       ...(patch.cashea_enabled !== undefined ? { cashea_enabled: patch.cashea_enabled } : {}),
+      ...(patch.catalog_price_display === 'usd_total_bs' ? { catalog_price_display: 'usd_total_bs' } : {}),
     }
+    // 'both' es el comportamiento de siempre: se guarda como clave AUSENTE (un negocio sin tocar queda idéntico a antes).
+    if (patch.catalog_price_display === 'both') delete (cobro as Record<string, unknown>).catalog_price_display
     // Cashea: el interruptor del negocio también gobierna el flujo de financiamiento ya existente (misma clave, sin duplicar).
     const financing = patch.cashea_enabled !== undefined
       ? { ...readFinancingConfig(existing, auth.businessId), enabled: patch.cashea_enabled }

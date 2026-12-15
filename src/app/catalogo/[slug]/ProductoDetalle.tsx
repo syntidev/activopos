@@ -17,6 +17,7 @@ import { fmtUsd, fmtBs, capitalize, currencyVisibility } from './catalogUtils'
 import { productosHref } from '@/lib/subcategory'
 import { availabilityWaUrl, questionWaUrl } from '@/lib/availability-message'
 import styles from './productoDetalle.module.css'
+import { useCobroFlags } from '@/components/catalog/CobroFlags'
 
 interface RelatedProduct {
   id:       number
@@ -56,7 +57,8 @@ export function ProductoDetalle({
   priceUsd, priceBs, variants, businessName,
   catalogUrl, rate, currency, slug, paymentMethods, relatedProducts, businessLogo, outOfStock, financing, stockHidden, businessPhone,
 }: Props) {
-  const { showUsd, showBs } = currencyVisibility(currency)
+  const { bsSoloTotal } = useCobroFlags()
+  const { showUsd, showBs } = currencyVisibility(currency, bsSoloTotal)
   const { addToCart, cartOpen, checkoutOpen, setCartOpen, setCheckoutOpen } = useCart()
   const router = useRouter()
   const [imageIndex,        setImageIndex]        = useState(0)
@@ -448,7 +450,7 @@ export function ProductoDetalle({
                 </div>
                 <p className={styles.relatedName}>{rp.name}</p>
                 <p className={styles.relatedPrice}>
-                  {fmtUsd(rp.priceUsd)}<br />{fmtBs(rp.priceUsd * rate)}
+                  {fmtUsd(rp.priceUsd)}{!bsSoloTotal && <><br />{fmtBs(rp.priceUsd * rate)}</>}
                 </p>
               </Link>
             ))}

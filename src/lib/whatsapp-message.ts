@@ -36,6 +36,8 @@ export interface WaMessageInput {
   totalUsd:        number
   /** Tasa BCV usada: Bs = USD x tasa. */
   rate:            number
+  /** catalog_price_display='usd_total_bs': las líneas van solo en $; el total sigue en $ y Bs con la tasa. */
+  bsSoloTotal?:    boolean
   paymentMethod?:  string | null
   fulfillment?:    WaFulfillment | null
   /** Sector / referencia del cliente (no es la dirección de entrega). */
@@ -86,14 +88,14 @@ export function buildWhatsAppMessage(m: WaMessageInput): string {
   lines.push('', '*Productos:*')
   for (const l of m.lines) {
     const variant = clean(l.variantLabel) ? ` (${clean(l.variantLabel)})` : ''
-    lines.push(`- ${l.name}${variant} x${qtyLabel(l.qty)}: ${waUsd(l.subtotalUsd)} / ${waBs(l.subtotalUsd, m.rate)}`)
+    lines.push(`- ${l.name}${variant} x${qtyLabel(l.qty)}: ${waUsd(l.subtotalUsd)}${m.bsSoloTotal ? '' : ` / ${waBs(l.subtotalUsd, m.rate)}`}`)
     if (l.options && l.options.length > 0) lines.push(`   Opciones: ${l.options.map(clean).filter(Boolean).join(', ')}`)
     if (clean(l.note)) lines.push(`   Nota: ${clean(l.note)}`)
   }
 
   if ((m.deliveryFeeUsd ?? 0) > 0) {
     const fee = m.deliveryFeeUsd as number
-    lines.push(`- Delivery: ${waUsd(fee)} / ${waBs(fee, m.rate)}`)
+    lines.push(`- Delivery: ${waUsd(fee)}${m.bsSoloTotal ? '' : ` / ${waBs(fee, m.rate)}`}`)
   }
 
   lines.push(

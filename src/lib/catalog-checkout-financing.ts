@@ -16,10 +16,10 @@ const NONE: CheckoutFinancingData = { financing: null, excludedIds: [] }
 const SLUG_RE = /^[a-z0-9-]{1,60}$/
 
 /** Lo que el negocio decidió en Configuración › Cobro y precios y el catálogo público necesita pintar. Por defecto, todo encendido. */
-export async function loadCobroFlags(slug: string): Promise<{ casheaActive: boolean; pay: CartPayOptions }> {
-  if (!SLUG_RE.test(slug)) return { casheaActive: true, pay: PAY_DEFAULT }
+export async function loadCobroFlags(slug: string): Promise<{ casheaActive: boolean; pay: CartPayOptions; bsSoloTotal: boolean }> {
+  if (!SLUG_RE.test(slug)) return { casheaActive: true, pay: PAY_DEFAULT, bsSoloTotal: false }
   const business = await prisma.business.findFirst({ where: { catalog_slug: slug, catalog_active: true, active: true }, select: { id: true, settings: true } })
-  if (!business) return { casheaActive: true, pay: PAY_DEFAULT }
+  if (!business) return { casheaActive: true, pay: PAY_DEFAULT, bsSoloTotal: false }
   const eff = readCobroEffective(business.settings)
   const methods = await prisma.paymentMethod.findMany({
     where: { business_id: business.id, is_active: true }, select: { id: true, name: true, type: true, is_financing: true }, orderBy: { sort_order: 'asc' },
@@ -28,6 +28,7 @@ export async function loadCobroFlags(slug: string): Promise<{ casheaActive: bool
   const bs = chips.bs.filter(m => !m.is_financing).map(m => ({ id: m.id, name: m.name }))
   return {
     casheaActive: eff.casheaActive,
+    bsSoloTotal:  eff.bsSoloTotal,
     pay: { divisa: chips.divisa.map(m => ({ id: m.id, name: m.name })), bs, bsGenerico: !eff.hideBsMethods && bs.length === 0 },
   }
 }

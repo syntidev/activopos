@@ -20,6 +20,7 @@ import {
 import {
   ensureWebCheckoutLocks, lockWebCheckout, resolveWebClient, WebCheckoutBusyError, webCheckoutKeys,
 } from '@/lib/web-client'
+import { readCobroEffective } from '@/lib/cobro-precios'
 import { PulsoOrderSchema, cleanAttribution } from '@/lib/pulso-events'
 import { pulsoRequestContext } from '@/lib/pulso-ua'
 import { isSoldOutToday, OptionError, resolveOptions, type ChosenOption } from '@/lib/carta/options'
@@ -188,7 +189,7 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
   const business = await prisma.business.findFirst({
     where: { catalog_slug: parsedSlug.data, catalog_active: true, active: true },
     select: {
-      id: true, name: true, phone: true, ticket_prefix: true,
+      id: true, name: true, phone: true, ticket_prefix: true, settings: true,
       catalog_default_currency: true,
       catalog_plan: true, subscription_active: true, subscription_expires_at: true,
     },
@@ -658,6 +659,7 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
     })),
     totalUsd:     Number(order.total_usd),
     rate,
+    bsSoloTotal:  readCobroEffective(business.settings).bsSoloTotal, // solo formato del mensaje: cada línea en $, el total en $ y Bs
     paymentMethod: body.payment_method,
     fulfillment:  body.delivery_type === 'delivery'
       ? {

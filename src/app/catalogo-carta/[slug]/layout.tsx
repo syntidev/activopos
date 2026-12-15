@@ -9,6 +9,8 @@ import { CartProvider } from '@/app/catalogo-premium/[slug]/CartContext'
 import { ConfirmProvider } from '@/context/ConfirmContext'
 import { getCartaBusiness } from '@/lib/carta/load'
 import { readCartaSettings } from '@/lib/carta/settings'
+import { CobroFlagsProvider } from '@/components/catalog/CobroFlags'
+import { loadCobroFlags } from '@/lib/catalog-checkout-financing'
 import { cx } from './util'
 import styles from './carta.module.css'
 
@@ -64,6 +66,7 @@ export const generateViewport = ({ params }: CartaLayoutProps): Promise<Viewport
 export default async function CartaLayout({ children, params }: CartaLayoutProps) {
   const business = await getCartaBusiness(params.slug)
   const settings = readCartaSettings(business?.settings)
+  const { casheaActive, pay, bsSoloTotal } = await loadCobroFlags(params.slug)
   return (
     <div
       className={cx(styles.root, fraunces.variable, cormorant.variable, sans.variable)}
@@ -74,7 +77,7 @@ export default async function CartaLayout({ children, params }: CartaLayoutProps
     >
       <ConfirmProvider>
         <Ga4 slug={params.slug} />
-        <CartProvider slug={params.slug}><CatalogLinksProvider kind="carta" clean={isCleanFor('carta', params.slug)} domain={isCleanFor('carta', params.slug) ? currentCustomDomain() : null}>{children}</CatalogLinksProvider></CartProvider>
+        <CobroFlagsProvider casheaActive={casheaActive} pay={pay} bsSoloTotal={bsSoloTotal}><CartProvider slug={params.slug}><CatalogLinksProvider kind="carta" clean={isCleanFor('carta', params.slug)} domain={isCleanFor('carta', params.slug) ? currentCustomDomain() : null}>{children}</CatalogLinksProvider></CartProvider></CobroFlagsProvider>
       </ConfirmProvider>
     </div>
   )

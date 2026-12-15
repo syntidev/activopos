@@ -2,6 +2,7 @@
 
 import { ImageOff, MessageCircle, Search } from 'lucide-react'
 import { clip } from '@/lib/catalog/useCatalogUrlState'
+import { useCobroFlags } from './CobroFlags'
 import { whatsappUrl } from '@/lib/whatsapp-message'
 import styles from './SinResultados.module.css'
 
@@ -46,6 +47,7 @@ export function MensajeBusqueda({ query, correccion }: { query: string; correcci
 export function SinResultados({ query, categorias, parecidos, phone, onCategoria }: {
   query: string; categorias: CategoriaTarjeta[]; parecidos: ParecidoTarjeta[]; phone: string | null; onCategoria: (name: string) => void
 }) {
+  const { bsSoloTotal } = useCobroFlags()
   const q = clip(query.trim())
   const wa = whatsappUrl(phone, q ? `Hola, busqué "${q}" en su catálogo y no lo encontré. ¿Lo tienen?` : 'Hola, no encontré lo que busco en su catálogo. ¿Me ayudan?')
   return (
@@ -80,7 +82,7 @@ export function SinResultados({ query, categorias, parecidos, phone, onCategoria
                     {p.consultar || usd <= 0 ? <b className={styles.parPrecio}>Consultar</b> : (
                       <>
                         <b className={styles.parPrecio}>${usd.toFixed(2)}</b>
-                        {p.priceBs !== null && p.priceBs > 0 && <small className={styles.parBs}>{bs(p.priceBs)}</small>}
+                        {!bsSoloTotal && p.priceBs !== null && p.priceBs > 0 && <small className={styles.parBs}>{bs(p.priceBs)}</small>}
                       </>
                     )}
                     {p.atributo && <span className={styles.parAtributo}>{p.atributo}</span>}

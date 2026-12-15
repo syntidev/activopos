@@ -23,6 +23,7 @@ import { normalizePhone } from '@/lib/utils'
 import { matchesWords, NO_SYNONYMS, type SynonymGroups } from '@/lib/search-synonyms'
 import { plano } from '@/lib/catalog-deportes'
 import styles from './catalogo.module.css'
+import { useCobroFlags } from '@/components/catalog/CobroFlags'
 
 /* ── Public interfaces ───────────────────────────────────────── */
 
@@ -172,7 +173,8 @@ export function CatalogoGrid({
   initialCategory = null,
   initialSub = null,
 }: Props) {
-  const { showUsd, showBs } = currencyVisibility(currency)
+  const { bsSoloTotal } = useCobroFlags()
+  const { showUsd, showBs } = currencyVisibility(currency, bsSoloTotal)
   const router = useRouter()
   const { cart, cartOpen, setCartOpen, checkoutOpen, addToCart: addItemToCart } = useCart()
 

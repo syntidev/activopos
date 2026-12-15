@@ -25,10 +25,10 @@ export default async function CatalogoSlugLayout({ children, params }: LayoutPro
   // Cashea en el checkout: solo si el negocio tiene financiamiento activo; los excluidos se cruzan con el carrito.
   const { financing, excludedIds } = await loadCheckoutFinancing(params.slug)
   // Formas de pago del carrito ya filtradas por "Cobro y precios" (Divisa, Bs real o Bs genérico).
-  const { casheaActive, pay } = await loadCobroFlags(params.slug)
+  const { casheaActive, pay, bsSoloTotal } = await loadCobroFlags(params.slug)
   return (
     <CheckoutFinancingProvider financing={financing} excludedIds={excludedIds}>
-      <CobroFlagsProvider casheaActive={casheaActive} pay={pay}>
+      <CobroFlagsProvider casheaActive={casheaActive} pay={pay} bsSoloTotal={bsSoloTotal}>
         <CartProvider slug={params.slug}><Ga4 slug={params.slug} />{children}</CartProvider>
       </CobroFlagsProvider>
     </CheckoutFinancingProvider>

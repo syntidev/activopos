@@ -11,11 +11,16 @@ import { readDivisaMethodIds, splitPayMethods } from '@/lib/catalog-divisa'
  *
  *   Existente, reutilizado:  settings.financing.enabled (+ catalog_financing_badge sincronizado), settings.catalog_divisa_methods,
  *                            businesses.catalog_template, product.wholesale_price_usd (= precio Divisa), sales.price_mode.
- *   Nuevo (opcional):        settings.cobro_precios = { collect_in, divisa_enabled, cashea_enabled }.
+ *   Nuevo (opcional):        settings.cobro_precios = { collect_in, divisa_enabled, cashea_enabled, catalog_price_display }.
+ *   catalog_price_display: 'both' (ausente = como siempre: cada precio en $ y Bs) | 'usd_total_bs' (cada producto solo en $; el Bs va en el
+ *   total del carrito/checkout/WhatsApp y la tasa BCV del día queda visible en la Carta). El POS y la caja no lo leen.
  */
 
 export const COLLECT_IN = ['both', 'bs', 'usd'] as const
 export type CollectIn = (typeof COLLECT_IN)[number]
+
+export const PRICE_DISPLAY = ['both', 'usd_total_bs'] as const
+export type PriceDisplay = (typeof PRICE_DISPLAY)[number]
 
 export const SELECTABLE_TEMPLATES = ['generic', 'premium', 'carta'] as const
 export type CatalogTemplate = (typeof SELECTABLE_TEMPLATES)[number]
@@ -30,6 +35,8 @@ export interface CobroPrecios {
   divisa_enabled: boolean
   /** Interruptor del admin: Cashea/financiamiento. Ausente = lo que diga settings.financing. */
   cashea_enabled: boolean
+  /** Cómo muestra el catálogo público el Bs: en cada precio ('both') o solo en el total ('usd_total_bs'). Ausente = 'both'. */
+  catalog_price_display: PriceDisplay
   divisa_method_ids: number[]
   template: CatalogTemplate
 }
@@ -42,6 +49,8 @@ export interface CobroEffective {
   casheaActive: boolean
   /** "Solo $": no se ofrecen formas de pago en Bs. */
   hideBsMethods: boolean
+  /** catalog_price_display = 'usd_total_bs': cada producto solo en $; el Bs aparece en el total (carrito, checkout, WhatsApp) con la tasa visible. */
+  bsSoloTotal: boolean
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -51,6 +60,10 @@ interface BusinessLike { settings: unknown; catalog_template?: string | null }
 function storedOf(settings: unknown): Record<string, unknown> {
   const raw = isRecord(settings) ? settings.cobro_precios : null
   return isRecord(raw) ? raw : {}
+}
+
+function priceDisplayOf(s: Record<string, unknown>): PriceDisplay {
+  return s.catalog_price_display === 'usd_total_bs' ? 'usd_total_bs' : 'both'
 }
 
 function collectOf(s: Record<string, unknown>): CollectIn {
@@ -65,6 +78,7 @@ export function readCobroEffective(settings: unknown): CobroEffective {
     divisaActive:  s.divisa_enabled !== false && collect !== 'bs',
     casheaActive:  s.cashea_enabled !== false && collect !== 'usd',
     hideBsMethods: collect === 'usd',
+    bsSoloTotal:   priceDisplayOf(s) === 'usd_total_bs',
   }
 }
 
@@ -77,6 +91,7 @@ export function readCobroPrecios(business: BusinessLike, businessId?: number): C
     collect_in:     collectOf(s),
     divisa_enabled: s.divisa_enabled !== false,
     cashea_enabled: typeof s.cashea_enabled === 'boolean' ? s.cashea_enabled : financing.enabled,
+    catalog_price_display: priceDisplayOf(s),
     divisa_method_ids: readDivisaMethodIds(business.settings),
     template:       business.catalog_template === 'premium' || business.catalog_template === 'carta' ? business.catalog_template : 'generic',
   }
@@ -86,6 +101,7 @@ export const cobroPatchSchema = z.strictObject({
   collect_in:        z.enum(COLLECT_IN).optional(),
   divisa_enabled:    z.boolean().optional(),
   cashea_enabled:    z.boolean().optional(),
+  catalog_price_display: z.enum(PRICE_DISPLAY).optional(),
   divisa_method_ids: z.array(z.number().int().positive()).max(50).optional(),
   template:          z.enum(SELECTABLE_TEMPLATES).optional(),
 }).refine(d => Object.values(d).some(v => v !== undefined), { message: 'Nada que guardar' })

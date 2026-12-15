@@ -30,11 +30,11 @@ export default async function CatalogoSlugLayout({ children, params }: LayoutPro
   fijarTienda(params.slug)   // el not-found de la tienda no recibe params
   // Cashea en el checkout: solo si el negocio tiene financiamiento activo; los excluidos se cruzan con el carrito.
   const { financing, excludedIds } = await loadCheckoutFinancing(params.slug)
-  const { casheaActive, pay } = await loadCobroFlags(params.slug)
+  const { casheaActive, pay, bsSoloTotal } = await loadCobroFlags(params.slug)
   const nav = await loadCatalogNav(params.slug)
   return (
     <CheckoutFinancingProvider financing={financing} excludedIds={excludedIds}>
-      <CobroFlagsProvider casheaActive={casheaActive} pay={pay}>
+      <CobroFlagsProvider casheaActive={casheaActive} pay={pay} bsSoloTotal={bsSoloTotal}>
         <CartProvider slug={params.slug}>
           <PulsoTracker slug={params.slug} />
           <Ga4 slug={params.slug} />

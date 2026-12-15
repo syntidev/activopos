@@ -78,7 +78,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
   const [cRef,           setCRef]           = useState('')
   // Formas de pago ya filtradas por "Cobro y precios" (layout del catálogo): Divisa y Bs no se mezclan, "solo $" no ofrece Bs,
   // y sin método Bs real queda la opción genérica "Bs · tasa BCV" (método 'Bs', igual que la Carta). Cashea se elige como forma de pago.
-  const { pay } = useCobroFlags()
+  const { pay, bsSoloTotal } = useCobroFlags()
   const bsOption     = pay.bs.length > 0 || pay.bsGenerico
   const divisaOption = pay.divisa.length > 0
   const methodsOf = (k: PaymentKind): CartPayMethod[] =>
@@ -477,7 +477,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                     ) : showUsd && (
                       <span className={styles.drawerItemPrice}>{fmtUsd(item.price_usd)} c/u</span>
                     )}
-                    {showBs && (
+                    {showBs && !bsSoloTotal && (
                       <span className={styles.drawerItemPriceBs}>{fmtBs(item.price_usd * rate)} c/u</span>
                     )}
                     <span className={styles.drawerItemSubtotal}>

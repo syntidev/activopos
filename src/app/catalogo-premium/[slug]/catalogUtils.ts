@@ -17,8 +17,10 @@ export type CatalogCurrency = 'usd' | 'bs' | 'both'
    2026-09-24). Reactivar un ajuste de moneda es una decisión nueva que se
    discute aparte -- no se vuelve a leer el parámetro por accidente.
    Se conserva la firma para no tocar las superficies que lo consumen. */
-export function currencyVisibility(_c: string): { showUsd: boolean; showBs: boolean } {
-  return { showUsd: true, showBs: true }
+/* Excepción sellada (CLAUDE.md): con catalog_price_display='usd_total_bs' (bsSoloTotal) cada PRECIO DE PRODUCTO va solo en $;
+   el Bs se muestra en el total del carrito/checkout/WhatsApp. Quien pinta un total no usa showBs de aquí: usa fmtBs directo. */
+export function currencyVisibility(_c: string, bsSoloTotal = false): { showUsd: boolean; showBs: boolean } {
+  return { showUsd: true, showBs: !bsSoloTotal }
 }
 
 /** "CASCOS Y LENTES" → "Cascos y lentes". Un nombre que ya mezcla mayúsculas y minúsculas se respeta. */

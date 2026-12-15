@@ -66,7 +66,8 @@ export default async function GuiaGarminPage({ params, searchParams }: PageProps
   ])
 
   // Regla única de precio: principal = Divisa (si está activa y es válida) o precio completo; Bs = completo × tasa activa.
-  const divisaOn = readCobroEffective(business.settings).divisaActive
+  const cobro = readCobroEffective(business.settings)
+  const divisaOn = cobro.divisaActive
   const products: GuideProduct[] = rows.map(p => {
     const full = Number((p.price_per_unit_usd ?? p.price_per_kg_usd)?.toString() ?? 0)
     const main = (divisaOn ? divisaPriceOf(p) : null) ?? full
@@ -74,7 +75,7 @@ export default async function GuiaGarminPage({ params, searchParams }: PageProps
     return {
       id: p.id, name: p.name, image: firstImage(p.images), modelIndex: matchModelIndex(p.name), consult,
       priceUsd: consult ? null : fmtUsd(main),
-      priceBs:  consult || !(rate > 0) ? null : fmtBs(full * rate),
+      priceBs:  consult || !(rate > 0) || cobro.bsSoloTotal ? null : fmtBs(full * rate), // 'usd_total_bs': cada producto solo en $
       href:     serverCatalogHref('premium', params.slug, `/p/${p.id}`),
     }
   })

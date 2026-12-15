@@ -38,6 +38,7 @@ import { AdaptiveGrid } from '@/components/ui/AdaptiveGrid'
 // comportamiento" en las 3 páginas reales del árbol catalogo-premium).
 import catStyles from './catalogo.module.css'
 import { useHeaderSolid } from '@/components/catalog/useHeaderSolid'
+import { useCobroFlags } from '@/components/catalog/CobroFlags'
 
 function getInitials(name: string): string {
   return name
@@ -126,7 +127,8 @@ export function ProductoDetalle({
   const categoryHref = (category: string, sub?: string | null): string => vitrina
     ? `${vitrina.href}?categoria=${encodeURIComponent(category)}${sub ? `&sub=${encodeURIComponent(sub)}` : ''}`
     : href(`/productos?categoria=${encodeURIComponent(category)}${sub ? `&sub=${encodeURIComponent(sub)}` : ''}`)
-  const { showUsd, showBs } = currencyVisibility(currency)
+  const { bsSoloTotal } = useCobroFlags()
+  const { showUsd, showBs } = currencyVisibility(currency, bsSoloTotal)
   const { addToCart, cartOpen, checkoutOpen, setCartOpen, setCheckoutOpen } = useCart()
   const [imageIndex,        setImageIndex]        = useState(0)
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
@@ -844,7 +846,7 @@ export function ProductoDetalle({
                 </div>
                 <p className={styles.relatedName}>{rp.name}</p>
                 <p className={styles.relatedPrice}>
-                  {rp.priceUsd === null ? 'Consultar precio' : <>{fmtUsd(rp.priceUsd)}<br />{fmtBs(rp.priceUsd * rate)}</>}
+                  {rp.priceUsd === null ? 'Consultar precio' : <>{fmtUsd(rp.priceUsd)}{!bsSoloTotal && <><br />{fmtBs(rp.priceUsd * rate)}</>}</>}
                 </p>
               </Link>
             ))}

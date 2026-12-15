@@ -55,7 +55,9 @@ function PreviewBox({ form, preview, rate }: { form: CobroPrecios; preview: Prev
       <span className={own.previewLabel}>Vista previa · así se ve hoy</span>
       <span className={own.previewName}>{preview.name}</span>
       <span className={own.previewPrice}>{fmtUsd(main)}</span>
-      <span className={own.previewSub}>{showDivisa ? `Pagando en bolívares: ${fmtUsd(preview.full_usd)}` : fmtBs(preview.full_usd * rate)}</span>
+      <span className={own.previewSub}>
+        {form.catalog_price_display === 'usd_total_bs' ? 'El Bs aparece solo en el total del pedido' : showDivisa ? `Pagando en bolívares: ${fmtUsd(preview.full_usd)}` : fmtBs(preview.full_usd * rate)}
+      </span>
       <span className={own.previewTags}>
         {showDivisa && <span className={own.tag}>Selector Divisa / Bs</span>}
         {eff.cashea && <span className={own.tag}>Cashea</span>}
@@ -94,6 +96,7 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
   if (form.collect_in !== base.collect_in) patch.collect_in = form.collect_in
   if (form.divisa_enabled !== base.divisa_enabled) patch.divisa_enabled = form.divisa_enabled
   if (form.cashea_enabled !== base.cashea_enabled) patch.cashea_enabled = form.cashea_enabled
+  if (form.catalog_price_display !== base.catalog_price_display) patch.catalog_price_display = form.catalog_price_display
   if (form.template !== base.template) patch.template = form.template
   if (JSON.stringify([...form.divisa_method_ids].sort()) !== JSON.stringify([...base.divisa_method_ids].sort())) patch.divisa_method_ids = form.divisa_method_ids
   const dirty = Object.keys(patch).length > 0
@@ -140,13 +143,20 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
         </div>
         <div>
           <p className={styles.toggleLabel}>Cobras en</p>
-          <p className={styles.toggleHint}>Solo Bs: sin precio Divisa. Solo $: sin formas de pago en Bs ni Cashea. Los precios siguen mostrando $ y Bs.</p>
+          <p className={styles.toggleHint}>Solo Bs: sin precio Divisa. Solo $: sin formas de pago en Bs ni Cashea. Los precios siguen mostrando $ y Bs (salvo con «Precios en dólares, total en Bs»).</p>
           <div className={own.options} role="radiogroup" aria-label="Cobras en">
             {COLLECT_OPTIONS.map(o => (
               <button key={o.key} type="button" role="radio" aria-checked={form.collect_in === o.key} className={own.option}
                 data-testid={`cp-collect-${o.key}`} onClick={() => set({ collect_in: o.key })}>{o.label}</button>
             ))}
           </div>
+        </div>
+        <div className={styles.toggleRow}>
+          <div>
+            <p className={styles.toggleLabel}>Precios en dólares, total en Bs</p>
+            <p className={styles.toggleHint}>Encendido: carta y catálogo muestran cada producto solo en $. El carrito, el checkout y el mensaje de WhatsApp muestran el total en $ y en Bs, y la carta deja visible la tasa BCV del día. El POS y la caja no cambian.</p>
+          </div>
+          <Toggle on={form.catalog_price_display === 'usd_total_bs'} onChange={v => set({ catalog_price_display: v ? 'usd_total_bs' : 'both' })} label="Precios en dólares, total en Bs" testId="cp-precio-solo-usd" />
         </div>
         <PreviewBox form={form} preview={loaded.preview} rate={loaded.rate} />
       </section>

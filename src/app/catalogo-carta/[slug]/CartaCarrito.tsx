@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { optionsKeyOf, useCart, type CartItem } from '@/app/catalogo-premium/[slug]/CartContext'
+import { useCobroFlags } from '@/components/catalog/CobroFlags'
 import { getPulsoOrderContext } from '@/lib/pulso-client'
 import { buildCartaMessage } from '@/lib/carta/whatsapp'
 import { checkCedula } from '@/lib/cedula'
@@ -39,6 +40,7 @@ const waUrl = (wa: string | null, message: string): string | null => (wa ? 'http
 /** Carrito y pedido: editar cantidad, opciones y nota, quitar con confirmación, y envío por POST /order + WhatsApp (mensaje del contrato). */
 export function CartaCarrito({ slug, rate, payOptions, businessName, whatsapp, acepta, dishes }: CartaCarritoProps) {
   const { cart, cartOpen, setCartOpen, subtotalUsd, updateCartQty, removeFromCart, replaceLine, clearCart } = useCart()
+  const { bsSoloTotal } = useCobroFlags()
   const cerrarRef = useRef<HTMLButtonElement>(null)
   const dishById = useMemo(() => new Map(dishes.map(d => [d.id, d])), [dishes])
 
@@ -244,7 +246,7 @@ export function CartaCarrito({ slug, rate, payOptions, businessName, whatsapp, a
                         <button type="button" className={styles.quitar} onClick={() => setQuitando(k)} data-testid="carta-linea-quitar">Quitar</button>
                       </div>
                     </div>
-                    <div className={styles.lineaP}><span data-testid="carta-linea-total">{fmtUsd(i.price_usd * i.qty)}</span><div className={styles.lineaM}>{fmtBs(i.price_usd * i.qty * rate)}</div></div>
+                    <div className={styles.lineaP}><span data-testid="carta-linea-total">{fmtUsd(i.price_usd * i.qty)}</span>{!bsSoloTotal && <div className={styles.lineaM}>{fmtBs(i.price_usd * i.qty * rate)}</div>}</div>
                   </div>
 
                   {quitando === k && (

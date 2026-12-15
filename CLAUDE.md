@@ -210,6 +210,10 @@ sharp              → Procesamiento de imágenes WebP
 
 ### Monetario — REGLA SELLADA
 - Todo valor monetario muestra USD Y Bs simultáneamente — sin toggle, sin opción
+- Excepción (única): USD y Bs, salvo negocios con `catalog_price_display='usd_total_bs'` (`settings.cobro_precios`), donde el Bs va en el
+  total con la tasa visible: cada producto del catálogo (carta, genérico, premium) se muestra solo en $; el carrito, el checkout y el
+  mensaje de WhatsApp muestran el total en $ y en Bs; la Carta deja la tasa BCV del día junto a "Cómo pagas". Ausente = `'both'` (la
+  regla de siempre). El POS, la caja y los reportes NO cambian.
 - Siempre juntos, este formato:
   ```
   $15.00

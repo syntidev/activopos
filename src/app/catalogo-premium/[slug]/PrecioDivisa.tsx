@@ -50,7 +50,7 @@ function PayChip({ method }: { method: PayPill }) {
  */
 export function PrecioDivisa({ divisaUsd, fullUsd, rate, divisaMethods, bsMethods }: PrecioDivisaProps) {
   const [mode, setMode] = useState<Mode>('divisa')
-  const { casheaActive } = useCobroFlags()
+  const { casheaActive, bsSoloTotal } = useCobroFlags()
   const divisaRef = useRef<HTMLButtonElement>(null)
   const bsRef = useRef<HTMLButtonElement>(null)
   const isDivisa = mode === 'divisa'
@@ -94,8 +94,8 @@ export function PrecioDivisa({ divisaUsd, fullUsd, rate, divisaMethods, bsMethod
           </>
         ) : (
           <>
-            <span className={styles.price} data-testid="precio-principal">{fmtBs(fullUsd * rate)}</span>
-            <span className={styles.sub}>Equivale a <b>{fmtUsd(fullUsd)}</b> · tasa BCV del día</span>
+            <span className={styles.price} data-testid="precio-principal">{bsSoloTotal ? fmtUsd(fullUsd) : fmtBs(fullUsd * rate)}</span>
+            <span className={styles.sub}>{bsSoloTotal ? 'El total en Bs lo ves en tu pedido, a tasa BCV del día' : <>Equivale a <b>{fmtUsd(fullUsd)}</b> · tasa BCV del día</>}</span>
           </>
         )}
         <span className={styles.payt}>Paga con</span>

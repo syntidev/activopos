@@ -60,6 +60,10 @@ interface EditableItem {
   quantity: number
   price_per_unit_usd: number
   price_source?: PriceSource | null
+  /** Nota para la cocina (de la carta o de la línea nueva); el servidor la conserva al editar. */
+  note?: string | null
+  /** La línea trae opciones de la carta (huevo extra, término…): no se le suman unidades de otra línea. */
+  hasOptions?: boolean
 }
 
 /** Línea del `ticket` que devuelve PATCH /api/orders/{id}/price-mode. */
@@ -96,7 +100,13 @@ export interface OrderDetail extends FinancingColumns, PedidoPagoFields {
     quantity: number | string
     price_per_unit_usd: number | string
     subtotal_usd: number | string
+    note?: string | null
+    modifiers?: unknown
+    /** void = tachada en cocina: queda como historia y no se edita. */
+    kds_status?: string | null
   }[]
+  /** Venta enlazada (cobrado o a crédito): con venta el pedido ya no admite edición de ítems. */
+  sale_id?: number | null
 }
 
 interface Props {
@@ -116,6 +126,8 @@ const EDITABLE_STATUSES = ['received', 'preparing', 'ready']
 const CLOSED_STATUSES = ['delivered', 'cancelled']
 
 const lineKey = (i: { product_id: number; variant_id?: number | null }): string => `${i.product_id}:${i.variant_id ?? 0}`
+/** Líneas vivas del pedido: las tachadas en cocina (void) no se editan ni se envían. */
+const liveItems = (o: Pick<OrderDetail, 'items'>): OrderDetail['items'] => o.items.filter((i) => i.kds_status !== 'void')
 
 /** Línea del servidor → línea editable; `prev` conserva foto/SKU, que el PATCH de ítems no devuelve. */
 function toEditable(i: OrderDetail['items'][number], prev?: EditableItem): EditableItem {
@@ -130,6 +142,8 @@ function toEditable(i: OrderDetail['items'][number], prev?: EditableItem): Edita
     quantity:           Number(i.quantity),
     price_per_unit_usd: Number(i.price_per_unit_usd),
     price_source:       i.price_source,
+    note:               i.note ?? null,
+    hasOptions:         Array.isArray(i.modifiers) && i.modifiers.length > 0,
   }
 }
 
@@ -172,7 +186,8 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
   const [productResults, setProductResults] = useState<ProductResult[]>([])
   const productTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const editable = order !== null && EDITABLE_STATUSES.includes(order.status)
+  // Con venta (cobrado o a crédito) el servidor responde 409: no se ofrece editar.
+  const editable = order !== null && EDITABLE_STATUSES.includes(order.status) && !order.sale_id
   // Un pedido ya cobrado, a crédito o con deuda de Cashea ya tiene venta: no se puede pedir Cashea (el servidor tampoco lo admite).
   const yaCobrado = !!order?.pago && (order.pago.pago_estado !== 'por_cobrar' || order.pago.deuda_cliente_usd > 0)
   // El servidor rechaza (409) el cambio en pedidos cobrados/entregados/cancelados: ahí el modo se muestra en solo lectura.
@@ -193,7 +208,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
         }
         setOrder(data.order)
         setFinancing(financingFromColumns(data.order))
-        setItems(data.order.items.map((i) => toEditable(i)))
+        setItems(liveItems(data.order).map((i) => toEditable(i)))
       })
       .catch(() => setError('Error de conexión'))
       .finally(() => setLoading(false))
@@ -255,7 +270,8 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
       image_url: p.images?.[0] ?? null, sku: v?.sku ?? p.sku, quantity: 1, price_per_unit_usd: price,
     }
     setItems((prev) => {
-      const idx = prev.findIndex((i) => lineKey(i) === lineKey(line))
+      // Solo se suman unidades a una línea sin nota ni opciones: "sin cebolla" o "huevo extra" no se heredan.
+      const idx = prev.findIndex((i) => lineKey(i) === lineKey(line) && !i.note && !i.hasOptions)
       if (idx >= 0) {
         return prev.map((item, i) => (i === idx ? { ...item, quantity: item.quantity + 1 } : item))
       }
@@ -291,8 +307,9 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
   const rate  = order ? Number(order.rate_used ?? 0) || (Number(order.total_usd) > 0 ? Number(order.total_bs) / Number(order.total_usd) : 0) : 0
   const priceMode: PriceMode = order?.price_mode === 'divisa' ? 'divisa' : 'bcv'
   // El servidor reprecia lo guardado: con cambios de ítems sin guardar el modo no se puede cambiar.
-  const dirty = order !== null && (items.length !== order.items.length
-    || items.some((it, i) => lineKey(it) !== lineKey(order.items[i]) || it.quantity !== Number(order.items[i].quantity)))
+  const baseItems = order ? liveItems(order) : []
+  const dirty = order !== null && (items.length !== baseItems.length
+    || items.some((it, i) => it.id !== baseItems[i].id || lineKey(it) !== lineKey(baseItems[i]) || it.quantity !== Number(baseItems[i].quantity)))
 
   // Cerrar con cambios de ítems sin guardar pide confirmación.
   const handleClose = () => { if (dirty && editable) setConfirmClose(true); else onClose() }
@@ -387,16 +404,31 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          // id = línea que ya existe (el servidor le conserva nota, opciones y estado de cocina); sin id = línea nueva.
           items: items.map((i) => ({
+            id:            i.id,
             product_id:    i.product_id,
             product_name:  i.product_name,
             variant_id:    i.variant_id ?? undefined,
             variant_label: i.variant_label ?? undefined,
             quantity:      i.quantity,
+            note:          i.id === undefined && i.note ? i.note : undefined,
           })),
+          // Lo que había al abrir: si otra caja cambió el pedido mientras tanto, el servidor responde 409 ORDER_STALE.
+          base: baseItems.map((i) => ({ id: i.id, quantity: Number(i.quantity) })),
         }),
       })
-      const data: { ok: boolean; order?: OrderDetail; error?: string } = await res.json()
+      const data: { ok: boolean; order?: OrderDetail; error?: string; code?: string } = await res.json()
+      if (data.code === 'ORDER_STALE') {
+        // Se recarga el pedido tal como quedó (nunca se pisa lo que guardó la otra caja).
+        const fresh = await (await fetch(`/api/orders/${orderId}`)).json() as { order?: OrderDetail }
+        if (fresh.order) {
+          setOrder(fresh.order)
+          setItems(liveItems(fresh.order).map((i) => toEditable(i)))
+        }
+        setError(data.error ?? 'El pedido cambió mientras lo editabas.')
+        return
+      }
       if (!res.ok || !data.ok || !data.order) {
         setError(data.error ?? 'Error al guardar los cambios')
         return
@@ -404,9 +436,9 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
       setOrder(data.order)
       // Un pedido aprobado por Cashea vuelve a "solicitado" al cambiar sus ítems.
       setFinancing(financingFromColumns(data.order))
-      // El servidor recrea las líneas al guardar: se toman sus ids nuevos para poder mapear el cambio de modo por id.
+      // Las líneas nuevas (o las re-enviadas a cocina con otra cantidad) traen id nuevo: se toman los del servidor.
       const prevByKey = new Map(items.map((i) => [lineKey(i), i]))
-      setItems(data.order.items.map((i) => toEditable(i, prevByKey.get(lineKey(i)))))
+      setItems(liveItems(data.order).map((i) => toEditable(i, prevByKey.get(lineKey(i)))))
       onUpdated(data.order)
       toast('Pedido actualizado', 'success')
     } catch {
@@ -525,7 +557,9 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
           <>
             {!editable && (
               <p className={styles.error} role="status">
-                Este pedido ya no admite edición de ítems (estado: {order.status}).
+                {order.sale_id
+                  ? 'Este pedido ya tiene el pago registrado: no admite edición de ítems.'
+                  : `Este pedido ya no admite edición de ítems (estado: ${order.status}).`}
               </p>
             )}
 
@@ -603,6 +637,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
                             {item.sku && `SKU ${item.sku}`}
                           </span>
                         )}
+                        {item.note && <span className={d.sub} data-testid="line-note">Nota: {item.note}</span>}
                         <span className={d.unit}>
                           {usd(item.price_per_unit_usd)} c/u{rate > 0 && ` · ${bs(item.price_per_unit_usd * rate)}`}
                         </span>

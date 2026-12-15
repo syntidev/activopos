@@ -40,6 +40,10 @@ export interface ComandaUi {
   reimprimirComanda: () => Promise<void>
   /** Vuelve a leer el estado (tras Separar cuenta, lo marchado de la cuenta cambia sin cambiar de cuenta). */
   recargar:         () => Promise<void>
+  /** Anular una cuenta ya marchada: imprime ANULADO con todo lo marchado (y queda en la bitácora). Sin marchado, no hace nada. */
+  anularMarchado:   () => Promise<void>
+  /** La cuenta tiene platos marchados vivos (anularla debe avisar a cocina). */
+  hayMarchado:      boolean
 }
 
 type NombresCuenta = Record<string, { impreso: string; extra: boolean; peso: boolean }>
@@ -209,6 +213,29 @@ export function useComanda({ draftId, ticket, totals, rate, etiqueta, usuario, o
     )
   }, [estado, imprimir])
 
+  const anularMarchado = useCallback(async (): Promise<void> => {
+    if (esLocal(draftId) || !estado || Object.keys(estado.marchado).length === 0) return
+    try {
+      const r = await fetch(`/api/pos/cuentas/${draftId}/comanda`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion: 'anular', etiqueta: (etiqueta ?? estado.ultima?.etiqueta ?? 'Cuenta').slice(0, 20) }),
+      })
+      if (!r.ok) { toast('No se pudo avisar la anulación a cocina: avísales de palabra.', 'warning'); return }
+      const body = await r.json() as { comanda: ComandaImpresa | null; meta: ImpresionMeta }
+      const comanda = body.comanda
+      if (!comanda || comanda.anuladas.length === 0) return
+      const meta = body.meta
+      await imprimir(
+        meta, 'cocina',
+        p => trabajosMarcha({ comanda, cuenta: null, negocio: meta.negocio, encabezado: meta.print.header, paper: p, codepage: meta.print.codepage }).cocina,
+        p => [renderPreview(layoutAnulado(comanda, p), p)],
+      )
+      toast('Anulación enviada a cocina', 'success')
+    } catch {
+      toast('No se pudo avisar la anulación a cocina: avísales de palabra.', 'warning')
+    }
+  }, [draftId, estado, etiqueta, toast, imprimir])
+
   return {
     platosPorMarchar: pendiente.platos,
     hayPorMarchar:    pendiente.hay,
@@ -221,5 +248,7 @@ export function useComanda({ draftId, ticket, totals, rate, etiqueta, usuario, o
     imprimirCuenta,
     reimprimirComanda,
     recargar:         cargar,
+    anularMarchado,
+    hayMarchado:      !!estado && Object.keys(estado.marchado).length > 0,
   }
 }

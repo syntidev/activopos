@@ -5,7 +5,7 @@ import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { esExtra, readModoCuentas } from '@/lib/pos-modo-cuentas'
 import { parsePrintSettings } from '@/lib/print-settings'
-import { ACCION_COMANDA, ACCION_CUENTA, ACCIONES_MARCHADO, calcularMarcha, claveLinea, hayMarcha, parseMarchado } from '@/lib/comanda'
+import { ACCION_COMANDA, ACCION_CUENTA, ACCION_CUENTA_ANULADA, ACCIONES_MARCHADO, calcularMarcha, claveLinea, hayMarcha, parseMarchado } from '@/lib/comanda'
 import type { ComandaEstado, ComandaImpresa, ComandaLineaEntrada, ImpresionMeta } from '@/types/comanda'
 
 /**
@@ -14,6 +14,8 @@ import type { ComandaEstado, ComandaImpresa, ComandaLineaEntrada, ImpresionMeta 
  *   POST { accion:'marchar', items, etiqueta, nota } calcula lo NUEVO y lo ANULADO frente a la última marcha, lo registra y
  *        devuelve la comanda a imprimir (null si no hay nada que marchar).
  *   POST { accion:'cuenta', items } registra que se imprimió la cuenta y devuelve los nombres de cada línea.
+ *   POST { accion:'anular', etiqueta } (antes de borrar la cuenta) devuelve el ANULADO con todo lo marchado y lo registra
+ *        (action 'pos_cuenta_anulada_marchada'); null si no había nada marchado. No toca stock ni ventas: la merma es aparte.
  * Sin schema: lo marchado vive en activity_logs (model_type 'sale', model_id = borrador). Nombres y "va a cocina" salen
  * de la DB; del cliente solo llegan producto, variante y cantidad de la cuenta que está en pantalla.
  * business_id siempre de la sesión. 404 sin Modo Caja.
@@ -33,6 +35,11 @@ const postSchema = z.discriminatedUnion('accion', [
     nota:     z.string().max(500).optional(),
   }),
   z.object({ accion: z.literal('cuenta'), items: z.array(itemSchema).max(300) }),
+  // Anular la cuenta: TODO lo marchado sale en ANULADO (misma impresión de la comanda) y queda en la bitácora.
+  z.object({
+    accion:   z.literal('anular'),
+    etiqueta: z.string().trim().min(1).max(20),
+  }),
 ])
 
 type Ctx = { params: { id: string } }
@@ -149,7 +156,8 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
   if (!parsed.success) return NextResponse.json({ error: 'Datos inválidos', issues: parsed.error.issues }, { status: 400 })
   const body = parsed.data
   const { businessId, userId, name } = c.session
-  const lineas = await resolverLineas(businessId, body.items)
+  // Anular = marchar una cuenta vacía: todo lo marchado sale como anulado.
+  const lineas = body.accion === 'anular' ? [] : await resolverLineas(businessId, body.items)
 
   if (body.accion === 'cuenta') {
     const previas = await prisma.activityLog.count({ where: { business_id: businessId, model_type: tipoLog, model_id: c.draftId, action: ACCION_CUENTA } })
@@ -173,17 +181,20 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
     ])
     const r = calcularMarcha(lineas, parseMarchado(ultima?.new_values ?? null))
     if (!hayMarcha(r)) return { comanda: null, veces }
+    const anula = body.accion === 'anular'
     const comanda: ComandaImpresa = {
-      numero: veces + 1, at: new Date().toISOString(), etiqueta: body.etiqueta, usuario: name,
-      nota: body.nota?.trim() || null, nuevas: r.nuevas, anuladas: r.anuladas,
+      // El ANULADO de la cuenta no es una marcha nueva: lleva el número de la última.
+      numero: anula ? veces : veces + 1, at: new Date().toISOString(), etiqueta: body.etiqueta, usuario: name,
+      nota: anula ? null : body.nota?.trim() || null, nuevas: r.nuevas, anuladas: r.anuladas,
     }
     await tx.activityLog.create({
       data: {
-        business_id: businessId, user_id: userId, action: ACCION_COMANDA, model_type: tipoLog, model_id: c.draftId,
+        business_id: businessId, user_id: userId, action: anula ? ACCION_CUENTA_ANULADA : ACCION_COMANDA, model_type: tipoLog, model_id: c.draftId,
+        ...(anula ? { reason: 'Cuenta anulada con platos ya marchados' } : {}),
         new_values: { marchado: r.marchado, comanda } as unknown as Prisma.InputJsonValue,
       },
     })
-    return { comanda, veces: veces + 1 }
+    return { comanda, veces: anula ? veces : veces + 1 }
   })
   return NextResponse.json({ ...resultado, meta: c.meta })
 }

@@ -181,7 +181,7 @@ function POSView() {
   }
 
   // Con productos, cerrar la pestaña borra el borrador de la DB: se pide confirmar. Vacía: no se pierde nada.
-  const handleCloseTab = async (id: string) => {
+  const handleCloseTab = async (id: string, antesDeBorrar?: () => Promise<void>) => {
     const tab = drafts.tabs.find(t => t.id === id)
     if (!tab) return
     const ticket = id === drafts.activeId ? pos.ticket : tab.snapshot
@@ -193,18 +193,20 @@ function POSView() {
       })
       if (!ok) return
     }
+    if (antesDeBorrar) await antesDeBorrar()
     const result = drafts.closeTab(id, pos.ticket)
     if (!result) return
     if (result.switched) pos.setTicketDirect(result.newTicket)
   }
 
   // Modo Caja: "Anular cuenta" = cerrar la pestaña (borra el borrador, con confirmación si tiene platos); si es la única, se vacía.
-  const handleAnularCuenta = async (): Promise<void> => {
-    if (drafts.tabs.length > 1) await handleCloseTab(drafts.activeId)
-    else await handleClearTicket()
+  // Con platos marchados, `antesDeBorrar` imprime el ANULADO para cocina (solo si se confirmó).
+  const handleAnularCuenta = async (antesDeBorrar?: () => Promise<void>): Promise<void> => {
+    if (drafts.tabs.length > 1) await handleCloseTab(drafts.activeId, antesDeBorrar)
+    else await handleClearTicket(antesDeBorrar)
   }
 
-  const handleClearTicket = async () => {
+  const handleClearTicket = async (antesDeBorrar?: () => Promise<void>) => {
     if (isEmpty) return
     const label = drafts.tabs.find(t => t.id === drafts.activeId)?.label ?? 'Ticket'
     const ok = await confirm({
@@ -212,7 +214,9 @@ function POSView() {
       message: <>Se quitarán todos los productos del ticket.<br /><strong>{describeTicket(label, pos.ticket)}</strong></>,
       confirmLabel: 'Vaciar ticket',
     })
-    if (ok) pos.clearTicket()
+    if (!ok) return
+    if (antesDeBorrar) await antesDeBorrar()
+    pos.clearTicket()
   }
 
   /** Cobro de la cuenta activa (CobroModal y "Partes iguales" del Modo Caja): una venta, impresión y siguiente cuenta. */

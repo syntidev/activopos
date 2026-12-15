@@ -81,8 +81,9 @@ interface ModoCajaProps {
   onCantidad:     (productId: number, variantId: number | null | undefined, qty: number) => void
   onQuitar:       (productId: number, variantId: number | null | undefined) => void
   onCobrar:       () => void
-  /** Anula la cuenta activa (confirmación y borrado del borrador: el mismo flujo de cerrar pestaña). */
-  onAnular:       () => Promise<void>
+  /** Anula la cuenta activa (confirmación y borrado del borrador: el mismo flujo de cerrar pestaña). `antesDeBorrar` corre
+   *  solo si se confirmó, antes de borrar: con platos marchados imprime el ANULADO para cocina. */
+  onAnular:       (antesDeBorrar?: () => Promise<void>) => Promise<void>
   /** Acciones del POS de siempre (cliente, descuento, cargo, crédito), en ⋯ de la cuenta. */
   acciones:       ReadonlyArray<{ texto: string; onClick: () => void; deshabilitada?: boolean }>
   /** Cuenta en PDF ("corte de consumo"): respaldo de Imprimir ▾ › Cuenta cuando este equipo no tiene impresora térmica. */
@@ -264,7 +265,7 @@ export function ModoCaja(props: ModoCajaProps) {
   }
 
   const anular = async (): Promise<void> => {
-    await props.onAnular()
+    await props.onAnular(comanda.hayMarchado ? comanda.anularMarchado : undefined)
     setIrVacia(true)
   }
 

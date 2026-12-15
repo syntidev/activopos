@@ -163,6 +163,7 @@ export function CuentaPanel(props: CuentaPanelProps) {
                       // ui-ok: opción de menú
                       <button key={a.texto} type="button" role="menuitem" className={s.menuItem} disabled={a.deshabilitada} onClick={() => { setMenu(null); a.onClick() }}>{a.texto}</button>
                     ))}
+                    {vacia && <p className={s.menuNota} data-testid="cuenta-mas-nota">Agrega un plato para usar estas opciones</p>}
                     <hr className={s.menuSeparador} />
                     {/* ui-ok: opción de menú */}
                     <button type="button" role="menuitem" className={`${s.menuItem} ${s.menuItemPeligro}`} onClick={() => { setMenu(null); props.onAnular() }}>Anular cuenta</button>

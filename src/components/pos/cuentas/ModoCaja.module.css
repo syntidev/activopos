@@ -487,6 +487,7 @@
 .menuItem:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-navy-ring); outline-offset: calc(var(--ctl-focus-offset) * -1); }
 .menuItem:disabled { color: var(--text-secondary); cursor: not-allowed; }
 .menuItemPeligro { color: var(--pos-rojo); }
+.menuNota { margin: 0; padding: var(--space-1) var(--space-3) var(--space-2); font-size: var(--text-xs); color: var(--text-secondary); }
 
 @keyframes menuEntra { from { opacity: 0; transform: scale(0.96) translateY(-4px); } to { opacity: 1; transform: none; } }
 

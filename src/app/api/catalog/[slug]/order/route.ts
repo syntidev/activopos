@@ -24,6 +24,7 @@ import { readCobroEffective } from '@/lib/cobro-precios'
 import { PulsoOrderSchema, cleanAttribution } from '@/lib/pulso-events'
 import { pulsoRequestContext } from '@/lib/pulso-ua'
 import { isSoldOutToday, OptionError, resolveOptions, type ChosenOption } from '@/lib/carta/options'
+import { vencerPedidosSinPago } from '@/lib/pedido-vence'
 
 const slugSchema = z.string().regex(/^[a-z0-9-]{3,50}$/)
 
@@ -309,6 +310,8 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
 
   // Un pedido web NUNCA va a cocina solo por haber entrado (decisión de Carlos): nace en Pedidos (received, send_to_kds=false) y una
   // persona lo envía tras confirmar el pago o autorizar el crédito (POST /api/orders/[id]/enviar-cocina, lib/carta-cocina.ts).
+
+  await vencerPedidosSinPago(business.id) // sin cron: los pedidos viejos sin pago sueltan su reserva antes de calcular stock
 
   const { rate } = await getActiveRate(business.id)
 

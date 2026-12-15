@@ -1,4 +1,5 @@
 import { avisosNoEnviadoACocina } from '@/lib/kds-aviso'
+import { vencerPedidosSinPago } from '@/lib/pedido-vence'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
@@ -75,6 +76,8 @@ export async function GET(req: NextRequest) {
       const denied = await guardEntitlement(session.businessId, 'kds')
       if (denied) return denied
     }
+
+    await vencerPedidosSinPago(session.businessId) // sin cron: el vencimiento se revisa al leer Pedidos
 
     const where = {
       // business_id inyectado por el tenant layer

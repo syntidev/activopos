@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { readFinancingConfig } from '@/lib/financing'
 import { readDivisaMethodIds, splitPayMethods } from '@/lib/catalog-divisa'
+import { VENCE_HORAS_MAX, horasParaVencer } from '@/lib/pedido-vence'
 
 /**
  * Configuración → "Cobro y precios": un solo lugar para lo que el negocio decide sobre moneda, precio Divisa, Cashea,
@@ -14,6 +15,7 @@ import { readDivisaMethodIds, splitPayMethods } from '@/lib/catalog-divisa'
  *   Nuevo (opcional):        settings.cobro_precios = { collect_in, divisa_enabled, cashea_enabled, catalog_price_display }.
  *   catalog_price_display: 'both' (ausente = como siempre: cada precio en $ y Bs) | 'usd_total_bs' (cada producto solo en $; el Bs va en el
  *   total del carrito/checkout/WhatsApp y la tasa BCV del día queda visible en la Carta). El POS y la caja no lo leen.
+ *   Clave RAÍZ (no dentro de cobro_precios), solo se edita desde aquí: settings.pedido_vence_horas — ver src/lib/pedido-vence.ts.
  */
 
 export const COLLECT_IN = ['both', 'bs', 'usd'] as const
@@ -39,6 +41,8 @@ export interface CobroPrecios {
   catalog_price_display: PriceDisplay
   divisa_method_ids: number[]
   template: CatalogTemplate
+  /** Horas tras las que un pedido web sin pago se cancela solo y libera su reserva (settings.pedido_vence_horas). 0 = nunca. Ausente = 24. */
+  pedido_vence_horas: number
 }
 
 /** Lo que de verdad se aplica (suma el interruptor y "Cobras en"). */
@@ -94,6 +98,7 @@ export function readCobroPrecios(business: BusinessLike, businessId?: number): C
     catalog_price_display: priceDisplayOf(s),
     divisa_method_ids: readDivisaMethodIds(business.settings),
     template:       business.catalog_template === 'premium' || business.catalog_template === 'carta' ? business.catalog_template : 'generic',
+    pedido_vence_horas: horasParaVencer(business.settings),
   }
 }
 
@@ -104,6 +109,7 @@ export const cobroPatchSchema = z.strictObject({
   catalog_price_display: z.enum(PRICE_DISPLAY).optional(),
   divisa_method_ids: z.array(z.number().int().positive()).max(50).optional(),
   template:          z.enum(SELECTABLE_TEMPLATES).optional(),
+  pedido_vence_horas: z.number().int().min(0).max(VENCE_HORAS_MAX).optional(),
 }).refine(d => Object.values(d).some(v => v !== undefined), { message: 'Nada que guardar' })
 export type CobroPatch = z.infer<typeof cobroPatchSchema>
 

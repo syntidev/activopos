@@ -248,6 +248,15 @@ sharp              → Procesamiento de imágenes WebP
   Platos de categorías sin `requires_preparation` nacen listos. El estado del pedido sale de sus platos (todos listos → `ready`).
 - Cancelar desde el panel tacha los platos en las estaciones (aviso a cocina) y libera la reserva.
 
+### Configuración — nada solo por SQL (regla de Carlos, 2026-12-15)
+- Texto de la regla: "Nada debe ser hardcodeado por comando; para las pruebas sí, pero dejar siempre el cambio en el configurador."
+- Todo ajuste que decide el DUEÑO del negocio (claves de `business.settings` y columnas de preferencia de Business/Category/Product)
+  se ve y se cambia en el panel (Configuración, o el editor de producto/categoría). El SQL queda solo para pruebas y soporte.
+- Excepción: los flags de módulos de pago/plan (`reservas_enabled`, `restaurante_enabled`, `evento_enabled`, `addons`, `catalog_plan`,
+  `subscription_*`, `settings.legacy_price`) NO los escribe el tenant: se manejan desde el panel super-admin (admin.activopos.com).
+- Todo ajuste nuevo que un CLI agregue a settings llega con su control en Configuración en el mismo commit; un ajuste sin control no
+  está terminado (Definition of Done).
+
 ### Arquitectura
 - Sin `branch_id` en tablas transaccionales (v1)
 - Un negocio = un tenant = una instalación activa

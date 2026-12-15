@@ -10,6 +10,7 @@ import { readSynonyms, synonymsInputSchema } from '@/lib/search-synonyms'
 import { readTrustStrip, trustStripInputSchema } from '@/lib/trust-strip'
 import { fichaConfianzaInputSchema, readFichaConfianza } from '@/lib/ficha-confianza'
 import { paginasInputSchema, readPaginas } from '@/lib/paginas-legales'
+import { garminGuideEnabled } from '@/lib/garmin-guide'
 
 const financingSchema = z.object({
   // Config de financiamiento completa (modo, nombre, frase, logo). Ver .doc/CONTRATO_FINANCIAMIENTO.md.
@@ -25,7 +26,9 @@ const financingSchema = z.object({
   ficha_confianza:         fichaConfianzaInputSchema.optional(),
   // Páginas de ayuda (Markdown del negocio): vacía = no se publica.
   paginas_legales:         paginasInputSchema.optional(),
-}).refine(d => d.financing !== undefined || d.catalog_financing_badge !== undefined || d.catalog_stock_display !== undefined || d.search_synonyms !== undefined || d.trust_strip !== undefined || d.ficha_confianza !== undefined || d.paginas_legales !== undefined, { message: 'Nada que guardar' })
+  // Guía "Tu Garmin, paso a paso" en la ficha premium de productos Garmin (settings.garmin_guide, lib/garmin-guide.ts).
+  garmin_guide:            z.boolean().optional(),
+}).refine(d => d.financing !== undefined || d.catalog_financing_badge !== undefined || d.catalog_stock_display !== undefined || d.search_synonyms !== undefined || d.trust_strip !== undefined || d.ficha_confianza !== undefined || d.paginas_legales !== undefined || d.garmin_guide !== undefined, { message: 'Nada que guardar' })
 
 const upgradeSchema = z.object({
   action: z.literal('request_upgrade'),
@@ -58,6 +61,7 @@ export async function GET() {
       trust_strip:             readTrustStrip(settings),
       ficha_confianza:         readFichaConfianza(settings),
       paginas_legales:         { pagos: '', envios: '', cambios: '', ...readPaginas(settings) },
+      garmin_guide:            garminGuideEnabled(settings),
     },
   })
 }
@@ -103,6 +107,7 @@ export async function PATCH(req: NextRequest) {
           ...(data.trust_strip !== undefined ? { trust_strip: data.trust_strip } : {}),
           ...(data.ficha_confianza !== undefined ? { ficha_confianza: data.ficha_confianza } : {}),
           ...(data.paginas_legales !== undefined ? { paginas_legales: data.paginas_legales } : {}),
+          ...(data.garmin_guide !== undefined ? { garmin_guide: data.garmin_guide } : {}),
         },
       },
     })

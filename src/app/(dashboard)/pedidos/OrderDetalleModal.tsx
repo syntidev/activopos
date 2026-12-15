@@ -15,9 +15,11 @@ import { priceForMode, variantBases } from '@/lib/pricing'
 import { bs, dual, usd } from './money'
 import { ClienteResumen } from './ClienteResumen'
 import { CerrarCreditoModal } from './CerrarCreditoModal'
+import { CobroAdicionalModal } from './CobroAdicionalModal'
 import { PagoResumen } from './PagoBadge'
 import type { PedidoClienteResumen, PedidoPagoFields } from './pago'
 import type { BlockedProduct, FinancingAction, FinancingColumns, TicketFinancing } from '@/types/financing'
+import type { PedidoCobro } from '@/types/pedidos'
 import styles from './NuevoPedidoModal.module.css'
 import d from './OrderDetalleModal.module.css'
 
@@ -64,6 +66,8 @@ interface EditableItem {
   note?: string | null
   /** La línea trae opciones de la carta (huevo extra, término…): no se le suman unidades de otra línea. */
   hasOptions?: boolean
+  /** Ticket de la venta adicional que cobró esta línea ("Agregar y cobrar aparte"); null = línea del pedido original. */
+  adicional?: string | null
 }
 
 /** Línea del `ticket` que devuelve PATCH /api/orders/{id}/price-mode. */
@@ -104,9 +108,15 @@ export interface OrderDetail extends FinancingColumns, PedidoPagoFields {
     modifiers?: unknown
     /** void = tachada en cocina: queda como historia y no se edita. */
     kds_status?: string | null
+    /** Ticket de la venta adicional que cobró la línea (null = pedido original). */
+    adicional?: string | null
   }[]
   /** Venta enlazada (cobrado o a crédito): con venta el pedido ya no admite edición de ítems. */
   sale_id?: number | null
+  /** Venta original + ventas adicionales cobradas aparte. */
+  cobros?: PedidoCobro[]
+  total_cobrado_usd?: number
+  total_cobrado_bs?: number
 }
 
 interface Props {
@@ -144,6 +154,7 @@ function toEditable(i: OrderDetail['items'][number], prev?: EditableItem): Edita
     price_source:       i.price_source,
     note:               i.note ?? null,
     hasOptions:         Array.isArray(i.modifiers) && i.modifiers.length > 0,
+    adicional:          i.adicional ?? null,
   }
 }
 
@@ -165,6 +176,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
   const [saving, setSaving]   = useState(false)
   const [delivering, setDelivering] = useState(false)
   const [creditoOpen, setCreditoOpen] = useState(false)
+  const [adicionalOpen, setAdicionalOpen] = useState(false)
   const [error, setError]     = useState('')
   const [businessName, setBusinessName] = useState('')
   const [modeBusy, setModeBusy]   = useState(false)
@@ -186,6 +198,8 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
   const [productResults, setProductResults] = useState<ProductResult[]>([])
   const productTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Con venta (cobrado o a crédito): un extra se cobra aparte, en una venta nueva enlazada al pedido.
+  const puedeAdicional = order !== null && !!order.sale_id && order.status !== 'cancelled'
   // Con venta (cobrado o a crédito) el servidor responde 409: no se ofrece editar.
   const editable = order !== null && EDITABLE_STATUSES.includes(order.status) && !order.sale_id
   // Un pedido ya cobrado, a crédito o con deuda de Cashea ya tiene venta: no se puede pedir Cashea (el servidor tampoco lo admite).
@@ -367,6 +381,17 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
     if (aviso) toast(aviso, 'success')
   }
 
+  /** Vuelve a leer el pedido completo (tras cobrar un adicional: líneas nuevas, total y cobros). */
+  const recargarPedido = async (): Promise<void> => {
+    try {
+      const j = await (await fetch(`/api/orders/${orderId}`)).json() as { order?: OrderDetail }
+      if (!j.order) return
+      setOrder(j.order)
+      setItems(liveItems(j.order).map((i) => toEditable(i)))
+      onUpdated(j.order)
+    } catch { /* se queda con lo que ya se mostraba */ }
+  }
+
   const handleFinancing = async (action: FinancingAction) => {
     if (!order || finBusy) return
     setFinBusy(true)
@@ -527,6 +552,11 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
           Cobrar
         </Button>
       )}
+      {puedeAdicional && (
+        <Button variant="secondary" size="md" onClick={() => setAdicionalOpen(true)} data-testid="detalle-cobro-adicional">
+          Agregar y cobrar aparte
+        </Button>
+      )}
       {editable && (
         <Button
           variant="primary"
@@ -558,7 +588,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
             {!editable && (
               <p className={styles.error} role="status">
                 {order.sale_id
-                  ? 'Este pedido ya tiene el pago registrado: no admite edición de ítems.'
+                  ? 'Este pedido ya tiene el pago registrado: no admite edición de ítems. Para un extra usa «Agregar y cobrar aparte».'
                   : `Este pedido ya no admite edición de ítems (estado: ${order.status}).`}
               </p>
             )}
@@ -638,6 +668,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
                           </span>
                         )}
                         {item.note && <span className={d.sub} data-testid="line-note">Nota: {item.note}</span>}
+                        {item.adicional && <span className={d.tagAdicional} data-testid="line-adicional">Adicional · venta {item.adicional}</span>}
                         <span className={d.unit}>
                           {usd(item.price_per_unit_usd)} c/u{rate > 0 && ` · ${bs(item.price_per_unit_usd * rate)}`}
                         </span>
@@ -703,6 +734,30 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
 
             {order.pago_estado && order.pago && <PagoResumen estado={order.pago_estado} pago={order.pago} rate={rate} />}
 
+            {(order.cobros?.some((c) => c.tipo === 'adicional') ?? false) && (
+              <section className={d.cobros} aria-label="Cobros del pedido" data-testid="detalle-cobros">
+                <span className={styles.label}>Cobros</span>
+                <ul className={d.cobroList}>
+                  {(order.cobros ?? []).map((c, n) => (
+                    <li key={c.sale_id} className={d.cobroRow} data-testid="detalle-cobro">
+                      <span className={d.cobroName}>
+                        {c.tipo === 'venta' ? 'Venta' : `Adicional ${n}`} · {c.ticket_number}
+                        {c.status === 'credit' && <span className={styles.lineTag}>A crédito</span>}
+                        {(c.status === 'returned' || c.status === 'cancelled') && <span className={styles.lineTag}>{c.status === 'returned' ? 'Devuelta' : 'Anulada'}</span>}
+                      </span>
+                      <span className={d.lineTotal}>{usd(c.total_usd)}<span className={d.lineBs}>{bs(c.total_bs)}</span></span>
+                    </li>
+                  ))}
+                </ul>
+                <div className={d.cobroRow}>
+                  <span className={d.cobroTotal}>Total cobrado</span>
+                  <span className={d.lineTotal} data-testid="detalle-total-cobrado">
+                    {usd(order.total_cobrado_usd ?? 0)}<span className={d.lineBs}>{bs(order.total_cobrado_bs ?? 0)}</span>
+                  </span>
+                </div>
+              </section>
+            )}
+
             <FinancingPanel
               rejectQuestion={order.pago_estado === 'cobrado' && (order.pago?.cashea_asignado_usd ?? 0) > 0
                 ? `¿Rechazar Cashea? El saldo de ${usd(order.pago?.cashea_asignado_usd ?? 0)} asignado a Cashea vuelve a ser deuda del cliente.`
@@ -742,6 +797,17 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
         onClose={() => setCreditoOpen(false)}
         onDone={() => { setCreditoOpen(false); void recargarPago('Pedido cerrado a crédito') }}
         onReloadClient={() => { void recargarPago() }}
+      />
+    )}
+    {order && (
+      <CobroAdicionalModal
+        open={adicionalOpen}
+        orderId={order.id}
+        orderNumber={order.order_number}
+        priceMode={priceMode}
+        rate={rate}
+        onClose={() => setAdicionalOpen(false)}
+        onDone={() => { setAdicionalOpen(false); void recargarPedido() }}
       />
     )}
     <ConfirmDialog

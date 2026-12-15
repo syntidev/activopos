@@ -1,10 +1,13 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Modal, useToast } from '@/components/ui'
+import { Modal, Pestanas, useToast } from '@/components/ui'
 import { SepararCuenta } from '@/components/cuentas/SepararCuenta'
 import { agruparExtras } from '@/lib/pos-modo-cuentas'
-import type { TicketItem, TicketState } from '@/lib/pos'
+import type { PaymentInput, TicketItem, TicketState } from '@/lib/pos'
+import type { PaymentMethod } from '@/hooks/usePOS'
+import { PartesIguales } from './PartesIguales'
+import m from './ModoCaja.module.css'
 import type { ApiDraft } from '@/hooks/useDraftTabs'
 import type { CuentaDestino, LineaSeparable, RepartoSalida, SepararCuentaInput, SepararLineaInput } from '@/types/separar-cuenta'
 
@@ -28,7 +31,18 @@ export interface SepararCajaProps {
   onCerrar: () => void
   /** El servidor separó: el padre aplica las dos cuentas y decide cuál queda activa (y si abre el cobro). */
   onSeparada: (r: { origen: ApiDraft; destino: ApiDraft }, accion: 'cobrar' | 'nueva' | 'otra', etiquetaDestino: string) => void
+  /** Partes iguales: total de la cuenta (el mismo del cobro), métodos normales y el cobro en una venta con N pagos. */
+  totalUsd:   number
+  totalBs:    number
+  metodos:    PaymentMethod[]
+  cobroBloqueado: boolean
+  onCobrarPartes: (pagos: PaymentInput[]) => Promise<void>
+  /** Con un solo plato no hay nada que repartir por ítems: se abre directo en Partes iguales. */
+  soloPartes?: boolean
 }
+
+type Modo = 'items' | 'partes'
+
 
 const ETIQUETA_MAX = 20
 const clave = (i: TicketItem): string => `${i.product_id}-${i.variant_id ?? 'x'}`
@@ -36,9 +50,10 @@ const neto = (i: TicketItem): number => Math.max(0, i.subtotal_usd - i.discount_
 const r3 = (n: number): number => Math.round(n * 1000) / 1000
 const nombreLinea = (i: TicketItem): string => (i.variant_label ? `${i.product_name} · ${i.variant_label}` : i.product_name)
 
-export function SepararCaja({ draftId, ticket, itemIds, etiqueta, rate, destinos, onCerrar, onSeparada }: SepararCajaProps) {
+export function SepararCaja({ draftId, ticket, itemIds, etiqueta, rate, destinos, onCerrar, onSeparada, totalUsd, totalBs, metodos, cobroBloqueado, onCobrarPartes, soloPartes = false }: SepararCajaProps) {
   const { toast } = useToast()
   const [ocupado, setOcupado] = useState(false)
+  const [modo, setModo] = useState<Modo>(soloPartes ? 'partes' : 'items')
 
   const grupos = useMemo<Grupo[]>(() => agruparExtras(ticket.items).flatMap(g => {
     const platoId = itemIds.get(clave(g.plato))
@@ -93,17 +108,29 @@ export function SepararCaja({ draftId, ticket, itemIds, etiqueta, rate, destinos
 
   return (
     <Modal open onClose={() => { if (!ocupado) onCerrar() }} title={`Separar cuenta · ${etiqueta}`} size="lg">
-      <SepararCuenta
-        lineas={lineas}
-        rate={rate}
-        ocupado={ocupado}
-        etiquetaSugerida={`${etiqueta} · `.slice(0, ETIQUETA_MAX)}
-        acciones={{
-          cobrar: salida => { void separar(salida, 'cobrar', 'nueva', aparte) },
-          nueva:  (salida, et) => { void separar(salida, 'nueva', 'nueva', et) },
-          otra:   { cuentas: destinos, elegir: (salida, d) => { void separar(salida, 'otra', { draft_id: Number(d.id) }, d.etiqueta) } },
-        }}
+      <div className={m.separarRaiz}>
+      <Pestanas
+        items={soloPartes ? [{ id: 'partes', label: 'Partes iguales' }] : [{ id: 'items', label: 'Por ítems' }, { id: 'partes', label: 'Partes iguales' }]}
+        valor={modo}
+        onChange={id => setModo(id === 'partes' ? 'partes' : 'items')}
+        ariaLabel="Cómo separar la cuenta"
       />
+      {modo === 'partes' ? (
+        <PartesIguales totalUsd={totalUsd} totalBs={totalBs} metodos={metodos} bloqueado={cobroBloqueado} onCobrar={onCobrarPartes} />
+      ) : (
+        <SepararCuenta
+          lineas={lineas}
+          rate={rate}
+          ocupado={ocupado}
+          etiquetaSugerida={`${etiqueta} · `.slice(0, ETIQUETA_MAX)}
+          acciones={{
+            cobrar: salida => { void separar(salida, 'cobrar', 'nueva', aparte) },
+            nueva:  (salida, et) => { void separar(salida, 'nueva', 'nueva', et) },
+            otra:   { cuentas: destinos, elegir: (salida, d) => { void separar(salida, 'otra', { draft_id: Number(d.id) }, d.etiqueta) } },
+          }}
+        />
+      )}
+      </div>
     </Modal>
   )
 }

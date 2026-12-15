@@ -5,7 +5,8 @@ import type { ReactNode } from 'react'
 import { LayoutList, ShoppingBasket, Receipt } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { calcularTotales, ticketVacio } from '@/lib/pos'
-import type { ProductForPOS, TicketState, TicketTotals } from '@/lib/pos'
+import type { PaymentInput, ProductForPOS, TicketState, TicketTotals } from '@/lib/pos'
+import type { PaymentMethod } from '@/hooks/usePOS'
 import type { PriceMode } from '@/lib/pricing'
 import type { ProductVariant } from '@/components/products/VariantSelector'
 import type { ApiDraft, DraftTab } from '@/hooks/useDraftTabs'
@@ -88,6 +89,9 @@ interface ModoCajaProps {
   onCuentaPdf:    () => void
   /** admin / super_admin: puede fijar productos en la pestaña Favoritos desde el POS. */
   puedeFijar:     boolean
+  /** Separar cuenta › Partes iguales: métodos normales del cobro y el cobro de la cuenta en una venta con N pagos. */
+  metodosPartes:  PaymentMethod[]
+  onCobrarPartes: (pagos: PaymentInput[]) => Promise<boolean>
   children?:      ReactNode
 }
 
@@ -158,7 +162,8 @@ export function ModoCaja(props: ModoCajaProps) {
   const abrirSeparar = async (): Promise<void> => {
     if (etiquetaActiva === null) { setEditando(true); setErrorEtiqueta('Ponle una etiqueta antes de separar: mesa, nombre o «Para llevar».'); return }
     const unidades = ticket.items.reduce((a, i) => a + (i.sale_mode === 'weight' ? 1 : i.quantity), 0)
-    if (unidades < 2) { toast('Para separar hace falta más de un plato en la cuenta.', 'warning'); return }
+    // Con un solo plato no hay reparto por ítems, pero sí "Partes iguales" (una pizza entre tres).
+    if (unidades < 1) { toast('Agrega un plato para separar la cuenta.', 'warning'); return }
     setPreparandoSeparar(true)
     const r = await drafts.sincronizar(drafts.activeId, ticket)
     setPreparandoSeparar(false)
@@ -403,6 +408,12 @@ export function ModoCaja(props: ModoCajaProps) {
           destinos={cuentas.filter(c => c.id !== drafts.activeId).map(c => ({ id: c.id, etiqueta: c.etiqueta }))}
           onCerrar={() => setSeparar(null)}
           onSeparada={separada}
+          totalUsd={totals.total_usd}
+          totalBs={totals.total_bs}
+          metodos={props.metodosPartes}
+          cobroBloqueado={cobroBloqueado}
+          onCobrarPartes={async pagos => { if (await props.onCobrarPartes(pagos)) setSeparar(null) }}
+          soloPartes={ticket.items.reduce((a, i) => a + (i.sale_mode === 'weight' ? 1 : i.quantity), 0) < 2}
         />
       )}
       {(ocupado || preparandoSeparar) && <div className={s.bloqueo} aria-hidden="true" />}

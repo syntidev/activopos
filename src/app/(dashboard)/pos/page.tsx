@@ -28,7 +28,7 @@ import { generarCorteConsumoPDF } from '@/components/pos/CorteConsumoPDF'
 import { useToast } from '@/components/ui'
 import { useConfirm } from '@/context/ConfirmContext'
 import { useHardwareScanner } from '@/hooks/useHardwareScanner'
-import type { ProductForPOS } from '@/lib/pos'
+import type { PaymentInput, ProductForPOS, SaleResult } from '@/lib/pos'
 import { ModoCaja, recordarEtiquetaCobrada } from '@/components/pos/cuentas/ModoCaja'
 import { MODO_CUENTAS_MAX_TICKETS } from '@/lib/pos-modo-cuentas'
 import styles from './pos.module.css'
@@ -215,6 +215,48 @@ function POSView() {
     if (ok) pos.clearTicket()
   }
 
+  /** Cobro de la cuenta activa (CobroModal y "Partes iguales" del Modo Caja): una venta, impresión y siguiente cuenta. */
+  const confirmarCobro = async (payments: PaymentInput[], cedula?: string | null): Promise<SaleResult> => {
+    // Con Cashea vivo se guardan los ítems y se cobra la venta del borrador (PATCH /pay); si dejó de estar aprobado, lanza.
+    const financingSaleId = await financing.prepareCobro()
+    const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
+    const result = await pos.procesarPago(payments, cedula, financingSaleId)
+    if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
+    // Impresión térmica automática (QZ Tray, config por equipo). Sin await
+    // y sin lanzar: una falla de impresión nunca debe demorar ni afectar
+    // una venta ya cobrada, solo avisar. Apagada en este equipo = no hace nada.
+    if (result.status === 'paid') {
+      void printSaleThermal(result.id, { auto: true }).then(printed => {
+        if (printed.state === 'error') {
+          // Respaldo (ticket HTML ya existente) SOLO si nada llegó a la impresora: si QZ ya recibió
+          // el trabajo, abrirlo imprimiría el ticket dos veces.
+          if (printed.sent) {
+            toast(`${printed.message} Revisa la impresora antes de reimprimir.`, 'warning')
+          } else {
+            toast(`${printed.message} Se abre el ticket para imprimirlo desde el navegador.`, 'warning')
+            window.open(`/api/sales/${result.id}/ticket`, '_blank')
+          }
+        }
+      })
+    }
+    await handlePaymentComplete()
+    return result
+  }
+
+  /** Separar cuenta › Partes iguales: la misma venta del cobro de siempre, con un pago por parte. */
+  const cobrarPartes = async (pagos: PaymentInput[]): Promise<boolean> => {
+    if (isEmpty) { toast('Agrega productos antes de cobrar', 'warning'); return false }
+    if (pos.ticket.financing?.status === 'requested') { toast('Cashea solicitado: falta la aprobación para cobrar', 'warning'); return false }
+    try {
+      const r = await confirmarCobro(pagos, pos.ticket.client_cedula ?? null)
+      toast(`Cobrada ${r.ticket_number} en ${pagos.length} partes`, 'success')
+      return true
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error al procesar el pago', 'error')
+      return false
+    }
+  }
+
   const handlePaymentComplete = async () => {
     // Modo Caja: tras cobrar se abre una cuenta vacía, nunca la de otra mesa.
     const nextTicket = await drafts.paymentComplete(modoCuentas ? { preferEmpty: true } : undefined)
@@ -277,32 +319,7 @@ function POSView() {
         onClose={() => pos.setShowCobro(false)}
         totals={totals}
         paymentMethods={cobroMethods}
-        onConfirm={async (payments, cedula) => {
-          // Con Cashea vivo se guardan los ítems y se cobra la venta del borrador (PATCH /pay); si dejó de estar aprobado, lanza.
-          const financingSaleId = await financing.prepareCobro()
-          const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
-          const result = await pos.procesarPago(payments, cedula, financingSaleId)
-          if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
-          // Impresión térmica automática (QZ Tray, config por equipo). Sin await
-          // y sin lanzar: una falla de impresión nunca debe demorar ni afectar
-          // una venta ya cobrada, solo avisar. Apagada en este equipo = no hace nada.
-          if (result.status === 'paid') {
-            void printSaleThermal(result.id, { auto: true }).then(printed => {
-              if (printed.state === 'error') {
-                // Respaldo (ticket HTML ya existente) SOLO si nada llegó a la impresora: si QZ ya recibió
-                // el trabajo, abrirlo imprimiría el ticket dos veces.
-                if (printed.sent) {
-                  toast(`${printed.message} Revisa la impresora antes de reimprimir.`, 'warning')
-                } else {
-                  toast(`${printed.message} Se abre el ticket para imprimirlo desde el navegador.`, 'warning')
-                  window.open(`/api/sales/${result.id}/ticket`, '_blank')
-                }
-              }
-            })
-          }
-          await handlePaymentComplete()
-          return result
-        }}
+        onConfirm={confirmarCobro}
         rate={pos.rate}
         clientId={pos.ticket.client_id}
         clientCedula={pos.ticket.client_cedula}
@@ -418,6 +435,8 @@ function POSView() {
         onAnular={handleAnularCuenta}
         onCuentaPdf={handleImprimirCuenta}
         puedeFijar={userRole !== 'cashier'}
+        metodosPartes={casheaApproved ? [] : cobroMethods.filter(m => !m.is_financing && m.type !== 'credit')}
+        onCobrarPartes={cobrarPartes}
         acciones={[
           { texto: pos.ticket.client_name ? `Cliente: ${pos.ticket.client_name}` : 'Asignar cliente', onClick: () => pos.setShowCliente(true) },
           { texto: 'Descuento (PIN)', onClick: () => pos.setShowPinDescuento(true), deshabilitada: isEmpty },

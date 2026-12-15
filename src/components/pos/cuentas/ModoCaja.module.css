@@ -703,3 +703,6 @@
   .spinner { animation-duration: 2s; }
   .tarjeta:hover:not(:disabled), .tarjeta:active:not(:disabled), .fila:active, .extraBoton:active { transform: none; }
 }
+
+/* Separar cuenta: pestañas Por ítems | Partes iguales sobre el contenido. */
+.separarRaiz { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }

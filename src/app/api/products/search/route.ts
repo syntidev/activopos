@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { getActiveRate } from '@/lib/bcv'
-import { matchVariant, parseSearch, productSearchWhere } from '@/lib/product-search'
+import { prisma } from '@/lib/prisma'
+import { matchVariant, parseSearch, productSearchWhere, type ParsedSearch } from '@/lib/product-search'
+import { readSynonyms, withDefaultSynonyms } from '@/lib/search-synonyms'
+import { corregirPalabra, vocabularioDe } from '@/lib/pos-modo-cuentas'
 
 const MAX_IDS = 50
 
@@ -16,9 +19,15 @@ export async function GET(req: NextRequest) {
 
     const sp           = req.nextUrl.searchParams
     // Búsqueda única (lib/product-search.ts): nombre, barcode, SKU, "Ref" en descripción, SKU y barcode de variante.
-    const parsed       = parseSearch(sp.get('q'))
-    const q            = parsed.q
-    const searchWhere  = productSearchWhere(parsed)
+    let parsed         = parseSearch(sp.get('q'))
+    // Sinónimos del negocio (business.settings.search_synonyms) + los de base, igual que el catálogo: solo SUMAN coincidencias.
+    const business     = parsed.q ? await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true } }) : null
+    const synonyms     = withDefaultSynonyms(readSynonyms(business?.settings))
+    const searchWhere  = productSearchWhere(parsed, synonyms)
+    // fuzzy=1 (Modo Caja): con 0 resultados, corrige 1 error de escritura en palabras de ≥5 letras contra los nombres del negocio.
+    // Un "código" sin dígitos ("smahs") es una palabra, no un barcode: también se corrige.
+    const fuzzy        = sp.get('fuzzy') === '1'
+    let corregidoA: string | null = null
     const limit        = Math.min(parseInt(sp.get('limit') ?? '20'), 50)
     const includeEmpty = sp.get('include_empty') !== 'false'
 
@@ -36,13 +45,12 @@ export async function GET(req: NextRequest) {
 
     if (ids === null && !searchWhere) return NextResponse.json({ ok: true, products: [] })
 
-    const [rawProducts, stockAgg, rate] = await Promise.all([
-      db.product.findMany({
+    const findProducts = (where: NonNullable<typeof searchWhere> | null) => db.product.findMany({
         where: {
           // business_id inyectado por el tenant layer
           active:       true,
           is_available: true,
-          ...(ids !== null ? { id: { in: ids } } : { AND: [searchWhere!] }),
+          ...(ids !== null ? { id: { in: ids } } : { AND: [where!] }),
         },
         select: {
           id:                 true,
@@ -80,7 +88,10 @@ export async function GET(req: NextRequest) {
           },
         },
         take: 50,
-      }),
+      })
+
+    const [firstHits, stockAgg, rate] = await Promise.all([
+      findProducts(searchWhere),
       db.inventoryEntry.groupBy({
         by:   ['product_id'],
         // business_id inyectado por el tenant layer
@@ -88,6 +99,20 @@ export async function GET(req: NextRequest) {
       }),
       getActiveRate(session.businessId).then(r => r.rate),
     ])
+
+    let rawProducts = firstHits
+    if (fuzzy && ids === null && rawProducts.length === 0 && parsed.sizes.length === 0 && !/\d/.test(parsed.code ?? '')) {
+      const corregido = await corregirConsulta(parsed, db)
+      if (corregido) {
+        const again = parseSearch(corregido)
+        const where = productSearchWhere(again, synonyms)
+        if (where) {
+          const hits = await findProducts(where)
+          if (hits.length > 0) { rawProducts = hits; parsed = again; corregidoA = corregido }
+        }
+      }
+    }
+    const q = parsed.q
 
     const stockMap = new Map(
       stockAgg.map(s => [
@@ -143,9 +168,24 @@ export async function GET(req: NextRequest) {
       .slice(0, ids !== null ? MAX_IDS : limit)
       .map(({ _score, ...p }) => p)
 
-    return NextResponse.json({ ok: true, products: scored, rate })
+    return NextResponse.json({ ok: true, products: scored, rate, ...(corregidoA ? { corregido_a: corregidoA } : {}) })
   } catch (e) {
     if (e instanceof TenantError) return NextResponse.json({ error: e.message }, { status: e.status })
     throw e
   }
+}
+
+type TenantDb = Awaited<ReturnType<typeof getAuthenticatedTenant>>['db']
+
+/** "smahs burguer" → "smash burger": cada palabra de ≥5 letras se acerca (1 error, transposición incluida) al vocabulario de los nombres. */
+async function corregirConsulta(parsed: ParsedSearch, db: TenantDb): Promise<string | null> {
+  const nombres = await db.product.findMany({ where: { active: true, is_available: true }, select: { name: true }, take: 5000 })
+  const vocab = vocabularioDe(nombres.map(n => n.name))
+  let cambio = false
+  const palabras = parsed.words.map(w => {
+    const c = corregirPalabra(w, vocab)
+    if (c) { cambio = true; return c }
+    return w
+  })
+  return cambio ? palabras.join(' ') : null
 }

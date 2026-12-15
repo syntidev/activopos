@@ -299,7 +299,9 @@
 .productos { container-type: inline-size; }
 .productosCabecera { padding: var(--space-4) var(--space-5) var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
 
-/* El buscador grande: el Input de la librería con alto, borde y letra del modo (selector descendiente: gana al módulo del Input). */
+/* El buscador grande: el Input de la librería con alto, borde y letra del modo. El Input se restila dentro de
+   #dashboard-root (selectores con id), así que estas reglas llevan el mismo id y un elemento más para ganar. */
+:global(#dashboard-root) .buscadorGrande input,
 .buscadorGrande input {
   min-height: var(--pos-search-h);
   height: var(--pos-search-h);
@@ -308,8 +310,12 @@
   border-color: var(--pos-navy);
   border-radius: var(--radius-lg);
 }
-[data-theme='dark'] .buscadorGrande input { border-color: var(--pos-navy-ring); }
-.buscadorGrande input:focus-visible { box-shadow: var(--pos-search-ring); }
+:global(#dashboard-root) .buscadorGrande input:hover:not(:disabled):not(:focus) { border-color: var(--pos-navy); }
+:global(#dashboard-root) .buscadorGrande input:focus,
+.buscadorGrande input:focus { border-color: var(--pos-navy); box-shadow: var(--pos-search-ring); }
+:global([data-theme='dark'] #dashboard-root) .buscadorGrande input,
+:global([data-theme='dark'] #dashboard-root) .buscadorGrande input:hover:not(:disabled):not(:focus),
+:global([data-theme='dark'] #dashboard-root) .buscadorGrande input:focus { border-color: var(--pos-navy-ring); }
 
 .avisoExtra {
   display: flex;
@@ -519,8 +525,9 @@
 .totalBs { font-size: var(--text-sm); color: var(--text-secondary); font-variant-numeric: tabular-nums; width: 100%; text-align: right; }
 .acciones { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: var(--space-3); }
 .acciones > button { min-width: 0; }
-.botonEspera { height: var(--pos-cobrar-h); }
-.botonCobrar {
+/* Dos clases: ganan a los tamaños del Button de la librería sin depender del orden de carga del CSS. */
+.acciones .botonEspera { height: var(--pos-cobrar-h); }
+.acciones .botonCobrar {
   height: var(--pos-cobrar-h);
   font-size: var(--pos-cobrar-font);
   font-weight: var(--weight-extrabold);
@@ -529,8 +536,8 @@
   box-shadow: var(--pos-cobrar-shadow);
   font-variant-numeric: tabular-nums;
 }
-.botonCobrar:hover:not(:disabled) { background-color: var(--pos-cobro-hover); border-color: var(--pos-cobro-hover); }
-.botonCobrar:disabled { box-shadow: none; }
+.acciones .botonCobrar:hover:not(:disabled) { background-color: var(--pos-cobro-hover); border-color: var(--pos-cobro-hover); }
+.acciones .botonCobrar:disabled { box-shadow: none; }
 
 .lineaEntra { animation: lineaEntra var(--pos-enter-ms) var(--pos-ease-out); }
 @keyframes lineaEntra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

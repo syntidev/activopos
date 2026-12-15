@@ -39,6 +39,19 @@ export function edadCuenta(minutos: number): EdadCuenta {
   return 'normal'
 }
 
+/** Una cuenta VACÍA (0 platos) más vieja que esto no se lista en "Abiertas" (no se borra: sigue siendo su borrador). */
+export const VACIA_OCULTA_MIN = 24 * 60
+
+/** Edad visible de una fila: una cuenta sin platos no envejece (nada que cobrar, nada que alertar). */
+export function edadFila(platos: number, minutos: number): EdadCuenta {
+  return platos === 0 ? 'normal' : edadCuenta(minutos)
+}
+
+/** ¿Se lista la cuenta? Las vacías de más de 24 h son ruido: quedan fuera de la lista y del contador "Abiertas". */
+export function cuentaVisible(platos: number, minutos: number): boolean {
+  return platos > 0 || minutos < VACIA_OCULTA_MIN
+}
+
 /** "12 min", "1 h 05", "3 h": legible de un vistazo. */
 export function formatoMinutos(min: number): string {
   if (min < 60) return `${min} min`

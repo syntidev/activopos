@@ -4,7 +4,8 @@ import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { PLAN_LIMITS, PLAN_DISPLAY, type PlanTier } from '@/lib/plan-limits'
 import { planDenied } from '@/lib/plan-guard'
-import { ENTITLEMENT_SELECT, entitlementDeniedReason, entitlementsOf, hasEntitlement, parseAddons, type PreferenceModuleKey } from '@/lib/entitlements'
+import { ENTITLEMENT_SELECT, canUse, canUseRestaurante, entitlementDeniedReason, entitlementsOf, hasEntitlement, parseAddons, type PreferenceModuleKey } from '@/lib/entitlements'
+import { readModoCuentas } from '@/lib/pos-modo-cuentas'
 
 const ALLOWED_MODULES = [
   'pos', 'inventory', 'caja', 'pedidos', 'catalog',
@@ -107,7 +108,7 @@ export async function GET() {
 
   const business = await prisma.business.findUnique({
     where:  { id: session.businessId },
-    select: { ...ENTITLEMENT_SELECT, reservas_enabled: true, restaurante_enabled: true },
+    select: { ...ENTITLEMENT_SELECT, reservas_enabled: true, restaurante_enabled: true, settings: true },
   })
 
   if (!business) return NextResponse.json({ error: 'Negocio no encontrado' }, { status: 404 })
@@ -135,5 +136,9 @@ export async function GET() {
     // Derechos efectivos (plan vigente + add-ons): Sidebar y TabModulos deciden desde ESTA fuente (candado/mejora), no desde modules_enabled.
     entitlements:     entitlementsOf(business),
     addons:           parseAddons(business.addons),
+    // Modo Caja restaurante (settings.pos_modo_cuentas): DashboardShell pinta la franja Caja · Pedidos · Cocina en /pedidos y /kds.
+    pos_modo_cuentas: readModoCuentas(business.settings),
+    // Mismo criterio que la puerta de /kds (kds/layout.tsx) y GET /api/pos/cuentas: "Cocina" enlaza solo si la pantalla existe.
+    kds_activo:       canUse(business, 'kds') || canUseRestaurante(business),
   })
 }

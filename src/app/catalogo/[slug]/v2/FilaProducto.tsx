@@ -3,13 +3,14 @@
 import Link from 'next/link'
 import { ImageOff } from 'lucide-react'
 import { fmtBs, fmtUsd } from '@/lib/catalog/v2'
+import { rutaFicha } from '@/lib/catalog/nav'
+import { useEnlaceV2 } from './enlaces'
 import type { ProductoV2 } from '@/types/catalogo-v2'
 import { ControlCantidad } from './ControlCantidad'
 import styles from './producto.module.css'
 
 export interface FilaProductoProps {
   producto:    ProductoV2
-  slug:        string
   tasa:        number
   telefono:    string
   /** catalog_price_display='usd_total_bs': el producto va solo en $ (el Bs va en los totales). */
@@ -24,7 +25,8 @@ export interface FilaProductoProps {
  * Fila de producto (B · Mostrador rápido): foto 76 px, nombre a 2 líneas, "$X · Bs. Y" en una línea y el control a la derecha.
  * El nombre es el enlace a la ficha y cubre toda la fila (el control queda por encima). Sin estrellas ni sellos inventados.
  */
-export function FilaProducto({ producto: p, slug, tasa, telefono, bsSoloTotal, forma = 'fila', prioridad = false }: FilaProductoProps) {
+export function FilaProducto({ producto: p, tasa, telefono, bsSoloTotal, forma = 'fila', prioridad = false }: FilaProductoProps) {
+  const href = useEnlaceV2()
   const conPrecio = p.precioUsd > 0 && p.estado !== 'consultar'
   const unidad = p.porPeso ? '/kg' : ''
   return (
@@ -38,7 +40,7 @@ export function FilaProducto({ producto: p, slug, tasa, telefono, bsSoloTotal, f
       </div>
       <div className={styles.info}>
         <h3 className={styles.nombre}>
-          <Link href={`/catalogo/${slug}/p/${p.id}`} prefetch={false} className={styles.enlace}>{p.nombre}</Link>
+          <Link href={href(rutaFicha(p.id))} prefetch={false} className={styles.enlace} data-catalog-card>{p.nombre}</Link>
         </h3>
         {conPrecio ? (
           <p className={styles.precio}>
@@ -56,7 +58,7 @@ export function FilaProducto({ producto: p, slug, tasa, telefono, bsSoloTotal, f
         {p.pocas && p.estado === 'disponible' && <p className={styles.pocas}>Quedan pocas</p>}
       </div>
       <div className={styles.control}>
-        <ControlCantidad producto={p} slug={slug} telefono={telefono} />
+        <ControlCantidad producto={p} telefono={telefono} />
       </div>
     </article>
   )

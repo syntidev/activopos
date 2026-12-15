@@ -109,7 +109,7 @@ export default async function CatalogoPage({ params, searchParams }: PageProps) 
 
   // Catálogo estándar 360: interruptor por negocio (Configuración › Tema Visual). El dueño puede verlo antes con ?vista=v2.
   if (catalogoV2Activo(business.settings) || (isOwnerPreview && searchParams?.vista === 'v2')) {
-    return <PaginaV2 slug={params.slug} businessId={business.id} />
+    return <PaginaV2 slug={params.slug} businessId={business.id} vista={!catalogoV2Activo(business.settings)} />
   }
 
   const [products, rate, stockEntries, paymentMethods, dbCategories] = await Promise.all([

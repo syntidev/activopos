@@ -25,6 +25,8 @@ const FOTOS: Record<string, { color: string; forma: 'bolsa' | 'botella' | 'caja'
   harina: { color: '#F4D35E', forma: 'bolsa' },
   pasta: { color: '#EE9B00', forma: 'caja' },
   queso: { color: '#FFF3B0', forma: 'redondo' },
+  queso2: { color: '#FFE08A', forma: 'caja' },
+  queso3: { color: '#FFF8D6', forma: 'bolsa' },
   jamon: { color: '#F4A3A8', forma: 'redondo' },
   torta: { color: '#FCE1E4', forma: 'redondo' },
   refresco: { color: '#9B2226', forma: 'botella' },

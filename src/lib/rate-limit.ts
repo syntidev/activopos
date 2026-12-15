@@ -17,6 +17,13 @@ export const catalogLimiter = new RateLimiterMemory({
   duration: 60,   // por minuto
 })
 
+// Fotos de la ficha del catálogo 360 (GET /api/catalog/[slug]/foto/[id]): una ficha pide 1-3 anchos por foto y la URL es
+// inmutable (caché del navegador y de Nginx), así que 240/min por IP solo frena a quien intente regenerar en masa. Por proceso.
+export const catalogFotoLimiter = new RateLimiterMemory({
+  points:   240,
+  duration: 60,
+})
+
 // Búsqueda pública del catálogo (GET /api/catalog/[slug]/search): además del tope por IP, un tope por SLUG para que
 // muchas IPs juntas no puedan raspar un mismo catálogo. Por proceso (RateLimiterMemory), como los demás.
 export const catalogSearchSlugLimiter = new RateLimiterMemory({

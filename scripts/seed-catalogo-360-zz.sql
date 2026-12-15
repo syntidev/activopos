@@ -67,6 +67,13 @@ SET p.category_id = c.id, p.sale_mode = z.mode,
     p.images = IF(z.photo IS NULL, NULL, CONCAT('["/uploads/', @b, '/zzg/', z.photo, '.webp"]'))
 WHERE p.business_id = @b;
 
+-- Ficha (fase 2): galería de 3 fotos y descripción en el queso; descripción en la franela (variantes).
+UPDATE products SET images = CONCAT('["/uploads/', @b, '/zzg/queso.webp","/uploads/', @b, '/zzg/queso2.webp","/uploads/', @b, '/zzg/queso3.webp"]'),
+  description = 'Queso blanco duro llanero, salado y firme. Se corta al momento: pide el peso que necesites.'
+WHERE business_id = @b AND name = 'ZZG Queso Blanco Duro';
+UPDATE products SET description = 'Franela 100 % algodón peinado. Tallas S, M y L.'
+WHERE business_id = @b AND name = 'ZZG Franela Algodón';
+
 -- Existencias base: se borran reservas y ventas de corridas anteriores.
 DELETE FROM inventory_entries WHERE business_id = @b;
 INSERT INTO inventory_entries (business_id, product_id, quantity, waste, entry_type, entered_at, created_at, created_by)

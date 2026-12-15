@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
 import { netByProduct } from '@/lib/sales-returns'
@@ -27,6 +28,29 @@ export interface NegocioFila {
   catalog_instagram:    string | null
   catalog_cover_path:   string | null
   settings:             unknown
+}
+
+/** Columnas del negocio que usan las tres pantallas del 360 (portada, listado y ficha). */
+export const NEGOCIO_V2_SELECT = {
+  id: true, name: true, catalog_title: true, logo_path: true, phone: true, city: true, state: true, catalog_desc: true,
+  catalog_desc_enabled: true, catalog_hours: true, catalog_instagram: true, catalog_cover_path: true, settings: true,
+  theme_color: true, updated_at: true,
+} as const
+
+/** Negocio + versión de portada, listo para cargarMarcoV2 (respeta el interruptor de la descripción). */
+export async function leerNegocioV2(businessId: number): Promise<{ fila: NegocioFila; version: number; color: string | null }> {
+  const b = await prisma.business.findUniqueOrThrow({ where: { id: businessId }, select: NEGOCIO_V2_SELECT })
+  return {
+    fila:    { ...b, catalog_desc: b.catalog_desc_enabled ? b.catalog_desc : null },
+    version: b.updated_at.getTime(),
+    color:   b.theme_color,
+  }
+}
+
+/** Lo que comparten las tres pantallas: encabezado, franja, pedido y pie. */
+export interface MarcoV2 {
+  negocio: NegocioV2
+  tasa:    TasaV2
 }
 
 export interface DatosV2 {
@@ -67,31 +91,70 @@ function anclaDe(nombre: string, usadas: Set<string>): string {
   return id
 }
 
-export async function cargarCatalogoV2(b: NegocioFila, slug: string, portadaVersion: number): Promise<DatosV2> {
-  const desde = new Date(Date.now() - MAS_PEDIDOS_DIAS * 24 * 3600 * 1000)
-  const [productos, tasa, existencias, metodos, categorias, ventas] = await Promise.all([
-    prisma.product.findMany({
-      where: { business_id: b.id, active: true, available_in_pos: true, ...CATALOG_WHERE_FILTER },
-      select: {
-        id: true, name: true, images: true, sale_mode: true, has_variants: true, min_stock: true,
-        price_per_unit_usd: true, price_per_kg_usd: true, availability: true, catalog_visibility: true, is_featured: true,
-        category: { select: { name: true } },
-        variants: { where: { is_active: true }, select: { stock: true } },
-      },
-      orderBy: [{ is_featured: 'desc' }, { name: 'asc' }],
-    }),
+export async function cargarMarcoV2(b: NegocioFila, slug: string, portadaVersion: number): Promise<MarcoV2> {
+  const [tasa, metodos] = await Promise.all([
     getActiveRate(b.id).then(r => r.rate),
-    prisma.inventoryEntry.groupBy({ by: ['product_id'], where: { business_id: b.id }, _sum: { quantity: true, waste: true } }),
     prisma.paymentMethod.findMany({ where: { business_id: b.id, is_active: true }, select: { name: true, is_financing: true }, orderBy: { sort_order: 'asc' } }),
-    prisma.category.findMany({ where: { business_id: b.id, active: true }, select: { name: true }, orderBy: [{ sort_order: 'asc' }, { name: 'asc' }] }),
-    netByProduct(b.id, desde),
   ])
+
+  // Horario por día (Configuración › Empresa, settings.carta_hours): sin tramos guardados → null (no se muestra estado).
+  const estado = catalogOpenState(b.settings)
+  const delivery = ((b.settings ?? {}) as Record<string, unknown>).delivery as Record<string, unknown> | undefined
+  const zonas = Array.isArray(delivery?.delivery_zones) ? delivery!.delivery_zones.length : 0
+  const tarifa = Number(delivery?.delivery_fee_default ?? 0)
+  const portadaUrl = (w: number): string => `/api/catalog/${slug}/portada?w=${w}&v=${portadaVersion}`
+
+  return {
+    negocio: {
+      slug,
+      nombre:       b.catalog_title ?? b.name,
+      logo:         b.logo_path,
+      zona:         [b.city, b.state].filter(Boolean).join(', ') || null,
+      descripcion:  b.catalog_desc,
+      telefono:     b.phone?.replace(/\D/g, '') ?? '',
+      instagram:    b.catalog_instagram,
+      horarioTexto: b.catalog_hours,
+      estado:       estado ? { abierto: estado.open, texto: estado.label } : null,
+      portada:      b.catalog_cover_path
+        ? { src: portadaUrl(800), srcSet: PORTADA_ANCHOS.map(w => `${portadaUrl(w)} ${w}w`).join(', ') }
+        : null,
+      metodosPago:  metodos.map(m => m.name),
+      financiadora: metodos.find(m => m.is_financing)?.name ?? null,
+      entrega:      delivery?.delivery_enabled ? { tarifaUsd: zonas === 0 && tarifa > 0 ? tarifa : null, zonas } : null,
+    },
+    tasa: { valor: tasa, fecha: fechaCaracas(new Date()) },
+  }
+}
+
+/**
+ * Productos del catálogo como ProductoV2 (precio por kg o unidad, estado, tope). `filtro` acota la consulta (p. ej. una
+ * categoría para "relacionados"); siempre dentro del negocio y con el mismo filtro público del catálogo.
+ */
+export async function cargarProductosV2(
+  businessId: number, settings: unknown, filtro: Prisma.ProductWhereInput = {}, take?: number,
+): Promise<ProductoV2[]> {
+  const productos = await prisma.product.findMany({
+    where: { ...filtro, business_id: businessId, active: true, available_in_pos: true, ...CATALOG_WHERE_FILTER },
+    select: {
+      id: true, name: true, images: true, sale_mode: true, has_variants: true, min_stock: true,
+      price_per_unit_usd: true, price_per_kg_usd: true, availability: true, catalog_visibility: true, is_featured: true,
+      category: { select: { name: true } },
+      variants: { where: { is_active: true }, select: { stock: true } },
+    },
+    orderBy: [{ is_featured: 'desc' }, { name: 'asc' }],
+    take,
+  })
+  const existencias = await prisma.inventoryEntry.groupBy({
+    by: ['product_id'],
+    where: { business_id: businessId, ...(take !== undefined || Object.keys(filtro).length > 0 ? { product_id: { in: productos.map(p => p.id) } } : {}) },
+    _sum: { quantity: true, waste: true },
+  })
 
   const netos = new Map<number, number>()
   for (const e of existencias) netos.set(e.product_id, Number(e._sum.quantity ?? 0) - Number(e._sum.waste ?? 0))
-  const soloEstado = stockDisplayOf(b.settings) === 'status'
+  const soloEstado = stockDisplayOf(settings) === 'status'
 
-  const lista: ProductoV2[] = productos.map(p => {
+  return productos.map(p => {
     const porPeso = p.sale_mode === 'weight'
     // Por peso manda el precio por kg; si no hay, el de unidad (igual que el POS).
     const precio = Number((porPeso ? p.price_per_kg_usd ?? p.price_per_unit_usd : p.price_per_unit_usd ?? p.price_per_kg_usd) ?? 0)
@@ -120,8 +183,10 @@ export async function cargarCatalogoV2(b: NegocioFila, slug: string, portadaVers
       pocas:        disp === 'low_stock',
     }
   })
+}
 
-  // Secciones en el orden de las categorías del negocio; sin categoría → "Otros" al final. Agotados al final de cada sección.
+/** Secciones en el orden de las categorías del negocio; sin categoría → "Otros" al final. Agotados al final de cada sección. */
+export function agruparSecciones(lista: ProductoV2[], categorias: string[]): SeccionV2[] {
   const usadas = new Set<string>()
   const porCat = new Map<string, ProductoV2[]>()
   const otros: ProductoV2[] = []
@@ -129,45 +194,33 @@ export async function cargarCatalogoV2(b: NegocioFila, slug: string, portadaVers
     if (p.categoria) porCat.set(p.categoria, [...(porCat.get(p.categoria) ?? []), p])
     else otros.push(p)
   }
-  const nombres = categorias.map(c => c.name).filter(n => porCat.has(n))
+  const nombres = categorias.filter(n => porCat.has(n))
   for (const n of Array.from(porCat.keys())) if (!nombres.includes(n)) nombres.push(n)
   const alFinal = (xs: ProductoV2[]): ProductoV2[] => [...xs.filter(p => p.estado !== 'agotado'), ...xs.filter(p => p.estado === 'agotado')]
   const secciones: SeccionV2[] = nombres.map(n => ({ id: anclaDe(n, usadas), nombre: n, productos: alFinal(porCat.get(n) ?? []) }))
   if (otros.length) secciones.push({ id: anclaDe('otros', usadas), nombre: 'Otros', productos: alFinal(otros) })
+  return secciones
+}
+
+export async function cargarCatalogoV2(
+  b: NegocioFila, slug: string, portadaVersion: number, opciones: { masPedidos?: boolean } = {},
+): Promise<DatosV2> {
+  const conMasPedidos = opciones.masPedidos ?? true
+  const desde = new Date(Date.now() - MAS_PEDIDOS_DIAS * 24 * 3600 * 1000)
+  const [marco, lista, categorias, ventas] = await Promise.all([
+    cargarMarcoV2(b, slug, portadaVersion),
+    cargarProductosV2(b.id, b.settings),
+    prisma.category.findMany({ where: { business_id: b.id, active: true }, select: { name: true }, orderBy: [{ sort_order: 'asc' }, { name: 'asc' }] }),
+    conMasPedidos ? netByProduct(b.id, desde) : Promise.resolve(null),
+  ])
+
+  const secciones = agruparSecciones(lista, categorias.map(c => c.name))
 
   // Los más pedidos: unidades/kg netos de 30 días; solo productos que hoy se pueden pedir.
-  const masPedidos = lista
+  const masPedidos = ventas ? lista
     .filter(p => p.estado === 'disponible' && (ventas.get(p.id)?.netQty ?? 0) > 0)
     .sort((a, c) => (ventas.get(c.id)!.netQty - ventas.get(a.id)!.netQty) || a.nombre.localeCompare(c.nombre))
-    .slice(0, MAS_PEDIDOS_MAX)
+    .slice(0, MAS_PEDIDOS_MAX) : []
 
-  // Horario por día (Configuración › Empresa, settings.carta_hours): sin tramos guardados → null (no se muestra estado).
-  const estado = catalogOpenState(b.settings)
-  const delivery = ((b.settings ?? {}) as Record<string, unknown>).delivery as Record<string, unknown> | undefined
-  const zonas = Array.isArray(delivery?.delivery_zones) ? delivery!.delivery_zones.length : 0
-  const tarifa = Number(delivery?.delivery_fee_default ?? 0)
-  const portadaUrl = (w: number): string => `/api/catalog/${slug}/portada?w=${w}&v=${portadaVersion}`
-
-  return {
-    negocio: {
-      slug,
-      nombre:       b.catalog_title ?? b.name,
-      logo:         b.logo_path,
-      zona:         [b.city, b.state].filter(Boolean).join(', ') || null,
-      descripcion:  b.catalog_desc,
-      telefono:     b.phone?.replace(/\D/g, '') ?? '',
-      instagram:    b.catalog_instagram,
-      horarioTexto: b.catalog_hours,
-      estado:       estado ? { abierto: estado.open, texto: estado.label } : null,
-      portada:      b.catalog_cover_path
-        ? { src: portadaUrl(800), srcSet: PORTADA_ANCHOS.map(w => `${portadaUrl(w)} ${w}w`).join(', ') }
-        : null,
-      metodosPago:  metodos.map(m => m.name),
-      financiadora: metodos.find(m => m.is_financing)?.name ?? null,
-      entrega:      delivery?.delivery_enabled ? { tarifaUsd: zonas === 0 && tarifa > 0 ? tarifa : null, zonas } : null,
-    },
-    tasa: { valor: tasa, fecha: fechaCaracas(new Date()) },
-    secciones,
-    masPedidos,
-  }
+  return { ...marco, secciones, masPedidos }
 }

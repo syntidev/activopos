@@ -3,14 +3,15 @@
 import Link from 'next/link'
 import { Minus, Plus, Bell, MessageCircle } from 'lucide-react'
 import { useCart, WEIGHT_STEP } from '../CartContext'
-import { KG_PASO, fmtKg, redondearKg } from '@/lib/catalog/v2'
+import { WEIGHT_STEP_CATALOGO_V2, fmtKg, redondearKg } from '@/lib/catalog/v2'
 import { normalizePhone } from '@/lib/utils'
+import { rutaFicha } from '@/lib/catalog/nav'
+import { useEnlaceV2 } from './enlaces'
 import type { ProductoV2 } from '@/types/catalogo-v2'
 import styles from './producto.module.css'
 
 interface Props {
   producto: ProductoV2
-  slug:     string
   /** Solo dígitos; vacío = el negocio no tiene WhatsApp ("Avísame"/"Consultar" no se muestran). */
   telefono: string
 }
@@ -20,14 +21,15 @@ const waTexto = (telefono: string, texto: string): string =>
 
 /**
  * Control de la fila/tarjeta: "+" (44 px, borde del color de marca) que pasa a "− N +" relleno.
- * Por peso: "− 0,5 kg +" (paso KG_PASO, cantidad decimal; el pedido la valida en el servidor). Con tallas/colores, "+" abre la ficha.
+ * Por peso: "− 0,5 kg +" (paso WEIGHT_STEP_CATALOGO_V2, cantidad decimal; el pedido la valida en el servidor). Con tallas/colores, "+" abre la ficha.
  * Agotado: "Agotado hoy" + "Avísame" (WhatsApp). Sin precio o "bajo pedido": "Consultar" (WhatsApp).
  */
-export function ControlCantidad({ producto: p, slug, telefono }: Props) {
+export function ControlCantidad({ producto: p, telefono }: Props) {
   const { cart, addToCart, updateCartQty } = useCart()
+  const href = useEnlaceV2()
   const enCarrito = cart.find(i => i.product_id === p.id && i.variant_id === undefined)?.qty ?? 0
   const qty = p.porPeso ? redondearKg(enCarrito) : enCarrito
-  const paso = p.porPeso ? KG_PASO : 1
+  const paso = p.porPeso ? WEIGHT_STEP_CATALOGO_V2 : 1
   const lleno = p.tope !== null && redondearKg(qty + paso) > p.tope
   // CartContext mueve las líneas por peso en pasos del POS (WEIGHT_STEP = 0,1 kg): 0,5 kg = 5 pasos.
   const pasos = (kg: number): number => (p.porPeso ? Math.round(kg / WEIGHT_STEP) : kg)
@@ -61,7 +63,7 @@ export function ControlCantidad({ producto: p, slug, telefono }: Props) {
 
   if (p.conVariantes) {
     return (
-      <Link href={`/catalogo/${slug}/p/${p.id}`} className={styles.mas} aria-label={`Elegir opciones de ${p.nombre}`}>
+      <Link href={href(rutaFicha(p.id))} className={styles.mas} aria-label={`Elegir opciones de ${p.nombre}`}>
         <Plus size={20} strokeWidth={2.5} aria-hidden="true" />
       </Link>
     )

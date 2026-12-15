@@ -9,6 +9,7 @@ import { redactSaleForRole } from '@/lib/redact'
 import { resolveLinePrice, VARIANT_PRICING_SELECT } from '@/lib/pricing'
 import { priceModeSchema } from '@/lib/price-mode'
 import { FinancingError, reconcileFinancingAfterItemsChangeTx } from '@/lib/ticket-financing'
+import { ACCION_PRECIO_MANUAL, overridesYaAutorizados } from '@/lib/precio-manual'
 
 const patchItemSchema = draftItemSchema.extend({
   unit_price_override: z.number().positive().optional(),
@@ -41,9 +42,15 @@ export async function PATCH(req: NextRequest, { params }: Context) {
   try {
     const body = patchSchema.parse(await req.json())
 
-    // Validate price override authorization before the transaction
+    // Validate price override authorization before the transaction.
+    // Un precio manual que ya estaba autorizado en este borrador (misma línea, mismo precio) no vuelve a pedir PIN, y con
+    // "Permitir a cajeros modificar precios sin PIN" no se pide (igual que POST /api/sales). Ver lib/precio-manual.ts.
     const hasOverride = body.items.some(i => i.unit_price_override != null)
-    if (hasOverride && session.role === 'cashier') {
+    let autorizadoPor: { id: number; role: string } | null = null
+    const pidePin = hasOverride && session.role === 'cashier'
+      && !(await prisma.business.findUnique({ where: { id: session.businessId }, select: { allow_cashier_price_override: true } }))?.allow_cashier_price_override
+      && !(await overridesYaAutorizados(prisma, { businessId: session.businessId, cashierId: session.userId }, draftId, body.items))
+    if (pidePin) {
       if (!body.override_auth_pin) {
         return NextResponse.json(
           { error: 'Se requiere PIN de administrador para modificar precios' },
@@ -69,6 +76,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
         )
       }
       await clearPinAttempts(session.businessId, session.userId)
+      autorizadoPor = authorizer
     }
 
     // FIX 3: active rate fetched before transaction — avoids holding pool connection during network call
@@ -167,6 +175,20 @@ export async function PATCH(req: NextRequest, { params }: Context) {
 
       // Replace items atomically
       await tx.saleItem.deleteMany({ where: { sale_id: draftId } })
+
+      // Bitácora: quién autorizó el precio manual que el cajero guardó en su borrador.
+      if (autorizadoPor) {
+        await tx.activityLog.create({
+          data: {
+            business_id: session.businessId, user_id: session.userId, action: ACCION_PRECIO_MANUAL, model_type: 'sale', model_id: draftId,
+            new_values: {
+              autorizo: autorizadoPor.id,
+              lineas: body.items.filter(i => i.unit_price_override != null)
+                .map(i => ({ product_id: i.product_id, variant_id: i.variant_id ?? null, precio: i.unit_price_override })),
+            },
+          },
+        })
+      }
 
       return tx.sale.update({
         where: { id: draftId },

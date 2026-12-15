@@ -224,7 +224,7 @@ function POSView() {
     // Con Cashea vivo se guardan los ítems y se cobra la venta del borrador (PATCH /pay); si dejó de estar aprobado, lanza.
     const financingSaleId = await financing.prepareCobro()
     const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
-    const result = await pos.procesarPago(payments, cedula, financingSaleId)
+    const result = await pos.procesarPago(payments, cedula, financingSaleId, draftId)
     if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
     // Impresión térmica automática (QZ Tray, config por equipo). Sin await
     // y sin lanzar: una falla de impresión nunca debe demorar ni afectar

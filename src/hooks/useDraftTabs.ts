@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { limpiarTicket } from '@/lib/pos'
+import { esPrecioManual, limpiarTicket } from '@/lib/pos'
 import type { TicketState, TicketItem, PriceMode, PriceSource } from '@/lib/pos'
 import type { SaleMode } from '@/types/products'
 import type { FinancingColumns } from '@/types/financing'
@@ -122,7 +122,8 @@ export function ticketToApiItems(ticket: TicketState) {
     quantity:     item.quantity,
     variant_id:   item.variant_id ?? undefined,  // null y ausente son lo mismo; así la API nunca recibe null
     discount_usd: item.discount_usd,
-    ...(item.price_override_original != null ? { unit_price_override: item.price_per_unit_usd } : {}),
+    // Un borrador recargado trae price_source='manual' sin price_override_original: también es precio manual.
+    ...(esPrecioManual(item) ? { unit_price_override: item.price_per_unit_usd } : {}),
     ...(item.override_reason                 ? { override_reason:     item.override_reason }     : {}),
   }))
 }
@@ -156,6 +157,7 @@ function patchDraft(draftId: string, ticket: TicketState, label?: string): void 
       notes: ticket.notes || undefined,
       price_mode: ticket.price_mode,
       ...(label !== undefined ? { label } : {}),
+      ...(ticket.override_auth_pin ? { override_auth_pin: ticket.override_auth_pin } : {}),
     }),
   }).catch(() => {})
 }
@@ -381,7 +383,10 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
       const res = await fetch(`/api/pos/drafts/${id}`, {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ items: ticketToApiItems(current), notes: current.notes || undefined, price_mode: current.price_mode }),
+        body:    JSON.stringify({
+          items: ticketToApiItems(current), notes: current.notes || undefined, price_mode: current.price_mode,
+          ...(current.override_auth_pin ? { override_auth_pin: current.override_auth_pin } : {}),
+        }),
       })
       const data = await res.json().catch(() => ({})) as { draft?: ApiDraft; error?: string }
       if (!res.ok || !data.draft) return { draft: null, error: data.error ?? 'No se pudo guardar la cuenta' }

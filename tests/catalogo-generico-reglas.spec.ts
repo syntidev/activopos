@@ -55,7 +55,8 @@ test('WhatsApp abre con el pedido: número del negocio, producto, total en USD y
   expect(url.pathname).toBe('/584121234567')
   const texto = url.searchParams.get('text') ?? ''
   const numero = sql(`SELECT order_number FROM orders WHERE business_id=${bid} AND client_name='${nombre}'`)
-  for (const parte of [numero, nombre, 'ZZD Termo Acero', '$14.25', 'Bs. 1,425.00']) expect(texto).toContain(parte)
+  // Bs con el MISMO formato de la pantalla (lib/format-bs): "Bs. 1.425,00" (P1 #5 del informe F0 del genérico 360).
+  for (const parte of [numero, nombre, 'ZZD Termo Acero', '$14.25', bs(14.25)]) expect(texto).toContain(parte)
 })
 
 test('el precio manipulado en el request se ignora: manda el del servidor', async ({ page }) => {

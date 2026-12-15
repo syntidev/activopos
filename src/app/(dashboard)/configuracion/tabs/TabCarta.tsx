@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ImageUp, Plus, Trash2 } from 'lucide-react'
+import { ImageUp } from 'lucide-react'
 import { useToast } from '@/components/ui/Toast'
 import { ImageField } from '@/components/ui/ImageField'
 import { SlideMediaEditor, type SlideMediaPatch } from '@/components/ui/SlideMediaEditor'
@@ -9,10 +9,10 @@ import { clampFocus, readShowOn, type ShowOn } from '@/lib/slide-media'
 import { CARTA_ACCENTS, CARTA_PRESETS, CARTA_STYLES, DAY_KEYS, type CartaAccent, type CartaPreset, type CartaStyle } from '@/lib/carta/settings'
 import styles from '../configuracion.module.css'
 import own from './TabCarta.module.css'
+import { HorarioSemanal } from './HorarioSemanal'
 
 type Dia = (typeof DAY_KEYS)[number]
 type Tramo = [string, string]
-type Horario = Record<Dia, Tramo[]>
 
 interface CartaConfigResponse {
   ok: boolean
@@ -33,12 +33,6 @@ const STYLE_LABEL: Record<CartaStyle, { name: string; hint: string }> = {
   casual: { name: 'Casual', hint: 'Cálido y cercano: tarjetas con sombra y botones redondeados.' },
   fine:   { name: 'Fine dining', hint: 'Sobrio y editorial: líneas finas, serif elegante.' },
 }
-const DAY_LONG: Record<Dia, string> = { lun: 'Lunes', mar: 'Martes', mie: 'Miércoles', jue: 'Jueves', vie: 'Viernes', sab: 'Sábado', dom: 'Domingo' }
-const MAX_TRAMOS = 4
-const TRAMO_NUEVO: Tramo = ['09:00', '18:00']
-
-const horarioVacio = (): Horario => ({ lun: [], mar: [], mie: [], jue: [], vie: [], sab: [], dom: [] })
-const desdeApi = (h: Partial<Record<Dia, Tramo[]>> | null): Horario => ({ ...horarioVacio(), ...(h ?? {}) })
 
 /** Pestaña "Carta": diseño (preset, acento, estilo), horario por día, pausa de pedidos, logo y portadas. */
 export function TabCarta() {
@@ -48,9 +42,6 @@ export function TabCarta() {
   const [accent, setAccent] = useState<CartaAccent | null>(null)
   const [style, setStyle] = useState<CartaStyle>('casual')
   const [paused, setPaused] = useState(false)
-  const [horario, setHorario] = useState<Horario>(horarioVacio())
-  const [errorDia, setErrorDia] = useState<Dia | null>(null)
-  const [guardandoHorario, setGuardandoHorario] = useState(false)
   const [coverMeta, setCoverMeta] = useState<(CoverMeta | null)[]>([null, null, null])
   const [imagenes, setImagenes] = useState<ImagenesNegocio>({ logo_path: null, catalog_cover_path: null, catalog_cover_path_2: null, catalog_cover_path_3: null })
 
@@ -61,7 +52,6 @@ export function TabCarta() {
       const carta = await c.json() as CartaConfigResponse
       const negocio = await b.json() as { business: ImagenesNegocio }
       setPreset(carta.config.preset); setAccent(carta.config.accent); setStyle(carta.config.style); setPaused(carta.config.paused)
-      setHorario(desdeApi(carta.config.hours))
       setCoverMeta(carta.config.cover_meta ?? [null, null, null])
       setImagenes({
         logo_path: negocio.business.logo_path, catalog_cover_path: negocio.business.catalog_cover_path,
@@ -90,21 +80,6 @@ export function TabCarta() {
     const next = !paused
     setPaused(next)
     if (!(await patchCarta({ carta_paused: next }, next ? 'Pedidos en pausa.' : 'Pedidos activos.'))) setPaused(!next)
-  }
-
-  const cambiarTramo = (dia: Dia, i: number, pos: 0 | 1, valor: string): void => {
-    setErrorDia(null)
-    setHorario(h => ({ ...h, [dia]: h[dia].map((t, j) => (j === i ? (pos === 0 ? [valor, t[1]] : [t[0], valor]) : t) as Tramo) }))
-  }
-  const agregarTramo = (dia: Dia): void => setHorario(h => ({ ...h, [dia]: h[dia].length < MAX_TRAMOS ? [...h[dia], TRAMO_NUEVO] : h[dia] }))
-  const quitarTramo = (dia: Dia, i: number): void => { setErrorDia(null); setHorario(h => ({ ...h, [dia]: h[dia].filter((_, j) => j !== i) })) }
-
-  const guardarHorario = async (): Promise<void> => {
-    const malo = DAY_KEYS.find(d => horario[d].some(([a, b]) => !a || !b || a >= b))
-    if (malo) { setErrorDia(malo); return }
-    setGuardandoHorario(true)
-    await patchCarta({ carta_hours: horario }, 'Horario guardado.')
-    setGuardandoHorario(false)
   }
 
   // Enfoque, imagen móvil y "mostrar en" de cada portada (settings.carta_cover_meta); se guarda al instante.
@@ -183,35 +158,7 @@ export function TabCarta() {
         </div>
       </section>
 
-      <section className={styles.formCard} aria-labelledby="carta-horario">
-        <h3 className={styles.formCardTitle} id="carta-horario">Horario</h3>
-        <p className={own.ayuda}>Hora de Caracas. Un día sin tramos aparece como cerrado; puedes poner varios tramos (ej. almuerzo y cena).</p>
-        <div className={own.dias}>
-          {DAY_KEYS.map(d => (
-            <div key={d} className={own.dia} data-testid={'carta-cfg-dia-' + d}>
-              <div className={own.diaCab}>
-                <b>{DAY_LONG[d]}</b>
-                {horario[d].length === 0 && <span className={own.cerrado}>Cerrado</span>}
-              </div>
-              {horario[d].map((t, i) => (
-                <div key={i} className={own.tramo}>
-                  <input type="time" className={own.hora} value={t[0]} onChange={e => cambiarTramo(d, i, 0, e.target.value)} aria-label={DAY_LONG[d] + ' abre, tramo ' + (i + 1)} />
-                  <span aria-hidden="true">a</span>
-                  <input type="time" className={own.hora} value={t[1]} onChange={e => cambiarTramo(d, i, 1, e.target.value)} aria-label={DAY_LONG[d] + ' cierra, tramo ' + (i + 1)} />
-                  <button type="button" className={own.icono} onClick={() => quitarTramo(d, i)} aria-label={'Quitar tramo ' + (i + 1) + ' del ' + DAY_LONG[d]}><Trash2 size={18} aria-hidden="true" /></button>
-                </div>
-              ))}
-              {horario[d].length < MAX_TRAMOS && (
-                <button type="button" className={own.agregar} onClick={() => agregarTramo(d)} data-testid={'carta-cfg-agregar-' + d}><Plus size={16} aria-hidden="true" />Agregar tramo</button>
-              )}
-              {errorDia === d && <p className={own.error} role="alert">En el {DAY_LONG[d].toLowerCase()} la hora de cierre debe ser posterior a la de apertura.</p>}
-            </div>
-          ))}
-        </div>
-        <button type="button" className={own.guardar} onClick={() => { void guardarHorario() }} disabled={guardandoHorario} data-testid="carta-cfg-guardar-horario">
-          {guardandoHorario ? 'Guardando…' : 'Guardar horario'}
-        </button>
-      </section>
+      <HorarioSemanal ayuda="Hora de Caracas. Un día sin tramos aparece como cerrado; puedes poner varios tramos (ej. almuerzo y cena)." />
 
       <section className={styles.formCard} aria-labelledby="carta-imagenes">
         <h3 className={styles.formCardTitle} id="carta-imagenes"><ImageUp size={16} aria-hidden="true" />Logo y portadas</h3>

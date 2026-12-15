@@ -23,6 +23,8 @@ import { normalizePhone } from '@/lib/utils'
 import { matchesWords, NO_SYNONYMS, type SynonymGroups } from '@/lib/search-synonyms'
 import { plano } from '@/lib/catalog-deportes'
 import styles from './catalogo.module.css'
+import { AdaptiveGrid } from '@/components/ui/AdaptiveGrid'
+import type { CartaOpenState } from '@/types/carta'
 import { useCobroFlags } from '@/components/catalog/CobroFlags'
 
 /* ── Public interfaces ───────────────────────────────────────── */
@@ -58,6 +60,8 @@ export interface CatalogProduct {
   priceBs:           number | null
   outOfStock:        boolean
   isService:         boolean
+  /** sale_mode='weight': precio por kg y cantidad decimal (paso 0,1, igual que el POS). */
+  byWeight:          boolean
   stockQty:          number | null
   stockHidden:       boolean
   badge:             string | null
@@ -97,6 +101,8 @@ interface Props {
   heroCover?:     string | null
   heroCovers?:    string[]
   businessHours:     string | null
+  /** Abierto/cerrado según el horario semanal (settings.carta_hours); null = sin horario configurado → no se muestra estado. */
+  openStatus?:       CartaOpenState | null
   businessInstagram: string | null
   // Stub temporal CLI-A (Sprint 91) — CLI-B agrega el render en footer
   businessLegalName?: string | null | undefined
@@ -147,6 +153,8 @@ const BADGE_ICON: Record<string, ReactNode> = {
 }
 
 const FEATURED_KEY = '__destacados__'
+/** Tope de productos por sección de categoría en la portada; el resto vive en /productos ("Ver todos"). */
+const SECTION_MAX = 8
 
 /* ── Component ───────────────────────────────────────────────── */
 
@@ -168,6 +176,7 @@ export function CatalogoGrid({
   heroCover,
   heroCovers,
   businessHours,
+  openStatus = null,
   businessInstagram,
   catalogMode = 'home',
   initialCategory = null,
@@ -417,6 +426,7 @@ export function CatalogoGrid({
       qty,
       price_usd:     product.priceUsd + (variant?.precio_extra ?? 0),
       image_url:     product.image,
+      by_weight:     product.byWeight || undefined,
       variant_id:    variant?.id,
       variant_label: variant ? `${capitalize(variant.tipo)}: ${variant.valor}` : undefined,
     })
@@ -627,13 +637,6 @@ export function CatalogoGrid({
           {p.categoryName && <p className={styles.productCategory}>{p.categoryName}</p>}
           <h2 className={styles.productName}>{p.name}</h2>
 
-          {/* Rating placeholder estático (sin data de reseñas todavía) -- señal de
-              "tienda real", mismo patrón que la referencia. Cero lógica/estado. */}
-          <span className={styles.productStars} aria-hidden="true">
-            <span className={styles.productStarsIcons}>☆☆☆☆☆</span>
-            <span className={styles.productStarsLabel}>Sin reseñas</span>
-          </span>
-
           {/* Precio + CTA circular, alineados al pie de la info */}
           <div className={styles.priceRow}>
           <div className={styles.productPriceBlock}>
@@ -647,11 +650,12 @@ export function CatalogoGrid({
                   <span className={styles.priceUsd}>
                     <span className={styles.priceSymbol}>$</span>
                     {p.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    {p.byWeight && <span className={styles.priceUnit}>/kg</span>}
                   </span>
                 )}
                 {showBs && p.priceBs && (
                   <span className={styles.priceBs}>
-                    {fmtBs(p.priceBs)}
+                    {fmtBs(p.priceBs)}{p.byWeight && ' /kg'}
                   </span>
                 )}
               </>
@@ -672,12 +676,15 @@ export function CatalogoGrid({
               className={styles.addBtnCircle}
               onClick={e => {
                 e.stopPropagation()
-                p.variants.length > 0
+                // Por peso: la cantidad (kg, decimal) se elige en la ficha; nunca se agrega "1" a ciegas.
+                p.variants.length > 0 || p.byWeight
                   ? router.push(`/catalogo/${slug}/p/${p.id}`)
                   : addToCart(p, 1)
               }}
               aria-label={
-                p.variants.length > 0
+                p.byWeight
+                  ? `Elegir cantidad en kg de ${p.name}`
+                  : p.variants.length > 0
                   ? `Ver opciones de ${p.name}`
                   : `Agregar ${p.name} al carrito`
               }
@@ -714,7 +721,10 @@ export function CatalogoGrid({
           <span className={styles.headerInfo}>
             <span className={styles.headerNameRow}>
               <span className={styles.headerName}>{businessName}</span>
-              <span className={styles.headerStatusDot} aria-label="Abierto" title="Abierto" />
+              {openStatus && (
+                <span className={`${styles.headerStatusDot} ${openStatus.open ? '' : styles.headerStatusDotClosed}`}
+                  role="img" aria-label={openStatus.label} title={openStatus.label} data-testid="catalog-open-status" data-open={openStatus.open} />
+              )}
             </span>
             {businessCity && (
               <span className={styles.headerCity}>{businessCity}</span>
@@ -1000,7 +1010,7 @@ export function CatalogoGrid({
               Ver todos →
             </button>
           </div>
-          <div className={styles.catCircleTrack}>
+          <AdaptiveGrid max={{ mobile: 3, tablet: 4, desktop: 6 }} centerItems className={styles.catCircleTrack}>
             {categories.map(cat => {
               const catImage = categoryImages[cat] ?? null
               const count = categoryCounts.get(cat) ?? 0
@@ -1031,7 +1041,7 @@ export function CatalogoGrid({
                 </button>
               )
             })}
-          </div>
+          </AdaptiveGrid>
         </section>
       )}
 
@@ -1053,10 +1063,10 @@ export function CatalogoGrid({
           </div>
           {/* Misma card que el resto del main — antes tenía markup propio
               (featuredCard) y quedaba con el formato viejo tras el rediseño. */}
-          <div className={styles.featuredGrid}>
+          <AdaptiveGrid>
             {/* Primera fila de productos de la portada. */}
             {products.filter(p => p.isFeatured).map((p, i) => renderProductCard(p, i, undefined, i < EAGER_CARDS ? true : undefined))}
-          </div>
+          </AdaptiveGrid>
         </section>
       )}
 
@@ -1069,13 +1079,9 @@ export function CatalogoGrid({
               Nuevos Ingresos
             </div>
           </div>
-          <div className={styles.shelfTrack}>
-            {nuevosIngresos.map((p, i) => (
-              <div key={p.id} className={styles.shelfCard}>
-                {renderProductCard(p, i)}
-              </div>
-            ))}
-          </div>
+          <AdaptiveGrid>
+            {nuevosIngresos.map((p, i) => renderProductCard(p, i))}
+          </AdaptiveGrid>
         </section>
       )}
 
@@ -1151,14 +1157,10 @@ export function CatalogoGrid({
                 </button>
               </div>
 
-              {/* Track horizontal */}
-              <div className={styles.shelfTrack} role="list" aria-label={`Productos de ${section.name}`}>
-                {section.items.map((p, i) => (
-                  <div key={p.id} className={styles.shelfCard} role="listitem">
-                    {renderProductCard(p, i, section.color)}
-                  </div>
-                ))}
-              </div>
+              {/* Grilla de la sección (AdaptiveGrid, regla sellada): hasta SECTION_MAX; el resto en "Ver todos". */}
+              <AdaptiveGrid>
+                {section.items.slice(0, SECTION_MAX).map((p, i) => renderProductCard(p, i, section.color))}
+              </AdaptiveGrid>
             </section>
           ))
         ) : visible.length === 0 ? (
@@ -1176,10 +1178,10 @@ export function CatalogoGrid({
                 ...(orden ? [{ key: 'o', label: SORT_OPTIONS.find(o => o.value === orden)?.label ?? orden, onRemove: () => setOrden('') }] : []),
               ]} />
             )}
-            <div className={styles.productsGrid} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
+            <AdaptiveGrid className={styles.productsGrid} key={`${activeCategory ?? 'all'}|${activeSub ?? ''}`}>
               {paged.map((p, i) => renderProductCard(p, i, undefined, i < EAGER_CARDS))}
-            </div>
-            <CatalogAutoLoad shown={paged.length} total={visible.length} getRoot={getScroller} onMore={() => setVisibleCount(v => v + PAGE_SIZE)} gridClassName={styles.productsGrid} cardClassName={styles.productCard} mediaClassName={styles.productImageWrap} />
+            </AdaptiveGrid>
+            <CatalogAutoLoad shown={paged.length} total={visible.length} getRoot={getScroller} onMore={() => setVisibleCount(v => v + PAGE_SIZE)} Grid={AdaptiveGrid} gridClassName={styles.productsGrid} cardClassName={styles.productCard} mediaClassName={styles.productImageWrap} />
           </>
         )}
       </main>

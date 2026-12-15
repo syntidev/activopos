@@ -14,6 +14,8 @@ export interface WaLine {
   /** Carta: opciones elegidas ("Pavo", "Papas fritas") y nota para la cocina de esta línea. */
   options?:      string[]
   note?:         string | null
+  /** Venta por peso: la cantidad son kg y se imprime "0,5 kg". */
+  byWeight?:     boolean
 }
 
 export type WaFulfillment =
@@ -45,6 +47,9 @@ export interface WaMessageInput {
   notes?:          string | null
   /** Datos de cobro del negocio (pago móvil, Zelle...) ya formateados, una línea c/u. */
   paymentLines?:   string[]
+  /** Formato del Bs (recibe el monto en Bs ya redondeado). Por defecto waBs. El catálogo pasa fmtBsTexto (lib/format-bs)
+   *  para que el mensaje diga exactamente lo mismo que la pantalla. */
+  formatBs?:       (bs: number) => string
 }
 
 const clean = (v: string | null | undefined): string => (v ?? '').trim()
@@ -60,14 +65,18 @@ export function waBs(usd: number, rate: number): string {
   return `Bs. ${int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${dec}`
 }
 
-function qtyLabel(q: number): string {
-  return Number.isInteger(q) ? String(q) : String(Math.round(q * 1000) / 1000)
+function qtyLabel(q: number, byWeight?: boolean): string {
+  const n = Math.round(q * 1000) / 1000
+  // Por peso: coma decimal y unidad ("0,5 kg"), como lo lee el cliente venezolano.
+  if (byWeight) return `${String(n).replace('.', ',')} kg`
+  return Number.isInteger(q) ? String(q) : String(n)
 }
 
 export function buildWhatsAppMessage(m: WaMessageInput): string {
   const lines: string[] = []
   const biz = clean(m.businessName)
   const name = clean(m.clientName)
+  const bs = (usd: number): string => (m.formatBs ? m.formatBs(Math.round(usd * m.rate * 100) / 100) : waBs(usd, m.rate))
 
   if (m.audience === 'client') {
     lines.push(`Hola${name ? ` ${name}` : ''}${biz ? `, te escribe ${biz}` : ''}.`)
@@ -88,20 +97,20 @@ export function buildWhatsAppMessage(m: WaMessageInput): string {
   lines.push('', '*Productos:*')
   for (const l of m.lines) {
     const variant = clean(l.variantLabel) ? ` (${clean(l.variantLabel)})` : ''
-    lines.push(`- ${l.name}${variant} x${qtyLabel(l.qty)}: ${waUsd(l.subtotalUsd)}${m.bsSoloTotal ? '' : ` / ${waBs(l.subtotalUsd, m.rate)}`}`)
+    lines.push(`- ${l.name}${variant} x${qtyLabel(l.qty, l.byWeight)}: ${waUsd(l.subtotalUsd)}${m.bsSoloTotal ? '' : ` / ${bs(l.subtotalUsd)}`}`)
     if (l.options && l.options.length > 0) lines.push(`   Opciones: ${l.options.map(clean).filter(Boolean).join(', ')}`)
     if (clean(l.note)) lines.push(`   Nota: ${clean(l.note)}`)
   }
 
   if ((m.deliveryFeeUsd ?? 0) > 0) {
     const fee = m.deliveryFeeUsd as number
-    lines.push(`- Delivery: ${waUsd(fee)}${m.bsSoloTotal ? '' : ` / ${waBs(fee, m.rate)}`}`)
+    lines.push(`- Delivery: ${waUsd(fee)}${m.bsSoloTotal ? '' : ` / ${bs(fee)}`}`)
   }
 
   lines.push(
     '',
     `*Total: ${waUsd(m.totalUsd)}*`,
-    `${waBs(m.totalUsd, m.rate)} (tasa BCV ${m.rate.toFixed(2)})`,
+    `${bs(m.totalUsd)} (tasa BCV ${m.rate.toFixed(2)})`,
   )
 
   if (clean(m.paymentMethod)) lines.push('', `Método de pago: ${clean(m.paymentMethod)}`)

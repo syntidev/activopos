@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { getActiveRate } from '@/lib/bcv'
+import { catalogOpenState } from '@/lib/carta/settings'
 import { CatalogoGrid } from '../CatalogoGrid'
 import { readSynonyms, withDefaultSynonyms } from '@/lib/search-synonyms'
 import type { CatalogProduct, PaymentMethod } from '../CatalogoGrid'
@@ -131,6 +132,7 @@ export default async function CatalogoProductosPage({ params, searchParams }: Pa
       priceUsd,
       priceBs,
       isService:         p.sale_mode === 'service',
+      byWeight:     p.sale_mode === 'weight',
       stockQty:          hideStock || p.sale_mode === 'service' ? null : effectiveStock({ has_variants: p.has_variants, variants: p.variants, net_stock: netQty ?? null }),
       stockHidden:        hideStock,
       outOfStock:        isOutOfStock({ sale_mode: p.sale_mode, has_variants: p.has_variants, variants: p.variants, net_stock: netQty ?? null }),
@@ -206,6 +208,7 @@ export default async function CatalogoProductosPage({ params, searchParams }: Pa
         businessCity={location || null}
         businessDesc={business.catalog_desc ?? null}
         businessHours={business.catalog_hours ?? null}
+        openStatus={catalogOpenState(business.settings)}
         businessInstagram={business.catalog_instagram ?? null}
         heroCover={null}
         heroCovers={[

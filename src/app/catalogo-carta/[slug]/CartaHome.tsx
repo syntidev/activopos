@@ -17,6 +17,7 @@ import { PlatoCard } from './PlatoCard'
 import { useAddDish } from './useAddDish'
 import { cx, fmtRate, numSeccion, plano } from './util'
 import { useCobroFlags } from '@/components/catalog/CobroFlags'
+import { RuedaPlato } from './RuedaPlato'
 import styles from './carta.module.css'
 import type { CartaPageData } from '@/lib/carta/load'
 import type { CartaDish } from '@/types/carta'
@@ -48,7 +49,7 @@ function CasaCard({ dish, slug, big }: { dish: CartaDish; slug: string; big: boo
   return (
     <article className={cx(styles.hcard, big && styles.hcardBig)} data-testid="carta-de-la-casa-card" data-dish-id={dish.id}>
       {/* Ley D: foto cuadrada sobre el plato-rueda (sin PNG recortado en los datos); fuera de la ley, la foto llena la tarjeta. */}
-      {dish.image && <div className={styles.rueda}><div className={styles.ruedaFoto}><CartaFoto src={dish.image} alt={dish.name} sizes="(min-width: 1024px) 60vw, 100vw" /></div></div>}
+      {dish.image && <RuedaPlato><CartaFoto src={dish.image} alt={dish.name} sizes="(min-width: 1024px) 60vw, 100vw" /></RuedaPlato>}
       <div className={styles.shade} />
       <div className={styles.hcardTxt}>
         <span className={styles.rank}>De la casa</span>

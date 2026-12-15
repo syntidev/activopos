@@ -440,6 +440,9 @@ textarea.input { min-height: 84px; resize: vertical; }
 :global([data-carta-ley="d"]) .slidePlato .cap { position: static; padding: 0; width: 100%; max-width: 520px; }
 :global([data-carta-ley="d"]) .rueda { position: relative; inset: auto; flex: none; width: min(52vw, 200px); aspect-ratio: 1 / 1; margin: 36px auto 36px; border-radius: 50%; background: var(--carta-carbon); box-shadow: 0 0 0 var(--carta-anillo-mostaza) var(--carta-mostaza), 0 0 0 calc(var(--carta-anillo-mostaza) + var(--carta-anillo-carbon)) var(--carta-carbon-2), 0 0 0 calc(var(--carta-anillo-mostaza) + var(--carta-anillo-carbon) + var(--carta-anillo-kaki)) var(--carta-kaki); }
 :global([data-carta-ley="d"]) .ruedaFoto { position: absolute; inset: auto; left: 7%; right: 7%; top: -14%; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden; background: var(--carta-carbon-2); }
+/* Fusión: foto recortada → sin cuadro; el plato es más grande que la rueda, sale por arriba y proyecta su sombra (RuedaPlato). */
+:global([data-carta-ley="d"]) .ruedaFoto[data-recorte] { left: -12%; right: -12%; top: -34%; border-radius: 0; overflow: visible; background: none; }
+:global([data-carta-ley="d"]) .ruedaFoto[data-recorte] img { object-fit: contain; filter: var(--carta-sombra-plato); }
 :global([data-carta-ley="d"]) .kicker { left: 16px; top: 16px; background: var(--carta-mostaza); color: var(--carta-carbon); font-family: var(--carta-font-display); font-size: 14px; letter-spacing: 0.14em; }
 :global([data-carta-ley="d"]) .rank { display: none; font-family: var(--carta-font-display); font-size: 15px; letter-spacing: 0.14em; color: var(--carta-mostaza); opacity: 1; }
 :global([data-carta-ley="d"]) .capTitulo { font-size: 36px; line-height: 0.95; letter-spacing: 0.01em; text-transform: uppercase; }

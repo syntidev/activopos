@@ -15,7 +15,8 @@ import { CartaPortada } from './CartaPortada'
 import { CartaSubir } from './CartaSubir'
 import { PlatoCard } from './PlatoCard'
 import { useAddDish } from './useAddDish'
-import { cx, plano } from './util'
+import { cx, fmtRate, numSeccion, plano } from './util'
+import { useCobroFlags } from '@/components/catalog/CobroFlags'
 import styles from './carta.module.css'
 import type { CartaPageData } from '@/lib/carta/load'
 import type { CartaDish } from '@/types/carta'
@@ -28,6 +29,9 @@ interface CartaHomeProps {
   data:         CartaPageData
   /** URL canónica del host para "Compartir" (dominio propio o activopos.com). */
   shareUrl:     string
+  /** Lema y frase del negocio (settings.carta_lema / carta_frase); null = no se muestran. */
+  lema?:        string | null
+  frase?:       string | null
 }
 
 const MAX_WORDS = 5
@@ -43,7 +47,8 @@ function CasaCard({ dish, slug, big }: { dish: CartaDish; slug: string; big: boo
   const { quickAdd } = useAddDish(slug)
   return (
     <article className={cx(styles.hcard, big && styles.hcardBig)} data-testid="carta-de-la-casa-card" data-dish-id={dish.id}>
-      {dish.image && <CartaFoto src={dish.image} alt={dish.name} sizes="(min-width: 1024px) 60vw, 100vw" />}
+      {/* Ley D: foto cuadrada sobre el plato-rueda (sin PNG recortado en los datos); fuera de la ley, la foto llena la tarjeta. */}
+      {dish.image && <div className={styles.rueda}><div className={styles.ruedaFoto}><CartaFoto src={dish.image} alt={dish.name} sizes="(min-width: 1024px) 60vw, 100vw" /></div></div>}
       <div className={styles.shade} />
       <div className={styles.hcardTxt}>
         <span className={styles.rank}>De la casa</span>
@@ -59,7 +64,8 @@ function CasaCard({ dish, slug, big }: { dish: CartaDish; slug: string; big: boo
   )
 }
 
-export function CartaHome({ slug, businessName, hoursText, city, data, shareUrl }: CartaHomeProps) {
+export function CartaHome({ slug, businessName, hoursText, city, data, shareUrl, lema = null, frase = null }: CartaHomeProps) {
+  const { bsSoloTotal } = useCobroFlags()
   const href = useCatalogHref(slug, 'carta')
   const [infoAbierto, setInfoAbierto] = useState(false)
   const cerrarInfo = useCallback(() => setInfoAbierto(false), [])
@@ -131,8 +137,14 @@ export function CartaHome({ slug, businessName, hoursText, city, data, shareUrl 
   }, [categories])
 
   // La barra de chips se desplaza sola para CENTRAR el chip activo (suave; sin animación con reduced-motion).
+  // Solo se desplaza la fila de chips (horizontal): scrollIntoView movía también la página y anulaba un salto recién hecho.
   useEffect(() => {
-    tabRefs.current[active]?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' })
+    const tab = tabRefs.current[active]
+    const nav = tab?.parentElement
+    if (!tab || !nav) return
+    const t = tab.getBoundingClientRect()
+    const n = nav.getBoundingClientRect()
+    nav.scrollTo({ left: nav.scrollLeft + (t.left - n.left) - (n.width - t.width) / 2, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }, [active])
 
   // Menú de categorías: se cierra con Escape o al tocar fuera.
@@ -161,7 +173,7 @@ export function CartaHome({ slug, businessName, hoursText, city, data, shareUrl 
   return (
     <div ref={rootRef}>
       <div ref={compactaRef}><CartaBarraCompacta businessName={businessName} logo={data.brand.logo} open={data.open} visible={compacto} /></div>
-      <CartaEncabezado businessName={businessName} covers={data.brand.covers} logo={data.brand.logo} address={data.brand.address} open={data.open} horario={data.horario} />
+      <CartaEncabezado businessName={businessName} covers={data.brand.covers} logo={data.brand.logo} address={data.brand.address} open={data.open} horario={data.horario} lema={lema} frase={frase} />
       <CartaPortada hero={data.hero} slug={slug} />
       <CartaPagos pagos={data.pagos} rate={data.rate} />
 
@@ -222,8 +234,9 @@ export function CartaHome({ slug, businessName, hoursText, city, data, shareUrl 
             {words.length === 0 && i > 0 && i % 3 === 0 && data.bandas[Math.floor(i / 3) - 1] && (
               <div className={styles.banda} data-testid="carta-banda"><CartaFoto src={data.bandas[Math.floor(i / 3) - 1]} alt="Ambiente del restaurante" sizes="100vw" /></div>
             )}
-            <section id={'cat-' + i} data-cat-index={i} data-testid={'carta-seccion-' + c.slug}>
-              <h2 className={styles.cat}>{c.name}<small>{c.dishes.length === 1 ? '1 plato' : c.dishes.length + ' platos'}</small></h2>
+            {/* Ley D: las secciones alternan papel / banda carbón (impar = carbón). */}
+            <section id={'cat-' + i} data-cat-index={i} data-testid={'carta-seccion-' + c.slug} className={cx(styles.seccion, i % 2 === 1 && styles.seccionCarbon)}>
+              <h2 className={styles.cat}><span className={styles.catNum} aria-hidden="true">{numSeccion(i)}</span><span className={styles.catNombre}>{c.name}</span><small>{c.dishes.length === 1 ? '1 plato' : c.dishes.length + ' platos'}</small></h2>
               <div className={styles.items}>
                 {c.dishes.map((d, j) => <PlatoCard key={d.id} dish={d} slug={slug} priority={i === 0 && j < 2} />)}
               </div>
@@ -238,6 +251,7 @@ export function CartaHome({ slug, businessName, hoursText, city, data, shareUrl 
       <CartaSubir />
 
       <footer className={styles.footer}>
+        {bsSoloTotal && <p className={styles.pieTasa} data-testid="carta-pie-tasa">Precios en dólares. Pago en bolívares a la tasa BCV del día: Bs. {fmtRate(data.rate)}</p>}
         <strong>{businessName}</strong>{city ? ' · ' + city : ''}
         {hoursText && <div>{hoursText}</div>}
         <PlatformCredit slug={slug} legal={{ privacidad: href('/privacidad'), terminos: href('/terminos') }} />

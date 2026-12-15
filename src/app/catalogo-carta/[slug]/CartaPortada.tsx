@@ -69,8 +69,11 @@ export function CartaPortada({ hero, slug }: CartaPortadaProps) {
       >
         <div className={styles.slides} ref={track} onScroll={e => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {slides.map((s, i) => (
-            <div key={s.key} className={cx(styles.slide, !s.image && styles.slideTipo, s.dark && styles.oscuro)} data-testid="carta-hero-slide" data-activo={i === index ? 'true' : 'false'} data-show={s.media?.showOn ?? 'all'}>
-              {s.image && <SlideImage media={s.media ?? mediaOf(s.image, null)} alt={s.title} className={styles.foto} />}
+            <div key={s.key} className={cx(styles.slide, !s.image && styles.slideTipo, s.dark && styles.oscuro, s.dish && styles.slidePlato)} data-testid="carta-hero-slide" data-activo={i === index ? 'true' : 'false'} data-show={s.media?.showOn ?? 'all'}>
+              {/* Plato del hero: foto cuadrada sobre el plato-rueda con la ley D (sin PNG recortado en los datos); slide del negocio: foto a sangre. */}
+              {s.image && (s.dish
+                ? <div className={styles.rueda}><div className={styles.ruedaFoto}><SlideImage media={s.media ?? mediaOf(s.image, null)} alt={s.title} className={styles.foto} priority={i === 0} /></div></div>
+                : <SlideImage media={s.media ?? mediaOf(s.image, null)} alt={s.title} className={styles.foto} />)}
               <div className={styles.shade} />
               <div className={styles.cap}>
                 {hero.kind === 'dishes' && <span className={styles.rank}>{hero.kicker === 'Recomendados' ? 'Recomendado' : 'N.º ' + (i + 1) + ' de la casa'}</span>}

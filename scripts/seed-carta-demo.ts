@@ -105,7 +105,8 @@ async function main(): Promise<void> {
   const prev = (business.settings ?? {}) as Record<string, unknown>
   await prisma.business.update({
     where: { id: bid },
-    data: { settings: { ...prev, carta_preset: 'brasa', carta_style: 'casual', carta_hours: HORARIO, catalog_divisa_methods: [efectivo, zelle] } },
+    // carta_lema / carta_frase: textos de ejemplo de la ley D (solo en esta semilla ZZ; un negocio real los escribe él).
+    data: { settings: { ...prev, carta_preset: 'brasa', carta_style: 'casual', carta_hours: HORARIO, catalog_divisa_methods: [efectivo, zelle], carta_lema: 'Burgers. Coffee. Bikes', carta_frase: 'Lo mejor de nuestra parrilla' } },
   })
 
   const user = await prisma.user.findFirst({ select: { id: true } })

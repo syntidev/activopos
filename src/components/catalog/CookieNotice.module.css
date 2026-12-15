@@ -2,6 +2,10 @@
 .text { flex: 1; margin: 0; }
 .text a { color: var(--biz-color, var(--color-brand)); font-weight: var(--weight-semibold); }
 .ok { flex: none; min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--biz-color, var(--color-brand)); color: var(--color-white); font-weight: var(--weight-semibold); cursor: pointer; }
+/* Ficha con barra fija de compra (móvil): el aviso queda encima de la barra, nunca sobre "Agregar". */
+@media (max-width: 1023px) {
+  :global(body):has([data-testid="ficha-barra-fija"]) .bar { bottom: calc(var(--tab-reserva, calc(76px + env(safe-area-inset-bottom, 0px))) + var(--barra-compra-alto) + var(--space-4)); }
+}
 @media (min-width: 1024px) {
   .bar { bottom: var(--space-4); left: var(--space-4); right: auto; max-width: 420px; margin-right: 0; }
 }

@@ -13,9 +13,12 @@ import type { CatalogProduct, PaymentMethod } from './CatalogoGrid'
 import { CatalogFooter } from './CatalogFooter'
 import { CATALOG_WHERE_FILTER, computeAvailability, effectiveStock, isOutOfStock, isCatalogLive , stockDisplayOf } from '@/lib/catalog'
 import styles from './catalogo.module.css'
+import { catalogoV2Activo } from '@/lib/catalog/v2'
+import { PaginaV2 } from './v2/PaginaV2'
 
 interface PageProps {
   params: { slug: string }
+  searchParams?: { vista?: string }
 }
 
 function parseImages(raw: string | null): string[] {
@@ -91,7 +94,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }, biz.settings))
 }
 
-export default async function CatalogoPage({ params }: PageProps) {
+export default async function CatalogoPage({ params, searchParams }: PageProps) {
   const business = await getBusiness(params.slug)
   if (!business) redirect('/catalogo/no-disponible')
 
@@ -103,6 +106,11 @@ export default async function CatalogoPage({ params }: PageProps) {
     (session?.role === 'admin' && session.businessId === business.id)
 
   if (!isOwnerPreview && !isCatalogLive(business)) redirect('/catalogo/no-disponible')
+
+  // Catálogo estándar 360: interruptor por negocio (Configuración › Tema Visual). El dueño puede verlo antes con ?vista=v2.
+  if (catalogoV2Activo(business.settings) || (isOwnerPreview && searchParams?.vista === 'v2')) {
+    return <PaginaV2 slug={params.slug} businessId={business.id} />
+  }
 
   const [products, rate, stockEntries, paymentMethods, dbCategories] = await Promise.all([
     prisma.product.findMany({

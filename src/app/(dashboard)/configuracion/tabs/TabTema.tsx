@@ -2,7 +2,7 @@
 
 import { useState, useEffect, type CSSProperties } from 'react'
 import { useTheme } from 'next-themes'
-import { Moon, Sun, Check, ImageUp } from 'lucide-react'
+import { Moon, Sun, Check, ImageUp, ExternalLink } from 'lucide-react'
 import { Button }   from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
 import { ImageField } from '@/components/ui/ImageField'
@@ -53,15 +53,21 @@ export function TabTema({ businessId: _b }: Props) {
   const [stockBusy, setStockBusy]   = useState(false)
   const [garmin, setGarmin]         = useState(false)
   const [garminBusy, setGarminBusy] = useState(false)
+  // Catálogo estándar 360 (settings.catalogo_v2): solo plantilla genérica. null = aún sin datos del servidor.
+  const [v2, setV2]                 = useState(false)
+  const [v2Busy, setV2Busy]         = useState(false)
+  const [catalogo, setCatalogo]     = useState<{ slug: string | null; generico: boolean } | null>(null)
 
   useEffect(() => {
     let active = true
     fetch('/api/config/catalog')
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { catalog?: { catalog_stock_display?: 'exact' | 'status'; garmin_guide?: boolean } } | null) => {
+      .then((data: { catalog?: { catalog_stock_display?: 'exact' | 'status'; garmin_guide?: boolean; catalogo_v2?: boolean; catalog_slug?: string | null; catalog_template?: string | null } } | null) => {
         if (!active) return
         setStockExact(data?.catalog?.catalog_stock_display !== 'status')
         setGarmin(data?.catalog?.garmin_guide === true)
+        setV2(data?.catalog?.catalogo_v2 === true)
+        if (data?.catalog) setCatalogo({ slug: data.catalog.catalog_slug ?? null, generico: (data.catalog.catalog_template ?? 'generic') === 'generic' })
       })
       .catch(() => {})
     return () => { active = false }
@@ -154,6 +160,25 @@ export function TabTema({ businessId: _b }: Props) {
       toast('No se pudo guardar la guía Garmin.', 'error')
     } finally {
       setGarminBusy(false)
+    }
+  }
+
+  /* Diseño nuevo del catálogo (catálogo estándar 360). Se guarda al instante; apagarlo vuelve al diseño actual en el acto. */
+  const toggleV2 = async (next: boolean) => {
+    setV2Busy(true)
+    try {
+      const res = await fetch('/api/config/catalog', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ catalogo_v2: next }),
+      })
+      if (!res.ok) throw new Error()
+      setV2(next)
+      toast(next ? 'Tu catálogo ya muestra el diseño nuevo.' : 'Tu catálogo volvió al diseño anterior.', 'success')
+    } catch {
+      toast('No se pudo cambiar el diseño del catálogo.', 'error')
+    } finally {
+      setV2Busy(false)
     }
   }
 
@@ -285,6 +310,29 @@ export function TabTema({ businessId: _b }: Props) {
           disabled={garminBusy}
         />
       </div>
+
+      {catalogo?.generico && (
+        <div className={styles.formCard}>
+          <h3 className={styles.formCardTitle}>Diseño del catálogo</h3>
+          <FilaSwitch
+            etiqueta="Diseño nuevo del catálogo"
+            ayuda="Lista rápida por categorías, pedido en una sola pantalla y número de pedido que el cliente no pierde. Puedes volver al diseño anterior cuando quieras. Se guarda al instante."
+            activo={v2}
+            onChange={(v) => { void toggleV2(v) }}
+            disabled={v2Busy}
+          />
+          {catalogo.slug && (
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<ExternalLink size={14} aria-hidden="true" />}
+              onClick={() => window.open(`/catalogo/${catalogo.slug}?vista=v2`, '_blank', 'noopener')}
+            >
+              Vista previa del diseño nuevo
+            </Button>
+          )}
+        </div>
+      )}
 
       <FinancingConfig />
 

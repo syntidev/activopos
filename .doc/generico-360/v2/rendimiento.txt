@@ -1,0 +1,3 @@
+2026-12-15T20:31:30.076Z
+390 px, CPU x4, 1,6 Mbps / 150 ms, next start local
+LCP 1.08 s · CLS 0.000 · elemento img · corridas 1.09 / 1.08 / 1.08 s

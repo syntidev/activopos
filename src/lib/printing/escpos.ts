@@ -16,7 +16,8 @@
 import type { ThermalCodepage, ThermalPaper, ThermalTicketData } from '@/types/thermal'
 
 export type PrintLine =
-  | { kind: 'text'; text: string; bold?: boolean; align?: 'left' | 'center' }
+  // big = doble ancho y alto (GS ! 0x11): en esa letra caben la mitad de columnas.
+  | { kind: 'text'; text: string; bold?: boolean; align?: 'left' | 'center'; big?: boolean }
   | { kind: 'logo' }
   | { kind: 'qr'; data: string }
 
@@ -75,12 +76,12 @@ export function row(left: string, right: string, cols: number): string {
 const fmt2 = (n: number): string => n.toFixed(2)
 
 /** Mismo formato sellado del proyecto: "Bs. 8,951.73". */
-const fmtBs = (n: number): string =>
+export const fmtBs = (n: number): string =>
   `Bs. ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-const fmtQty = (n: number): string => String(Number(n.toFixed(3)))
+export const fmtQty = (n: number): string => String(Number(n.toFixed(3)))
 
-function fmtDate(iso: string | null): string {
+export function fmtDate(iso: string | null): string {
   if (!iso) return '-'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '-'
@@ -90,13 +91,18 @@ function fmtDate(iso: string | null): string {
 
 /* ── Layout ────────────────────────────────────────────────────────────── */
 
-const txt = (text: string, bold = false, align: 'left' | 'center' = 'left'): PrintLine =>
+export const txt = (text: string, bold = false, align: 'left' | 'center' = 'left'): PrintLine =>
   ({ kind: 'text', text, bold, align })
 
 export interface SaleLayoutOptions {
   /** URL absoluta del catálogo; con show_catalog_qr se imprime como QR. */
   catalogUrl?: string | null
+  /** Copia de un ticket ya impreso: sale "REIMPRESIÓN" arriba. */
+  reimpresion?: boolean
 }
+
+/** Encabezado de toda copia (comanda, cuenta o ticket): nadie confunde una copia con el original. */
+export const REIMPRESION = 'REIMPRESIÓN'
 
 export function layoutSaleTicket(
   t: ThermalTicketData, paper: ThermalPaper, opts: SaleLayoutOptions = {},
@@ -112,6 +118,7 @@ export function layoutSaleTicket(
 
   const L: PrintLine[] = []
 
+  if (opts.reimpresion) L.push(txt(`*** ${REIMPRESION} ***`, true, 'center'))
   if (p.show_logo && b.logo_url) L.push({ kind: 'logo' })
   for (const line of wrap(sanitize(b.name).toUpperCase(), cols)) L.push(txt(line, true, 'center'))
   if (p.header.trim()) for (const line of wrap(sanitize(p.header), cols)) L.push(txt(line, false, 'center'))
@@ -247,11 +254,12 @@ export function layoutShippingLabel(i: ShippingLabelInfo, paper: ThermalPaper): 
 /** Vista previa en texto plano, al ancho real del papel. */
 export function renderPreview(lines: PrintLine[], paper: ThermalPaper): string {
   const cols = colsForPaper(paper)
-  const centered = (s: string): string => ' '.repeat(Math.max(0, Math.floor((cols - s.length) / 2))) + s
+  // Letra doble: cada carácter ocupa dos columnas del papel.
+  const centered = (s: string, big = false): string => ' '.repeat(Math.max(0, Math.floor((cols - s.length * (big ? 2 : 1)) / 2))) + s
   return lines.map(l => {
     if (l.kind === 'logo') return centered('[ LOGO ]')
     if (l.kind === 'qr')   return centered('[ QR catalogo ]')
-    return l.align === 'center' ? centered(l.text) : l.text
+    return l.align === 'center' ? centered(l.text, l.big) : l.text
   }).join('\n')
 }
 
@@ -267,7 +275,7 @@ const CP850_HIGH: Record<string, number> = {
   'è': 0x8A, 'ï': 0x8B, 'î': 0x8C, 'ì': 0x8D, 'Ä': 0x8E, 'É': 0x90, 'ô': 0x93, 'ö': 0x94, 'ò': 0x95,
   'û': 0x96, 'ù': 0x97, 'Ö': 0x99, 'Ü': 0x9A, '¢': 0x9B, '£': 0x9C, 'á': 0xA0, 'í': 0xA1, 'ó': 0xA2,
   'ú': 0xA3, 'ñ': 0xA4, 'Ñ': 0xA5, 'ª': 0xA6, 'º': 0xA7, '¿': 0xA8, '¡': 0xAD, 'Á': 0xB5, 'Â': 0xB6,
-  'À': 0xB7, 'Í': 0xD6, 'Î': 0xD7, 'Ó': 0xE0, 'Ô': 0xE2, 'Ú': 0xE9, '°': 0xF8,
+  'À': 0xB7, 'Í': 0xD6, 'Î': 0xD7, 'Ó': 0xE0, 'Ô': 0xE2, 'Ú': 0xE9, '°': 0xF8, '·': 0xFA,
 }
 const CP858_HIGH: Record<string, number> = { ...CP850_HIGH, '€': 0xD5 }
 
@@ -328,9 +336,11 @@ export function encodeTicket(lines: PrintLine[], o: EncodeOptions): Uint8Array {
       continue
     }
     b.push(ESC, 0x61, l.align === 'center' ? 0x01 : 0x00)
+    if (l.big) b.push(GS, 0x21, 0x11)
     if (l.bold) b.push(ESC, 0x45, 0x01)
     b.push(...encodeText(l.text, o.codepage))
     if (l.bold) b.push(ESC, 0x45, 0x00)
+    if (l.big) b.push(GS, 0x21, 0x00)
     b.push(LF)
   }
 

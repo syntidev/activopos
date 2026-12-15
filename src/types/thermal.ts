@@ -11,10 +11,12 @@ export interface PrintSettings {
   codepage:        ThermalCodepage
   show_logo:       boolean
   show_catalog_qr: boolean
+  /** Modo Caja: al marchar sale también la cuenta para el cliente (dos papeles seguidos). */
+  cuenta_con_comanda: boolean
 }
 
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
-  header: '', auto_print: true, open_drawer: false, codepage: 'cp858', show_logo: false, show_catalog_qr: false,
+  header: '', auto_print: true, open_drawer: false, codepage: 'cp858', show_logo: false, show_catalog_qr: false, cuenta_con_comanda: false,
 }
 
 // Config POR EQUIPO (localStorage): la impresora está físicamente en una

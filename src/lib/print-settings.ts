@@ -19,5 +19,6 @@ export function parsePrintSettings(settings: unknown): PrintSettings {
     codepage:        isCodepage(p.codepage) ? p.codepage : d.codepage,
     show_logo:       bool(p.show_logo, d.show_logo),
     show_catalog_qr: bool(p.show_catalog_qr, d.show_catalog_qr),
+    cuenta_con_comanda: bool(p.cuenta_con_comanda, d.cuenta_con_comanda),
   }
 }

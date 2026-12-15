@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Minus, MoreHorizontal, Pencil, Plus, Trash2, UtensilsCrossed, X } from 'lucide-react'
+import { ChefHat, ChevronDown, Minus, MoreHorizontal, Pencil, Plus, Printer, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
 import { agruparExtras, formatoMinutos, tipoServicio } from '@/lib/pos-modo-cuentas'
 import { formatBs, formatUsd } from '@/lib/restaurante'
 import type { TicketItem, TicketState, TicketTotals } from '@/lib/pos'
+import type { ComandaUi } from './useComanda'
 import s from './ModoCaja.module.css'
 
 export const ETIQUETA_MAX = 20
@@ -31,18 +32,24 @@ interface CuentaPanelProps {
   onCantidad:    (productId: number, variantId: number | null | undefined, qty: number) => void
   onQuitar:      (productId: number, variantId: number | null | undefined) => void
   onAnular:      () => void
-  /** Acciones del POS de siempre que siguen disponibles en este modo (cliente, descuento, cargo, crédito, imprimir cuenta). */
+  /** Acciones del POS de siempre que siguen disponibles en este modo (cliente, descuento, cargo, crédito), en ⋯. */
   acciones:      ReadonlyArray<{ texto: string; onClick: () => void; deshabilitada?: boolean }>
+  /** Marchar / imprimir cuenta / reimprimir comanda (useComanda). */
+  comanda:       ComandaUi
+  onMarchar:     () => void
 }
+
+type Menu = 'imprimir' | 'mas' | null
+const horaCorta = (iso: string): string => new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', hour12: false })
 
 const subtotal = (i: TicketItem): number => Math.max(0, i.subtotal_usd - i.discount_usd)
 const cantidadTexto = (i: TicketItem): string => (i.sale_mode === 'weight' ? `${i.quantity} kg` : `${i.quantity}`)
 const clave = (i: TicketItem): string => `${i.product_id}-${i.variant_id ?? 'x'}`
 
 export function CuentaPanel(props: CuentaPanelProps) {
-  const { ticket, totals, rate, etiqueta, minutos, usuario, editando, errorEtiqueta, cobroBloqueado } = props
+  const { ticket, totals, rate, etiqueta, minutos, usuario, editando, errorEtiqueta, cobroBloqueado, comanda } = props
   const [borrador, setBorrador] = useState(etiqueta ?? '')
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState<Menu>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const reducir = useReducedMotion()
@@ -54,7 +61,7 @@ export function CuentaPanel(props: CuentaPanelProps) {
   useEffect(() => {
     if (!menu) return
     const cerrar = (e: MouseEvent | KeyboardEvent): void => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false)
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(null)
     }
     document.addEventListener('mousedown', cerrar)
     document.addEventListener('keydown', cerrar)
@@ -109,27 +116,65 @@ export function CuentaPanel(props: CuentaPanelProps) {
         <div className={s.cuentaMetaFila}>
           <span className={s.cuentaMeta} data-testid="cuenta-meta">{meta}</span>
           {!editando && (
-            <div className={s.menuWrap} ref={menuRef}>
-              <Button variant="secondary" size="sm" rightIcon={<MoreHorizontal size={16} aria-hidden="true" />} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>
-                Mover · Dividir
-              </Button>
-              {menu && (
-                <div className={s.menu} role="menu">
-                  {/* ui-ok: opción de menú */}
-                  <button type="button" role="menuitem" className={s.menuItem} onClick={() => { setMenu(false); props.onEditar(true) }}>Mover / renombrar etiqueta</button>
-                  {/* ui-ok: opción de menú (deshabilitada: dividir un borrador del POS aún no existe en el código) */}
-                  <button type="button" role="menuitem" className={s.menuItem} disabled aria-disabled="true">Dividir cuenta <span className={s.pronto}>Próximamente</span></button>
-                  {props.acciones.map(a => (
-                    // ui-ok: opción de menú
-                    <button key={a.texto} type="button" role="menuitem" className={s.menuItem} disabled={a.deshabilitada} onClick={() => { setMenu(false); a.onClick() }}>{a.texto}</button>
-                  ))}
-                  {/* ui-ok: opción de menú */}
-                  <button type="button" role="menuitem" className={`${s.menuItem} ${s.menuItemPeligro}`} onClick={() => { setMenu(false); props.onAnular() }}>Anular cuenta</button>
-                </div>
+            // Barra de acciones de la cuenta: el ÚNICO lugar de sus acciones (Carlos, 2026-12-15). Cerrar = Cobrar o En espera.
+            <div className={s.accionesCuenta} ref={menuRef} data-testid="cuenta-barra">
+              {comanda.hayPorMarchar && (
+                <Button
+                  variant="secondary" size="sm" className={s.botonMarchar}
+                  leftIcon={<ChefHat size={16} aria-hidden="true" />}
+                  loading={comanda.ocupado}
+                  onClick={() => { setMenu(null); props.onMarchar() }}
+                  data-testid="cuenta-marchar"
+                >
+                  Marchar{comanda.platosPorMarchar > 0 ? ` ${comanda.platosPorMarchar}` : ''}
+                </Button>
               )}
+              <div className={s.menuWrap}>
+                <Button
+                  variant="secondary" size="sm" aria-label="Imprimir" aria-haspopup="menu" aria-expanded={menu === 'imprimir'}
+                  rightIcon={<ChevronDown size={14} aria-hidden="true" />}
+                  onClick={() => setMenu(m => (m === 'imprimir' ? null : 'imprimir'))}
+                  data-testid="cuenta-imprimir"
+                >
+                  <Printer size={16} aria-hidden="true" />
+                </Button>
+                {menu === 'imprimir' && (
+                  <div className={s.menu} role="menu" aria-label="Imprimir">
+                    {/* ui-ok: opción de menú */}
+                    <button type="button" role="menuitem" className={s.menuItem} disabled={vacia || comanda.ocupado} onClick={() => { setMenu(null); void comanda.imprimirCuenta() }}>Cuenta para el cliente</button>
+                    {/* ui-ok: opción de menú */}
+                    <button type="button" role="menuitem" className={s.menuItem} disabled={!comanda.puedeReimprimir} onClick={() => { setMenu(null); void comanda.reimprimirComanda() }}>Reimprimir última comanda</button>
+                  </div>
+                )}
+              </div>
+              <div className={s.menuWrap}>
+                <Button variant="secondary" size="sm" aria-label="Más acciones" aria-haspopup="menu" aria-expanded={menu === 'mas'} onClick={() => setMenu(m => (m === 'mas' ? null : 'mas'))} data-testid="cuenta-mas">
+                  <MoreHorizontal size={18} aria-hidden="true" />
+                </Button>
+                {menu === 'mas' && (
+                  <div className={s.menu} role="menu" aria-label="Más acciones">
+                    {/* ui-ok: opción de menú */}
+                    <button type="button" role="menuitem" className={s.menuItem} onClick={() => { setMenu(null); props.onEditar(true) }}>Mover / renombrar</button>
+                    {/* ui-ok: opción de menú (deshabilitada: dividir un borrador del POS aún no existe en el código) */}
+                    <button type="button" role="menuitem" className={s.menuItem} disabled aria-disabled="true">Dividir cuenta <span className={s.pronto}>Próximamente</span></button>
+                    {props.acciones.map(a => (
+                      // ui-ok: opción de menú
+                      <button key={a.texto} type="button" role="menuitem" className={s.menuItem} disabled={a.deshabilitada} onClick={() => { setMenu(null); a.onClick() }}>{a.texto}</button>
+                    ))}
+                    <hr className={s.menuSeparador} />
+                    {/* ui-ok: opción de menú */}
+                    <button type="button" role="menuitem" className={`${s.menuItem} ${s.menuItemPeligro}`} onClick={() => { setMenu(null); props.onAnular() }}>Anular cuenta</button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
+        {comanda.veces > 0 && comanda.ultimaAt && (
+          <span className={s.cuentaMarchado} data-testid="cuenta-marchado">
+            <ChefHat size={14} aria-hidden="true" />Marchado {comanda.veces === 1 ? '1 vez' : `${comanda.veces} veces`} · {horaCorta(comanda.ultimaAt)}
+          </span>
+        )}
       </div>
 
       <div className={s.scroll}>

@@ -7,7 +7,7 @@ import { rejectIfTableOrder } from '@/lib/table-order-guard'
 import { ORDER_PAGO_INCLUDE, derivePago } from '@/lib/order-payment'
 import { clientDebt } from '@/lib/client-credit'
 import { avisosNoEnviadoACocina } from '@/lib/kds-aviso'
-import { releaseCancelledOrder } from '@/lib/order-cancel'
+import { releaseCancelledOrder, orderHasLiveSales, CANCEL_WITH_SALES_ERROR } from '@/lib/order-cancel'
 import { cobrosDelPedido } from '@/lib/order-cobros'
 import { REALIZED_SALE_STATUSES } from '@/lib/sales-returns'
 
@@ -122,7 +122,7 @@ export async function PATCH(
 
     const order = await prisma.order.findFirst({
       where: { id, business_id: session.businessId },
-      select: { id: true, status: true, origin: true, order_number: true, total_usd: true, financing_status: true, ...ORDER_PAGO_INCLUDE },
+      select: { id: true, status: true, origin: true, order_number: true, total_usd: true, financing_status: true, sale_id: true, ...ORDER_PAGO_INCLUDE },
     })
 
     if (!order) return NextResponse.json({ error: 'Pedido no encontrado' }, { status: 404 })
@@ -133,6 +133,11 @@ export async function PATCH(
         { error: `No se puede pasar de "${order.status}" a "${status}"` },
         { status: 422 }
       )
+    }
+
+    // Un pedido con venta viva (original o cobro adicional) no se cancela: primero la devolución.
+    if (status === 'cancelled' && await orderHasLiveSales(prisma, session.businessId, order)) {
+      return NextResponse.json({ error: CANCEL_WITH_SALES_ERROR, code: 'HAS_SALES' }, { status: 409 })
     }
 
     // Guardas de pago (no aplican a cuentas de mesa: se cierran por su propio cobro). financing_status NO participa: Cashea solo

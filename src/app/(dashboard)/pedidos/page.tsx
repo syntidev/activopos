@@ -592,7 +592,9 @@ function PedidosContent() {
       if (!res.ok) {
         // Rollback
         setOrders(prev => [...prev, order])
-        toast('No se pudo cancelar el pedido', 'error')
+        // 409 = el pedido tiene pagos: el servidor dice qué hacer ("haz la devolución primero").
+        const body = await res.json().catch(() => null) as { error?: string } | null
+        toast(body?.error ?? 'No se pudo cancelar el pedido', 'error')
       } else {
         toast(`Pedido ${order.order_number} cancelado`, 'success')
       }

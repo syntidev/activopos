@@ -1,5 +1,31 @@
 import type { Prisma } from '@prisma/client'
 
+/** Mensaje único de la guarda: un pedido con venta viva no se cancela, primero se devuelve. */
+export const CANCEL_WITH_SALES_ERROR = 'Tiene pagos registrados: haz la devolución primero'
+
+/**
+ * ¿El pedido tiene una venta viva? La original (`orders.sale_id`) o un cobro adicional (`sales.extra_of_order_id`).
+ * Viva = cobrada, con devolución parcial, a crédito o pendiente. Una venta devuelta por completo o anulada ya no cuenta:
+ * ese es el camino ("haz la devolución primero") para poder cancelar. Siempre con business_id.
+ */
+export async function orderHasLiveSales(
+  tx: Prisma.TransactionClient,
+  businessId: number,
+  order: { id: number; sale_id: number | null },
+): Promise<boolean> {
+  const n = await tx.sale.count({
+    where: {
+      business_id: businessId,
+      status: { in: ['paid', 'partial_return', 'credit', 'pending'] },
+      OR: [
+        ...(order.sale_id ? [{ id: order.sale_id }] : []),
+        { extra_of_order_id: order.id },
+      ],
+    },
+  })
+  return n > 0
+}
+
 /**
  * Efectos de cancelar un pedido, en UN solo lugar (los usan POST /api/orders/[id]/cancelar y PATCH /api/orders/[id] con status=cancelled):
  *  - libera la RESERVA de inventario (reservar ≠ descontar: el descuento real es la venta, al cobrar);

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { rejectIfTableOrder } from '@/lib/table-order-guard'
-import { releaseCancelledOrder } from '@/lib/order-cancel'
+import { releaseCancelledOrder, orderHasLiveSales, CANCEL_WITH_SALES_ERROR } from '@/lib/order-cancel'
 
 type Context = { params: { id: string } }
 
@@ -22,7 +22,7 @@ export async function POST(_req: NextRequest, { params }: Context) {
 
     const order = await db.order.findFirst({
       where:  { id: orderId }, // business_id inyectado por el tenant layer
-      select: { id: true, status: true, order_number: true },
+      select: { id: true, status: true, order_number: true, sale_id: true },
     })
 
     if (!order) return NextResponse.json({ error: 'Pedido no encontrado' }, { status: 404 })
@@ -32,6 +32,11 @@ export async function POST(_req: NextRequest, { params }: Context) {
         { error: `No se puede cancelar un pedido en estado "${order.status}"` },
         { status: 422 }
       )
+    }
+
+    // Un pedido con venta viva (original o cobro adicional) no se cancela: primero la devolución.
+    if (await orderHasLiveSales(prisma, session.businessId, order)) {
+      return NextResponse.json({ error: CANCEL_WITH_SALES_ERROR, code: 'HAS_SALES' }, { status: 409 })
     }
 
     // Estado + reserva + platos de cocina en una sola transacción: nunca un pedido cancelado con la reserva viva.

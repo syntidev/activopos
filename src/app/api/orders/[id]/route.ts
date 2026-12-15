@@ -8,6 +8,8 @@ import { ORDER_PAGO_INCLUDE, derivePago } from '@/lib/order-payment'
 import { clientDebt } from '@/lib/client-credit'
 import { avisosNoEnviadoACocina } from '@/lib/kds-aviso'
 import { releaseCancelledOrder } from '@/lib/order-cancel'
+import { cobrosDelPedido } from '@/lib/order-cobros'
+import { REALIZED_SALE_STATUSES } from '@/lib/sales-returns'
 
 // PERMISOS — INTENCIONAL: sin guard de rol. cashier edita/cancela pedidos como admin.
 // Atención al cliente, no dato sensible. Sellado en MATRIZ_ROLES_PERMISOS_SELLADA.md (#2).
@@ -82,13 +84,18 @@ export async function GET(
       db.product.findMany({ where: { id: { in: order.items.map((i) => i.product_id) } }, select: { id: true, sku: true, images: true } }),
       db.productVariant.findMany({ where: { id: { in: order.items.flatMap((i) => (i.variant_id ? [i.variant_id] : [])) } }, select: { id: true, sku: true } }),
     ])
+    // Cobros: venta original + adicionales cobradas aparte (aditivo). adicional = ticket de la venta adicional que cobró la línea.
+    const { adicional_por_linea, ...cobros } = await cobrosDelPedido(prisma, session.businessId, order)
+    // Lo recibido incluye los adicionales realizados (se pagan siempre con métodos reales): el pedido ya suma sus líneas en el total.
+    const adicionalesUsd = cobros.cobros.filter((c) => c.tipo === 'adicional' && REALIZED_SALE_STATUSES.some((st) => st === c.status)).reduce((a, c) => a + c.total_usd, 0)
+    if (adicionalesUsd > 0) pago.recibido_usd = Math.round((pago.recibido_usd + adicionalesUsd) * 100) / 100
     const items = order.items.map((i) => {
       const p = products.find((x) => x.id === i.product_id)
-      return { ...i, image_url: firstImage(p?.images ?? null), sku: variants.find((v) => v.id === i.variant_id)?.sku ?? p?.sku ?? null }
+      return { ...i, image_url: firstImage(p?.images ?? null), sku: variants.find((v) => v.id === i.variant_id)?.sku ?? p?.sku ?? null, adicional: adicional_por_linea[i.id] ?? null }
     })
 
     const kdsAviso = (await avisosNoEnviadoACocina(session.businessId, [{ ...order, pago_estado: pago.pago_estado }])).get(order.id) ?? null
-    return NextResponse.json({ ok: true, order: { ...order, client, items, pago_estado: pago.pago_estado, pago, kds_aviso: kdsAviso } })
+    return NextResponse.json({ ok: true, order: { ...order, client, items, pago_estado: pago.pago_estado, pago, kds_aviso: kdsAviso, ...cobros } })
   } catch (e) {
     if (e instanceof TenantError) return NextResponse.json({ error: e.message }, { status: e.status })
     throw e

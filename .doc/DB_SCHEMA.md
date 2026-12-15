@@ -438,6 +438,7 @@ Nunca `db push` en el VPS (ver `.doc/restaurante/CHECKLIST_Deploy_VPS.md`).
 | `order_items` | `course`, `seat`, `kds_status` (`draft`/`sent`/`preparing`/`ready`/`served`/`void`), `station_id`, `sent_at`, `started_at`, `started_by`, `ready_at`, `served_at`, `kds_updated_at`, `void_by`, `void_reason` (`modifiers` Json ya existía: snapshot de los modificadores elegidos) |
 | `categories`, `products` | `station_id` (ruteo producto → categoría → por defecto). `categories.requires_preparation` ya existía (baseline) y ahora decide si un plato sin estación cae a la por defecto |
 | `sales` | `table_order_id` (N ventas → 1 cuenta; `orders.sale_id` queda null en cuentas de mesa) |
+| `sales` | `extra_of_order_id` (2026-12-15, migración `20261215000001_add_sale_extra_of_order`): venta ADICIONAL pagada aparte de un pedido ya cobrado o a crédito ("Agregar y cobrar aparte"). `orders.sale_id` sigue siendo la venta original; sus líneas apuntan a las líneas nuevas del pedido por `sale_items.order_item_id` |
 | `sale_items` | `order_item_id` (línea de la cuenta que cubre; permite dividir por ítems y cantidades fraccionarias) |
 
 ### Reglas

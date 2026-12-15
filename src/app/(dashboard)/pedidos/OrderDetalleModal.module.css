@@ -185,3 +185,56 @@
   max-height: 320px;
   overflow-y: auto;
 }
+
+/* Línea cobrada aparte ("Agregar y cobrar aparte"): etiqueta con el ticket de su venta adicional. */
+.tagAdicional {
+  align-self: flex-start;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-info-subtle);
+  color: var(--color-info-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+/* Cobros del pedido: venta original + adicionales + total cobrado (USD y Bs). */
+.cobros {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-md);
+}
+
+.cobroList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cobroRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.cobroName {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.cobroTotal {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-primary);
+}

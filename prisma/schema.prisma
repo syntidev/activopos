@@ -903,9 +903,14 @@ model Sale {
   table_order_id Int?
   table_order    Order?        @relation("TableAccountSales", fields: [table_order_id], references: [id])
   tips           SaleTip[]
+  // Cobro adicional (2026-12-15): venta PAGADA aparte que se enlaza a un pedido ya cobrado o a crédito (el cliente pidió un extra).
+  // Order.sale_id es 1:1 y queda para la venta original; las adicionales cuelgan de aquí. NULL fuera de ese caso.
+  extra_of_order_id Int?
+  extra_of_order    Order?     @relation("OrderExtraSales", fields: [extra_of_order_id], references: [id])
 
   @@index([quotation_id])
   @@index([table_order_id])
+  @@index([extra_of_order_id])
   @@map("sales")
 }
 
@@ -1199,6 +1204,8 @@ model Order {
   client        Client?                 @relation(fields: [client_id], references: [id])
   sale          Sale?                   @relation(fields: [sale_id], references: [id])
   table_sales   Sale[]                  @relation("TableAccountSales")
+  // Cobros adicionales del pedido (ventas pagadas aparte después del cobro original). Ver Sale.extra_of_order_id.
+  extra_sales   Sale[]                  @relation("OrderExtraSales")
   joined_tables OrderTable[]
   ship_metodo   BusinessShippingMethod? @relation(fields: [ship_metodo_id], references: [id])
   table         DiningTable?            @relation(fields: [table_id], references: [id])

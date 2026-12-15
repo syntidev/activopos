@@ -5,6 +5,8 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# Toda la salida también va a /tmp/cloud-setup.log: sirve para certificar la línea final "listo en Ns".
+exec > >(tee /tmp/cloud-setup.log) 2>&1
 START=$(date +%s)
 log() { printf '\n[cloud-setup] %s\n' "$*"; }
 

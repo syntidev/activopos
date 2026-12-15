@@ -38,6 +38,8 @@ export interface ComandaUi {
   marchar:          () => Promise<void>
   imprimirCuenta:   () => Promise<void>
   reimprimirComanda: () => Promise<void>
+  /** Vuelve a leer el estado (tras Separar cuenta, lo marchado de la cuenta cambia sin cambiar de cuenta). */
+  recargar:         () => Promise<void>
 }
 
 type NombresCuenta = Record<string, { impreso: string; extra: boolean; peso: boolean }>
@@ -218,5 +220,6 @@ export function useComanda({ draftId, ticket, totals, rate, etiqueta, usuario, o
     marchar,
     imprimirCuenta,
     reimprimirComanda,
+    recargar:         cargar,
   }
 }

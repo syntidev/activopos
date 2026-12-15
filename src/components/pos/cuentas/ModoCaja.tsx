@@ -8,7 +8,7 @@ import { calcularTotales, ticketVacio } from '@/lib/pos'
 import type { ProductForPOS, TicketState, TicketTotals } from '@/lib/pos'
 import type { PriceMode } from '@/lib/pricing'
 import type { ProductVariant } from '@/components/products/VariantSelector'
-import type { DraftTab } from '@/hooks/useDraftTabs'
+import type { ApiDraft, DraftTab } from '@/hooks/useDraftTabs'
 import { cuentaVisible, edadFila, minutosDesde } from '@/lib/pos-modo-cuentas'
 import { formatUsd } from '@/lib/restaurante'
 import type { CuentasCajaResponse } from '@/types/pos-cuentas'
@@ -18,6 +18,7 @@ import { ProductosCaja } from './ProductosCaja'
 import { CuentaPanel } from './CuentaPanel'
 import { PedidoWebPanel } from './PedidoWebPanel'
 import { useComanda } from './useComanda'
+import { SepararCaja } from './SepararCaja'
 import type { CuentaFila, Seleccion } from './tipos'
 import s from './ModoCaja.module.css'
 
@@ -57,6 +58,8 @@ export interface ModoCajaDrafts {
   switchTo: (targetId: string, current: TicketState) => TicketState
   addTab:   (current: TicketState) => Promise<TicketState | null>
   holdTab:  (id: string, label: string, current: TicketState) => void
+  sincronizar:       (id: string, current: TicketState) => Promise<{ draft: ApiDraft | null; error: string | null }>
+  aplicarSeparacion: (origen: ApiDraft, destino: ApiDraft, current: TicketState, activar: 'origen' | 'destino') => TicketState
 }
 
 interface ModoCajaProps {
@@ -112,6 +115,11 @@ export function ModoCaja(props: ModoCajaProps) {
   const [listo, setListo] = useState(false)
   const normalizando = useRef(false)
   const [etiquetasCobradas, setEtiquetasCobradas] = useState<Record<number, string>>({})
+  // Separar cuenta: ids de línea del borrador recién guardado (clave producto-variante → SaleItem.id). null = cerrado.
+  const [separar, setSeparar] = useState<Map<string, number> | null>(null)
+  const [preparandoSeparar, setPreparandoSeparar] = useState(false)
+  // Tras "Cobrar ahora": se abre el cobro cuando la cuenta separada ya es la activa.
+  const [cobrarEn, setCobrarEn] = useState<string | null>(null)
 
   const cargar = useCallback(() => {
     fetch('/api/pos/cuentas')
@@ -143,6 +151,33 @@ export function ModoCaja(props: ModoCajaProps) {
     if (etiquetaActiva === null) { setEditando(true); setErrorEtiqueta('Ponle una etiqueta antes de marchar: mesa, nombre o «Para llevar».'); return }
     void comanda.marchar()
   }
+
+  /** Separar cuenta: primero se guarda la cuenta (el servidor reparte sobre lo que tiene) y con eso se abre la pantalla. */
+  const abrirSeparar = async (): Promise<void> => {
+    if (etiquetaActiva === null) { setEditando(true); setErrorEtiqueta('Ponle una etiqueta antes de separar: mesa, nombre o «Para llevar».'); return }
+    const unidades = ticket.items.reduce((a, i) => a + (i.sale_mode === 'weight' ? 1 : i.quantity), 0)
+    if (unidades < 2) { toast('Para separar hace falta más de un plato en la cuenta.', 'warning'); return }
+    setPreparandoSeparar(true)
+    const r = await drafts.sincronizar(drafts.activeId, ticket)
+    setPreparandoSeparar(false)
+    if (!r.draft) { toast(r.error ?? 'No se pudo guardar la cuenta', 'error'); return }
+    setSeparar(new Map(r.draft.items.flatMap((i): Array<[string, number]> => (typeof i.id === 'number' ? [[`${i.product_id}-${i.variant_id ?? 'x'}`, i.id]] : []))))
+  }
+
+  const separada = (r: { origen: ApiDraft; destino: ApiDraft }, accion: 'cobrar' | 'nueva' | 'otra', etiquetaDestino: string): void => {
+    setSeparar(null)
+    const activar = accion === 'cobrar' ? 'destino' : 'origen'
+    setTicket(drafts.aplicarSeparacion(r.origen, r.destino, ticket, activar))
+    void comanda.recargar()
+    if (accion === 'cobrar') { setVista('cuenta'); setCobrarEn(String(r.destino.id)) }
+    else toast(`Pasado a ${etiquetaDestino}`, 'success')
+  }
+
+  useEffect(() => {
+    if (cobrarEn === null || drafts.activeId !== cobrarEn) return
+    setCobrarEn(null)
+    props.onCobrar()
+  }, [cobrarEn, drafts.activeId, props])
 
   /* ── Navegación entre cuentas ── */
 
@@ -331,6 +366,7 @@ export function ModoCaja(props: ModoCajaProps) {
               acciones={props.acciones}
               comanda={comanda}
               onMarchar={marchar}
+              onDividir={() => { void abrirSeparar() }}
             />
           )}
         </section>
@@ -355,7 +391,19 @@ export function ModoCaja(props: ModoCajaProps) {
         </button>
       </nav>
 
-      {ocupado && <div className={s.bloqueo} aria-hidden="true" />}
+      {separar && activa && (
+        <SepararCaja
+          draftId={drafts.activeId}
+          ticket={ticket}
+          itemIds={separar}
+          etiqueta={etiquetaActiva ?? activa.label}
+          rate={rate}
+          destinos={cuentas.filter(c => c.id !== drafts.activeId).map(c => ({ id: c.id, etiqueta: c.etiqueta }))}
+          onCerrar={() => setSeparar(null)}
+          onSeparada={separada}
+        />
+      )}
+      {(ocupado || preparandoSeparar) && <div className={s.bloqueo} aria-hidden="true" />}
       {aviso && vista === 'productos' && <div className={s.avisoAgregado} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
       {props.children}
     </div>

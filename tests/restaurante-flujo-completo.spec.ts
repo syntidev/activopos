@@ -105,16 +105,20 @@ for (const vp of [{ w: 375, h: 812, i: 0 }, { w: 1280, h: 900, i: 1 }]) {
     await expect(page.getByText('Por cobrar').first()).toBeVisible({ timeout: 8_000 })
     await shot('3-por-cobrar')
 
-    /* 5 · la cajera divide en 2 subcuentas y cobra cada una con el cobro del POS */
+    /* 5 · la cajera separa las 2 cervezas (Separar cuenta) y las cobra; luego cobra lo que se quedó, con el cobro del POS */
     await as(context, 'cashier', cashier)
     await page.goto(accountUrl)
-    await page.getByRole('button', { name: 'Cobrar', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Dividir' }).click()
-    await page.getByLabel(/Subcuenta de ZZ Cerveza/).selectOption('1')
-    await shot('4-dividir')
-    await page.getByRole('button', { name: /^Crear 2 cobros/ }).click()
     for (let n = 1; n <= 2; n++) {
-      await expect(page.getByRole('dialog').getByText(`Cobro ${n} de 2`).first()).toBeVisible({ timeout: 8_000 })
+      await page.getByRole('button', { name: 'Cobrar', exact: true }).click()
+      if (n === 1) {
+        await page.getByRole('dialog').getByRole('button', { name: 'Dividir' }).click()
+        await page.getByRole('button', { name: /^Pasar 2 de ZZ Cerveza Polar a Sale/ }).click()
+        await shot('4-dividir')
+        await page.getByTestId('separar-cobrar').click()
+      } else {
+        await page.getByRole('dialog').getByRole('button', { name: 'Cobrar todo' }).click()
+      }
+      await expect(page.getByRole('dialog').getByText('Cobro 1 de 1').first()).toBeVisible({ timeout: 8_000 })
       await page.getByRole('dialog').getByRole('button', { name: /^Cobrar \$/ }).click()
       await page.getByRole('button', { name: 'ZZ Efectivo USD' }).click()
       await page.getByRole('button', { name: 'Confirmar Venta' }).click()
@@ -122,6 +126,7 @@ for (const vp of [{ w: 375, h: 812, i: 0 }, { w: 1280, h: 900, i: 1 }]) {
       if (n === 1) await shot('5-cobro-pagado')
       await page.getByRole('button', { name: 'Cerrar', exact: true }).first().click() // cierra el comprobante del cobro
       await page.getByRole('dialog').getByRole('button', { name: 'Sin propina' }).click()
+      if (n === 1) await expect(page.getByRole('dialog', { name: 'Propina' })).toHaveCount(0, { timeout: 8_000 })
     }
     await expect(page.getByText('Cerrada').first()).toBeVisible({ timeout: 10_000 })
     await shot('6-cuenta-cerrada')

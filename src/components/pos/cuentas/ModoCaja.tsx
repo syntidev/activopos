@@ -2,18 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { ChefHat, ClipboardList, LayoutList, ShoppingBasket, Receipt, Wallet } from 'lucide-react'
+import { LayoutList, ShoppingBasket, Receipt } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { calcularTotales, ticketVacio } from '@/lib/pos'
 import type { ProductForPOS, TicketState, TicketTotals } from '@/lib/pos'
 import type { PriceMode } from '@/lib/pricing'
 import type { ProductVariant } from '@/components/products/VariantSelector'
 import type { DraftTab } from '@/hooks/useDraftTabs'
-import { edadCuenta, minutosDesde } from '@/lib/pos-modo-cuentas'
-import { formatBs, formatUsd } from '@/lib/restaurante'
+import { cuentaVisible, edadFila, minutosDesde } from '@/lib/pos-modo-cuentas'
+import { formatUsd } from '@/lib/restaurante'
 import type { CuentasCajaResponse } from '@/types/pos-cuentas'
+import { BarraModos } from './BarraModos'
 import { CuentasLista } from './CuentasLista'
 import { ProductosCaja } from './ProductosCaja'
 import { CuentaPanel } from './CuentaPanel'
@@ -92,7 +91,6 @@ const pedirEtiqueta = 'Ponle una etiqueta: mesa, nombre o «Para llevar».'
 export function ModoCaja(props: ModoCajaProps) {
   const { ticket, totals, rate, mode, drafts, setTicket, negocio, usuario, maxTickets, cobroBloqueado, cobrosVersion } = props
   const { toast } = useToast()
-  const router = useRouter()
   const buscarRef = useRef<HTMLInputElement | null>(null)
 
   const [datos, setDatos] = useState<CuentasCajaResponse | null>(null)
@@ -230,18 +228,10 @@ export function ModoCaja(props: ModoCajaProps) {
     agregado(`${p.name} · ${v.valor}`)
   }
 
-  /* ── Atajos F1/F2/F3: solo mientras esta página está montada ── */
+  /* ── Atajos: F2/F3/Esc los maneja BarraModos; F1 en la caja vuelve a Productos con el buscador ── */
 
   const kdsActivo = datos?.kds_activo ?? false
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'F1') { e.preventDefault(); setVista('productos'); buscarRef.current?.focus() }
-      else if (e.key === 'F2') { e.preventDefault(); router.push('/pedidos') }
-      else if (e.key === 'F3') { e.preventDefault(); if (kdsActivo) router.push('/kds') }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [router, kdsActivo])
+  const alF1 = useCallback((): void => { setVista('productos'); buscarRef.current?.focus() }, [])
 
   /* ── Filas de "Abiertas": borradores con etiqueta o con platos, sin la cuenta nueva que se está armando ── */
 
@@ -251,8 +241,11 @@ export function ModoCaja(props: ModoCajaProps) {
     .map(({ t, snap }) => {
       const tot = calcularTotales(snap)
       const minutos = minutosDesde(t.createdAt ?? ahora, ahora)
-      return { id: t.id, etiqueta: t.label, platos: snap.items.length, total_usd: tot.total_usd, total_bs: tot.total_bs, usuario, minutos, edad: edadCuenta(minutos) }
+      const platos = snap.items.length
+      return { id: t.id, etiqueta: t.label, platos, total_usd: tot.total_usd, total_bs: tot.total_bs, usuario, minutos, edad: edadFila(platos, minutos) }
     })
+    // Vacías de más de 24 h: fuera de la lista (y del contador), salvo la que el cajero tiene abierta ahora.
+    .filter(c => c.id === drafts.activeId || cuentaVisible(c.platos, c.minutos))
     .sort((a, b) => b.minutos - a.minutos), [drafts.tabs, drafts.activeId, ticket, ahora, usuario])
 
   const viejas = cuentas.some(c => c.edad === 'rojo')
@@ -266,34 +259,24 @@ export function ModoCaja(props: ModoCajaProps) {
 
   return (
     <div className={s.raiz} data-vista={vista} data-drawer={drawer ? '1' : '0'} data-testid="modo-caja" aria-busy={ocupado}>
-      <header className={s.barra}>
-        {/* ui-ok: abre el panel de cuentas en tableta (contador y alerta) */}
-        <button type="button" className={s.botonCuentas} onClick={() => setDrawer(d => !d)} aria-expanded={drawer} aria-controls="caja-cuentas" data-testid="boton-cuentas">
-          <LayoutList size={18} aria-hidden="true" /> Cuentas
-          <span className={`${s.contador}${viejas ? ` ${s.contadorRojo}` : ''}`} aria-label={viejas ? `${cuentas.length} abiertas, alguna sin cobrar hace más de 1 hora` : `${cuentas.length} abiertas`}>{cuentas.length}</span>
-        </button>
-        <p className={s.negocio}>{datos?.negocio ?? negocio}</p>
-        <nav className={s.modos} aria-label="Modos">
-          <span className={s.modo} aria-current="page"><Wallet size={16} aria-hidden="true" />Caja <span className={s.tecla}>F1</span></span>
-          <Link href="/pedidos" className={s.modo}><ClipboardList size={16} aria-hidden="true" />Sala <span className={s.tecla}>F2</span></Link>
-          {kdsActivo ? (
-            <Link href="/kds" className={s.modo}><ChefHat size={16} aria-hidden="true" />Cocina <span className={s.tecla}>F3</span></Link>
-          ) : (
-            // ui-ok: modo deshabilitado (el negocio no tiene la cocina en pantalla activa)
-            <button type="button" className={s.modo} disabled title="La cocina en pantalla (KDS) no está activa en tu plan o en Configuración › Módulos">
-              <ChefHat size={16} aria-hidden="true" />Cocina <span className={s.apagada}>apagada</span>
-            </button>
-          )}
-        </nav>
-        <div className={s.barraDerecha}>
-          <span className={s.barraDato}><span className={s.ocultableMovil}>Tasa BCV</span> <strong>{formatBs(rate)}</strong></span>
-          {datos?.caja && (
-            <span className={`${s.barraDato} ${s.barraDatoCorto} ${s.ocultableTableta}`}>
-              <span className={s.puntoCaja} aria-hidden="true" /><span>Caja abierta · {datos.caja.usuario} · {horaCaja}</span>
-            </span>
-          )}
-        </div>
-      </header>
+      <BarraModos
+        kdsActivo={kdsActivo}
+        rate={rate}
+        onCaja={alF1}
+        inicio={<>
+          {/* ui-ok: abre el panel de cuentas en tableta (contador y alerta) */}
+          <button type="button" className={s.botonCuentas} onClick={() => setDrawer(d => !d)} aria-expanded={drawer} aria-controls="caja-cuentas" data-testid="boton-cuentas">
+            <LayoutList size={18} aria-hidden="true" /> Cuentas
+            <span className={`${s.contador}${viejas ? ` ${s.contadorRojo}` : ''}`} aria-label={viejas ? `${cuentas.length} abiertas, alguna sin cobrar hace más de 1 hora` : `${cuentas.length} abiertas`}>{cuentas.length}</span>
+          </button>
+          <p className={s.negocio}>{datos?.negocio ?? negocio}</p>
+        </>}
+        fin={datos?.caja ? (
+          <span className={`${s.barraDato} ${s.barraDatoCorto} ${s.ocultableTableta}`}>
+            <span className={s.puntoCaja} aria-hidden="true" /><span>Caja abierta · {datos.caja.usuario} · {horaCaja}</span>
+          </span>
+        ) : null}
+      />
 
       <div className={s.cuerpo}>
         <section id="caja-cuentas" className={`${s.columna} ${s.cuentas}`} aria-label="Cuentas de hoy">

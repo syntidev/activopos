@@ -30,6 +30,12 @@
   min-width: 0;
 }
 
+/* Fuera de /pos (Pedidos, Cocina): franja suelta entre la cabecera del panel y el contenido. */
+.barraSuelta {
+  flex-shrink: 0;
+  min-height: var(--pos-topbar-h);
+}
+
 .negocio {
   margin: 0;
   color: var(--pos-on-navy);

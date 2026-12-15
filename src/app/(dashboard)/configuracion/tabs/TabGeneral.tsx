@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { RefreshCw, Lock, Percent, KeyRound, Eye, EyeOff, Clock3 } from 'lucide-react'
+import { RefreshCw, Lock, Percent, KeyRound, Eye, EyeOff, Store } from 'lucide-react'
 import { Button }   from '@/components/ui/Button'
 import { Input }    from '@/components/ui/Input'
 import { FilaSwitch } from '@/components/ui/Seccion'
@@ -306,6 +306,8 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       })
       if (!res.ok) throw new Error()
       setModoCuentas(activo)
+      // DashboardShell (otro árbol) pinta la franja de modos en /pedidos y /kds: se entera sin recargar.
+      window.dispatchEvent(new CustomEvent<boolean>('activopos:modo-cuentas-updated', { detail: activo }))
       toast(activo ? 'Modo Caja restaurante activado: el POS muestra las cuentas en lista.' : 'Modo Caja restaurante desactivado: el POS vuelve a las pestañas.', 'success')
     } catch {
       toast('Error al guardar la configuración.', 'error')
@@ -330,10 +332,55 @@ export function TabGeneral({ businessId: _businessId }: Props) {
     <div className={styles.configSection}>
       <div className={styles.pageHeader}>
         <h2 className={styles.pageTitle}>General</h2>
-        <p className={styles.pageSubtitle}>Tasa de cambio BCV y PIN de seguridad</p>
+        <p className={styles.pageSubtitle}>Punto de venta, tasa de cambio BCV y PIN de seguridad</p>
       </div>
 
       <div className={styles.sectionsGrid}>
+      {/* ── Punto de venta: modo de la caja y tickets abiertos ── */}
+      <div className={styles.formCardCompact} data-testid="config-punto-venta">
+        <h3 className={styles.formCardTitle}>
+          <Store size={16} aria-hidden="true" />
+          Punto de venta
+        </h3>
+        <p className={styles.formCardHint}>
+          Cómo trabaja la caja. El Modo Caja restaurante cambia las pestañas del POS por una lista de cuentas
+          (mesa, nombre o «Para llevar») con su tiempo abierto, y deja a mano Pedidos y Cocina con F1, F2 y F3.
+        </p>
+        <FilaSwitch
+          etiqueta="Modo Caja restaurante: cuentas en lista"
+          ayuda={modoCuentas
+            ? 'Activo: el POS muestra las cuentas del día en una lista con su tiempo abierto, y cada cajero puede tener hasta 50 cuentas abiertas.'
+            : 'Apagado: el POS usa pestañas. Al activarlo, cada cajero puede tener hasta 50 cuentas abiertas.'}
+          activo={modoCuentas}
+          onChange={(v) => { void handleModoCuentas(v) }}
+          disabled={savingModoCuentas}
+        />
+
+        <div className={styles.formDividerCompact} />
+
+        <p className={styles.formCardHint}>
+          Tickets abiertos: cuántas ventas puede tener un cajero pausadas al mismo tiempo en el POS de pestañas
+          (multi-ticket). Súbelo si atiendes varias mesas o clientes en paralelo; cada ticket puede renombrarse
+          (ej. &quot;Mesa 3&quot;) tocando su pestaña.
+        </p>
+        <Input
+          label="Máximo de tickets abiertos simultáneos"
+          type="number"
+          min="1"
+          max="50"
+          step="1"
+          value={maxOpenTickets}
+          onChange={(e) => setMaxOpenTickets(e.target.value)}
+          disabled={modoCuentas}
+          hint={modoCuentas ? 'Con el Modo Caja activo el límite es 50 por cajero.' : 'Entre 1 y 50. Por defecto 5.'}
+        />
+        <div className={styles.saveRow}>
+          <Button variant="primary" onClick={handleSaveMaxTickets} loading={savingMaxTickets} disabled={modoCuentas}>
+            Guardar límite
+          </Button>
+        </div>
+      </div>
+
       {/* ── Sistema ── */}
       <div className={styles.formCardCompact}>
         <h3 className={styles.formCardTitle}>
@@ -538,43 +585,6 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           </button>
         </div>
 
-        <div className={styles.formDividerCompact} />
-
-        {/* ── Tickets abiertos (POS) ── */}
-        <h3 className={styles.formCardTitle}>
-          <Clock3 size={16} aria-hidden="true" />
-          Tickets Abiertos (POS)
-        </h3>
-        <p className={styles.formCardHint}>
-          Cuántas ventas puede tener un cajero pausadas al mismo tiempo en el POS
-          (multi-ticket). Súbelo si tu negocio atiende varias mesas o clientes en
-          paralelo (restaurantes, sportbars, food trucks) — cada ticket puede
-          renombrarse individualmente (ej. &quot;Mesa 3&quot;) tocando su pestaña.
-        </p>
-        <Input
-          label="Máximo de tickets abiertos simultáneos"
-          type="number"
-          min="1"
-          max="50"
-          step="1"
-          value={maxOpenTickets}
-          onChange={(e) => setMaxOpenTickets(e.target.value)}
-          hint="Entre 1 y 50. Por defecto 5."
-        />
-        <div className={styles.saveRow}>
-          <Button variant="primary" onClick={handleSaveMaxTickets} loading={savingMaxTickets} disabled={modoCuentas}>
-            Guardar límite
-          </Button>
-        </div>
-        <FilaSwitch
-          etiqueta="Modo Caja restaurante: cuentas en lista"
-          ayuda={modoCuentas
-            ? 'Activo: el POS muestra las cuentas del día en una lista con su tiempo abierto, y cada cajero puede tener hasta 50 cuentas abiertas.'
-            : 'Cambia las pestañas del POS por una lista de cuentas (mesa, nombre o para llevar) con su tiempo abierto. Sube el límite a 50 cuentas por cajero.'}
-          activo={modoCuentas}
-          onChange={(v) => { void handleModoCuentas(v) }}
-          disabled={savingModoCuentas}
-        />
       </div>
 
       {/* ── Cuenta ── */}

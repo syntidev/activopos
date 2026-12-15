@@ -11,6 +11,10 @@ export interface DraftTab {
   id:       string   // DB Sale.id as string, or 'local-{ts}' when API unavailable
   label:    string
   snapshot: TicketState
+  /** true = la etiqueta la puso una persona (draft_label); false = el "Ticket N" por defecto. Lo usa el Modo Caja. */
+  named?:     boolean
+  /** Apertura de la cuenta (ISO). Lo usa el Modo Caja para el envejecimiento. */
+  createdAt?: string
 }
 
 export interface CloseTabResult {
@@ -43,6 +47,7 @@ interface ApiDraft extends FinancingColumns {
   client_id:    number | null
   client_name:  string | null
   client_phone: string | null
+  created_at?:  string
   price_mode?:  PriceMode
   items:        ApiDraftItem[]
 }
@@ -144,7 +149,14 @@ interface UseDraftTabsResult {
   addTab:          (current: TicketState) => Promise<TicketState | null>
   closeTab:        (id: string, current: TicketState) => CloseTabResult | null
   renameTab:       (id: string, label: string) => void
-  paymentComplete: () => Promise<TicketState>
+  /** Modo Caja: guarda etiqueta y líneas de la cuenta en UN solo PATCH (renameTab usa el snapshot, que en la activa va atrasado). */
+  holdTab:         (id: string, label: string, current: TicketState) => void
+  paymentComplete: (opts?: PaymentCompleteOptions) => Promise<TicketState>
+}
+
+export interface PaymentCompleteOptions {
+  /** Modo Caja: tras cobrar se abre una cuenta VACÍA (no la vecina, que es la cuenta de otra mesa). */
+  preferEmpty?: boolean
 }
 
 // preferredId: id de draft a activar al montar (viene de /pos?draft=N). Si no
@@ -175,6 +187,8 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
             id:       String(d.id),
             label:    d.draft_label || `Ticket ${i + 1}`,
             snapshot: draftToTicketState(d, rate, ivaPct),
+            named:    !!d.draft_label,
+            createdAt: d.created_at,
           }))
           setTabs(restored)
           const preferred = preferredId
@@ -185,7 +199,7 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
           const fresh   = limpiarTicket(rate, ivaPct)
           const created = await postDraft()
           const id      = created ? String(created.id) : `local-${Date.now()}`
-          setTabs([{ id, label: 'Ticket 1', snapshot: fresh }])
+          setTabs([{ id, label: 'Ticket 1', snapshot: fresh, named: false, createdAt: created?.created_at ?? new Date().toISOString() }])
           setActiveId(id)
         }
       } catch {
@@ -237,7 +251,7 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
 
     const newId  = created ? String(created.id) : `local-${Date.now()}`
     const num    = tabs.length + 1
-    setTabs(prev => [...prev, { id: newId, label: `Ticket ${num}`, snapshot: fresh }])
+    setTabs(prev => [...prev, { id: newId, label: `Ticket ${num}`, snapshot: fresh, named: false, createdAt: created?.created_at ?? new Date().toISOString() }])
     setActiveId(newId)
     return fresh
   }, [tabs, activeId, rate, ivaPct, maxTickets])
@@ -278,23 +292,46 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
     if (idx === -1) return
     const trimmedLabel = rawLabel.trim().slice(0, 20)
     const nextLabel    = trimmedLabel || `Ticket ${idx + 1}`
-    setTabs(prev => prev.map(t => t.id === id ? { ...t, label: nextLabel } : t))
+    setTabs(prev => prev.map(t => t.id === id ? { ...t, label: nextLabel, named: trimmedLabel !== '' } : t))
     patchDraft(id, tabs[idx].snapshot, trimmedLabel)
   }, [tabs])
+
+  const holdTab = useCallback((id: string, rawLabel: string, current: TicketState) => {
+    const label = rawLabel.trim().slice(0, 20)
+    if (!label) return
+    setTabs(prev => prev.map(t => t.id === id ? { ...t, label, named: true, snapshot: current } : t))
+    patchDraft(id, current, label)
+  }, [])
 
   // ── paymentComplete — called after successful payment ──────────────────
   // procesarPago already cleared pos.ticket; this cleans up the draft tab.
 
-  const paymentComplete = useCallback(async (): Promise<TicketState> => {
+  const paymentComplete = useCallback(async (opts?: PaymentCompleteOptions): Promise<TicketState> => {
     const id = activeId
     deleteDraft(id)
+
+    if (opts?.preferEmpty) {
+      const remaining = tabs.filter(t => t.id !== id)
+      const empty = remaining.find(t => !t.named && t.snapshot.items.length === 0)
+      if (empty) {
+        setTabs(remaining)
+        setActiveId(empty.id)
+        return empty.snapshot
+      }
+      const fresh   = limpiarTicket(rate, ivaPct)
+      const created = await postDraft()
+      const newId   = created ? String(created.id) : `local-${Date.now()}`
+      setTabs([...remaining, { id: newId, label: `Ticket ${remaining.length + 1}`, snapshot: fresh, named: false, createdAt: created?.created_at ?? new Date().toISOString() }])
+      setActiveId(newId)
+      return fresh
+    }
 
     if (tabs.length <= 1) {
       // Only tab — create a fresh draft
       const fresh   = limpiarTicket(rate, ivaPct)
       const created = await postDraft()
       const newId   = created ? String(created.id) : `local-${Date.now()}`
-      setTabs([{ id: newId, label: 'Ticket 1', snapshot: fresh }])
+      setTabs([{ id: newId, label: 'Ticket 1', snapshot: fresh, named: false, createdAt: created?.created_at ?? new Date().toISOString() }])
       setActiveId(newId)
       return fresh
     }
@@ -308,5 +345,5 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
     return newActive.snapshot
   }, [tabs, activeId, rate, ivaPct])
 
-  return { tabs, activeId, loading, switchTo, addTab, closeTab, renameTab, paymentComplete }
+  return { tabs, activeId, loading, switchTo, addTab, closeTab, renameTab, holdTab, paymentComplete }
 }

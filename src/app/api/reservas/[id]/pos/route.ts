@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
 import { RESERVA_INCLUDE, handleReservaError, requireReservasAccess } from '@/lib/reservas'
 import { extrasDe, precioExtra, preciosDe, reservasDelPedido } from '@/lib/reserva-pedido'
+import { maxOpenTicketsFor } from '@/lib/pos-modo-cuentas'
 
 const r2 = (n: number): number => Math.round(n * 100) / 100
 
@@ -33,8 +34,8 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
       if (venta?.status === 'paid') return NextResponse.json({ error: 'Este pedido ya fue cobrado en el POS' }, { status: 409 })
     }
 
-    const business = await prisma.business.findUnique({ where: { id: session.businessId }, select: { max_open_tickets: true } })
-    const maxOpenTickets = business?.max_open_tickets ?? 5
+    const business = await prisma.business.findUnique({ where: { id: session.businessId }, select: { max_open_tickets: true, settings: true } })
+    const maxOpenTickets = maxOpenTicketsFor(business)
     if (await db.sale.count({ where: { cashier_id: session.userId, status: 'draft' } }) >= maxOpenTickets) {
       return NextResponse.json({ error: `Tienes ${maxOpenTickets} tickets abiertos en el POS — cierra uno antes de cobrar la reserva` }, { status: 409 })
     }

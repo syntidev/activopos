@@ -82,6 +82,8 @@ export interface BusinessConfig {
   current_rate:                number
   allow_cashier_price_override: boolean
   max_open_tickets:            number
+  /** Modo Caja restaurante (settings.pos_modo_cuentas): cuentas en lista en vez de pestañas. */
+  pos_modo_cuentas?:           boolean
   pos_mode?:                   'ticket' | 'invoice'
   catalog_title?:              string | null
   catalog_desc?:               string | null

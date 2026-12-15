@@ -8,6 +8,7 @@ import { draftItemSchema } from '@/lib/draft-schema'
 import { redactSaleForRole } from '@/lib/redact'
 import { resolveLinePrice, VARIANT_PRICING_SELECT } from '@/lib/pricing'
 import { priceModeSchema } from '@/lib/price-mode'
+import { maxOpenTicketsFor } from '@/lib/pos-modo-cuentas'
 
 const createDraftSchema = z.object({
   items: z.array(draftItemSchema).min(0).default([]),
@@ -19,13 +20,13 @@ const createDraftSchema = z.object({
 
 // Tope configurable por negocio (Configuración > General) -- reemplaza el
 // MAX_DRAFTS=5 fijo. Default 5 en DB, así que un negocio sin configurar
-// se comporta igual que antes.
+// se comporta igual que antes. Con el Modo Caja restaurante sube a 50 (lib/pos-modo-cuentas).
 async function getMaxOpenTickets(businessId: number): Promise<number> {
   const business = await prisma.business.findUnique({
     where:  { id: businessId },
-    select: { max_open_tickets: true },
+    select: { max_open_tickets: true, settings: true },
   })
-  return business?.max_open_tickets ?? 5
+  return maxOpenTicketsFor(business)
 }
 
 /* ── GET /api/pos/drafts — list cashier's active drafts ── */

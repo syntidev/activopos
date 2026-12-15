@@ -4,6 +4,7 @@ import type { SessionPayload } from '@/lib/auth'
 import type { TenantPrisma } from '@/lib/prisma-tenant'
 import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
+import { maxOpenTicketsFor } from '@/lib/pos-modo-cuentas'
 
 type Context = { params: { id: string } }
 
@@ -67,9 +68,9 @@ export async function POST(_req: NextRequest, { params }: Context) {
   // Configuración > General) -- no un hardcode propio.
   const business = await prisma.business.findUnique({
     where:  { id: session.businessId },
-    select: { max_open_tickets: true },
+    select: { max_open_tickets: true, settings: true },
   })
-  const maxOpenTickets = business?.max_open_tickets ?? 5
+  const maxOpenTickets = maxOpenTicketsFor(business)
 
   const openDrafts = await db.sale.count({
     where: { cashier_id: session.userId, status: 'draft' }, // business_id inyectado

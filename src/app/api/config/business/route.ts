@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { storeManualRate, releaseManualRate } from '@/lib/bcv'
 import { readCobroEffective } from '@/lib/cobro-precios'
+import { readModoCuentas } from '@/lib/pos-modo-cuentas'
 
 const RATE_MIN = 10
 const RATE_MAX = 10_000
@@ -35,6 +36,8 @@ const PatchSchema = z.object({
   // MAX_DRAFTS=5 hardcodeado. Rango razonable: 1 (no tendría sentido 0) a 50
   // (negocio de mesas grande, no hay caso real por encima de eso hoy).
   max_open_tickets:             z.number().int().min(1).max(50).optional(),
+  // Modo Caja restaurante (cuentas en lista en vez de pestañas). No es columna: vive en settings.pos_modo_cuentas.
+  pos_modo_cuentas:             z.boolean().optional(),
   quotation_footer: z.string().optional(),
   pos_mode: z.enum(['ticket', 'invoice']).optional(),
   catalog_active:    z.boolean().optional(),
@@ -120,7 +123,7 @@ export async function GET() {
 
   const current_rate = latestRate ? Number(latestRate.rate) : 36.50
 
-  return NextResponse.json({ ok: true, business: { ...publicBusiness, cobro }, current_rate })
+  return NextResponse.json({ ok: true, business: { ...publicBusiness, cobro, pos_modo_cuentas: readModoCuentas(settings) }, current_rate })
 }
 
 export async function PATCH(request: Request) {
@@ -138,7 +141,7 @@ export async function PATCH(request: Request) {
     throw err
   }
 
-  const { rate, custom_rate, ...businessFields } = data
+  const { rate, custom_rate, pos_modo_cuentas, ...businessFields } = data
   const manualRate = rate ?? custom_rate ?? null
 
   // Anti cross-tenant: la portada debe vivir bajo el directorio del PROPIO negocio.
@@ -172,9 +175,17 @@ export async function PATCH(request: Request) {
     await releaseManualRate(session.businessId)
   }
 
+  // settings es JSON: se fusiona la clave, nunca se pisa el resto (sinónimos, cobro, carta…).
+  let settingsPatch: { settings: object } | undefined
+  if (pos_modo_cuentas !== undefined) {
+    const current = await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true } })
+    const prev = current?.settings && typeof current.settings === 'object' && !Array.isArray(current.settings) ? current.settings as Record<string, unknown> : {}
+    settingsPatch = { settings: { ...prev, pos_modo_cuentas } }
+  }
+
   const updated = await prisma.business.update({
     where: { id: session.businessId },
-    data: businessFields,
+    data: { ...businessFields, ...settingsPatch },
     select: {
       id: true,
       name: true,
@@ -193,8 +204,10 @@ export async function PATCH(request: Request) {
       max_discount_pct: true,
       allow_cashier_price_override: true,
       max_open_tickets: true,
+      settings: true,
     },
   })
 
-  return NextResponse.json({ ok: true, business: updated })
+  const { settings: updatedSettings, ...updatedPublic } = updated
+  return NextResponse.json({ ok: true, business: { ...updatedPublic, pos_modo_cuentas: readModoCuentas(updatedSettings) } })
 }

@@ -29,6 +29,8 @@ import { useToast } from '@/components/ui'
 import { useConfirm } from '@/context/ConfirmContext'
 import { useHardwareScanner } from '@/hooks/useHardwareScanner'
 import type { ProductForPOS } from '@/lib/pos'
+import { ModoCaja, recordarEtiquetaCobrada } from '@/components/pos/cuentas/ModoCaja'
+import { MODO_CUENTAS_MAX_TICKETS } from '@/lib/pos-modo-cuentas'
 import styles from './pos.module.css'
 
 // useSearchParams exige un límite de Suspense para prerender (App Router).
@@ -52,22 +54,30 @@ function POSView() {
   const [maxOpenTickets, setMaxOpenTickets] = useState(5)
   const [divisaActive, setDivisaActive]   = useState(true)
   const [userRole, setUserRole]           = useState<'admin' | 'super_admin' | 'cashier'>('cashier')
+  const [userName, setUserName]           = useState('')
+  // Modo Caja restaurante (settings.pos_modo_cuentas): null mientras carga la configuración, para no pintar las pestañas y cambiar.
+  const [modoCuentas, setModoCuentas]     = useState<boolean | null>(null)
+  const [cobrosVersion, setCobrosVersion] = useState(0)
 
   useEffect(() => {
     fetch('/api/config/business')
       .then(r => r.json())
-      .then((j: { business?: { name?: string; max_open_tickets?: number; cobro?: { divisaActive?: boolean } } }) => {
+      .then((j: { business?: { name?: string; max_open_tickets?: number; pos_modo_cuentas?: boolean; cobro?: { divisaActive?: boolean } } }) => {
         if (j.business?.cobro?.divisaActive === false) setDivisaActive(false)
         if (j.business?.name) setBusinessName(j.business.name)
         if (j.business?.max_open_tickets) setMaxOpenTickets(j.business.max_open_tickets)
+        // Con el modo activo el servidor ya admite 50 cuentas por cajero (lib/pos-modo-cuentas): el tope del cliente lo acompaña.
+        if (j.business?.pos_modo_cuentas === true) setMaxOpenTickets(MODO_CUENTAS_MAX_TICKETS)
+        setModoCuentas(j.business?.pos_modo_cuentas === true)
       })
-      .catch(() => {})
+      .catch(() => setModoCuentas(false))
   }, [])
 
   useEffect(() => {
     fetch('/api/auth/me')
       .then(r => r.json())
-      .then((j: { user?: { role?: string } }) => {
+      .then((j: { user?: { role?: string; name?: string } }) => {
+        if (j.user?.name) setUserName(j.user.name)
         const role = j.user?.role
         if (role === 'admin' || role === 'super_admin' || role === 'cashier') {
           setUserRole(role)
@@ -130,7 +140,7 @@ function POSView() {
     },
   })
 
-  if (pos.cajaStatus === 'loading') {
+  if (pos.cajaStatus === 'loading' || modoCuentas === null) {
     return (
       <div className={styles.loadingScreen}>
         <div className={styles.spinner} />
@@ -188,6 +198,12 @@ function POSView() {
     if (result.switched) pos.setTicketDirect(result.newTicket)
   }
 
+  // Modo Caja: "Anular cuenta" = cerrar la pestaña (borra el borrador, con confirmación si tiene platos); si es la única, se vacía.
+  const handleAnularCuenta = async (): Promise<void> => {
+    if (drafts.tabs.length > 1) await handleCloseTab(drafts.activeId)
+    else await handleClearTicket()
+  }
+
   const handleClearTicket = async () => {
     if (isEmpty) return
     const label = drafts.tabs.find(t => t.id === drafts.activeId)?.label ?? 'Ticket'
@@ -200,7 +216,9 @@ function POSView() {
   }
 
   const handlePaymentComplete = async () => {
-    const nextTicket = await drafts.paymentComplete()
+    // Modo Caja: tras cobrar se abre una cuenta vacía, nunca la de otra mesa.
+    const nextTicket = await drafts.paymentComplete(modoCuentas ? { preferEmpty: true } : undefined)
+    if (modoCuentas) setCobrosVersion(v => v + 1)
     pos.setTicketDirect(nextTicket)
     setCartOpen(false)
   }
@@ -242,70 +260,8 @@ function POSView() {
   const openTickets = drafts.tabs.filter(t => (t.id === drafts.activeId ? !isEmpty : !ticketVacio(t.snapshot))).length
   const showBar = isMobile && openTickets > 0
 
-  return (
-    <div className={styles.posContainer}>
-      <div className={`${styles.leftArea}${showBar ? ` ${styles.leftAreaWithBar}` : ''}`}>
-        {!isMobile && draftTabs}
-        <LeftPanel
-          mobile={isMobile}
-          search={pos.search}
-          onSearchChange={pos.setSearch}
-          isSearching={pos.isSearching}
-          results={pos.searchResults}
-          rate={pos.rate}
-          mode={pos.ticket.price_mode}
-          onProductClick={handleProductClick}
-          onScannerOpen={() => setScannerOpen(true)}
-        />
-      </div>
-
-      {/* Mobile: barra inferior con el resumen del ticket (oculta solo si TODAS las pestañas están vacías) */}
-      {showBar && (
-        <MobileCartBar
-          itemCount={itemCount}
-          totalUsd={totals.total_usd}
-          totalBs={totals.total_bs}
-          cobroBlocked={cobroBlocked}
-          openTickets={openTickets}
-          onOpen={() => setCartOpen(true)}
-          onCobrar={openCobro}
-        />
-      )}
-
-      {/* Cart slot — hoja a pantalla completa en móvil, panel de la grilla en escritorio */}
-      <div className={`${styles.cartSlot}${cartOpen ? ` ${styles.cartSlotOpen}` : ''}`}>
-        <TicketPanel
-          ticket={pos.ticket}
-          totals={totals}
-          isEmpty={isEmpty}
-          onUpdateQty={pos.updateQty}
-          onRemove={pos.removeItem}
-          onClear={() => { void handleClearTicket() }}
-          onSelectClient={() => pos.setShowCliente(true)}
-          onProcesarPago={openCobro}
-          onVenderCredito={handleVenderCredito}
-          onCotizar={() => {
-            if (isEmpty) { toast('Agrega productos primero', 'warning'); return }
-            pos.setShowCotizacion(true)
-          }}
-          onDescuento={() => pos.setShowPinDescuento(true)}
-          onCargo={() => pos.setShowCargo(true)}
-          onImprimirCuenta={handleImprimirCuenta}
-          userRole={userRole}
-          onPriceOverride={pos.overrideItemPrice}
-          allowCashierPriceOverride={pos.allowCashierPriceOverride}
-          pendingSaleActive={pos.pendingSaleId !== null}
-          onPriceMode={(mode) => { void pos.setPriceMode(mode, /^\d+$/.test(drafts.activeId) ? Number(drafts.activeId) : undefined) }}
-          divisaActive={divisaActive}
-          priceModeBusy={pos.priceModeBusy}
-          priceModeError={pos.priceModeError}
-          cashea={{ canRequest: hasFinancier, onAction: financing.act, busy: financing.busy, error: financing.error, blocked: financing.blocked }}
-          mobile={isMobile}
-          onCloseSheet={() => setCartOpen(false)}
-          tabsSlot={draftTabs}
-        />
-      </div>
-
+  const modals = (
+    <>
       {weightProduct && (
         <QtyInput
           product={weightProduct}
@@ -324,7 +280,9 @@ function POSView() {
         onConfirm={async (payments, cedula) => {
           // Con Cashea vivo se guardan los ítems y se cobra la venta del borrador (PATCH /pay); si dejó de estar aprobado, lanza.
           const financingSaleId = await financing.prepareCobro()
+          const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
           const result = await pos.procesarPago(payments, cedula, financingSaleId)
+          if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
           // Impresión térmica automática (QZ Tray, config por equipo). Sin await
           // y sin lanzar: una falla de impresión nunca debe demorar ni afectar
           // una venta ya cobrada, solo avisar. Apagada en este equipo = no hace nada.
@@ -435,6 +393,107 @@ function POSView() {
           }
         }}
       />
+    </>
+  )
+
+  if (modoCuentas) {
+    return (
+      <ModoCaja
+        ticket={pos.ticket}
+        totals={totals}
+        rate={pos.rate}
+        mode={pos.ticket.price_mode}
+        drafts={drafts}
+        setTicket={pos.setTicketDirect}
+        negocio={businessName}
+        usuario={userName}
+        maxTickets={maxOpenTickets}
+        cobroBloqueado={cobroBlocked}
+        cobrosVersion={cobrosVersion}
+        onProducto={handleProductClick}
+        onExtra={pos.addProductWithVariant}
+        onCantidad={pos.updateQty}
+        onQuitar={pos.removeItem}
+        onCobrar={openCobro}
+        onAnular={handleAnularCuenta}
+        acciones={[
+          { texto: 'Imprimir cuenta', onClick: handleImprimirCuenta, deshabilitada: isEmpty },
+          { texto: pos.ticket.client_name ? `Cliente: ${pos.ticket.client_name}` : 'Asignar cliente', onClick: () => pos.setShowCliente(true) },
+          { texto: 'Descuento (PIN)', onClick: () => pos.setShowPinDescuento(true), deshabilitada: isEmpty },
+          { texto: 'Cargo de servicio', onClick: () => pos.setShowCargo(true), deshabilitada: isEmpty },
+          { texto: 'Vender a crédito', onClick: handleVenderCredito, deshabilitada: isEmpty },
+        ]}
+      >
+        {modals}
+      </ModoCaja>
+    )
+  }
+
+  return (
+    <div className={styles.posContainer}>
+      <div className={`${styles.leftArea}${showBar ? ` ${styles.leftAreaWithBar}` : ''}`}>
+        {!isMobile && draftTabs}
+        <LeftPanel
+          mobile={isMobile}
+          search={pos.search}
+          onSearchChange={pos.setSearch}
+          isSearching={pos.isSearching}
+          results={pos.searchResults}
+          rate={pos.rate}
+          mode={pos.ticket.price_mode}
+          onProductClick={handleProductClick}
+          onScannerOpen={() => setScannerOpen(true)}
+        />
+      </div>
+
+      {/* Mobile: barra inferior con el resumen del ticket (oculta solo si TODAS las pestañas están vacías) */}
+      {showBar && (
+        <MobileCartBar
+          itemCount={itemCount}
+          totalUsd={totals.total_usd}
+          totalBs={totals.total_bs}
+          cobroBlocked={cobroBlocked}
+          openTickets={openTickets}
+          onOpen={() => setCartOpen(true)}
+          onCobrar={openCobro}
+        />
+      )}
+
+      {/* Cart slot — hoja a pantalla completa en móvil, panel de la grilla en escritorio */}
+      <div className={`${styles.cartSlot}${cartOpen ? ` ${styles.cartSlotOpen}` : ''}`}>
+        <TicketPanel
+          ticket={pos.ticket}
+          totals={totals}
+          isEmpty={isEmpty}
+          onUpdateQty={pos.updateQty}
+          onRemove={pos.removeItem}
+          onClear={() => { void handleClearTicket() }}
+          onSelectClient={() => pos.setShowCliente(true)}
+          onProcesarPago={openCobro}
+          onVenderCredito={handleVenderCredito}
+          onCotizar={() => {
+            if (isEmpty) { toast('Agrega productos primero', 'warning'); return }
+            pos.setShowCotizacion(true)
+          }}
+          onDescuento={() => pos.setShowPinDescuento(true)}
+          onCargo={() => pos.setShowCargo(true)}
+          onImprimirCuenta={handleImprimirCuenta}
+          userRole={userRole}
+          onPriceOverride={pos.overrideItemPrice}
+          allowCashierPriceOverride={pos.allowCashierPriceOverride}
+          pendingSaleActive={pos.pendingSaleId !== null}
+          onPriceMode={(mode) => { void pos.setPriceMode(mode, /^\d+$/.test(drafts.activeId) ? Number(drafts.activeId) : undefined) }}
+          divisaActive={divisaActive}
+          priceModeBusy={pos.priceModeBusy}
+          priceModeError={pos.priceModeError}
+          cashea={{ canRequest: hasFinancier, onAction: financing.act, busy: financing.busy, error: financing.error, blocked: financing.blocked }}
+          mobile={isMobile}
+          onCloseSheet={() => setCartOpen(false)}
+          tabsSlot={draftTabs}
+        />
+      </div>
+
+      {modals}
       {!isMobile && <HelpButton module="pos" />}
     </div>
   )

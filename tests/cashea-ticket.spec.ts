@@ -311,12 +311,14 @@ test('cambiar los ítems con financiamiento vivo: producto excluido 409; un apro
   const orderId = (await o.json()).order.id as number
   await accion(api, 'orders', orderId, 'request')
   await accion(api, 'orders', orderId, 'approve')
-  const malo = await api.patch(`/api/orders/${orderId}/items`, { data: { items: [{ product_id: ids.excluido, product_name: 'ZZ Cashea Excluido', quantity: 1 }] } })
+  // base: las líneas vivas sobre las que se arma la edición (concurrencia optimista del PATCH de ítems).
+  const base = [{ id: Number(sql(`SELECT id FROM order_items WHERE order_id=${orderId}`)), quantity: 1 }]
+  const malo = await api.patch(`/api/orders/${orderId}/items`, { data: { base, items: [{ product_id: ids.excluido, product_name: 'ZZ Cashea Excluido', quantity: 1 }] } })
   expect(malo.status()).toBe(409)
   expect((await malo.json()).blocked_products).toEqual([{ id: ids.excluido, name: 'ZZ Cashea Excluido' }])
   expect(sql(`SELECT financing_status FROM orders WHERE id=${orderId}`)).toBe('approved')
   // Cambio válido: el monto cambió, así que la aprobación se pierde y queda en bitácora
-  const bien = await api.patch(`/api/orders/${orderId}/items`, { data: { items: [{ product_id: ids.a, product_name: 'ZZ Cashea A', quantity: 2 }] } })
+  const bien = await api.patch(`/api/orders/${orderId}/items`, { data: { base, items: [{ id: base[0].id, product_id: ids.a, product_name: 'ZZ Cashea A', quantity: 2 }] } })
   expect(bien.status()).toBe(200)
   expect(sql(`SELECT CONCAT(financing_status,'|',total_usd) FROM orders WHERE id=${orderId}`)).toBe('requested|200.00')
   expect(finLog('Order', orderId).slice(-1)).toEqual([`${ADMIN_ID}|financing_status_changed|approved>requested`])

@@ -98,14 +98,22 @@ export interface RoutingInput { productStationId: number | null; categoryStation
  * null = no pasa por cocina (nace listo). Una estación inactiva cae a la por defecto. Sin estación por defecto → 422.
  */
 export async function resolveStationId(tx: Tx, businessId: number, r: RoutingInput): Promise<number | null> {
+  const stations = await tx.prepStation.findMany({ where: { business_id: businessId, active: true }, orderBy: { id: 'asc' }, select: { id: true, is_default: true } })
+  return pickStation(stations, r)
+}
+
+/**
+ * La regla de ruteo, sin base de datos: recibe las estaciones ACTIVAS del negocio. La usan resolveStationId y quien ya tiene su propia
+ * transacción de prisma base (PATCH /api/orders/[id]/items), para que la regla viva en un solo lugar.
+ */
+export function pickStation(active: ReadonlyArray<{ id: number; is_default: boolean }>, r: RoutingInput): number | null {
   const explicit = r.productStationId ?? r.categoryStationId
   if (explicit !== null) {
-    const st = await tx.prepStation.findFirst({ where: { id: explicit, business_id: businessId, active: true }, select: { id: true } })
-    if (st) return st.id
+    if (active.some(s => s.id === explicit)) return explicit
   } else if (!r.requiresPreparation) {
     return null
   }
-  const def = await tx.prepStation.findFirst({ where: { business_id: businessId, is_default: true, active: true }, select: { id: true } })
+  const def = active.find(s => s.is_default)
   if (!def) throw new AccountError(422, 'Todavía no hay a dónde enviar. Crea un punto de preparación en Configuración › Restaurante › Puntos de preparación.')
   return def.id
 }
@@ -222,12 +230,20 @@ const CATALOG_LIVE_STATUSES = ['received', 'preparing', 'ready'] as const
  */
 async function syncCatalogOrderStatus(tx: Tx, businessId: number, orderId: number): Promise<void> {
   const order = await tx.order.findFirst({ where: { id: orderId, business_id: businessId, origin: 'catalog' }, select: { status: true } })
-  if (!order || !(CATALOG_LIVE_STATUSES as readonly string[]).includes(order.status)) return
-  const items = (await tx.orderItem.findMany({ where: { order_id: orderId }, select: { kds_status: true } })).filter(i => i.kds_status !== 'void')
-  if (items.length === 0) return
+  if (!order) return
+  const items = await tx.orderItem.findMany({ where: { order_id: orderId }, select: { kds_status: true } })
+  const target = catalogStatusFromItems(order.status, items.map(i => i.kds_status))
+  if (target !== null) await tx.order.update({ where: { id: orderId }, data: { status: target } })
+}
+
+/** La regla de arriba sin base de datos: el estado al que debe pasar el pedido, o null si se queda como está. */
+export function catalogStatusFromItems(current: string, kdsStatuses: ReadonlyArray<string | null>): 'received' | 'preparing' | 'ready' | null {
+  if (!(CATALOG_LIVE_STATUSES as readonly string[]).includes(current)) return null
+  const items = kdsStatuses.filter(s => s !== 'void')
+  if (items.length === 0) return null
   const done = (s: string | null): boolean => s === 'ready' || s === 'served'
-  const target = items.every(i => done(i.kds_status)) ? 'ready' : items.some(i => i.kds_status === 'preparing' || done(i.kds_status)) ? 'preparing' : 'received'
-  if (target !== order.status) await tx.order.update({ where: { id: orderId }, data: { status: target } })
+  const target = items.every(done) ? 'ready' : items.some(s => s === 'preparing' || done(s)) ? 'preparing' : 'received'
+  return target !== current ? target : null
 }
 
 /**

@@ -68,6 +68,8 @@ interface EditableItem {
   hasOptions?: boolean
   /** Ticket de la venta adicional que cobró esta línea ("Agregar y cobrar aparte"); null = línea del pedido original. */
   adicional?: string | null
+  /** weight = se vende por kg: el precio es "/kg" y la cantidad "0,5 kg". */
+  sale_mode?: 'unit' | 'weight'
 }
 
 /** Línea del `ticket` que devuelve PATCH /api/orders/{id}/price-mode. */
@@ -110,6 +112,8 @@ export interface OrderDetail extends FinancingColumns, PedidoPagoFields {
     kds_status?: string | null
     /** Ticket de la venta adicional que cobró la línea (null = pedido original). */
     adicional?: string | null
+    /** Modo de venta del producto: weight = por kg. */
+    sale_mode?: 'unit' | 'weight'
   }[]
   /** Venta enlazada (cobrado o a crédito): con venta el pedido ya no admite edición de ítems. */
   sale_id?: number | null
@@ -155,8 +159,13 @@ function toEditable(i: OrderDetail['items'][number], prev?: EditableItem): Edita
     note:               i.note ?? null,
     hasOptions:         Array.isArray(i.modifiers) && i.modifiers.length > 0,
     adicional:          i.adicional ?? null,
+    sale_mode:          i.sale_mode ?? prev?.sale_mode ?? 'unit',
   }
 }
+
+/** Cantidad para mostrar: por peso "0,5 kg" (hasta 3 decimales, coma decimal); por unidad el número tal cual. */
+const fmtCantidad = (q: number, mode?: 'unit' | 'weight'): string =>
+  mode === 'weight' ? `${Number(q.toFixed(3)).toLocaleString('es-VE', { maximumFractionDigits: 3 })} kg` : String(q)
 
 function Thumb({ url, name }: { url?: string | null; name: string }) {
   return url
@@ -281,7 +290,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
     const price = priceForMode(variantBases(p, v, p.sale_mode), priceMode).price
     const line: EditableItem = {
       product_id: p.id, product_name: p.name, variant_id: v?.id ?? null, variant_label: v?.valor ?? null,
-      image_url: p.images?.[0] ?? null, sku: v?.sku ?? p.sku, quantity: 1, price_per_unit_usd: price,
+      image_url: p.images?.[0] ?? null, sku: v?.sku ?? p.sku, quantity: 1, price_per_unit_usd: price, sale_mode: p.sale_mode,
     }
     setItems((prev) => {
       // Solo se suman unidades a una línea sin nota ni opciones: "sin cebolla" o "huevo extra" no se heredan.
@@ -670,7 +679,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
                         {item.note && <span className={d.sub} data-testid="line-note">Nota: {item.note}</span>}
                         {item.adicional && <span className={d.tagAdicional} data-testid="line-adicional">Adicional · venta {item.adicional}</span>}
                         <span className={d.unit}>
-                          {usd(item.price_per_unit_usd)} c/u{rate > 0 && ` · ${bs(item.price_per_unit_usd * rate)}`}
+                          {usd(item.price_per_unit_usd)}{item.sale_mode === 'weight' ? '/kg' : ' c/u'}{rate > 0 && ` · ${bs(item.price_per_unit_usd * rate)}`}
                         </span>
                         {(item.price_source === 'manual' || item.price_source === 'fallback_bcv') && (
                           <span>
@@ -688,7 +697,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
                               <button type="button" className={styles.qtyBtn} onClick={() => changeQty(idx, -1)} aria-label={`Disminuir cantidad de ${item.product_name} ${item.variant_label ?? ''}`}>
                                 <Minus size={11} aria-hidden="true" />
                               </button>
-                              <span className={styles.qtyVal}>{item.quantity}</span>
+                              <span className={styles.qtyVal}>{fmtCantidad(item.quantity, item.sale_mode)}</span>
                               <button type="button" className={styles.qtyBtn} onClick={() => changeQty(idx, 1)} aria-label={`Aumentar cantidad de ${item.product_name} ${item.variant_label ?? ''}`}>
                                 <Plus size={11} aria-hidden="true" />
                               </button>
@@ -697,7 +706,7 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
                               </button>
                             </>
                           ) : (
-                            <span className={styles.qtyVal}>{item.quantity}×</span>
+                            <span className={styles.qtyVal} data-testid="line-qty">{item.sale_mode === 'weight' ? fmtCantidad(item.quantity, 'weight') : `${item.quantity}×`}</span>
                           )}
                         </div>
                         <span className={d.lineTotal} data-testid="line-total">

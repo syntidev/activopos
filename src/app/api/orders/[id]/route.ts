@@ -81,7 +81,7 @@ export async function GET(
 
     // Miniatura y SKU por línea (aditivo): primera foto del producto y SKU de la variante (o del producto).
     const [products, variants] = await Promise.all([
-      db.product.findMany({ where: { id: { in: order.items.map((i) => i.product_id) } }, select: { id: true, sku: true, images: true } }),
+      db.product.findMany({ where: { id: { in: order.items.map((i) => i.product_id) } }, select: { id: true, sku: true, images: true, sale_mode: true } }),
       db.productVariant.findMany({ where: { id: { in: order.items.flatMap((i) => (i.variant_id ? [i.variant_id] : [])) } }, select: { id: true, sku: true } }),
     ])
     // Cobros: venta original + adicionales cobradas aparte (aditivo). adicional = ticket de la venta adicional que cobró la línea.
@@ -91,7 +91,7 @@ export async function GET(
     if (adicionalesUsd > 0) pago.recibido_usd = Math.round((pago.recibido_usd + adicionalesUsd) * 100) / 100
     const items = order.items.map((i) => {
       const p = products.find((x) => x.id === i.product_id)
-      return { ...i, image_url: firstImage(p?.images ?? null), sku: variants.find((v) => v.id === i.variant_id)?.sku ?? p?.sku ?? null, adicional: adicional_por_linea[i.id] ?? null }
+      return { ...i, image_url: firstImage(p?.images ?? null), sku: variants.find((v) => v.id === i.variant_id)?.sku ?? p?.sku ?? null, adicional: adicional_por_linea[i.id] ?? null, sale_mode: p?.sale_mode ?? 'unit' }
     })
 
     const kdsAviso = (await avisosNoEnviadoACocina(session.businessId, [{ ...order, pago_estado: pago.pago_estado }])).get(order.id) ?? null

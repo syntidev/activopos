@@ -109,6 +109,26 @@ async function etiquetar(page: Page, etiqueta: string): Promise<void> {
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect(page.getByTestId('cuenta-titulo')).toHaveText(etiqueta)
 }
+/**
+ * /api/rates/bcv tiene un límite por IP (30 por ventana de 60 s). Si el POS carga justo cuando responde 429, el ticket se queda
+ * con la tasa de respaldo del navegador (36.50) y los Bs no cuadran (bug preexistente, ver reporte). Si al abrir el POS la tasa
+ * no respondió 200, se espera a la ventana siguiente y se recarga: la prueba mide Partes iguales y no ese límite del entorno.
+ */
+async function abrirPosConTasa(page: Page): Promise<void> {
+  for (let intento = 0; intento < 2; intento++) {
+    const estados: number[] = []
+    const oir = (r: import('@playwright/test').Response): void => { if (r.url().includes('/api/rates/bcv')) estados.push(r.status()) }
+    page.on('response', oir)
+    await page.goto('/pos')
+    await expect(page.getByTestId('modo-caja')).toBeVisible({ timeout: 20_000 })
+    await page.waitForLoadState('networkidle')
+    page.off('response', oir)
+    if (estados.length > 0 && estados.every(x => x === 200)) return
+    await page.waitForTimeout(61_000)
+  }
+  throw new Error('La tasa BCV no respondió 200 al abrir el POS')
+}
+
 const sinScrollHorizontal = async (page: Page): Promise<void> => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 }
@@ -277,10 +297,10 @@ test.describe('Lote pulido POS', () => {
   /* ── P6 ── */
   for (const [ancho, alto] of [[1440, 900], [390, 844]] as const) {
     test(`P6-${ancho} — Separar cuenta › Partes iguales: 3 partes, $ y Bs por parte, la última absorbe; una venta con 3 pagos`, async ({ page }) => {
+      test.setTimeout(240_000)
       await page.setViewportSize({ width: ancho, height: alto })
       await loginCaja(page, t)
-      await page.goto('/pos')
-      await expect(page.getByTestId('modo-caja')).toBeVisible({ timeout: 20_000 })
+      await abrirPosConTasa(page)
       await agregar(page, 'smash', 'Smash Burger')
       await agregar(page, 'coca', 'Coca Cola')
       if (ancho < 768) await page.getByTestId('tab-cuenta').dispatchEvent('click')

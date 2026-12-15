@@ -190,6 +190,8 @@
   --header-height:      48px;
   --pos-ticket-width:   340px;
   --touch-min:          44px;
+  /* Alto de la barra fija de compra de la ficha premium (botón táctil + su padding); el aviso de cookies sube esto para no taparla. */
+  --barra-compra-alto:  calc(var(--touch-min) + var(--space-4));
 
   /* Selector de precio Divisa (catálogo premium): pastillas de pago por tipo, badge Bs y radio del selector */
   --radius-toggle:      10px;

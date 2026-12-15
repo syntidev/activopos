@@ -118,3 +118,11 @@
   font-weight: var(--weight-medium);
   color: var(--warning-text);
 }
+
+.favorito {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: var(--space-1);
+  color: var(--warning);
+  fill: currentColor;
+}

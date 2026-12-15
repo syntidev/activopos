@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Search } from 'lucide-react'
+import { Search, Star } from 'lucide-react'
 import { Input } from '@/components/ui'
 import { plano } from '@/lib/catalog-deportes'
 import { esExtra } from '@/lib/pos-modo-cuentas'
@@ -10,6 +10,8 @@ import { formatBs, formatUsd } from '@/lib/restaurante'
 import { cardPrice, toPOSProduct, type ApiPOSProduct } from '@/lib/pos-products'
 import type { ProductForPOS } from '@/lib/pos'
 import { priceForMode, variantBases, type PriceMode } from '@/lib/pricing'
+import { usePosFavoritos } from '@/hooks/usePosFavoritos'
+import { useFijarFavorito } from '@/components/pos/FavoritoFijar'
 import s from './ModoCaja.module.css'
 
 type Variante = NonNullable<ProductForPOS['variants']>[number]
@@ -20,13 +22,13 @@ interface ApiConCategoria extends ApiPOSProduct { category?: { name: string } | 
 interface ProductosCajaProps {
   rate:        number
   mode:        PriceMode
-  /** Ids por cantidad vendida en 30 días (GET /api/pos/cuentas). Vacío = sin chip "Más vendidos". */
-  masVendidos: readonly number[]
+  /** admin / super_admin: mantener presionado un producto lo fija o quita de Favoritos. El cajero no puede. */
+  puedeFijar:  boolean
   onProducto:  (p: ProductForPOS) => void
   onExtra:     (p: ProductForPOS, v: Variante) => void
 }
 
-const MAS_VENDIDOS = '__mas_vendidos__'
+const FAVORITOS = '__favoritos__'
 const DEBOUNCE_MS = 160
 /** Palabra de la búsqueda que nombra un extra: 3 letras o más ("huevo", "queso"). */
 const MIN_PALABRA_EXTRA = 3
@@ -39,11 +41,12 @@ const resumenVariantes = (p: ProductForPOS): string | null => {
 
 /**
  * Centro del Modo Caja: buscador grande con foco automático, aviso de extras, chips de categoría y grilla.
+ * El primer chip es "Favoritos" (GET /api/pos/favoritos, según el ajuste del dueño; abierto por defecto si tiene productos).
  * La búsqueda es la ÚNICA del POS (GET /api/products/search: lib/product-search.ts) con los sinónimos del negocio y,
  * con fuzzy=1, la corrección de 1 error en palabras de 5 letras o más (ver lib/pos-modo-cuentas.ts).
  */
 export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(function ProductosCaja(
-  { rate, mode, masVendidos, onProducto, onExtra }, ref,
+  { rate, mode, puedeFijar, onProducto, onExtra }, ref,
 ) {
   const [todos, setTodos] = useState<ConCategoria[]>([])
   const [cargando, setCargando] = useState(true)
@@ -53,6 +56,8 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
   const [buscando, setBuscando] = useState(false)
   const [categoria, setCategoria] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const favoritos = usePosFavoritos()
+  const fijar = useFijarFavorito(puedeFijar)
 
   useEffect(() => {
     fetch('/api/products?available=true')
@@ -81,10 +86,11 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
     return () => { ctrl.abort(); if (timer.current) clearTimeout(timer.current) }
   }, [q])
 
-  const masVendidosLista = useMemo(() => {
+  // Los ids salen del endpoint ya filtrados (activos y disponibles en POS); se pintan con el producto ya cargado.
+  const favoritosLista = useMemo(() => {
     const porId = new Map(todos.map(p => [p.id, p]))
-    return masVendidos.map(id => porId.get(id)).filter((p): p is ConCategoria => !!p)
-  }, [todos, masVendidos])
+    return favoritos.items.map(f => porId.get(f.id)).filter((p): p is ConCategoria => !!p)
+  }, [todos, favoritos.items])
 
   const categorias = useMemo(() => {
     const set = new Set<string>()
@@ -92,11 +98,11 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'))
   }, [todos])
 
-  // Chip inicial: "Más vendidos" si hay ventas; si no, todo el menú.
-  const categoriaEfectiva = categoria ?? (masVendidosLista.length > 0 ? MAS_VENDIDOS : '')
+  // Chip inicial: "Favoritos" si tiene productos; si no, todo el menú.
+  const categoriaEfectiva = categoria ?? (favoritosLista.length > 0 ? FAVORITOS : '')
   const visibles: ProductForPOS[] = q.trim()
     ? resultados
-    : categoriaEfectiva === MAS_VENDIDOS ? masVendidosLista
+    : categoriaEfectiva === FAVORITOS ? favoritosLista
       : categoriaEfectiva ? todos.filter(p => p.category_name === categoriaEfectiva) : todos
 
   // "huevo" coincide con la variante Huevo de un producto Extra: botones grandes que suman a la cuenta bajo el plato anterior.
@@ -168,10 +174,10 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
         )}
         {!q.trim() && (
           <div className={s.categorias} role="group" aria-label="Categorías">
-            {masVendidosLista.length > 0 && (
-              // ui-ok: chip de categoría conmutable
-              <button type="button" className={s.chip} aria-pressed={categoriaEfectiva === MAS_VENDIDOS} onClick={() => setCategoria(MAS_VENDIDOS)}>Más vendidos</button>
-            )}
+            {/* ui-ok: chip de categoría conmutable */}
+            <button type="button" className={s.chip} aria-pressed={categoriaEfectiva === FAVORITOS} onClick={() => setCategoria(FAVORITOS)} data-testid="chip-favoritos">
+              <Star size={16} aria-hidden="true" />Favoritos
+            </button>
             {/* ui-ok: chip de categoría conmutable */}
             <button type="button" className={s.chip} aria-pressed={categoriaEfectiva === ''} onClick={() => setCategoria('')}>Todo</button>
             {categorias.map(c => (
@@ -185,7 +191,9 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
       <div className={s.scroll}>
         {cargando ? <p className={s.cargando}>Cargando el menú…</p>
           : visibles.length === 0 ? (
-            <p className={s.cargando}>{q.trim() ? (buscando ? 'Buscando…' : `Nada coincide con «${q.trim()}».`) : 'No hay productos en esta categoría.'}</p>
+            <p className={s.cargando}>{q.trim() ? (buscando ? 'Buscando…' : `Nada coincide con «${q.trim()}».`)
+              : categoriaEfectiva === FAVORITOS ? (favoritos.cargando ? 'Cargando favoritos…' : 'Aún no hay favoritos: fíjalos con la estrella en Productos o se llenan solos con lo que más vendes.')
+              : 'No hay productos en esta categoría.'}</p>
           ) : (
             <div className={s.grilla} data-testid="caja-grilla">
               {visibles.map(p => {
@@ -193,9 +201,13 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
                 const sinStock = p.sale_mode !== 'service' && (p.stock?.net_qty ?? 0) <= 0
                 const variantes = resumenVariantes(p)
                 return (
-                  // ui-ok: tarjeta de producto tocable (misma regla de stock que ProductCard)
-                  <button key={p.id} type="button" className={s.tarjeta} onClick={() => agregar(p)} disabled={sinStock} data-testid="caja-producto" aria-label={`Agregar ${p.name}`}>
-                    <span className={s.tarjetaNombre}>{p.name}</span>
+                  // ui-ok: tarjeta de producto tocable (misma regla de stock que ProductCard); agotada se ve atenuada, no se esconde
+                  <button key={p.id} type="button" className={s.tarjeta} onClick={() => agregar(p)} disabled={sinStock} data-testid="caja-producto" aria-label={`Agregar ${p.name}`} {...fijar.gesto(p)}>
+                    <span className={s.tarjetaNombre}>
+                      {fijar.esFijado(p) && <Star size={14} className={s.tarjetaEstrella} aria-label="Favorito" />}
+                      {p.name}
+                    </span>
+                    {sinStock && <span className={s.tarjetaAgotado}>Agotado</span>}
                     {variantes && <span className={s.tarjetaVariantes}>· {variantes}</span>}
                     <span className={s.tarjetaPrecio}>
                       <span className={s.tarjetaUsd}>{formatUsd(price)}</span>
@@ -207,6 +219,7 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
             </div>
           )}
       </div>
+      {fijar.menu}
       <p className={s.pista}>Escribe como lo dices: <b>«smash»</b>, <b>«coca»</b>, <b>«huevo»</b>. Un error de tipeo también encuentra.</p>
     </>
   )

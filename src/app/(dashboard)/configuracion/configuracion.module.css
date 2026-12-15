@@ -968,6 +968,32 @@
   color: var(--color-text-secondary);
 }
 
+.favoritosOrden {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.favoritosFila {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+}
+
+.favoritosFila button { min-width: var(--touch-min); min-height: var(--touch-min); }
+
+.favoritosNombre {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
 .posModeRadio {
   margin-top: 2px;
   accent-color: var(--color-brand);

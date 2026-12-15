@@ -86,6 +86,8 @@ interface ModoCajaProps {
   acciones:       ReadonlyArray<{ texto: string; onClick: () => void; deshabilitada?: boolean }>
   /** Cuenta en PDF ("corte de consumo"): respaldo de Imprimir ▾ › Cuenta cuando este equipo no tiene impresora térmica. */
   onCuentaPdf:    () => void
+  /** admin / super_admin: puede fijar productos en la pestaña Favoritos desde el POS. */
+  puedeFijar:     boolean
   children?:      ReactNode
 }
 
@@ -339,7 +341,7 @@ export function ModoCaja(props: ModoCajaProps) {
         </section>
 
         <section className={`${s.columna} ${s.productos}`} aria-label="Productos">
-          <ProductosCaja ref={buscarRef} rate={rate} mode={mode} masVendidos={datos?.mas_vendidos ?? []} onProducto={onProducto} onExtra={onExtra} />
+          <ProductosCaja ref={buscarRef} rate={rate} mode={mode} puedeFijar={props.puedeFijar} onProducto={onProducto} onExtra={onExtra} />
         </section>
 
         <section className={`${s.columna} ${s.cuenta}`} aria-label="Cuenta seleccionada" data-testid="panel-cuenta">

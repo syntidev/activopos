@@ -73,6 +73,8 @@ export interface ProductFormData {
   /** '' = sin clasificar (se envía como null). */
   gender: string
   isFeatured: boolean
+  /** Fijado en la pestaña Favoritos del POS (Product.is_favorite). Opcional: el modal viejo no lo edita. */
+  isFavorite?: boolean
   isFixedPrice: boolean
   financingExcluded?: boolean
   /** Solo edición: true si el usuario modificó la existencia respecto a la cargada. */
@@ -116,6 +118,7 @@ export interface EditableProduct {
   subcategory?: string | null
   gender?: string | null
   is_featured?: boolean
+  is_favorite?: boolean
   is_fixed_price?: boolean
   product_type?: 'simple' | 'combo' | 'fabricable'
   unit_type?: 'unit' | 'weight' | 'volume' | 'length'

@@ -160,6 +160,7 @@ export default function EditarProductoPage({ params }: { params: { id: string } 
         subcategory:        data.subcategory || null,
         gender:             data.gender || null,
         is_featured:        data.isFeatured,
+        is_favorite:        data.isFavorite,
         is_fixed_price:     data.isFixedPrice,
         cost_unknown:       data.costUnknown,
         stock_alert_threshold: data.stockAlertThreshold,

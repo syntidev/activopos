@@ -248,6 +248,18 @@
   font-weight: var(--weight-semibold);
 }
 
+.categoryTabIcono {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.favoritosVacio {
+  margin: var(--space-4) 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
 /* ── Product list view ── */
 
 .productList {

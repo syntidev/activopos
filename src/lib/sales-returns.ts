@@ -260,6 +260,55 @@ export async function netByProduct(businessId: number, from: Date, to?: Date): P
   return out
 }
 
+/**
+ * Cantidad neta vendida por product_id, SOLO de las ventas cuya hora del día (hora del negocio, Caracas) cae a
+ * ±`ventanaMin` minutos de `minutoDelDia` (0–1439). La ventana es circular: a las 00:30 incluye las 23:00.
+ * Mismas reglas que netByProduct: estados realizados (la devolución total `returned` no cuenta) y devoluciones
+ * aprobadas restadas en la hora de SU venta. Lo usa la pestaña Favoritos del POS ("según la hora").
+ */
+export async function netQtyByProductNearMinute(
+  businessId: number,
+  from: Date,
+  minutoDelDia: number,
+  ventanaMin: number,
+  to?: Date,
+): Promise<Map<number, number>> {
+  const to_ = to ?? null
+  const off = businessOffsetHours(from)
+  const minutoSql = Prisma.sql`(HOUR(DATE_ADD(s.sold_at, INTERVAL ${off} HOUR)) * 60 + MINUTE(DATE_ADD(s.sold_at, INTERVAL ${off} HOUR)))`
+  const enFranja = Prisma.sql`LEAST(ABS(${minutoSql} - ${minutoDelDia}), 1440 - ABS(${minutoSql} - ${minutoDelDia})) <= ${ventanaMin}`
+
+  const [sold, back] = await Promise.all([
+    prisma.$queryRaw<{ k: number; qty: string | null }[]>`
+      SELECT si.product_id AS k, SUM(si.quantity) AS qty
+      FROM sale_items si
+      JOIN sales s ON s.id = si.sale_id
+      WHERE s.business_id = ${businessId}
+        AND s.status IN ${REALIZED_SQL}
+        AND s.sold_at >= ${from}
+        ${to_ ? Prisma.sql`AND s.sold_at < ${to_}` : Prisma.empty}
+        AND ${enFranja}
+      GROUP BY si.product_id`,
+    prisma.$queryRaw<{ k: number; qty: string | null }[]>`
+      SELECT ri.product_id AS k, SUM(ri.qty) AS qty
+      FROM return_items ri
+      JOIN returns r ON r.id = ri.return_id
+      JOIN sales s   ON s.id = r.sale_id
+      WHERE r.business_id = ${businessId}
+        AND r.status = 'approved'
+        AND s.status IN ${REALIZED_SQL}
+        AND s.sold_at >= ${from}
+        ${to_ ? Prisma.sql`AND s.sold_at < ${to_}` : Prisma.empty}
+        AND ${enFranja}
+      GROUP BY ri.product_id`,
+  ])
+
+  const backMap = new Map(back.map(b => [Number(b.k), num(b.qty)]))
+  const out = new Map<number, number>()
+  for (const row of sold) out.set(Number(row.k), num(row.qty) - (backMap.get(Number(row.k)) ?? 0))
+  return out
+}
+
 /** Neto por nombre de categoría (clave `'Sin categoría'` igual que los reportes). */
 export function netByCategory(businessId: number, from: Date, to?: Date): Promise<Map<string, NetDimension>> {
   return dimensionRows(businessId, 'category', from, to)

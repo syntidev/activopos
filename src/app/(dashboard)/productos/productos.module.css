@@ -430,6 +430,13 @@
   outline-offset: -1px;
 }
 
+.rowActionFav,
+.rowActionFav:hover {
+  color: var(--warning-text);
+}
+
+.rowActionFav svg { fill: currentColor; }
+
 .rowActionDanger:hover {
   background-color: var(--color-danger-subtle);
   color: var(--color-danger-text);

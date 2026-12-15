@@ -1,6 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
+import { Star } from 'lucide-react'
 import { Badge } from '@/components/ui'
 import type { ProductForPOS } from '@/lib/pos'
 import type { PriceMode } from '@/lib/pricing'
@@ -13,9 +14,11 @@ interface ProductCardProps {
   /** Modo de precio del ticket activo: la tarjeta muestra el precio de ESE modo. */
   mode: PriceMode
   onAdd: (p: ProductForPOS) => void
+  /** Fijado en la pestaña Favoritos del POS: muestra una estrella junto al nombre. */
+  fijado?: boolean
 }
 
-export function ProductCard({ product, rate, mode, onAdd }: ProductCardProps) {
+export function ProductCard({ product, rate, mode, onAdd, fijado = false }: ProductCardProps) {
   const { price, source } = cardPrice(product, mode)
 
   const stock = product.stock?.net_qty ?? 0
@@ -50,7 +53,10 @@ export function ProductCard({ product, rate, mode, onAdd }: ProductCardProps) {
         </div>
       </div>
       <div className={styles.info}>
-        <span className={styles.name}>{product.name}</span>
+        <span className={styles.name}>
+          {fijado && <Star size={12} className={styles.favorito} aria-label="Favorito" />}
+          {product.name}
+        </span>
         <span className={styles.unit}>{product.base_unit_label}</span>
         <div className={styles.prices}>
           <span className={styles.priceUsd}>

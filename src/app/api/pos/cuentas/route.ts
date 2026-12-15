@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { readModoCuentas } from '@/lib/pos-modo-cuentas'
-import { REALIZED_SALE_STATUSES, netByProduct, netSales } from '@/lib/sales-returns'
+import { REALIZED_SALE_STATUSES, netSales } from '@/lib/sales-returns'
 import { ORDER_PAGO_INCLUDE, derivePago } from '@/lib/order-payment'
 import { canUse, canUseRestaurante, loadEntitlementSource } from '@/lib/entitlements'
 import type { CuentasCajaResponse } from '@/types/pos-cuentas'
@@ -12,13 +12,10 @@ import type { CuentasCajaResponse } from '@/types/pos-cuentas'
  * Las cuentas ABIERTAS no salen de aquí: son los borradores del POS (GET /api/pos/drafts).
  *   por_cobrar  pedidos web del catálogo en "received" sin pago (derivePago = por_cobrar): validación humana pendiente
  *   cobradas    ventas realizadas desde que abrió la caja actual, con su método; total neto con lib/sales-returns
- *   mas_vendidos ids de producto por cantidad neta vendida en 30 días (orden de la categoría "Más vendidos")
  * 404 si el negocio no tiene el modo activo. business_id siempre de la sesión.
  */
 const MAX_POR_COBRAR = 30
 const MAX_COBRADAS = 60
-const MAX_MAS_VENDIDOS = 24
-const DIAS_MAS_VENDIDOS = 30
 
 export async function GET(): Promise<NextResponse> {
   try {
@@ -26,8 +23,7 @@ export async function GET(): Promise<NextResponse> {
     const business = await prisma.business.findUnique({ where: { id: session.businessId }, select: { name: true, settings: true } })
     if (!business || !readModoCuentas(business.settings)) return NextResponse.json({ error: 'Modo Caja no activo' }, { status: 404 })
 
-    const desde30 = new Date(Date.now() - DIAS_MAS_VENDIDOS * 24 * 60 * 60 * 1000)
-    const [register, pedidos, porProducto, source] = await Promise.all([
+    const [register, pedidos, source] = await Promise.all([
       db.cashRegister.findFirst({ where: { closed_at: null }, select: { opened_at: true, cashier: { select: { name: true } } } }),
       db.order.findMany({
         where:   { origin: 'catalog', status: 'received' }, // business_id inyectado por el tenant layer
@@ -35,7 +31,6 @@ export async function GET(): Promise<NextResponse> {
         orderBy: { created_at: 'asc' },
         take:    MAX_POR_COBRAR,
       }),
-      netByProduct(session.businessId, desde30),
       loadEntitlementSource(session.businessId),
     ])
 
@@ -78,11 +73,6 @@ export async function GET(): Promise<NextResponse> {
         cobrada:   (v.sold_at ?? new Date()).toISOString(),
       })),
       cobrado_total: neto ? { usd: neto.net.usd, bs: neto.net.bs } : { usd: 0, bs: 0 },
-      mas_vendidos: Array.from(porProducto.entries())
-        .filter(([, d]) => d.netQty > 0)
-        .sort((a, b) => b[1].netQty - a[1].netQty)
-        .slice(0, MAX_MAS_VENDIDOS)
-        .map(([id]) => id),
     }
     return NextResponse.json(body)
   } catch (e) {

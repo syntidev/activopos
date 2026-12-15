@@ -7,6 +7,7 @@ import {
   Calculator, MapPin,
 } from 'lucide-react'
 import { GENEROS, GENERO_LABEL } from '@/lib/genero'
+import { FilaSwitch } from '@/components/ui'
 import { UNIDADES, type ProductKind, type useProductForm } from '@/hooks/useProductForm'
 import { categoryRequiresVariant } from '@/lib/variantPresets'
 import { VariantEditor } from './VariantEditor'
@@ -497,6 +498,14 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
               <span className={c.toggleThumb} />
             </label>
           </div>
+
+          {/* Pestaña Favoritos del POS (Product.is_favorite): lo fijado sale primero según el modo de Configuración › General */}
+          <FilaSwitch
+            etiqueta="Favorito del POS"
+            ayuda="Aparece en la primera pestaña del POS, a un toque, para venderlo rápido."
+            activo={f.isFavorite}
+            onChange={f.setIsFavorite}
+          />
 
           {/* Visibilidad en catálogo */}
           <div className={m.formGroup}>

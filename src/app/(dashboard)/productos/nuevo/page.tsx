@@ -130,6 +130,7 @@ function NuevoProductoForm() {
         subcategory:        data.subcategory || null,
         gender:             data.gender || null,
         is_featured:        data.isFeatured,
+        is_favorite:        data.isFavorite,
         is_fixed_price:     data.isFixedPrice,
         financing_excluded: data.financingExcluded,
         cost_unknown:       data.costUnknown,

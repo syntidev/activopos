@@ -32,5 +32,4 @@ export interface CuentasCajaResponse {
   por_cobrar:    PedidoPorCobrar[]
   cobradas:      VentaCobrada[]
   cobrado_total: { usd: number; bs: number }
-  mas_vendidos:  number[]
 }

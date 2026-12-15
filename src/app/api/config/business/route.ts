@@ -5,6 +5,8 @@ import { getSession } from '@/lib/auth'
 import { storeManualRate, releaseManualRate } from '@/lib/bcv'
 import { readCobroEffective } from '@/lib/cobro-precios'
 import { readModoCuentas } from '@/lib/pos-modo-cuentas'
+import { FAVORITOS_MAX_FIJADOS, FAVORITOS_MODOS, readFavoritosModo, readFavoritosOrden } from '@/lib/pos-favoritos'
+import type { FavoritosModo } from '@/types/pos-favoritos'
 
 const RATE_MIN = 10
 const RATE_MAX = 10_000
@@ -38,6 +40,9 @@ const PatchSchema = z.object({
   max_open_tickets:             z.number().int().min(1).max(50).optional(),
   // Modo Caja restaurante (cuentas en lista en vez de pestañas). No es columna: vive en settings.pos_modo_cuentas.
   pos_modo_cuentas:             z.boolean().optional(),
+  // Pestaña Favoritos del POS (lib/pos-favoritos.ts): modo y orden manual de los ⭐. Viven en settings, no son columnas.
+  pos_favoritos_modo:           z.enum(FAVORITOS_MODOS as [FavoritosModo, ...FavoritosModo[]]).optional(),
+  pos_favoritos_orden:          z.array(z.number().int().positive()).max(FAVORITOS_MAX_FIJADOS).optional(),
   quotation_footer: z.string().optional(),
   pos_mode: z.enum(['ticket', 'invoice']).optional(),
   catalog_active:    z.boolean().optional(),
@@ -123,7 +128,7 @@ export async function GET() {
 
   const current_rate = latestRate ? Number(latestRate.rate) : 36.50
 
-  return NextResponse.json({ ok: true, business: { ...publicBusiness, cobro, pos_modo_cuentas: readModoCuentas(settings) }, current_rate })
+  return NextResponse.json({ ok: true, business: { ...publicBusiness, cobro, pos_modo_cuentas: readModoCuentas(settings), pos_favoritos_modo: readFavoritosModo(settings), pos_favoritos_orden: readFavoritosOrden(settings) }, current_rate })
 }
 
 export async function PATCH(request: Request) {
@@ -141,7 +146,7 @@ export async function PATCH(request: Request) {
     throw err
   }
 
-  const { rate, custom_rate, pos_modo_cuentas, ...businessFields } = data
+  const { rate, custom_rate, pos_modo_cuentas, pos_favoritos_modo, pos_favoritos_orden, ...businessFields } = data
   const manualRate = rate ?? custom_rate ?? null
 
   // Anti cross-tenant: la portada debe vivir bajo el directorio del PROPIO negocio.
@@ -177,10 +182,15 @@ export async function PATCH(request: Request) {
 
   // settings es JSON: se fusiona la clave, nunca se pisa el resto (sinónimos, cobro, carta…).
   let settingsPatch: { settings: object } | undefined
-  if (pos_modo_cuentas !== undefined) {
+  const settingsKeys = {
+    ...(pos_modo_cuentas !== undefined ? { pos_modo_cuentas } : {}),
+    ...(pos_favoritos_modo !== undefined ? { pos_favoritos_modo } : {}),
+    ...(pos_favoritos_orden !== undefined ? { pos_favoritos_orden: Array.from(new Set(pos_favoritos_orden)) } : {}),
+  }
+  if (Object.keys(settingsKeys).length > 0) {
     const current = await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true } })
     const prev = current?.settings && typeof current.settings === 'object' && !Array.isArray(current.settings) ? current.settings as Record<string, unknown> : {}
-    settingsPatch = { settings: { ...prev, pos_modo_cuentas } }
+    settingsPatch = { settings: { ...prev, ...settingsKeys } }
   }
 
   const updated = await prisma.business.update({
@@ -209,5 +219,5 @@ export async function PATCH(request: Request) {
   })
 
   const { settings: updatedSettings, ...updatedPublic } = updated
-  return NextResponse.json({ ok: true, business: { ...updatedPublic, pos_modo_cuentas: readModoCuentas(updatedSettings) } })
+  return NextResponse.json({ ok: true, business: { ...updatedPublic, pos_modo_cuentas: readModoCuentas(updatedSettings), pos_favoritos_modo: readFavoritosModo(updatedSettings), pos_favoritos_orden: readFavoritosOrden(updatedSettings) } })
 }

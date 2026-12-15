@@ -82,6 +82,7 @@ export function toEditable(p: ApiProductDetail): EditableProduct {
     subcategory:        p.subcategory,
     gender:             p.gender,
     is_featured:        p.is_featured,
+    is_favorite:        p.is_favorite,
     is_fixed_price:     p.is_fixed_price,
     cost_unknown:       p.cost_unknown,
     product_type:       p.product_type,

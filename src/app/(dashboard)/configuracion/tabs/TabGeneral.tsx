@@ -1,16 +1,28 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { RefreshCw, Lock, Percent, KeyRound, Eye, EyeOff, Store } from 'lucide-react'
+import { RefreshCw, Lock, Percent, KeyRound, Eye, EyeOff, Store, Star, ArrowUp, ArrowDown } from 'lucide-react'
 import { Button }   from '@/components/ui/Button'
 import { Input }    from '@/components/ui/Input'
 import { FilaSwitch } from '@/components/ui/Seccion'
 import { useToast } from '@/components/ui/Toast'
 import { useRate }  from '@/context/RateContext'
 import type { BusinessConfig, IvaConfig } from '@/types'
+import type { FavoritosModo } from '@/types/pos-favoritos'
+import { FAVORITOS_MODO_DEFAULT, ordenarFijados } from '@/lib/pos-favoritos'
+import { avisarFavoritosCambiados } from '@/hooks/usePosFavoritos'
 import styles from '../configuracion.module.css'
 
 interface Props { businessId: number }
+
+/** Primera pestaña del POS (settings.pos_favoritos_modo). */
+const FAVORITOS_OPCIONES: ReadonlyArray<{ key: FavoritosModo; title: string; hint: string }> = [
+  { key: 'mixto',      title: 'Mixto (recomendado)', hint: 'Primero los que fijas con la estrella y luego se completa con lo que más vendes, hasta 12.' },
+  { key: 'automatico', title: 'Automático',          hint: 'Lo que más vendes, según la hora: en el desayuno lo del desayuno, en el almuerzo lo del almuerzo.' },
+  { key: 'manual',     title: 'Manual',              hint: 'Solo los que fijas con la estrella, en el orden que elijas aquí.' },
+]
+
+interface FijadoConfig { id: number; name: string }
 
 function pwStrength(pw: string): { level: 1 | 2 | 3; label: string } | null {
   if (!pw) return null
@@ -89,6 +101,9 @@ export function TabGeneral({ businessId: _businessId }: Props) {
   const [modoCuentas, setModoCuentas]         = useState(false)
   const [savingModoCuentas, setSavingModoCuentas] = useState(false)
   const [savingMaxTickets, setSavingMaxTickets] = useState(false)
+  const [favModo, setFavModo]                 = useState<FavoritosModo>(FAVORITOS_MODO_DEFAULT)
+  const [fijados, setFijados]                 = useState<FijadoConfig[]>([])
+  const [savingFav, setSavingFav]             = useState(false)
   const [pwSuccess, setPwSuccess] = useState(false)
 
   const [showPwCurrent,  setShowPwCurrent]  = useState(false)
@@ -113,6 +128,12 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       setAllowOverride(body.business.allow_cashier_price_override ?? false)
       setMaxOpenTickets(String(body.business.max_open_tickets ?? 5))
       setModoCuentas(body.business.pos_modo_cuentas === true)
+      setFavModo(body.business.pos_favoritos_modo ?? FAVORITOS_MODO_DEFAULT)
+      // Los fijados (Product.is_favorite) en el orden guardado; el orden se cambia aquí con subir / bajar.
+      const prods = await fetch('/api/products').then(r => r.ok ? r.json() as Promise<{ products?: Array<FijadoConfig & { is_favorite?: boolean }> }> : { products: [] }).catch(() => ({ products: [] }))
+      const favs = (prods.products ?? []).filter(p => p.is_favorite).map(p => ({ id: p.id, name: p.name }))
+      const porId = new Map(favs.map(p => [p.id, p]))
+      setFijados(ordenarFijados(favs, body.business.pos_favoritos_orden ?? []).map(id => porId.get(id)).filter((p): p is FijadoConfig => !!p))
     } catch {
       toast('Error al cargar la configuración.', 'error')
     } finally {
@@ -316,6 +337,43 @@ export function TabGeneral({ businessId: _businessId }: Props) {
     }
   }
 
+  const guardarFavoritos = async (cambio: { pos_favoritos_modo?: FavoritosModo; pos_favoritos_orden?: number[] }): Promise<boolean> => {
+    setSavingFav(true)
+    try {
+      const res = await fetch('/api/config/business', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(cambio),
+      })
+      if (!res.ok) throw new Error()
+      // El POS abierto en esta pestaña del navegador se entera al instante; en otros equipos, al vencer su cache (60 s).
+      avisarFavoritosCambiados()
+      return true
+    } catch {
+      toast('Error al guardar la configuración.', 'error')
+      return false
+    } finally {
+      setSavingFav(false)
+    }
+  }
+
+  const handleFavModo = async (modo: FavoritosModo) => {
+    const prev = favModo
+    setFavModo(modo)
+    if (await guardarFavoritos({ pos_favoritos_modo: modo })) toast('Primera pestaña del POS actualizada.', 'success')
+    else setFavModo(prev)
+  }
+
+  const moverFijado = async (index: number, delta: -1 | 1) => {
+    const destino = index + delta
+    if (destino < 0 || destino >= fijados.length) return
+    const prev = fijados
+    const next = [...fijados]
+    ;[next[index], next[destino]] = [next[destino], next[index]]
+    setFijados(next)
+    if (!(await guardarFavoritos({ pos_favoritos_orden: next.map(p => p.id) }))) setFijados(prev)
+  }
+
   const ivaPreviewTotal = iva.iva_enabled ? (10 * (1 + iva.iva_pct / 100)).toFixed(2) : null
   const ivaPreviewTax   = iva.iva_enabled ? (10 * iva.iva_pct / 100).toFixed(2) : null
 
@@ -355,6 +413,51 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           onChange={(v) => { void handleModoCuentas(v) }}
           disabled={savingModoCuentas}
         />
+
+        <div className={styles.formDividerCompact} />
+
+        <p className={styles.formCardHint}>
+          <Star size={12} aria-hidden="true" /> Primera pestaña del POS: «Favoritos», abierta al entrar, con los productos
+          que más se venden a un toque. Fija productos con la estrella en Productos, en el editor del producto o
+          manteniendo presionado el producto en el POS.
+        </p>
+        <div className={styles.posModeOptions} role="radiogroup" aria-label="Primera pestaña del POS" data-testid="config-favoritos-modo">
+          {FAVORITOS_OPCIONES.map(opt => (
+            <label key={opt.key} className={`${styles.posModeOption} ${favModo === opt.key ? styles.posModeOptionActive : ''}`}>
+              {/* ui-ok: radio nativo dentro de la opción-tarjeta (mismo patrón que Financiamiento) */}
+              <input
+                type="radio"
+                name="pos-favoritos-modo"
+                value={opt.key}
+                className={styles.posModeRadio}
+                checked={favModo === opt.key}
+                disabled={savingFav}
+                onChange={() => { void handleFavModo(opt.key) }}
+              />
+              <span>
+                <strong>{opt.title}</strong>
+                <small>{opt.hint}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        {favModo !== 'automatico' && (
+          fijados.length === 0 ? (
+            <p className={styles.formCardHint}>Aún no fijas productos: toca la estrella en Productos.</p>
+          ) : (
+            <ol className={styles.favoritosOrden} aria-label="Orden de los fijados" data-testid="config-favoritos-orden">
+              {fijados.map((p, i) => (
+                <li key={p.id} className={styles.favoritosFila}>
+                  <span className={styles.favoritosNombre}>{i + 1}. {p.name}</span>
+                  <Button variant="ghost" size="sm" aria-label={`Subir ${p.name}`} disabled={i === 0 || savingFav}
+                    onClick={() => { void moverFijado(i, -1) }} leftIcon={<ArrowUp size={16} aria-hidden="true" />} />
+                  <Button variant="ghost" size="sm" aria-label={`Bajar ${p.name}`} disabled={i === fijados.length - 1 || savingFav}
+                    onClick={() => { void moverFijado(i, 1) }} leftIcon={<ArrowDown size={16} aria-hidden="true" />} />
+                </li>
+              ))}
+            </ol>
+          )
+        )}
 
         <div className={styles.formDividerCompact} />
 

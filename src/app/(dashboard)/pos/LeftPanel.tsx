@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { Barcode, ScanBarcode, Search, LayoutGrid, List } from 'lucide-react'
+import { Barcode, ScanBarcode, Search, LayoutGrid, List, Star } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ProductCard } from '@/components/pos/ProductCard'
 import { ProductListRow } from '@/components/pos/ProductListRow'
@@ -9,6 +9,8 @@ import { useToast } from '@/components/ui'
 import type { ProductForPOS } from '@/lib/pos'
 import type { PriceMode } from '@/lib/pricing'
 import { cardPrice, toPOSProduct, type ApiPOSProduct } from '@/lib/pos-products'
+import { usePosFavoritos } from '@/hooks/usePosFavoritos'
+import { useFijarFavorito, type FijarFavoritoApi } from '@/components/pos/FavoritoFijar'
 import styles from './pos.module.css'
 
 type ViewMode = 'grid' | 'list'
@@ -39,12 +41,17 @@ interface LeftPanelProps {
   onScannerOpen?: () => void
   /** < 768 px: siempre grilla de 2 columnas, sin toggle de vista ni recientes. */
   mobile?: boolean
+  /** admin / super_admin: mantener presionado (o clic derecho) un producto lo fija o quita de Favoritos. */
+  puedeFijar?: boolean
 }
+
+/** Pestaña "Favoritos" (primera, abierta por defecto si tiene productos): GET /api/pos/favoritos. */
+const FAVORITOS = '__favoritos__'
 
 /* ── Component ─────────────────────────────────────────────────────────────── */
 
 export function LeftPanel({
-  search, onSearchChange, isSearching, results, rate, mode, onProductClick, onScannerOpen, mobile = false,
+  search, onSearchChange, isSearching, results, rate, mode, onProductClick, onScannerOpen, mobile = false, puedeFijar = false,
 }: LeftPanelProps) {
   const { toast } = useToast()
 
@@ -89,8 +96,17 @@ export function LeftPanel({
       .catch(() => setRecientes([]))
   }, [])
 
-  /* ── Category tabs ── */
-  const [activeCategory, setActiveCategory] = useState<string | null>(null)
+  /* ── Favoritos (según el ajuste del dueño) ── */
+  const favoritos = usePosFavoritos()
+  const fijar = useFijarFavorito(puedeFijar)
+  const favoritosLista = useMemo(() => {
+    const porId = new Map(browseProducts.map(p => [p.id, p]))
+    return favoritos.items.map(f => porId.get(f.id)).filter((p): p is BrowseProduct => !!p)
+  }, [browseProducts, favoritos.items])
+
+  /* ── Category tabs ── (undefined = aún sin elegir: Favoritos si tiene productos, si no Todo) */
+  const [chosenCategory, setActiveCategory] = useState<string | null | undefined>(undefined)
+  const activeCategory: string | null = chosenCategory !== undefined ? chosenCategory : (favoritosLista.length > 0 ? FAVORITOS : null)
 
   const categories = useMemo(() => {
     const seen = new Set<string>()
@@ -106,10 +122,12 @@ export function LeftPanel({
 
   /* ── Filtered browse products ── */
   const filteredBrowse = useMemo(
-    () => activeCategory
-      ? browseProducts.filter(p => p.category_name === activeCategory)
-      : browseProducts,
-    [browseProducts, activeCategory],
+    () => activeCategory === FAVORITOS
+      ? favoritosLista
+      : activeCategory
+        ? browseProducts.filter(p => p.category_name === activeCategory)
+        : browseProducts,
+    [browseProducts, activeCategory, favoritosLista],
   )
 
   const inSearchMode = search.trim().length > 0
@@ -202,12 +220,24 @@ export function LeftPanel({
           )}
 
           {/* Category tabs */}
-          {categories.length > 0 && (
+          {(categories.length > 0 || favoritosLista.length > 0) && (
             <div
               className={styles.categoryTabs}
               role="tablist"
               aria-label="Filtrar por categoría"
             >
+              {/* ui-ok: pestaña de categoría, mismo patrón que las demás pestañas del POS */}
+              <button
+                type="button"
+                role="tab"
+                className={`${styles.categoryTab} ${styles.categoryTabIcono} ${activeCategory === FAVORITOS ? styles.categoryTabActive : ''}`}
+                onClick={() => setActiveCategory(FAVORITOS)}
+                aria-selected={activeCategory === FAVORITOS}
+                data-testid="tab-favoritos"
+              >
+                <Star size={14} aria-hidden="true" />
+                Favoritos
+              </button>
               <button
                 type="button"
                 role="tab"
@@ -247,6 +277,7 @@ export function LeftPanel({
                 rate={rate}
                 mode={mode}
                 onAdd={onProductClick}
+                fijar={fijar}
               />
             )}
           </>
@@ -255,6 +286,11 @@ export function LeftPanel({
           <>
             {browseLoading && <BrowseLoading />}
             {!browseLoading && browseProducts.length === 0 && <SearchEmpty />}
+            {!browseLoading && browseProducts.length > 0 && activeCategory === FAVORITOS && filteredBrowse.length === 0 && (
+              <p className={styles.favoritosVacio}>
+                {favoritos.cargando ? 'Cargando favoritos…' : 'Aún no hay favoritos: fíjalos con la estrella en Productos o se llenan solos con lo que más vendes.'}
+              </p>
+            )}
             {!browseLoading && browseProducts.length > 0 && (
               <ProductsView
                 products={filteredBrowse}
@@ -262,11 +298,13 @@ export function LeftPanel({
                 rate={rate}
                 mode={mode}
                 onAdd={onProductClick}
+                fijar={fijar}
               />
             )}
           </>
         )}
       </div>
+      {fijar.menu}
     </div>
   )
 }
@@ -279,9 +317,10 @@ interface ProductsViewProps {
   rate: number
   mode: PriceMode
   onAdd: (p: ProductForPOS) => void
+  fijar: FijarFavoritoApi
 }
 
-function ProductsView({ products, viewMode, rate, mode, onAdd }: ProductsViewProps) {
+function ProductsView({ products, viewMode, rate, mode, onAdd, fijar }: ProductsViewProps) {
   if (viewMode === 'list') {
     return (
       <div className={styles.productList}>
@@ -304,8 +343,9 @@ function ProductsView({ products, viewMode, rate, mode, onAdd }: ProductsViewPro
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ delay: i < 20 ? i * 0.02 : 0, duration: 0.15 }}
+            {...fijar.gesto(p)}
           >
-            <ProductCard product={p} rate={rate} mode={mode} onAdd={onAdd} />
+            <ProductCard product={p} rate={rate} mode={mode} onAdd={onAdd} fijado={fijar.esFijado(p)} />
           </motion.div>
         ))}
       </AnimatePresence>

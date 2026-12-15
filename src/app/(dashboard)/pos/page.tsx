@@ -417,6 +417,7 @@ function POSView() {
         onCobrar={openCobro}
         onAnular={handleAnularCuenta}
         onCuentaPdf={handleImprimirCuenta}
+        puedeFijar={userRole !== 'cashier'}
         acciones={[
           { texto: pos.ticket.client_name ? `Cliente: ${pos.ticket.client_name}` : 'Asignar cliente', onClick: () => pos.setShowCliente(true) },
           { texto: 'Descuento (PIN)', onClick: () => pos.setShowPinDescuento(true), deshabilitada: isEmpty },
@@ -443,6 +444,7 @@ function POSView() {
           mode={pos.ticket.price_mode}
           onProductClick={handleProductClick}
           onScannerOpen={() => setScannerOpen(true)}
+          puedeFijar={userRole !== 'cashier'}
         />
       </div>
 

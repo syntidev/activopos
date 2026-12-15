@@ -84,6 +84,10 @@ export interface BusinessConfig {
   max_open_tickets:            number
   /** Modo Caja restaurante (settings.pos_modo_cuentas): cuentas en lista en vez de pestañas. */
   pos_modo_cuentas?:           boolean
+  /** Primera pestaña del POS (settings.pos_favoritos_modo; ausente = 'mixto'). */
+  pos_favoritos_modo?:         import('./pos-favoritos').FavoritosModo
+  /** Orden manual de los ⭐ (settings.pos_favoritos_orden). */
+  pos_favoritos_orden?:        number[]
   pos_mode?:                   'ticket' | 'invoice'
   catalog_title?:              string | null
   catalog_desc?:               string | null

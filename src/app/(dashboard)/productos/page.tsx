@@ -32,8 +32,10 @@ import {
   Download,
   Settings2,
   Copy,
+  Star,
 } from 'lucide-react'
 import { useScanner } from '@/hooks/useScanner'
+import { fijarFavorito } from '@/hooks/usePosFavoritos'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { BarraBusqueda, FilaScroll, ResumenContraible } from '@/components/ui'
@@ -83,6 +85,7 @@ interface Product {
   subcategory?: string | null
   gender?: string | null
   is_featured?: boolean
+  is_favorite?: boolean
   is_fixed_price?: boolean
   cost_unknown?: boolean
   product_type?: 'simple' | 'combo' | 'fabricable'
@@ -348,6 +351,7 @@ export default function ProductosPage() {
         subcategory:        data.subcategory || null,
         gender:             data.gender || null,
         is_featured:        data.isFeatured,
+        is_favorite:        data.isFavorite,
         is_fixed_price:     data.isFixedPrice,
         cost_unknown:       data.costUnknown,
         // Edición: servidor calcula delta vs. existencia actual; solo se envía si el usuario la cambió.
@@ -581,6 +585,14 @@ export default function ProductosPage() {
     setStockProduct(null)
     await fetchProducts()
   }, [fetchProducts])
+
+  /* ── Favorito del POS: un toque en la estrella de la fila (PATCH is_favorite; avisa a los POS abiertos) ── */
+  const handleToggleFavorite = useCallback(async (product: Product) => {
+    const next = !(product.is_favorite ?? false)
+    const ok = await fijarFavorito(product.id, next)
+    if (!ok) { toast('No se pudo cambiar el favorito.', 'error'); return }
+    setProducts(prev => prev.map(p => p.id === product.id ? { ...p, is_favorite: next } : p))
+  }, [toast])
 
   /* ── Open edit modal ── */
   const handleToggleAvailable = useCallback(async (product: Product) => {
@@ -1094,6 +1106,13 @@ export default function ProductosPage() {
                       {/* ACCIONES */}
                       <td className={`${styles.td} ${styles.tdRight}`} data-label="Acciones">
                         <div className={styles.rowActions} role="group" aria-label={`Acciones: ${product.name}`}>
+                          {/* ui-ok: acción de fila de 44 px, mismo patrón que Ajustar stock / Editar / Duplicar */}
+                          <button type="button" className={`${styles.rowActionBtn} ${product.is_favorite ? styles.rowActionFav : ''}`}
+                            title={product.is_favorite ? 'Quitar de Favoritos del POS' : 'Fijar en Favoritos del POS'}
+                            aria-label={`Favorito del POS: ${product.name}`} aria-pressed={product.is_favorite ?? false}
+                            onClick={() => { void handleToggleFavorite(product) }} data-testid="fila-favorito">
+                            <Star size={15} aria-hidden="true" />
+                          </button>
                           <button type="button" className={styles.rowActionBtn} title="Ajustar stock"
                             aria-label={`Ajustar stock de ${product.name}`}
                             onClick={() => setStockProduct(product)} disabled={product.sale_mode === 'service'}>

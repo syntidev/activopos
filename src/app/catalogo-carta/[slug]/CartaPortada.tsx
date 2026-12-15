@@ -6,6 +6,7 @@ import { SlideImage, useMobileViewport } from '@/components/catalog/SlideImage'
 import { isVisibleOn, mediaOf } from '@/lib/slide-media'
 import { useAddDish } from './useAddDish'
 import { cx } from './util'
+import { RuedaPlato } from './RuedaPlato'
 import styles from './carta.module.css'
 import type { CartaHero } from '@/types/carta'
 
@@ -70,9 +71,9 @@ export function CartaPortada({ hero, slug }: CartaPortadaProps) {
         <div className={styles.slides} ref={track} onScroll={e => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {slides.map((s, i) => (
             <div key={s.key} className={cx(styles.slide, !s.image && styles.slideTipo, s.dark && styles.oscuro, s.dish && styles.slidePlato)} data-testid="carta-hero-slide" data-activo={i === index ? 'true' : 'false'} data-show={s.media?.showOn ?? 'all'}>
-              {/* Plato del hero: foto cuadrada sobre el plato-rueda con la ley D (sin PNG recortado en los datos); slide del negocio: foto a sangre. */}
+              {/* Plato del hero: sobre el plato-rueda (ley D); cuadrado si la foto es plana, flotando si viene recortada (RuedaPlato). Slide del negocio: foto a sangre. */}
               {s.image && (s.dish
-                ? <div className={styles.rueda}><div className={styles.ruedaFoto}><SlideImage media={s.media ?? mediaOf(s.image, null)} alt={s.title} className={styles.foto} priority={i === 0} /></div></div>
+                ? <RuedaPlato><SlideImage media={s.media ?? mediaOf(s.image, null)} alt={s.title} className={styles.foto} priority={i === 0} /></RuedaPlato>
                 : <SlideImage media={s.media ?? mediaOf(s.image, null)} alt={s.title} className={styles.foto} />)}
               <div className={styles.shade} />
               <div className={styles.cap}>

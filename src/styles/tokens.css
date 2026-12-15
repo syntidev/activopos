@@ -1283,6 +1283,8 @@
   /* Sin sombras de color (ley D): solo sombra neutra. */
   --carta-sombra: 0 1px 2px rgb(0 0 0 / 0.06);
   --carta-sombra-hover: 0 6px 18px rgb(0 0 0 / 0.12);
+  /* Plato recortado (PNG/WebP con fondo transparente) que sale de la rueda: sombra bajo el plato, no de la caja. */
+  --carta-sombra-plato: drop-shadow(0 14px 16px rgb(0 0 0 / 0.45));
   --carta-borde-hover: #D6D1C3;
   --carta-fondo-hover: #ECEBE6;
   --carta-sombra-fab: 0 8px 24px rgb(0 0 0 / 0.28);

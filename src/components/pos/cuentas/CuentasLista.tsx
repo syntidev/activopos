@@ -1,0 +1,161 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { AlertTriangle, Clock, Globe, Plus, Search } from 'lucide-react'
+import { Button, Input } from '@/components/ui'
+import { plano } from '@/lib/catalog-deportes'
+import { formatBs, formatUsd } from '@/lib/restaurante'
+import { formatoMinutos } from '@/lib/pos-modo-cuentas'
+import type { PedidoPorCobrar, VentaCobrada } from '@/types/pos-cuentas'
+import type { CuentaFila, Seleccion } from './tipos'
+import s from './ModoCaja.module.css'
+
+type Filtro = 'todas' | 'abiertas' | 'por_cobrar' | 'cobradas'
+
+interface CuentasListaProps {
+  cuentas:        CuentaFila[]
+  porCobrar:      PedidoPorCobrar[]
+  cobradas:       VentaCobrada[]
+  cobradoTotal:   { usd: number; bs: number }
+  /** Etiqueta de la cuenta que originó cada venta cobrada (id de venta → etiqueta), si se conoce. */
+  etiquetasCobradas: Readonly<Record<number, string>>
+  seleccion:      Seleccion
+  onCuenta:       (id: string) => void
+  onPedido:       (id: number) => void
+  onNueva:        () => void
+}
+
+/** Varias palabras = Y; sin tildes ni mayúsculas (convención de búsqueda híbrida de CLAUDE.md). */
+function coincide(campos: ReadonlyArray<string | null | undefined>, q: string): boolean {
+  const palabras = plano(q).split(/\s+/).filter(Boolean).slice(0, 5)
+  if (palabras.length === 0) return true
+  const texto = plano(campos.filter(Boolean).join(' '))
+  return palabras.every(p => texto.includes(p.replace(/^#/, '')))
+}
+
+export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiquetasCobradas, seleccion, onCuenta, onPedido, onNueva }: CuentasListaProps) {
+  const [q, setQ] = useState('')
+  const [filtro, setFiltro] = useState<Filtro>('todas')
+
+  const abiertas = useMemo(() => cuentas.filter(c => coincide([c.etiqueta], q)), [cuentas, q])
+  const pendientes = useMemo(() => porCobrar.filter(p => coincide([p.order_number, p.cliente, 'web'], q)), [porCobrar, q])
+  const pagadas = useMemo(() => cobradas.filter(v => coincide([v.ticket, v.cliente, etiquetasCobradas[v.id]], q)), [cobradas, q, etiquetasCobradas])
+
+  const ver = (f: Filtro): boolean => filtro === 'todas' || filtro === f
+  const chips: { id: Filtro; texto: string; n: number }[] = [
+    { id: 'abiertas', texto: 'Abiertas', n: cuentas.length },
+    { id: 'por_cobrar', texto: 'Por cobrar', n: porCobrar.length },
+    { id: 'cobradas', texto: 'Cobradas', n: cobradas.length },
+  ]
+
+  return (
+    <>
+      <div className={s.columnaCabecera}>
+        <h2 className={s.columnaTitulo}>Cuentas de hoy</h2>
+        <Button variant="primary" size="sm" leftIcon={<Plus size={16} aria-hidden="true" />} onClick={onNueva}>Nueva</Button>
+      </div>
+      <div className={s.cuentasFiltros}>
+        <Input
+          type="search"
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          placeholder="Mesa, nombre o #"
+          aria-label="Buscar cuenta por mesa, nombre o número"
+          leftIcon={<Search size={18} aria-hidden="true" />}
+          maxLength={60}
+        />
+        <div className={s.chips} role="group" aria-label="Filtrar cuentas">
+          {chips.map(c => (
+            // ui-ok: chip de filtro con conteo (la librería no tiene chip conmutable)
+            <button key={c.id} type="button" className={s.chip} aria-pressed={filtro === c.id} onClick={() => setFiltro(f => (f === c.id ? 'todas' : c.id))}>
+              {c.texto} <span className={s.chipConteo}>{c.n}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={s.scroll} data-testid="cuentas-scroll">
+        {ver('abiertas') && (
+          <section className={s.seccion} aria-label="Cuentas abiertas">
+            <h3 className={s.seccionTitulo}>Abiertas</h3>
+            {abiertas.length === 0 ? (
+              <p className={s.vacio}>{cuentas.length === 0 ? 'Sin cuentas abiertas. Las que pongas en espera aparecen aquí.' : 'Ninguna coincide con la búsqueda.'}</p>
+            ) : (
+              <ul className={s.lista} data-testid="cuentas-abiertas">
+                {abiertas.map(c => (
+                  <li key={c.id}>
+                    {/* ui-ok: fila de lista seleccionable (cuenta abierta) */}
+                    <button
+                      type="button"
+                      className={s.fila}
+                      data-edad={c.edad}
+                      data-testid="cuenta-fila"
+                      aria-current={seleccion.tipo === 'cuenta' && seleccion.id === c.id ? 'true' : undefined}
+                      onClick={() => onCuenta(c.id)}
+                    >
+                      <span className={s.filaEtiqueta}>{c.etiqueta}</span>
+                      <span className={s.filaTotal}>{formatUsd(c.total_usd)}<span className={s.lineaBs}>{formatBs(c.total_bs)}</span></span>
+                      <span className={s.filaDetalle}>{c.platos} {c.platos === 1 ? 'plato' : 'platos'} · {c.usuario}</span>
+                      <span className={s.filaMinutos}><Clock size={14} aria-hidden="true" />{formatoMinutos(c.minutos)}</span>
+                      {c.edad === 'rojo' && (
+                        <span className={s.alertaVieja}><AlertTriangle size={14} aria-hidden="true" />Sin cobrar hace más de 1 h</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {ver('por_cobrar') && (pendientes.length > 0 || filtro === 'por_cobrar') && (
+          <section className={s.seccion} aria-label="Por cobrar">
+            <h3 className={s.seccionTitulo}>Por cobrar · pedidos web</h3>
+            {pendientes.length === 0 ? <p className={s.vacio}>No hay pedidos web esperando pago.</p> : (
+              <ul className={s.lista} data-testid="cuentas-por-cobrar">
+                {pendientes.map(p => (
+                  <li key={p.id}>
+                    {/* ui-ok: fila de lista seleccionable (pedido web por validar) */}
+                    <button
+                      type="button"
+                      className={`${s.fila} ${s.filaPorCobrar}`}
+                      aria-current={seleccion.tipo === 'pedido' && seleccion.id === p.id ? 'true' : undefined}
+                      onClick={() => onPedido(p.id)}
+                    >
+                      <span className={s.filaEtiqueta}>#{p.order_number}{p.cliente ? ` · ${p.cliente}` : ''}</span>
+                      <span className={s.filaTotal}>{formatUsd(p.total_usd)}<span className={s.lineaBs}>{formatBs(p.total_bs)}</span></span>
+                      <span className={s.filaDetalle}><Globe size={13} aria-hidden="true" /> Validar pago móvil</span>
+                      <span className={s.filaMinutos}>{p.platos} {p.platos === 1 ? 'plato' : 'platos'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {ver('cobradas') && (
+          <section className={s.seccion} aria-label="Cobradas hoy">
+            <h3 className={s.seccionTitulo}>
+              <span>Cobradas hoy</span>
+              <strong data-testid="cobradas-total">{formatUsd(cobradoTotal.usd)} · {formatBs(cobradoTotal.bs)}</strong>
+            </h3>
+            {pagadas.length === 0 ? <p className={s.vacio}>Aún no hay cobros en esta caja.</p> : (
+              <ul className={s.lista} data-testid="cuentas-cobradas">
+                {pagadas.map(v => {
+                  const etiqueta = etiquetasCobradas[v.id] ?? v.cliente
+                  return (
+                    <li key={v.id} className={s.filaCobrada}>
+                      <span className={s.cobradaNombre}><b>#{v.ticket}</b>{etiqueta ? ` · ${etiqueta}` : ''}</span>
+                      <span className={s.cobradaMonto}><b>{formatUsd(v.total_usd)}</b> · {v.metodo}<span className={s.lineaBs}>{formatBs(v.total_bs)}</span></span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+      </div>
+    </>
+  )
+}

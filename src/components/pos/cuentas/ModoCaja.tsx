@@ -1,0 +1,349 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { ChefHat, ClipboardList, LayoutList, ShoppingBasket, Receipt, Wallet } from 'lucide-react'
+import { useToast } from '@/components/ui'
+import { calcularTotales, ticketVacio } from '@/lib/pos'
+import type { ProductForPOS, TicketState, TicketTotals } from '@/lib/pos'
+import type { PriceMode } from '@/lib/pricing'
+import type { ProductVariant } from '@/components/products/VariantSelector'
+import type { DraftTab } from '@/hooks/useDraftTabs'
+import { edadCuenta, minutosDesde } from '@/lib/pos-modo-cuentas'
+import { formatBs, formatUsd } from '@/lib/restaurante'
+import type { CuentasCajaResponse } from '@/types/pos-cuentas'
+import { CuentasLista } from './CuentasLista'
+import { ProductosCaja } from './ProductosCaja'
+import { CuentaPanel } from './CuentaPanel'
+import { PedidoWebPanel } from './PedidoWebPanel'
+import type { CuentaFila, Seleccion } from './tipos'
+import s from './ModoCaja.module.css'
+
+/* ── Etiqueta de la cuenta en "Cobradas hoy" ──────────────────────────────────────────────────────────
+   La venta cobrada es una venta nueva (POST /api/sales): la etiqueta del borrador no viaja con ella y no hay columna
+   para guardarla sin schema. Se recuerda en ESTE navegador (comodidad por equipo, ver CLAUDE.md: localStorage solo para
+   conveniencias livianas). Sin dato, la fila muestra el cliente o solo el número. */
+const CLAVE_ETIQUETAS = 'pos.caja.etiquetas'
+const MAX_ETIQUETAS = 200
+
+export function leerEtiquetasCobradas(): Record<number, string> {
+  try {
+    const raw = window.localStorage.getItem(CLAVE_ETIQUETAS)
+    const obj: unknown = raw ? JSON.parse(raw) : {}
+    return obj && typeof obj === 'object' ? obj as Record<number, string> : {}
+  } catch { return {} }
+}
+
+export function recordarEtiquetaCobrada(saleId: number, etiqueta: string): void {
+  try {
+    const actual = leerEtiquetasCobradas()
+    actual[saleId] = etiqueta
+    const ids = Object.keys(actual).map(Number).sort((a, b) => b - a).slice(0, MAX_ETIQUETAS)
+    window.localStorage.setItem(CLAVE_ETIQUETAS, JSON.stringify(Object.fromEntries(ids.map(id => [id, actual[id]]))))
+  } catch { /* sin almacenamiento: la fila sale sin etiqueta */ }
+}
+
+/* ── Props ── */
+
+type Vista = 'cuentas' | 'productos' | 'cuenta'
+type Pendiente = { tipo: 'espera' } | { tipo: 'nueva' } | { tipo: 'cambiar'; id: string } | null
+
+export interface ModoCajaDrafts {
+  tabs:     DraftTab[]
+  activeId: string
+  loading:  boolean
+  switchTo: (targetId: string, current: TicketState) => TicketState
+  addTab:   (current: TicketState) => Promise<TicketState | null>
+  holdTab:  (id: string, label: string, current: TicketState) => void
+}
+
+interface ModoCajaProps {
+  ticket:         TicketState
+  totals:         TicketTotals
+  rate:           number
+  mode:           PriceMode
+  drafts:         ModoCajaDrafts
+  setTicket:      (t: TicketState) => void
+  negocio:        string
+  usuario:        string
+  maxTickets:     number
+  cobroBloqueado: boolean
+  /** Sube tras cada cobro: refresca "Cobradas hoy". */
+  cobrosVersion:  number
+  onProducto:     (p: ProductForPOS) => void
+  onExtra:        (p: ProductForPOS, v: ProductVariant) => void
+  onCantidad:     (productId: number, variantId: number | null | undefined, qty: number) => void
+  onQuitar:       (productId: number, variantId: number | null | undefined) => void
+  onCobrar:       () => void
+  /** Anula la cuenta activa (confirmación y borrado del borrador: el mismo flujo de cerrar pestaña). */
+  onAnular:       () => Promise<void>
+  /** Acciones del POS de siempre (cliente, descuento, cargo, crédito, imprimir cuenta), en el menú de la cuenta. */
+  acciones:       ReadonlyArray<{ texto: string; onClick: () => void; deshabilitada?: boolean }>
+  children?:      ReactNode
+}
+
+const REFRESCO_MS = 30_000
+const AVISO_MS = 1600
+
+const pedirEtiqueta = 'Ponle una etiqueta: mesa, nombre o «Para llevar».'
+
+export function ModoCaja(props: ModoCajaProps) {
+  const { ticket, totals, rate, mode, drafts, setTicket, negocio, usuario, maxTickets, cobroBloqueado, cobrosVersion } = props
+  const { toast } = useToast()
+  const router = useRouter()
+  const buscarRef = useRef<HTMLInputElement | null>(null)
+
+  const [datos, setDatos] = useState<CuentasCajaResponse | null>(null)
+  const [ahora, setAhora] = useState(() => new Date())
+  const [pedidoSel, setPedidoSel] = useState<number | null>(null)
+  const [editando, setEditando] = useState(false)
+  const [errorEtiqueta, setErrorEtiqueta] = useState<string | null>(null)
+  const [pendiente, setPendiente] = useState<Pendiente>(null)
+  const [vista, setVista] = useState<Vista>('productos')
+  const [drawer, setDrawer] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [irVacia, setIrVacia] = useState(true) // al entrar: la caja arranca en una cuenta vacía
+  const [etiquetasCobradas, setEtiquetasCobradas] = useState<Record<number, string>>({})
+
+  const cargar = useCallback(() => {
+    fetch('/api/pos/cuentas')
+      .then(r => (r.ok ? r.json() as Promise<CuentasCajaResponse> : null))
+      .then(d => { if (d) setDatos(d) })
+      .catch(() => { /* sin red: se queda lo último */ })
+    setEtiquetasCobradas(leerEtiquetasCobradas())
+  }, [])
+
+  useEffect(() => { cargar() }, [cargar, cobrosVersion])
+  useEffect(() => {
+    const t = setInterval(() => { setAhora(new Date()); cargar() }, REFRESCO_MS)
+    return () => clearInterval(t)
+  }, [cargar])
+
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(null), AVISO_MS)
+    return () => clearTimeout(t)
+  }, [aviso])
+
+  const activa = drafts.tabs.find(t => t.id === drafts.activeId)
+  const etiquetaActiva = activa?.named ? activa.label : null
+  const conPlatos = !ticketVacio(ticket)
+
+  /* ── Navegación entre cuentas ── */
+
+  const irACuentaVacia = useCallback(async () => {
+    const vacia = drafts.tabs.find(t => t.id !== drafts.activeId && !t.named && ticketVacio(t.snapshot))
+    if (vacia) { setTicket(drafts.switchTo(vacia.id, ticket)); return }
+    const nuevo = await drafts.addTab(ticket)
+    if (!nuevo) { toast(`Máximo ${maxTickets} cuentas abiertas por cajero`, 'warning'); return }
+    setTicket(nuevo)
+  }, [drafts, ticket, setTicket, toast, maxTickets])
+
+  // Tras cargar o anular: si la activa es una cuenta EN ESPERA, se retoma la cuenta en curso (sin etiqueta) o se abre una vacía.
+  useEffect(() => {
+    if (!irVacia || drafts.loading || !activa) return
+    setIrVacia(false)
+    if (!activa.named) return
+    const enCurso = drafts.tabs.find(t => !t.named && !ticketVacio(t.snapshot)) ?? drafts.tabs.find(t => !t.named)
+    if (enCurso) setTicket(drafts.switchTo(enCurso.id, ticket))
+    else void irACuentaVacia()
+  }, [irVacia, drafts, activa, ticket, setTicket, irACuentaVacia])
+
+  /** La cuenta activa sin etiqueta y con platos no se deja atrás: primero se nombra. */
+  const exigirEtiqueta = (p: NonNullable<Pendiente>): boolean => {
+    if (etiquetaActiva !== null || !conPlatos) return false
+    setPendiente(p); setEditando(true); setErrorEtiqueta(pedirEtiqueta)
+    setPedidoSel(null); setVista('cuenta'); setDrawer(false)
+    return true
+  }
+
+  const abrirCuenta = (id: string): void => {
+    setDrawer(false); setPedidoSel(null); setVista('cuenta')
+    if (id === drafts.activeId) return
+    if (exigirEtiqueta({ tipo: 'cambiar', id })) return
+    setEditando(false); setErrorEtiqueta(null)
+    setTicket(drafts.switchTo(id, ticket))
+  }
+
+  const abrirPedido = (id: number): void => { setDrawer(false); setPedidoSel(id); setVista('cuenta'); setEditando(false) }
+
+  const nueva = (): void => {
+    setDrawer(false); setPedidoSel(null)
+    if (exigirEtiqueta({ tipo: 'nueva' })) return
+    setEditando(false); setErrorEtiqueta(null)
+    if (activa && !activa.named && !conPlatos) { setVista('productos'); buscarRef.current?.focus(); return }
+    void irACuentaVacia().then(() => { setVista('productos'); buscarRef.current?.focus() })
+  }
+
+  const enEspera = (): void => {
+    if (!activa) return
+    if (etiquetaActiva === null) { setPendiente({ tipo: 'espera' }); setEditando(true); setErrorEtiqueta(pedirEtiqueta); return }
+    drafts.holdTab(activa.id, etiquetaActiva, ticket)
+    toast(`${etiquetaActiva} en espera`, 'success')
+    void irACuentaVacia()
+    setVista('productos')
+  }
+
+  const guardarEtiqueta = (raw: string): void => {
+    const etiqueta = raw.trim()
+    if (!etiqueta) { setErrorEtiqueta(pedirEtiqueta); return }
+    if (!activa) return
+    drafts.holdTab(activa.id, etiqueta, ticket)
+    setEditando(false); setErrorEtiqueta(null)
+    const p = pendiente
+    setPendiente(null)
+    if (p?.tipo === 'espera') { toast(`${etiqueta} en espera`, 'success'); void irACuentaVacia(); setVista('productos') }
+    else if (p?.tipo === 'nueva') { void irACuentaVacia(); setVista('productos') }
+    else if (p?.tipo === 'cambiar') setTicket(drafts.switchTo(p.id, ticket))
+  }
+
+  const anular = async (): Promise<void> => {
+    await props.onAnular()
+    setIrVacia(true)
+  }
+
+  /* ── Productos ── */
+
+  const agregado = (nombre: string): void => {
+    setPedidoSel(null)
+    setAviso(`Agregado: ${nombre}`)
+  }
+  const onProducto = (p: ProductForPOS): void => { props.onProducto(p); agregado(p.name) }
+  const onExtra = (p: ProductForPOS, v: NonNullable<ProductForPOS['variants']>[number]): void => {
+    props.onExtra(p, { id: v.id, name: v.valor, price_extra_usd: Number(v.precio_extra ?? 0), price_usd: v.price_usd ?? null, divisa_price_usd: v.divisa_price_usd ?? null, stock: v.stock })
+    agregado(`${p.name} · ${v.valor}`)
+  }
+
+  /* ── Atajos F1/F2/F3: solo mientras esta página está montada ── */
+
+  const kdsActivo = datos?.kds_activo ?? false
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'F1') { e.preventDefault(); setVista('productos'); buscarRef.current?.focus() }
+      else if (e.key === 'F2') { e.preventDefault(); router.push('/pedidos') }
+      else if (e.key === 'F3') { e.preventDefault(); if (kdsActivo) router.push('/kds') }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [router, kdsActivo])
+
+  /* ── Filas de "Abiertas": borradores con etiqueta o con platos, sin la cuenta nueva que se está armando ── */
+
+  const cuentas: CuentaFila[] = useMemo(() => drafts.tabs
+    .map(t => ({ t, snap: t.id === drafts.activeId ? ticket : t.snapshot }))
+    .filter(({ t, snap }) => t.named || (t.id !== drafts.activeId && !ticketVacio(snap)))
+    .map(({ t, snap }) => {
+      const tot = calcularTotales(snap)
+      const minutos = minutosDesde(t.createdAt ?? ahora, ahora)
+      return { id: t.id, etiqueta: t.label, platos: snap.items.length, total_usd: tot.total_usd, total_bs: tot.total_bs, usuario, minutos, edad: edadCuenta(minutos) }
+    })
+    .sort((a, b) => b.minutos - a.minutos), [drafts.tabs, drafts.activeId, ticket, ahora, usuario])
+
+  const viejas = cuentas.some(c => c.edad === 'rojo')
+  const seleccion: Seleccion = pedidoSel !== null ? { tipo: 'pedido', id: pedidoSel } : { tipo: 'cuenta', id: drafts.activeId }
+  const minutosActiva = activa?.createdAt && (activa.named || conPlatos) ? minutosDesde(activa.createdAt, ahora) : null
+  const horaCaja = datos?.caja ? new Date(datos.caja.abierta_desde).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }) : null
+
+  return (
+    <div className={s.raiz} data-vista={vista} data-drawer={drawer ? '1' : '0'} data-testid="modo-caja">
+      <header className={s.barra}>
+        {/* ui-ok: abre el panel de cuentas en tableta (contador y alerta) */}
+        <button type="button" className={s.botonCuentas} onClick={() => setDrawer(d => !d)} aria-expanded={drawer} aria-controls="caja-cuentas" data-testid="boton-cuentas">
+          <LayoutList size={18} aria-hidden="true" /> Cuentas
+          <span className={`${s.contador}${viejas ? ` ${s.contadorRojo}` : ''}`} aria-label={viejas ? `${cuentas.length} abiertas, alguna sin cobrar hace más de 1 hora` : `${cuentas.length} abiertas`}>{cuentas.length}</span>
+        </button>
+        <p className={s.negocio}>{datos?.negocio ?? negocio}</p>
+        <nav className={s.modos} aria-label="Modos">
+          <span className={s.modo} aria-current="page"><Wallet size={16} aria-hidden="true" />Caja <span className={s.tecla}>F1</span></span>
+          <Link href="/pedidos" className={s.modo}><ClipboardList size={16} aria-hidden="true" />Sala <span className={s.tecla}>F2</span></Link>
+          {kdsActivo ? (
+            <Link href="/kds" className={s.modo}><ChefHat size={16} aria-hidden="true" />Cocina <span className={s.tecla}>F3</span></Link>
+          ) : (
+            // ui-ok: modo deshabilitado (el negocio no tiene la cocina en pantalla activa)
+            <button type="button" className={s.modo} disabled title="La cocina en pantalla (KDS) no está activa en tu plan o en Configuración › Módulos">
+              <ChefHat size={16} aria-hidden="true" />Cocina <span className={s.apagada}>apagada</span>
+            </button>
+          )}
+        </nav>
+        <div className={s.barraDerecha}>
+          <span className={s.barraDato}><span className={s.ocultableMovil}>Tasa BCV</span> <strong>{formatBs(rate)}</strong></span>
+          {datos?.caja && (
+            <span className={`${s.barraDato} ${s.barraDatoCorto} ${s.ocultableTableta}`}>
+              <span className={s.puntoCaja} aria-hidden="true" /><span>Caja abierta · {datos.caja.usuario} · {horaCaja}</span>
+            </span>
+          )}
+        </div>
+      </header>
+
+      <div className={s.cuerpo}>
+        <section id="caja-cuentas" className={`${s.columna} ${s.cuentas}`} aria-label="Cuentas de hoy">
+          <CuentasLista
+            cuentas={cuentas}
+            porCobrar={datos?.por_cobrar ?? []}
+            cobradas={datos?.cobradas ?? []}
+            cobradoTotal={datos?.cobrado_total ?? { usd: 0, bs: 0 }}
+            etiquetasCobradas={etiquetasCobradas}
+            seleccion={seleccion}
+            onCuenta={abrirCuenta}
+            onPedido={abrirPedido}
+            onNueva={nueva}
+          />
+        </section>
+
+        <section className={`${s.columna} ${s.productos}`} aria-label="Productos">
+          <ProductosCaja ref={buscarRef} rate={rate} mode={mode} masVendidos={datos?.mas_vendidos ?? []} onProducto={onProducto} onExtra={onExtra} />
+        </section>
+
+        <section className={`${s.columna} ${s.cuenta}`} aria-label="Cuenta seleccionada" data-testid="panel-cuenta">
+          {pedidoSel !== null ? (
+            <PedidoWebPanel key={pedidoSel} id={pedidoSel} onCobrado={() => { setPedidoSel(null); cargar() }} />
+          ) : (
+            <CuentaPanel
+              ticket={ticket}
+              totals={totals}
+              rate={rate}
+              etiqueta={etiquetaActiva}
+              minutos={minutosActiva}
+              usuario={usuario}
+              editando={editando}
+              errorEtiqueta={errorEtiqueta}
+              cobroBloqueado={cobroBloqueado}
+              onEditar={abierto => { setEditando(abierto); if (!abierto) { setErrorEtiqueta(null); setPendiente(null) } }}
+              onGuardarEtiqueta={guardarEtiqueta}
+              onEnEspera={enEspera}
+              onCobrar={props.onCobrar}
+              onCantidad={props.onCantidad}
+              onQuitar={props.onQuitar}
+              onAnular={() => { void anular() }}
+              acciones={props.acciones}
+            />
+          )}
+        </section>
+      </div>
+
+      {/* ui-ok: cortina que cierra el panel deslizable (tableta) */}
+      <button type="button" className={s.cortina} aria-label="Cerrar cuentas" tabIndex={-1} onClick={() => setDrawer(false)} />
+
+      <nav className={s.barraInferior} aria-label="Vistas de la caja">
+        {/* ui-ok: pestaña de la barra inferior (teléfono) */}
+        <button type="button" className={s.tab} aria-current={vista === 'cuentas' ? 'page' : undefined} onClick={() => setVista('cuentas')} data-testid="tab-cuentas">
+          <LayoutList size={20} aria-hidden="true" />Cuentas
+          {cuentas.length > 0 && <span className={`${s.contador} ${s.tabBadge}${viejas ? ` ${s.contadorRojo}` : ''}`}>{cuentas.length}</span>}
+        </button>
+        {/* ui-ok: pestaña de la barra inferior (teléfono) */}
+        <button type="button" className={s.tab} aria-current={vista === 'productos' ? 'page' : undefined} onClick={() => setVista('productos')}>
+          <ShoppingBasket size={20} aria-hidden="true" />Productos
+        </button>
+        {/* ui-ok: pestaña de la barra inferior (teléfono) con el total */}
+        <button type="button" className={`${s.tab} ${s.tabTotal}`} aria-current={vista === 'cuenta' ? 'page' : undefined} onClick={() => { setPedidoSel(null); setVista('cuenta') }} data-testid="tab-cuenta">
+          <Receipt size={20} aria-hidden="true" />Cuenta {formatUsd(totals.total_usd)}
+        </button>
+      </nav>
+
+      {aviso && vista === 'productos' && <div className={s.avisoAgregado} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
+      {props.children}
+    </div>
+  )
+}

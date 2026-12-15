@@ -1477,3 +1477,79 @@
   --patro-tinta:       #1A1A1A;
   --patro-tinta-suave: #475569;
 }
+
+/* ── POS · Modo Caja restaurante (cuentas en lista) ──────────────────────────────────────────────
+   Navy de marca para la barra de modos y la fila seleccionada; verde de cobro (= --success, #16A34A);
+   ámbar y rojo de envejecimiento con fondos suaves (8–12 %). Textos de estado ≥ 4.5:1 sobre blanco. */
+:root {
+  --pos-navy:            #0B1D45;
+  --pos-navy-rgb:        11, 29, 69;
+  --pos-on-navy:         #FFFFFF;
+  --pos-on-navy-muted:   rgba(255, 255, 255, 0.80);   /* 10.9:1 sobre --pos-navy */
+  --pos-navy-pill:       rgba(255, 255, 255, 0.10);
+  --pos-navy-pill-on:    #FFFFFF;
+  --pos-navy-pill-on-text: var(--pos-navy);
+  --pos-navy-soft:       rgba(var(--pos-navy-rgb), 0.08);
+  --pos-navy-ring:       rgba(var(--pos-navy-rgb), 0.85);
+  --pos-cobro:           var(--success);              /* botón "Cobrar": texto ≥ 20px bold (contraste de texto grande 3:1) */
+  --pos-cobro-hover:     var(--success-text);
+  --pos-cobro-rgb:       var(--success-rgb);
+  --pos-cobro-soft:      rgba(var(--success-rgb), 0.10);
+  --pos-cobro-text:      #15803D;                     /* 5.0:1 sobre blanco */
+  --pos-ambar:           #B45309;                     /* 5.0:1 sobre blanco */
+  --pos-ambar-rgb:       217, 119, 6;
+  --pos-ambar-soft:      rgba(var(--pos-ambar-rgb), 0.10);
+  --pos-rojo:            #B91C1C;                     /* 6.4:1 sobre blanco */
+  --pos-rojo-rgb:        220, 38, 38;
+  --pos-rojo-soft:       rgba(var(--pos-rojo-rgb), 0.09);
+  --pos-porcobrar-bg:    #FEF3C7;
+  --pos-porcobrar-text:  #92400E;                     /* 6.4:1 sobre --pos-porcobrar-bg */
+  --pos-panel-bg:        #EEEDF4;                     /* fondo de página del panel */
+  --pos-card-shadow:     var(--shadow-elevation);
+  --pos-card-shadow-hover: 0 6px 18px rgba(47, 43, 61, 0.14), 0 0 1px rgba(47, 43, 61, 0.08);
+  --pos-card-radius:     16px;
+
+  --pos-topbar-h:        56px;
+  --pos-col-cuentas:     330px;
+  --pos-col-cuenta:      400px;
+  --pos-col-cuenta-tab:  360px;
+  --pos-search-h:        56px;
+  --pos-search-font:     1.25rem;                     /* 20px */
+  --pos-search-border:   2px;
+  --pos-tile-font:       1rem;                        /* 16px nombre y precio de la tarjeta */
+  --pos-tile-min-h:      104px;
+  --pos-total-font:      2.125rem;                    /* 34px */
+  --pos-cobrar-h:        64px;
+  --pos-cobrar-font:     1.25rem;
+  --pos-bottom-bar-h:    64px;
+  --pos-drawer-w:        min(360px, 88vw);
+  --pos-enter-ms:        180ms;
+  --pos-ease-out:        cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+[data-theme="dark"] {
+  --pos-cobro-text:      #4ADE80;
+  --pos-ambar:           #FBBF24;
+  --pos-rojo:            #F87171;
+  --pos-porcobrar-bg:    rgba(251, 191, 36, 0.16);
+  --pos-porcobrar-text:  #FCD34D;
+  --pos-panel-bg:        var(--bg-base);
+  --pos-navy-soft:       rgba(255, 255, 255, 0.06);
+  --pos-navy-ring:       rgba(147, 197, 253, 0.9);
+  --pos-card-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+:root {
+  --pos-dot:             8px;
+  --pos-row-min-h:       64px;
+  --pos-menu-min-w:      240px;
+  --pos-badge:           24px;
+  --pos-hair:            2px;
+  --pos-bottom-shadow:   0 -2px 12px rgba(47, 43, 61, 0.10);
+  --pos-cobrar-shadow:   0 6px 18px rgba(var(--pos-cobro-rgb), 0.32);
+  --pos-dot-ring:        0 0 0 3px rgba(var(--pos-cobro-rgb), 0.3);
+  --pos-search-ring:     0 0 0 4px rgba(var(--pos-navy-rgb), 0.18);
+}
+:root {
+  --pos-col-cuentas-min: 280px;
+  --pos-col-cuenta-min:  340px;
+}

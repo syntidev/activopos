@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { RefreshCw, Lock, Percent, KeyRound, Eye, EyeOff, Clock3 } from 'lucide-react'
 import { Button }   from '@/components/ui/Button'
 import { Input }    from '@/components/ui/Input'
+import { FilaSwitch } from '@/components/ui/Seccion'
 import { useToast } from '@/components/ui/Toast'
 import { useRate }  from '@/context/RateContext'
 import type { BusinessConfig, IvaConfig } from '@/types'
@@ -85,6 +86,8 @@ export function TabGeneral({ businessId: _businessId }: Props) {
   const [allowOverride, setAllowOverride]     = useState(false)
   const [savingOverride, setSavingOverride]   = useState(false)
   const [maxOpenTickets, setMaxOpenTickets]   = useState('5')
+  const [modoCuentas, setModoCuentas]         = useState(false)
+  const [savingModoCuentas, setSavingModoCuentas] = useState(false)
   const [savingMaxTickets, setSavingMaxTickets] = useState(false)
   const [pwSuccess, setPwSuccess] = useState(false)
 
@@ -109,6 +112,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       setManualRate(String(body.current_rate))
       setAllowOverride(body.business.allow_cashier_price_override ?? false)
       setMaxOpenTickets(String(body.business.max_open_tickets ?? 5))
+      setModoCuentas(body.business.pos_modo_cuentas === true)
     } catch {
       toast('Error al cargar la configuración.', 'error')
     } finally {
@@ -289,6 +293,24 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       toast('Error al guardar la configuración.', 'error')
     } finally {
       setSavingMaxTickets(false)
+    }
+  }
+
+  const handleModoCuentas = async (activo: boolean) => {
+    setSavingModoCuentas(true)
+    try {
+      const res = await fetch('/api/config/business', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ pos_modo_cuentas: activo }),
+      })
+      if (!res.ok) throw new Error()
+      setModoCuentas(activo)
+      toast(activo ? 'Modo Caja restaurante activado: el POS muestra las cuentas en lista.' : 'Modo Caja restaurante desactivado: el POS vuelve a las pestañas.', 'success')
+    } catch {
+      toast('Error al guardar la configuración.', 'error')
+    } finally {
+      setSavingModoCuentas(false)
     }
   }
 
@@ -540,10 +562,19 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           hint="Entre 1 y 50. Por defecto 5."
         />
         <div className={styles.saveRow}>
-          <Button variant="primary" onClick={handleSaveMaxTickets} loading={savingMaxTickets}>
+          <Button variant="primary" onClick={handleSaveMaxTickets} loading={savingMaxTickets} disabled={modoCuentas}>
             Guardar límite
           </Button>
         </div>
+        <FilaSwitch
+          etiqueta="Modo Caja restaurante: cuentas en lista"
+          ayuda={modoCuentas
+            ? 'Activo: el POS muestra las cuentas del día en una lista con su tiempo abierto, y cada cajero puede tener hasta 50 cuentas abiertas.'
+            : 'Cambia las pestañas del POS por una lista de cuentas (mesa, nombre o para llevar) con su tiempo abierto. Sube el límite a 50 cuentas por cajero.'}
+          activo={modoCuentas}
+          onChange={(v) => { void handleModoCuentas(v) }}
+          disabled={savingModoCuentas}
+        />
       </div>
 
       {/* ── Cuenta ── */}

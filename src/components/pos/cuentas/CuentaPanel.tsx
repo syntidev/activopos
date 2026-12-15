@@ -37,6 +37,8 @@ interface CuentaPanelProps {
   /** Marchar / imprimir cuenta / reimprimir comanda (useComanda). */
   comanda:       ComandaUi
   onMarchar:     () => void
+  /** Abre "Separar cuenta" (elegir qué sale y qué se queda). */
+  onDividir:     () => void
 }
 
 type Menu = 'imprimir' | 'mas' | null
@@ -155,8 +157,8 @@ export function CuentaPanel(props: CuentaPanelProps) {
                   <div className={s.menu} role="menu" aria-label="Más acciones">
                     {/* ui-ok: opción de menú */}
                     <button type="button" role="menuitem" className={s.menuItem} onClick={() => { setMenu(null); props.onEditar(true) }}>Mover / renombrar</button>
-                    {/* ui-ok: opción de menú (deshabilitada: dividir un borrador del POS aún no existe en el código) */}
-                    <button type="button" role="menuitem" className={s.menuItem} disabled aria-disabled="true">Dividir cuenta <span className={s.pronto}>Próximamente</span></button>
+                    {/* ui-ok: opción de menú */}
+                    <button type="button" role="menuitem" className={s.menuItem} disabled={vacia} onClick={() => { setMenu(null); props.onDividir() }} data-testid="cuenta-dividir">Dividir cuenta</button>
                     {props.acciones.map(a => (
                       // ui-ok: opción de menú
                       <button key={a.texto} type="button" role="menuitem" className={s.menuItem} disabled={a.deshabilitada} onClick={() => { setMenu(null); a.onClick() }}>{a.texto}</button>

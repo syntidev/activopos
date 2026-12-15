@@ -5,7 +5,7 @@ import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { esExtra, readModoCuentas } from '@/lib/pos-modo-cuentas'
 import { parsePrintSettings } from '@/lib/print-settings'
-import { ACCION_COMANDA, ACCION_CUENTA, calcularMarcha, claveLinea, hayMarcha, parseMarchado } from '@/lib/comanda'
+import { ACCION_COMANDA, ACCION_CUENTA, ACCIONES_MARCHADO, calcularMarcha, claveLinea, hayMarcha, parseMarchado } from '@/lib/comanda'
 import type { ComandaEstado, ComandaImpresa, ComandaLineaEntrada, ImpresionMeta } from '@/types/comanda'
 
 /**
@@ -112,14 +112,17 @@ async function resolverLineas(businessId: number, items: Item[]): Promise<Comand
 
 async function ultimaMarcha(businessId: number, draftId: number) {
   const where = { business_id: businessId, model_type: tipoLog, model_id: draftId }
-  const [ultima, veces, cuentas] = await Promise.all([
+  // `marchado` sale de la fila más reciente que lo guarda (una marcha o un ajuste de Separar cuenta); la comanda para reimprimir,
+  // la hora y el contador, solo de las marchas.
+  const [ultima, estado, veces, cuentas] = await Promise.all([
     prisma.activityLog.findFirst({ where: { ...where, action: ACCION_COMANDA }, orderBy: { id: 'desc' }, select: { new_values: true, created_at: true } }),
+    prisma.activityLog.findFirst({ where: { ...where, action: { in: [...ACCIONES_MARCHADO] } }, orderBy: { id: 'desc' }, select: { new_values: true } }),
     prisma.activityLog.count({ where: { ...where, action: ACCION_COMANDA } }),
     prisma.activityLog.count({ where: { ...where, action: ACCION_CUENTA } }),
   ])
   const raw = (ultima?.new_values ?? null) as Record<string, unknown> | null
   const comanda = raw && typeof raw.comanda === 'object' && raw.comanda ? raw.comanda as unknown as ComandaImpresa : null
-  return { veces, cuentas, ultimaAt: ultima?.created_at.toISOString() ?? null, marchado: parseMarchado(raw), comanda }
+  return { veces, cuentas, ultimaAt: ultima?.created_at.toISOString() ?? null, marchado: parseMarchado(estado?.new_values ?? null), comanda }
 }
 
 export async function GET(_req: NextRequest, { params }: Ctx): Promise<NextResponse> {
@@ -165,7 +168,7 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
     await tx.$queryRaw`SELECT id FROM sales WHERE id = ${c.draftId} AND business_id = ${businessId} FOR UPDATE`
     const where = { business_id: businessId, model_type: tipoLog, model_id: c.draftId, action: ACCION_COMANDA }
     const [ultima, veces] = await Promise.all([
-      tx.activityLog.findFirst({ where, orderBy: { id: 'desc' }, select: { new_values: true } }),
+      tx.activityLog.findFirst({ where: { ...where, action: { in: [...ACCIONES_MARCHADO] } }, orderBy: { id: 'desc' }, select: { new_values: true } }),
       tx.activityLog.count({ where }),
     ])
     const r = calcularMarcha(lineas, parseMarchado(ultima?.new_values ?? null))

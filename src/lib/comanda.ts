@@ -10,6 +10,10 @@ import type { ComandaAnulada, ComandaGrupo, ComandaLineaEntrada, Marchado, Resul
 
 export const ACCION_COMANDA = 'pos_comanda_marchada'
 export const ACCION_CUENTA = 'pos_cuenta_impresa'
+/** Lo marchado cambió sin imprimir nada (Separar cuenta lo trasladó entre cuentas). No cuenta como marcha. */
+export const ACCION_MARCHADO_AJUSTE = 'pos_comanda_ajustada'
+/** Filas de la bitácora que guardan el estado `marchado`: la más reciente de cualquiera de las dos manda. */
+export const ACCIONES_MARCHADO = [ACCION_COMANDA, ACCION_MARCHADO_AJUSTE] as const
 
 /** Misma clave de línea que el POS (producto + talla/variante). */
 export const claveLinea = (productId: number, variantId: number | null | undefined): string => `${productId}-${variantId ?? 'x'}`

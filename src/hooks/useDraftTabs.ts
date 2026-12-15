@@ -25,6 +25,7 @@ export interface CloseTabResult {
 // ── API response shapes ────────────────────────────────────────────────────
 
 interface ApiDraftItem {
+  id?:                number
   product_id:         number
   product_name:       string
   sale_mode:          string
@@ -39,7 +40,7 @@ interface ApiDraftItem {
   price_source?:      PriceSource | null
 }
 
-interface ApiDraft extends FinancingColumns {
+export interface ApiDraft extends FinancingColumns {
   id:           number
   ticket_number:string
   notes:        string | null
@@ -87,6 +88,31 @@ function draftToTicketState(draft: ApiDraft, rate: number, ivaPct: number): Tick
     price_mode:          draft.price_mode === 'divisa' ? 'divisa' : 'bcv',
     financing:           financingFromColumns(draft),
     rate,
+  }
+}
+
+/**
+ * Borrador que vuelve del servidor (Separar cuenta) sobre lo que la pantalla ya sabía de esas líneas: la API no devuelve la
+ * etiqueta de la variante ni el precio original de un precio manual; sin esto el extra perdería su nombre y el siguiente
+ * guardado recalcularía el precio manual desde el producto. Se toma de las líneas en memoria con la misma clave y el mismo precio.
+ */
+function conDatosDePantalla(t: TicketState, conocidas: readonly TicketItem[]): TicketState {
+  const clave = (i: TicketItem): string => `${i.product_id}-${i.variant_id ?? 'x'}`
+  const porClave = new Map(conocidas.map(i => [clave(i), i]))
+  return {
+    ...t,
+    items: t.items.map(i => {
+      const k = porClave.get(clave(i))
+      if (!k) return i
+      const mismoPrecio = Math.abs(k.price_per_unit_usd - i.price_per_unit_usd) < 0.00005
+      return {
+        ...i,
+        variant_label:    k.variant_label ?? i.variant_label,
+        precio_extra_usd: k.precio_extra_usd,
+        ...(mismoPrecio && k.price_override_original != null ? { price_override_original: k.price_override_original, override_reason: k.override_reason } : {}),
+        ...(mismoPrecio && k.bcv_unit_usd !== undefined ? { bcv_unit_usd: k.bcv_unit_usd, divisa_unit_usd: k.divisa_unit_usd } : {}),
+      }
+    }),
   }
 }
 
@@ -152,6 +178,10 @@ interface UseDraftTabsResult {
   /** Modo Caja: guarda etiqueta y líneas de la cuenta en UN solo PATCH (renameTab usa el snapshot, que en la activa va atrasado). */
   holdTab:         (id: string, label: string, current: TicketState) => void
   paymentComplete: (opts?: PaymentCompleteOptions) => Promise<TicketState>
+  /** Separar cuenta: guarda la cuenta activa y ESPERA la respuesta (trae los id de línea que pide el servidor). */
+  sincronizar:     (id: string, current: TicketState) => Promise<{ draft: ApiDraft | null; error: string | null }>
+  /** Separar cuenta: aplica las dos cuentas que devolvió el servidor y deja activa la que se pide. Devuelve su ticket. */
+  aplicarSeparacion: (origen: ApiDraft, destino: ApiDraft, current: TicketState, activar: 'origen' | 'destino') => TicketState
 }
 
 export interface PaymentCompleteOptions {
@@ -345,5 +375,46 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
     return newActive.snapshot
   }, [tabs, activeId, rate, ivaPct])
 
-  return { tabs, activeId, loading, switchTo, addTab, closeTab, renameTab, holdTab, paymentComplete }
+  const sincronizar = useCallback(async (id: string, current: TicketState): Promise<{ draft: ApiDraft | null; error: string | null }> => {
+    if (isLocalId(id)) return { draft: null, error: 'La cuenta no está guardada todavía' }
+    try {
+      const res = await fetch(`/api/pos/drafts/${id}`, {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ items: ticketToApiItems(current), notes: current.notes || undefined, price_mode: current.price_mode }),
+      })
+      const data = await res.json().catch(() => ({})) as { draft?: ApiDraft; error?: string }
+      if (!res.ok || !data.draft) return { draft: null, error: data.error ?? 'No se pudo guardar la cuenta' }
+      setTabs(prev => prev.map(t => t.id === id ? { ...t, snapshot: current } : t))
+      return { draft: data.draft, error: null }
+    } catch {
+      return { draft: null, error: 'Sin conexión: no se pudo guardar la cuenta' }
+    }
+  }, [])
+
+  const aplicarSeparacion = useCallback((origen: ApiDraft, destino: ApiDraft, current: TicketState, activar: 'origen' | 'destino'): TicketState => {
+    const origenId = String(origen.id)
+    const destinoId = String(destino.id)
+    const conocidas = [...current.items, ...(tabs.find(t => t.id === destinoId)?.snapshot.items ?? [])]
+    // El ticket en pantalla conserva lo que no viaja por la API (cliente, cargo, descuento global); solo cambian las líneas.
+    const snapOrigen: TicketState = { ...current, items: conDatosDePantalla(draftToTicketState(origen, rate, ivaPct), conocidas).items }
+    const previoDestino = tabs.find(t => t.id === destinoId)?.snapshot
+    const baseDestino = draftToTicketState(destino, rate, ivaPct)
+    const snapDestino: TicketState = previoDestino
+      ? { ...previoDestino, items: conDatosDePantalla(baseDestino, conocidas).items }
+      : conDatosDePantalla(baseDestino, conocidas)
+    setTabs(prev => {
+      const conOrigen = prev.map(t => t.id === origenId ? { ...t, snapshot: snapOrigen } : t)
+      if (conOrigen.some(t => t.id === destinoId)) return conOrigen.map(t => t.id === destinoId ? { ...t, snapshot: snapDestino } : t)
+      return [...conOrigen, {
+        id: destinoId, label: destino.draft_label || `Ticket ${conOrigen.length + 1}`, snapshot: snapDestino,
+        named: !!destino.draft_label, createdAt: destino.created_at ?? new Date().toISOString(),
+      }]
+    })
+    const activo = activar === 'origen' ? origenId : destinoId
+    setActiveId(activo)
+    return activo === origenId ? snapOrigen : snapDestino
+  }, [tabs, rate, ivaPct])
+
+  return { tabs, activeId, loading, switchTo, addTab, closeTab, renameTab, holdTab, paymentComplete, sincronizar, aplicarSeparacion }
 }

@@ -1,0 +1,94 @@
+/* Separar cuenta — componente compartido (Modo Caja y Mesas). Solo tokens de tokens.css. */
+
+.raiz { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+
+/* Teléfono: dos pestañas; desde tableta, dos columnas lado a lado. */
+.pestanas { display: none; }
+
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.columna {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  box-shadow: var(--pos-card-shadow);
+}
+.columna[data-lado='sale'] { box-shadow: var(--pos-card-shadow), inset 0 0 0 var(--border-width-thin) var(--color-brand-border); }
+
+.columnaCabecera {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+.columnaTitulo { margin: 0; font-size: var(--text-base); font-weight: var(--weight-bold); color: var(--text-primary); }
+.columna[data-lado='sale'] .columnaTitulo { color: var(--color-brand); }
+.columnaTotal { text-align: right; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+
+.bs { display: block; font-size: var(--text-xs); font-weight: var(--weight-normal); color: var(--text-secondary); }
+
+.vacia { margin: 0; padding: var(--space-6) var(--space-4); text-align: center; font-size: var(--text-sm); color: var(--text-secondary); }
+
+.lineas { list-style: none; margin: 0; padding: var(--space-1) 0; }
+.linea { padding: var(--space-1) var(--space-2); border-bottom: var(--border-width-thin) solid var(--color-border); }
+.linea:last-child { border-bottom: 0; }
+
+.lineaBoton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lineaBoton:hover:not(:disabled) { background: var(--bg-hover); }
+.lineaBoton:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.lineaBoton:disabled { cursor: default; opacity: 0.6; }
+
+.lineaTexto { display: flex; flex-direction: column; min-width: 0; }
+.lineaNombre { font-size: var(--text-base); font-weight: var(--weight-semibold); color: var(--text-primary); overflow-wrap: anywhere; }
+.lineaDetalle { font-size: var(--text-sm); color: var(--text-secondary); overflow-wrap: anywhere; }
+.lineaPrecio { text-align: right; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.flecha { color: var(--text-secondary); }
+
+.stepper { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: 0 var(--space-2) var(--space-1); }
+.cantidad { min-width: 3ch; text-align: center; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+
+.peso { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2) var(--space-2); }
+.pesoUnidad { font-size: var(--text-sm); color: var(--text-secondary); white-space: nowrap; }
+
+.pie { display: flex; flex-direction: column; gap: var(--space-3); }
+.aviso { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
+
+.form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-2); }
+
+.destinos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.destino { min-height: var(--touch-min); }
+
+.acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.acciones > * { min-height: var(--touch-min); }
+
+@media (max-width: 639px) {
+  .pestanas { display: block; }
+  .columnas { grid-template-columns: minmax(0, 1fr); }
+  .columna[data-activa='0'] { display: none; }
+  .acciones { flex-direction: column-reverse; align-items: stretch; }
+  .form { grid-template-columns: minmax(0, 1fr); }
+}

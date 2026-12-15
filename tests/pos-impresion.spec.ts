@@ -257,11 +257,11 @@ test.describe('E2E', () => {
       expect(new Set(cajas.map(c => Math.round(c?.y ?? 0))).size).toBe(1)
       const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(desborde).toBeLessThanOrEqual(0)
-      // Menú ⋯: mover, dividir (deshabilitado), anular en rojo.
+      // Menú ⋯: mover, dividir (Separar cuenta, rama feat/separar-cuenta), anular en rojo.
       await page.getByTestId('cuenta-mas').click()
       const mas = page.getByRole('menu', { name: 'Más acciones' })
       await expect(mas.getByRole('menuitem', { name: 'Mover / renombrar' })).toBeVisible()
-      await expect(mas.getByRole('menuitem', { name: /Dividir cuenta/ })).toBeDisabled()
+      await expect(mas.getByRole('menuitem', { name: /Dividir cuenta/ })).toBeEnabled()
       await expect(mas.getByRole('menuitem', { name: 'Anular cuenta' })).toBeVisible()
       await page.keyboard.press('Escape')
       await page.getByTestId('cuenta-imprimir').click()

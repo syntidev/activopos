@@ -319,7 +319,7 @@ test('capturas · cobro a 1280 y 375', async ({ page, context }) => {
     await page.screenshot({ path: path.join(R4, `pre-cuenta-${vp.w}.png`), fullPage: true })
     await page.getByRole('dialog').getByRole('button', { name: 'Dividir' }).click()
     await expect(page.getByRole('radio', { name: 'Por ítems' })).toBeVisible()
-    await page.getByLabel(/Subcuenta de ZZ Cerveza/).selectOption('1')
+    await page.getByRole('button', { name: /^Pasar uno de ZZ Cerveza Polar a Sale/ }).click() // Separar cuenta (componente compartido)
     await page.waitForTimeout(300)
     await page.screenshot({ path: path.join(R4, `dividir-${vp.w}.png`), fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -333,6 +333,30 @@ test('capturas · cobro a 1280 y 375', async ({ page, context }) => {
   await page.goto(`/restaurante/cuenta/${acc2.id}`)
   await expect(page.getByText(/Pagada/)).toBeVisible({ timeout: 8_000 })
   await page.screenshot({ path: path.join(R4, 'cuenta-cobrada-375.png'), fullPage: true })
+})
+
+test('separar cuenta · Mesas: 1 de 3 cervezas con el componente compartido → un cobro solo con esa; el resto sigue en la mesa', async ({ page, context }) => {
+  await as('cashier', context, cashier)
+  const acc = await account(page, [[carta.cerveza, 3], [carta.pasta, 1]]) // 9 + 14 = 23
+  const cervezaItem = acc.items.find(i => /Cerveza/.test(i.product_name))?.id ?? 0
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`/restaurante/cuenta/${acc.id}`)
+  await page.getByRole('button', { name: 'Cobrar', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Dividir' }).click()
+  const sep = page.getByTestId('separar-cuenta')
+  await expect(sep).toBeVisible()
+  await expect(sep.getByTestId('separar-nueva')).toHaveCount(0) // en Mesas solo se cobra lo que sale
+  await sep.getByRole('button', { name: /^Pasar uno de ZZ Cerveza Polar a Sale/ }).click()
+  await expect(sep.getByTestId('separar-total-sale')).toContainText('$3.00')
+  await expect(sep.getByTestId('separar-total-queda')).toContainText('$20.00')
+  await sep.getByTestId('separar-cobrar').click()
+  await expect(page.getByRole('dialog').getByText('Cobro 1 de 1')).toBeVisible({ timeout: 8_000 })
+  // Una venta pendiente con 1 cerveza ($3); la cuenta sigue con 2 cervezas y la pasta por cobrar.
+  expect(sql(`SELECT COUNT(*) FROM sales WHERE table_order_id=${acc.id} AND status='pending'`)).toBe('1')
+  expect(sql(`SELECT ROUND(total_usd,2) FROM sales WHERE table_order_id=${acc.id}`)).toBe('3.00')
+  expect(sql(`SELECT CAST(quantity AS DOUBLE) FROM sale_items WHERE order_item_id=${cervezaItem}`)).toBe('1')
+  const after = await json<{ account: { items: Array<{ id: number; billed_quantity: number }> } }>(await call(page, 'GET', `/api/restaurante/cuentas/${acc.id}`))
+  expect(after.account.items.find(i => i.id === cervezaItem)?.billed_quantity).toBe(1)
 })
 
 test('hallazgos de seguridad · porciones sin deriva ni subtotal 0, propina acotada, venta de mesa sin re-precio y mesonero sin reasignar', async ({ page, context }) => {

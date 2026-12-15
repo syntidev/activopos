@@ -120,14 +120,15 @@ test('A7: ninguna página de la Carta contiene el texto "Full"', async ({ page }
   expect(await page.locator('body').innerText()).not.toMatch(/\bFull\b/)
 })
 
-test('E4 + E11: nombres con la serif cargada; IBM Plex Mono no está en ninguna página; sin fondo blanco tras las fotos', async ({ page }) => {
+test('E4 + E11: nombres con la condensada de la ley D cargada; IBM Plex Mono no está en ninguna página; sin fondo blanco tras las fotos', async ({ page }) => {
   await page.goto(urlCarta())
   await page.evaluate(() => document.fonts.ready)
   const fuentes = await page.evaluate(() => Array.from(document.fonts).filter(f => f.status === 'loaded').map(f => f.family.replace(/["']/g, '')))
-  expect(fuentes.some(f => /Fraunces/i.test(f)), `fuentes cargadas: ${fuentes.join(', ')}`).toBe(true)
+  // Ley D (.doc/SISTEMA_Diseno_Carta.md): nombres en Barlow Condensed (antes Fraunces).
+  expect(fuentes.some(f => /Barlow Condensed|barlow-cond|barlowCond/i.test(f)), `fuentes cargadas: ${fuentes.join(', ')}`).toBe(true)
   expect(fuentes.some(f => /IBM Plex Mono/i.test(f))).toBe(false)
   const familia = await page.getByTestId('carta-plato-nombre').first().evaluate(el => getComputedStyle(el).fontFamily)
-  expect(familia).toMatch(/Fraunces/i)
+  expect(familia).toMatch(/barlow/i)
   const fondo = await page.getByTestId('carta-plato-foto').first().evaluate(el => getComputedStyle(el).backgroundColor)
   expect(fondo).not.toBe('rgb(255, 255, 255)')
 })
@@ -163,8 +164,8 @@ test('presets: cambiar carta_style cambia los tokens (acento, serif y forma del 
   ajustarSettings(SLUG, { carta_style: 'casual' })
   await page.goto(urlCarta())
   const casual = await leer()
-  expect(casual.acento).toBe('#b8381a') // brasa por defecto (SPEC §12.3)
-  expect(casual.serif).toMatch(/Fraunces/i)
+  expect(casual.acento).toBe('#f9a600') // Brasa + casual = ley D por defecto: acento mostaza (.doc/SISTEMA_Diseno_Carta.md)
+  expect(casual.serif).toMatch(/barlow/i)
 
   ajustarSettings(SLUG, { carta_style: 'fine' })
   await page.goto(urlCarta())

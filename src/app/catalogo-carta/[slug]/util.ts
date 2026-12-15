@@ -1,5 +1,6 @@
 import { fmtBsNumero, fmtBsTexto } from '@/lib/format-bs'
 import { CARTA_ALLERGEN_LABEL, type CartaAllergen, type CartaTag } from '@/lib/carta/vocab'
+import type { CartaSettings } from '@/lib/carta/settings'
 
 export const cx = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(' ')
 
@@ -24,3 +25,19 @@ export const initialOf = (name: string): string => name.trim().charAt(0).toUpper
 
 /** ¿El plato necesita pasar por la ficha antes de agregarse? (tamaños u opciones obligatorias). */
 export const needsFicha = (d: { sizes: unknown[]; groups: { required: boolean }[] }): boolean => d.sizes.length > 0 || d.groups.some(g => g.required)
+
+/**
+ * Ley visual D (.doc/SISTEMA_Diseno_Carta.md) = tema por defecto de la plantilla. Aplica cuando el negocio no eligió otra
+ * identidad: paleta Brasa (la de siempre por defecto), estilo casual y sin acento propio. Otra paleta, "fine" o un acento
+ * elegido en el panel conservan su aspecto (se respeta el mecanismo de colores del negocio).
+ */
+export const esLeyD = (s: CartaSettings): boolean => s.preset === 'brasa' && s.style === 'casual' && s.accent === null
+
+/** Número de sección tipo impreso: 1 → "01". */
+export const numSeccion = (i: number): string => String(i + 1).padStart(2, '0')
+
+/** Texto opcional del negocio en settings (p. ej. carta_lema, carta_frase): solo si existe y no está vacío; nunca se inventa. */
+export const textoAjuste = (settings: unknown, clave: string): string | null => {
+  const v = ((settings ?? {}) as Record<string, unknown>)[clave]
+  return typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, 120) : null
+}

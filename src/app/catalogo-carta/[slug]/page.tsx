@@ -5,6 +5,7 @@ import { withSeo } from '@/lib/seo'
 import { StoreSchema } from '@/components/catalog/CatalogSeo'
 import { CartaHome } from './CartaHome'
 import { CartaPedido } from './CartaPedido'
+import { textoAjuste } from './util'
 
 interface PageProps {
   params: { slug: string }
@@ -30,7 +31,8 @@ export default async function CartaPage({ params }: PageProps) {
   return (
     <>
       <StoreSchema slug={params.slug} />
-      <CartaHome slug={params.slug} businessName={business.catalog_title ?? business.name} hoursText={business.catalog_hours} city={business.city} data={data} shareUrl={publicUrl(`/c/${params.slug}`)} />
+      <CartaHome slug={params.slug} businessName={business.catalog_title ?? business.name} hoursText={business.catalog_hours} city={business.city} data={data} shareUrl={publicUrl(`/c/${params.slug}`)}
+        lema={textoAjuste(business.settings, 'carta_lema')} frase={textoAjuste(business.settings, 'carta_frase')} />
       <CartaPedido slug={params.slug} rate={data.rate} payOptions={data.payOptions} businessName={business.catalog_title ?? business.name} whatsapp={data.whatsapp} acepta={data.acepta} dishes={data.dishes} />
     </>
   )

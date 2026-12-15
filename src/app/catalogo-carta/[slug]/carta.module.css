@@ -74,9 +74,17 @@
 .cat small { font-family: var(--carta-font-sans); font-weight: 500; font-size: 13px; color: var(--carta-muted); }
 .items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
 .vacio { margin: 40px 0; text-align: center; color: var(--carta-tinta-2); }
-.dish { position: relative; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 12px; padding: 10px; background: var(--carta-card); border-radius: var(--carta-radio); border: 1px solid var(--carta-linea); box-shadow: var(--carta-sombra); transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease, border-color 180ms ease, background 180ms ease; }
-.photo { grid-column: 2; grid-row: 1; position: relative; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; background: var(--carta-foto-fondo); align-self: start; display: block; }
-.info { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-width: 0; }
+.dish { position: relative; min-width: 0; display: grid; grid-template-columns: var(--carta-foto-lista, 72px) minmax(0, 1fr) 44px; grid-template-areas: "foto info add"; align-items: start; gap: 12px; padding: 10px; background: var(--carta-card); border-radius: var(--carta-radio); border: 1px solid var(--carta-linea); box-shadow: var(--carta-sombra); transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease, border-color 180ms ease, background 180ms ease; }
+.photo { grid-area: foto; position: relative; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; background: var(--carta-foto-fondo); align-self: start; display: block; }
+.info { grid-area: info; display: flex; flex-direction: column; min-width: 0; }
+/* Nombre · puntos · precio en una línea (la línea de puntos solo se ve con la ley D). */
+.cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.cabeza .nombre { flex: 0 1 auto; min-width: 0; }
+.puntos { display: none; }
+.precio { flex: none; text-align: right; }
+.variantes { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.variante { display: flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--carta-tinta-2); }
+.variante b { font-weight: 700; color: var(--carta-tinta); font-variant-numeric: tabular-nums; }
 .nombre { font-family: var(--carta-font-display); font-weight: var(--carta-peso-display); font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
 .desc { font-size: 13px; color: var(--carta-tinta-2); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -84,9 +92,8 @@
 .tagNuevo { background: var(--carta-oro-soft); color: var(--carta-oro); }
 .tagPopular, .tagRecomendado { background: var(--carta-acento); color: var(--carta-sobre-acento); }
 .tagPromo { background: var(--carta-aji-soft); color: var(--carta-aji); }
-.pricerow { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; }
 .nTam { font-size: 12px; color: var(--carta-muted); }
-.add { display: inline-flex; align-items: center; justify-content: center; height: 44px; min-width: 44px; padding: 0 16px; border-radius: 99px; background: transparent; color: var(--carta-acento); box-shadow: inset 0 0 0 1.5px var(--carta-acento); font-size: 14px; font-weight: 650; white-space: nowrap; transition: transform 0.15s; }
+.add { grid-area: add; align-self: center; display: inline-flex; align-items: center; justify-content: center; height: 44px; min-width: 44px; padding: 0 16px; border-radius: 99px; background: transparent; color: var(--carta-acento); box-shadow: inset 0 0 0 1.5px var(--carta-acento); font-size: 14px; font-weight: 650; white-space: nowrap; transition: transform 0.15s; }
 .add:active { transform: scale(0.94); }
 .addOk { background: var(--carta-ok); color: var(--carta-papel); box-shadow: none; }
 .sold .photo { filter: grayscale(1) opacity(0.55); }
@@ -133,7 +140,7 @@
 .ficha { margin: 0 auto; background: var(--carta-card); }
 /* Margen inferior MEDIDO: alto real de la barra fija + zona segura + separación (token). En escritorio la barra no es fija. */
 .fichaPagina { padding-bottom: calc(var(--carta-barra-h, 0px) + env(safe-area-inset-bottom) + var(--carta-gap-barra, 16px)); }
-.fichaFoto { position: relative; aspect-ratio: 4 / 5; background: var(--carta-foto-fondo); overflow: hidden; }
+.fichaFoto { position: relative; aspect-ratio: 1 / 1; background: var(--carta-foto-fondo); overflow: hidden; }
 .agotFicha { align-self: center; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--carta-tinta); color: var(--carta-papel); }
 :global([data-carta-style="fine"]) .agotFicha { border-radius: 2px; }
 .fichaBody { padding: 20px 16px; }
@@ -206,7 +213,8 @@ textarea.input { min-height: 84px; resize: vertical; }
   .tabs { padding: 0 8px; }
   .items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .cat { font-size: 30px; }
-  .dish { grid-template-columns: minmax(0, 1fr) 132px; padding: 12px; }
+  .dish { grid-template-columns: 96px minmax(0, 1fr) 44px; padding: 12px; }
+  .typo { grid-template-columns: minmax(0, 1fr) 44px; }
   .nombre { font-size: 20px; }
   .desc { font-size: 14px; }
   .house { display: block; margin-top: 8px; }
@@ -215,7 +223,7 @@ textarea.input { min-height: 84px; resize: vertical; }
   .fichaNav { position: static; border: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; margin: 8px 0 0; padding: 0; }
   .ficha { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); margin: 8px 0 0; border-radius: 24px; overflow: hidden; box-shadow: var(--carta-sombra); padding-bottom: 0; }
   .fichaSinFoto { grid-template-columns: minmax(0, 1fr); max-width: 720px; }
-  .fichaFoto { aspect-ratio: auto; min-height: 640px; }
+  .fichaFoto { aspect-ratio: 1 / 1; align-self: start; }
   .fichaBody { padding: 36px 40px 40px; }
   .fichaBody h1 { font-size: 40px; }
   .barra { position: static; border: 0; padding: 22px 0 0; margin-top: 22px; background: transparent; }
@@ -233,20 +241,18 @@ textarea.input { min-height: 84px; resize: vertical; }
 :global([data-carta-style="fine"]) .cat { justify-content: center; flex-direction: column; align-items: center; text-align: center; font-style: italic; gap: 6px; margin: 40px 0 6px; }
 :global([data-carta-style="fine"]) .cat::after { content: ""; width: 48px; height: 1px; background: var(--carta-acento); order: 3; }
 :global([data-carta-style="fine"]) .items { gap: 0; }
-:global([data-carta-style="fine"]) .dish { background: transparent; box-shadow: none; border-radius: 0; padding: 16px 0; border-bottom: 1px solid var(--carta-linea); grid-template-columns: minmax(0, 1fr) 92px; }
-:global([data-carta-style="fine"]) .dish .info { order: 1; }
-:global([data-carta-style="fine"]) .dish .photo { order: 2; border-radius: 2px; }
-:global([data-carta-style="fine"]) .typo { grid-template-columns: minmax(0, 1fr); background: transparent; text-align: center; }
+:global([data-carta-style="fine"]) .dish { background: transparent; box-shadow: none; border-radius: 0; padding: 16px 0; border-bottom: 1px solid var(--carta-linea); grid-template-columns: minmax(0, 1fr) 92px auto; grid-template-areas: "info foto add"; }
+:global([data-carta-style="fine"]) .dish .photo { border-radius: 2px; }
+:global([data-carta-style="fine"]) .typo { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "info add"; background: transparent; text-align: center; }
 :global([data-carta-style="fine"]) .typo .info { align-items: center; }
-:global([data-carta-style="fine"]) .typo .pricerow { width: 100%; }
 :global([data-carta-style="fine"]) .add { border-radius: 2px; color: var(--carta-tinta); box-shadow: inset 0 0 0 1px var(--carta-tinta); }
 :global([data-carta-style="fine"]) .tag, :global([data-carta-style="fine"]) .agot { border-radius: 2px; }
 :global([data-carta-style="fine"]) .fab { border-radius: 2px; }
 :global([data-carta-style="fine"]) .fabCnt { border-radius: 2px; }
 :global([data-carta-style="fine"]) .btn, :global([data-carta-style="fine"]) .tam, :global([data-carta-style="fine"]) .input { border-radius: 2px; }
 @media (min-width: 1024px) {
-  :global([data-carta-style="fine"]) .dish { grid-template-columns: minmax(0, 1fr) 124px; }
-  :global([data-carta-style="fine"]) .typo { grid-template-columns: minmax(0, 1fr); }
+  :global([data-carta-style="fine"]) .dish { grid-template-columns: minmax(0, 1fr) 124px auto; }
+  :global([data-carta-style="fine"]) .typo { grid-template-columns: minmax(0, 1fr) auto; }
   :global([data-carta-style="fine"]) .items { column-gap: 48px; }
 }
 
@@ -285,7 +291,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 @media (min-width: 640px) { .relacionados .items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } }
 @media (min-width: 1024px) {
   .relacionados .items { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .relacionados .dish { grid-template-columns: minmax(0, 1fr) 104px; }
+  .relacionados .dish { grid-template-columns: 88px minmax(0, 1fr) 44px; }
+  .relacionados .typo { grid-template-columns: minmax(0, 1fr) 44px; }
 }
 :global([data-carta-style="fine"]) .relacionados .items { gap: 0 32px; }
 
@@ -322,7 +329,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .add { position: relative; z-index: 2; }
 .dish { isolation: isolate; }
 /* Sin foto: tarjeta de texto compacta (una columna, sin recuadro ni ícono de relleno). El enlace de la foto vacía queda como capa tocable invisible de toda la tarjeta. */
-.typo { grid-template-columns: minmax(0, 1fr); }
+.typo { grid-template-columns: minmax(0, 1fr) 44px; grid-template-areas: "info add"; }
 .photoVacia { position: absolute; inset: 0; z-index: 0; aspect-ratio: auto; border-radius: var(--carta-radio); background: transparent; }
 .typo .agot { position: static; align-self: flex-start; margin-bottom: 6px; display: inline-block; }
 
@@ -344,6 +351,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .compactaNombre { min-width: 0; flex: 1; font-family: var(--carta-font-display); font-weight: var(--carta-peso-display); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compactaEstado { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 45%; font-size: 12px; font-weight: 700; color: var(--carta-ok); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compactaEstado i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--carta-abierto); }
+.compactaEstado.encEstadoCerrado i { background: var(--carta-aji); }
 @media (prefers-reduced-motion: reduce) { .compacta, .sticky { transition: none; } }
 
 /* Portadas y slides: en móvil la portada es 4:5 (imagen móvil por <picture>); "Mostrar en" también cubre el SSR. */
@@ -386,4 +394,169 @@ textarea.input { min-height: 84px; resize: vertical; }
 :global([data-carta-style="fine"]) .infoPill, :global([data-carta-style="fine"]) .infoBtn { border-radius: 2px; }
 @media (min-width: 1024px) {
   .infoHoja { top: 50%; bottom: auto; transform: translate(-50%, -50%); max-height: 86vh; }
+}
+
+/* ══ Ley visual D (.doc/SISTEMA_Diseno_Carta.md) ═══════════════════════════════════════════════════════════════
+   Motivos neutros para toda Carta (ocultos fuera de la ley) y la ley completa bajo [data-carta-ley="d"], que el layout
+   pone cuando el negocio no eligió otra identidad. Colores y tamaños solo desde tokens --carta-* (tokens.css). */
+.chevIzq, .chevDer, .ruedaMarca, .catNum, .addIco { display: none; }
+/* Fuera de la ley el plato-rueda no existe: la foto llena su contenedor como siempre. */
+.rueda, .ruedaFoto { position: absolute; inset: 0; }
+.encLema { margin: 6px 0 0; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--carta-tinta-2); }
+.encFrase { margin: 4px 0 0; font-family: var(--carta-font-frase); font-style: italic; font-size: 17px; color: var(--carta-tinta-2); }
+.pieTasa { margin: 0 0 10px; font-size: 14px; color: var(--carta-tinta); }
+
+.root[data-carta-ley="d"] { font-size: 14px; line-height: 1.4; }
+.root[data-carta-ley="d"] .wrap { max-width: 1180px; }
+
+/* Portada carbón: chevrones, marca de agua de rueda, logo con aro mostaza, nombre condensado, lema y frase. */
+:global([data-carta-ley="d"]) .enc { background: var(--carta-carbon); color: var(--carta-sobre-carbon); text-align: center; }
+:global([data-carta-ley="d"]) .portadaNegocio { background: var(--carta-carbon); }
+:global([data-carta-ley="d"]) .chevIzq, :global([data-carta-ley="d"]) .chevDer { display: block; position: absolute; top: 50%; z-index: 1; width: 26px; height: 64px; stroke: var(--carta-mostaza); transform: translateY(-50%); }
+:global([data-carta-ley="d"]) .chevIzq { left: 14px; }
+:global([data-carta-ley="d"]) .chevDer { right: 14px; transform: translateY(-50%) scaleX(-1); }
+:global([data-carta-ley="d"]) .ruedaMarca { display: block; position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; transform: translate(-50%, -50%); stroke: var(--carta-sobre-carbon); opacity: 0.07; }
+:global([data-carta-ley="d"]) .encInfo { padding: 60px 20px 22px; }
+:global([data-carta-ley="d"]) .encLogo { left: 50%; transform: translateX(-50%); background: var(--carta-carbon-2); border: 4px solid var(--carta-mostaza); box-shadow: 0 0 0 8px var(--carta-carbon); }
+:global([data-carta-ley="d"]) .encLogo b { color: var(--carta-mostaza); }
+:global([data-carta-ley="d"]) .encNombre { font-size: 42px; line-height: 0.95; letter-spacing: 0.02em; text-transform: uppercase; color: var(--carta-sobre-carbon); }
+:global([data-carta-ley="d"]) .encLema { margin-top: 8px; font-family: var(--carta-font-display); font-size: 17px; letter-spacing: 0.14em; color: var(--carta-mostaza); }
+:global([data-carta-ley="d"]) .encFrase { font-size: 18px; color: var(--carta-arena); }
+:global([data-carta-ley="d"]) .encEstado, :global([data-carta-ley="d"]) .encEstadoCerrado { margin-top: 10px; color: var(--carta-sobre-carbon); }
+:global([data-carta-ley="d"]) .encDir { justify-content: center; color: var(--carta-arena); }
+:global([data-carta-ley="d"]) .encDir svg { color: var(--carta-arena); }
+:global([data-carta-ley="d"]) .horario { background: var(--carta-carbon); color: var(--carta-arena); border-bottom: 1px solid var(--carta-carbon-2); text-align: left; }
+:global([data-carta-ley="d"]) .horarioResumen { max-width: 1180px; margin: 0 auto; color: var(--carta-sobre-carbon); }
+:global([data-carta-ley="d"]) .horarioLista { max-width: 1180px; margin: 0 auto; }
+:global([data-carta-ley="d"]) .horarioDia b { color: var(--carta-sobre-carbon); }
+
+/* Hero de destacados: carbón, plato-rueda con la foto cuadrada que sobresale por arriba, precio mostaza. */
+:global([data-carta-ley="d"]) .hero { aspect-ratio: auto; max-height: none; background: var(--carta-carbon); color: var(--carta-sobre-carbon); border-bottom: 1px solid var(--carta-carbon-2); }
+:global([data-carta-ley="d"]) .slides { height: auto; align-items: stretch; }
+:global([data-carta-ley="d"]) .slide:not(.slidePlato) { aspect-ratio: 16 / 9; max-height: 560px; }
+:global([data-carta-ley="d"]) .slideTipo { background: var(--carta-carbon); }
+:global([data-carta-ley="d"]) .slidePlato { height: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 56px 20px 26px; }
+:global([data-carta-ley="d"]) .slidePlato .shade { display: none; }
+:global([data-carta-ley="d"]) .slidePlato .cap { position: static; padding: 0; width: 100%; max-width: 520px; }
+:global([data-carta-ley="d"]) .rueda { position: relative; inset: auto; flex: none; width: min(52vw, 200px); aspect-ratio: 1 / 1; margin: 36px auto 36px; border-radius: 50%; background: var(--carta-carbon); box-shadow: 0 0 0 var(--carta-anillo-mostaza) var(--carta-mostaza), 0 0 0 calc(var(--carta-anillo-mostaza) + var(--carta-anillo-carbon)) var(--carta-carbon-2), 0 0 0 calc(var(--carta-anillo-mostaza) + var(--carta-anillo-carbon) + var(--carta-anillo-kaki)) var(--carta-kaki); }
+:global([data-carta-ley="d"]) .ruedaFoto { position: absolute; inset: auto; left: 7%; right: 7%; top: -14%; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden; background: var(--carta-carbon-2); }
+:global([data-carta-ley="d"]) .kicker { left: 16px; top: 16px; background: var(--carta-mostaza); color: var(--carta-carbon); font-family: var(--carta-font-display); font-size: 14px; letter-spacing: 0.14em; }
+:global([data-carta-ley="d"]) .rank { display: none; font-family: var(--carta-font-display); font-size: 15px; letter-spacing: 0.14em; color: var(--carta-mostaza); opacity: 1; }
+:global([data-carta-ley="d"]) .capTitulo { font-size: 36px; line-height: 0.95; letter-spacing: 0.01em; text-transform: uppercase; }
+:global([data-carta-ley="d"]) .capDesc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 8px auto 0; font-size: 14px; color: var(--carta-arena); opacity: 1; }
+:global([data-carta-ley="d"]) .herorow { justify-content: center; align-items: center; gap: 18px; margin-top: 16px; --carta-tinta: var(--carta-mostaza); --carta-muted: var(--carta-arena); }
+:global([data-carta-ley="d"]) .btnHero { background: var(--carta-mostaza); color: var(--carta-carbon); font-family: var(--carta-font-display); font-weight: 800; font-size: 18px; letter-spacing: 0.06em; text-transform: uppercase; }
+.root[data-carta-ley="d"] [data-testid="carta-hero-precio-usd"], .root[data-carta-ley="d"] [data-testid="carta-casa-precio-usd"] { font-family: var(--carta-font-display); font-weight: 800; font-size: 32px; color: var(--carta-mostaza); }
+
+/* Cómo pagas: franja de papel bajo la portada. */
+:global([data-carta-ley="d"]) .pagos { border-bottom-color: var(--carta-linea); }
+:global([data-carta-ley="d"]) .chipCashea { background: var(--carta-carbon); color: var(--carta-mostaza); }
+
+/* Barra de categorías fija: carbón, pestañas condensadas, activa con subrayado mostaza de 3 px. */
+:global([data-carta-ley="d"]) .sticky { background: var(--carta-carbon); border-bottom: 1px solid var(--carta-carbon-2); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:global([data-carta-ley="d"]) .barBtn { background: var(--carta-carbon-2); color: var(--carta-sobre-carbon); box-shadow: none; }
+:global([data-carta-ley="d"]) .barBtnOn { background: var(--carta-mostaza); color: var(--carta-carbon); }
+:global([data-carta-ley="d"]) .tabs { gap: 4px; }
+:global([data-carta-ley="d"]) .tab { padding: 0 10px; border-radius: 0; background: transparent; box-shadow: none; border-bottom: 3px solid transparent; color: var(--carta-arena); font-family: var(--carta-font-display); font-weight: 700; font-size: 18px; letter-spacing: 0.05em; text-transform: uppercase; }
+:global([data-carta-ley="d"]) .tabOn { color: var(--carta-sobre-carbon); background: transparent; border-bottom-color: var(--carta-mostaza); }
+:global([data-carta-ley="d"]) .tab small { font-family: var(--carta-font-sans); font-size: 12px; letter-spacing: 0; color: var(--carta-arena); opacity: 1; }
+:global([data-carta-ley="d"]) .search { background: var(--carta-carbon-2); box-shadow: none; color: var(--carta-arena); }
+:global([data-carta-ley="d"]) .searchInput { color: var(--carta-sobre-carbon); }
+:global([data-carta-ley="d"]) .searchInput::placeholder { color: var(--carta-arena); }
+:global([data-carta-ley="d"]) .compacta { background: var(--carta-carbon); border-bottom-color: var(--carta-carbon-2); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:global([data-carta-ley="d"]) .compactaLogo { background: var(--carta-carbon-2); box-shadow: 0 0 0 2px var(--carta-mostaza); }
+:global([data-carta-ley="d"]) .compactaLogo b { color: var(--carta-mostaza); }
+:global([data-carta-ley="d"]) .compactaNombre { color: var(--carta-sobre-carbon); text-transform: uppercase; letter-spacing: 0.03em; font-size: 18px; }
+:global([data-carta-ley="d"]) .compactaEstado, :global([data-carta-ley="d"]) .compactaEstado.encEstadoCerrado { color: var(--carta-sobre-carbon); }
+
+/* Secciones: encabezado tipo impreso (chip 01 + nombre espaciado + línea); papel y banda carbón alternadas. */
+:global([data-carta-ley="d"]) .seccion { padding: 30px 0 18px; }
+:global([data-carta-ley="d"]) .seccionCarbon { background: var(--carta-carbon); color: var(--carta-sobre-carbon); box-shadow: 0 0 0 100vmax var(--carta-carbon); clip-path: inset(0 -100vmax); --carta-tinta: var(--carta-sobre-carbon); --carta-tinta-2: var(--carta-arena); --carta-muted: var(--carta-arena); --carta-linea: var(--carta-carbon-2); }
+:global([data-carta-ley="d"]) .cat { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font-size: 40px; line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; }
+:global([data-carta-ley="d"]) .cat::after { content: ""; flex: 1 1 24px; min-width: 24px; height: 2px; background: var(--carta-linea); }
+:global([data-carta-ley="d"]) .cat small { display: none; }
+:global([data-carta-ley="d"]) .catNombre { min-width: 0; overflow-wrap: anywhere; }
+:global([data-carta-ley="d"]) .catNum { display: inline-grid; place-items: center; flex: none; min-width: 42px; height: 34px; padding: 0 8px; border-radius: 8px; background: var(--carta-carbon); color: var(--carta-mostaza); font-size: 20px; letter-spacing: 0.02em; }
+:global([data-carta-ley="d"]) .seccionCarbon .cat { color: var(--carta-oro); }
+:global([data-carta-ley="d"]) .seccionCarbon .catNum { background: var(--carta-mostaza); color: var(--carta-carbon); }
+
+/* Fila de plato: sin tarjeta; nombre · puntos mostaza · precio; botón + mostaza de 44 px. */
+:global([data-carta-ley="d"]) .items { gap: 0; margin-top: 0; }
+:global([data-carta-ley="d"]) .dish { gap: 12px; padding: 14px 0; background: transparent; border: 0; border-bottom: 1px solid var(--carta-linea); border-radius: 0; box-shadow: none; }
+:global([data-carta-ley="d"]) .nombre { font-size: 20px; line-height: 1.05; letter-spacing: 0.02em; text-transform: uppercase; }
+:global([data-carta-ley="d"]) .puntos { display: block; flex: 1 1 16px; min-width: 16px; border-bottom: 2px dotted var(--carta-mostaza); transform: translateY(-4px); }
+.root[data-carta-ley="d"] [data-testid="carta-plato-precio-usd"] { font-family: var(--carta-font-display); font-weight: 800; font-size: 20px; letter-spacing: 0.01em; }
+:global([data-carta-ley="d"]) .desc { margin-top: 4px; font-size: 14px; line-height: 1.4; -webkit-line-clamp: 3; }
+:global([data-carta-ley="d"]) .nTam { margin-top: 4px; }
+:global([data-carta-ley="d"]) .variante span, :global([data-carta-ley="d"]) .variante b { font-family: var(--carta-font-display); font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; }
+:global([data-carta-ley="d"]) .variante .puntos { border-bottom-width: 1px; }
+:global([data-carta-ley="d"]) .photo { border-radius: 14px; }
+:global([data-carta-ley="d"]) .add { padding: 0; width: 44px; border-radius: 50%; background: var(--carta-mostaza); color: var(--carta-carbon); box-shadow: none; }
+:global([data-carta-ley="d"]) .addIco { display: block; }
+:global([data-carta-ley="d"]) .addTxt { display: none; }
+:global([data-carta-ley="d"]) .addOk { background: var(--carta-ok); color: var(--carta-sobre-carbon); }
+:global([data-carta-ley="d"]) .tag { border-radius: 6px; font-size: 12px; }
+:global([data-carta-ley="d"]) .tagNuevo { background: var(--carta-carbon); color: var(--carta-mostaza); }
+:global([data-carta-ley="d"]) .seccionCarbon .tagNuevo { background: var(--carta-mostaza); color: var(--carta-carbon); }
+:global([data-carta-ley="d"]) .aviso { color: var(--carta-tinta); }
+:global([data-carta-ley="d"]) .banda { border-radius: 16px; }
+@media (hover: hover) and (pointer: fine) {
+  .root[data-carta-ley="d"] .dish:hover { transform: none; box-shadow: none; background: transparent; border-color: var(--carta-linea); }
+}
+
+/* Ficha, carrito y pie: tipografía de la ley; colores por tokens. */
+:global([data-carta-ley="d"]) .ficha { background: var(--carta-papel); }
+:global([data-carta-ley="d"]) .fichaFoto { border-radius: 16px; }
+:global([data-carta-ley="d"]) .fichaBody h1 { font-size: 38px; line-height: 0.95; letter-spacing: 0.01em; text-transform: uppercase; }
+.root[data-carta-ley="d"] [data-testid="carta-ficha-precio"] { font-family: var(--carta-font-display); font-weight: 800; }
+:global([data-carta-ley="d"]) .grupoH, :global([data-carta-ley="d"]) .tam b, :global([data-carta-ley="d"]) .hojaH h2, :global([data-carta-ley="d"]) .lineaN { text-transform: uppercase; letter-spacing: 0.03em; }
+:global([data-carta-ley="d"]) .req { background: var(--carta-carbon); color: var(--carta-mostaza); }
+:global([data-carta-ley="d"]) .btn { border-radius: 99px; font-family: var(--carta-font-display); font-weight: 800; font-size: 18px; letter-spacing: 0.06em; text-transform: uppercase; }
+:global([data-carta-ley="d"]) .btnAlt { background: transparent; box-shadow: inset 0 0 0 1.5px var(--carta-tinta); }
+:global([data-carta-ley="d"]) .totalBig { font-family: var(--carta-font-display); font-weight: 800; font-size: 32px; }
+:global([data-carta-ley="d"]) .pieTasa { font-weight: 500; }
+
+/* Barra de pedido fija: carbón, total $ + Bs y botón mostaza. */
+:global([data-carta-ley="d"]) .fab { border-radius: 16px; gap: 12px; padding: 8px 10px 8px 12px; }
+:global([data-carta-ley="d"]) .fabIco { background: var(--carta-carbon-2); color: var(--carta-sobre-carbon); }
+:global([data-carta-ley="d"]) .fabCnt { background: var(--carta-mostaza); color: var(--carta-carbon); }
+:global([data-carta-ley="d"]) .fabTot { order: 2; flex: 1; min-width: 0; text-align: left; }
+:global([data-carta-ley="d"]) .fabTot b { font-family: var(--carta-font-display); font-weight: 800; font-size: 22px; line-height: 1; }
+:global([data-carta-ley="d"]) .fabTot small { font-size: 12px; color: var(--carta-arena); opacity: 1; }
+:global([data-carta-ley="d"]) .fabLbl { order: 3; flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 99px; background: var(--carta-mostaza); color: var(--carta-carbon); font-family: var(--carta-font-display); font-weight: 800; font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* "De la casa" (solo escritorio): banda carbón con platos-rueda. */
+:global([data-carta-ley="d"]) .hcard { display: flex; flex-direction: column; align-items: center; text-align: center; overflow: visible; border-radius: 0; background: transparent; color: var(--carta-sobre-carbon); }
+:global([data-carta-ley="d"]) .hcard .shade { display: none; }
+:global([data-carta-ley="d"]) .hcardTxt { position: static; padding: 0 8px; }
+:global([data-carta-ley="d"]) .hcardTxt .nombre, :global([data-carta-ley="d"]) .hcardBig .nombre { font-size: 28px; }
+:global([data-carta-ley="d"]) .hcardTxt p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 6px auto 0; font-size: 14px; color: var(--carta-arena); opacity: 1; }
+:global([data-carta-ley="d"]) .hcardRow { justify-content: center; align-items: center; gap: 16px; --carta-tinta: var(--carta-mostaza); --carta-muted: var(--carta-arena); }
+:global([data-carta-ley="d"]) .hcard .add { width: auto; padding: 0 18px; border-radius: 99px; background: var(--carta-mostaza); color: var(--carta-carbon); box-shadow: none; font-family: var(--carta-font-display); font-weight: 800; font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; }
+
+@media (min-width: 1024px) {
+  :global([data-carta-ley="d"]) .ruedaMarca { width: 220px; height: 220px; }
+  :global([data-carta-ley="d"]) .chevIzq { left: 48px; width: 32px; height: 80px; }
+  :global([data-carta-ley="d"]) .chevDer { right: 48px; width: 32px; height: 80px; }
+  :global([data-carta-ley="d"]) .encNombre { font-size: 64px; }
+  :global([data-carta-ley="d"]) .kicker { left: 48px; top: 24px; }
+  :global([data-carta-ley="d"]) .rank { display: block; }
+  :global([data-carta-ley="d"]) .dots { top: auto; bottom: 20px; right: 48px; }
+  :global([data-carta-ley="d"]) .slidePlato { flex-direction: row; align-items: center; justify-content: center; gap: 80px; padding: 64px 48px 40px; text-align: left; }
+  :global([data-carta-ley="d"]) .slidePlato .cap { max-width: 460px; margin: 0; }
+  :global([data-carta-ley="d"]) .rueda { width: 260px; margin: 48px 0 40px; }
+  :global([data-carta-ley="d"]) .slidePlato .herorow { justify-content: flex-start; }
+  :global([data-carta-ley="d"]) .capTitulo { font-size: 56px; }
+  :global([data-carta-ley="d"]) .capDesc { margin-left: 0; }
+  :global([data-carta-ley="d"]) .items { column-gap: 48px; row-gap: 0; }
+  :global([data-carta-ley="d"]) .cat { font-size: 46px; }
+  :global([data-carta-ley="d"]) .house { padding: 36px 0 44px; background: var(--carta-carbon); color: var(--carta-sobre-carbon); box-shadow: 0 0 0 100vmax var(--carta-carbon); clip-path: inset(0 -100vmax); --carta-tinta: var(--carta-sobre-carbon); --carta-linea: var(--carta-carbon-2); }
+  :global([data-carta-ley="d"]) .house .cat { color: var(--carta-oro); }
+  :global([data-carta-ley="d"]) .house .cat small { display: inline; font-family: var(--carta-font-frase); font-style: italic; font-weight: 400; font-size: 18px; letter-spacing: 0; text-transform: none; color: var(--carta-arena); }
+  :global([data-carta-ley="d"]) .houseGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; gap: 32px; }
+  :global([data-carta-ley="d"]) .hcardBig { grid-row: auto; }
+  :global([data-carta-ley="d"]) .hcard .rueda { width: 200px; margin: 48px auto 40px; }
+  :global([data-carta-ley="d"]) .fichaBody h1 { font-size: 52px; }
+  :global([data-carta-ley="d"]) .ficha { border-radius: 24px; }
+  :global([data-carta-ley="d"]) .fichaFoto { border-radius: 0; }
 }

@@ -151,7 +151,8 @@ test('identidad: encabezado compacto al bajar (aparece, queda sobre la barra de 
   await page.goto('/catalogo-carta/' + OWN_SLUG)
   const compacta = page.getByTestId('carta-barra-compacta')
   await expect(compacta).toHaveAttribute('data-visible', 'false')
-  await page.evaluate(() => window.scrollTo(0, 900))
+  // Ley D: la portada carbón con el plato-rueda es más alta; se baja hasta la primera sección para que la barra quede fija.
+  await page.evaluate(() => window.scrollTo(0, document.getElementById('cat-1')!.getBoundingClientRect().top + window.scrollY))
   await expect(compacta).toHaveAttribute('data-visible', 'true')
   const alto = (await compacta.boundingBox())!.height
   expect(alto).toBeGreaterThanOrEqual(40)
@@ -182,7 +183,8 @@ test('identidad: crédito "Desarrollado por ActivoPOS.com" en Carta, genérico y
 test('identidad: tarjeta sin foto compacta (sin letra gigante, acento en el borde) y ficha sin foto con placeholder compacto (sin bloque de acento)', async ({ page }) => {
   await page.goto('/catalogo-carta/' + OWN_SLUG)
   const tarjeta = page.locator('[data-testid="carta-plato"][data-sin-foto="true"]').first()
-  expect(await tarjeta.evaluate(el => getComputedStyle(el).borderLeftWidth)).toBe('1px') // sin el borde izquierdo de acento
+  // Sin el borde izquierdo de acento (ley D: fila sin tarjeta, solo separador inferior; antes tarjeta con borde de 1 px).
+  expect(parseFloat(await tarjeta.evaluate(el => getComputedStyle(el).borderLeftWidth))).toBeLessThanOrEqual(1)
   // Sin foto = tarjeta de texto: sin recuadro ni ícono de relleno; el enlace de la foto vacía es solo la capa tocable invisible de la tarjeta.
   await expect(tarjeta.locator('svg[data-lucide="utensils"]')).toHaveCount(0)
   expect(await tarjeta.getByTestId('carta-plato-foto-vacia').count()).toBe(1)

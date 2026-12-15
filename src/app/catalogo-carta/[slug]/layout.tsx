@@ -11,7 +11,7 @@ import { getCartaBusiness } from '@/lib/carta/load'
 import { readCartaSettings } from '@/lib/carta/settings'
 import { CobroFlagsProvider } from '@/components/catalog/CobroFlags'
 import { loadCobroFlags } from '@/lib/catalog-checkout-financing'
-import { cx } from './util'
+import { cx, esLeyD } from './util'
 import styles from './carta.module.css'
 
 // Pares de fuentes de los presets (tokens --carta-font-*): Brasa = Fraunces + Instrument Sans; Noche = Cormorant Garamond + Instrument Sans.
@@ -20,10 +20,12 @@ const fraunces = localFont({
     { path: '../../../fonts/fraunces-latin.woff2', weight: '600', style: 'normal' },
     { path: '../../../fonts/fraunces-latin.woff2', weight: '700', style: 'normal' },
     { path: '../../../fonts/fraunces-latin.woff2', weight: '800', style: 'normal' },
+    { path: '../../../fonts/fraunces-latin-italic.woff2', weight: '400', style: 'italic' },
   ],
   variable: '--font-carta-fraunces',
   display: 'swap',
   adjustFontFallback: false,
+  preload: false,
   fallback: ['GF-Fraunces-Fallback'],
 })
 const cormorant = localFont({
@@ -38,6 +40,7 @@ const cormorant = localFont({
   variable: '--font-carta-cormorant',
   display: 'swap',
   adjustFontFallback: false,
+  preload: false,
   fallback: ['GF-Cormorant-Garamond-Fallback'],
 })
 const sans = localFont({
@@ -50,7 +53,26 @@ const sans = localFont({
   variable: '--font-carta-sans',
   display: 'swap',
   adjustFontFallback: false,
+  preload: false,
   fallback: ['GF-Instrument-Sans-Fallback'],
+})
+
+// Ley D: Barlow Condensed (títulos, nombres, precios, pestañas) + Barlow (cuerpo). Subset latino, autoalojadas (OFL-barlow.txt).
+const barlowCond = localFont({
+  src: [
+    { path: '../../../fonts/barlow-condensed-latin-700.woff2', weight: '700', style: 'normal' },
+    { path: '../../../fonts/barlow-condensed-latin-800.woff2', weight: '800', style: 'normal' },
+  ],
+  variable: '--font-carta-barlow-cond',
+  display: 'swap',
+})
+const barlow = localFont({
+  src: [
+    { path: '../../../fonts/barlow-latin-400.woff2', weight: '400', style: 'normal' },
+    { path: '../../../fonts/barlow-latin-500.woff2', weight: '500', style: 'normal' },
+  ],
+  variable: '--font-carta-barlow',
+  display: 'swap',
 })
 
 interface CartaLayoutProps {
@@ -69,11 +91,12 @@ export default async function CartaLayout({ children, params }: CartaLayoutProps
   const { casheaActive, pay, bsSoloTotal } = await loadCobroFlags(params.slug)
   return (
     <div
-      className={cx(styles.root, fraunces.variable, cormorant.variable, sans.variable)}
+      className={cx(styles.root, fraunces.variable, cormorant.variable, sans.variable, barlowCond.variable, barlow.variable)}
       data-testid="carta-root"
       data-carta-preset={settings.preset}
       data-carta-accent={settings.accent ?? undefined}
       data-carta-style={settings.style}
+      data-carta-ley={esLeyD(settings) ? 'd' : undefined}
     >
       <ConfirmProvider>
         <Ga4 slug={params.slug} />

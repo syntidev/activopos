@@ -6,15 +6,19 @@ import { withSeo } from '@/lib/seo'
 import { StoreSchema } from '@/components/catalog/CatalogSeo'
 import { getSession } from '@/lib/auth'
 import { getActiveRate } from '@/lib/bcv'
+import { catalogOpenState } from '@/lib/carta/settings'
 import { CatalogoGrid } from './CatalogoGrid'
 import { readSynonyms, withDefaultSynonyms } from '@/lib/search-synonyms'
 import type { CatalogProduct, PaymentMethod } from './CatalogoGrid'
 import { CatalogFooter } from './CatalogFooter'
 import { CATALOG_WHERE_FILTER, computeAvailability, effectiveStock, isOutOfStock, isCatalogLive , stockDisplayOf } from '@/lib/catalog'
 import styles from './catalogo.module.css'
+import { catalogoV2Activo } from '@/lib/catalog/v2'
+import { PaginaV2 } from './v2/PaginaV2'
 
 interface PageProps {
   params: { slug: string }
+  searchParams?: { vista?: string }
 }
 
 function parseImages(raw: string | null): string[] {
@@ -90,7 +94,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }, biz.settings))
 }
 
-export default async function CatalogoPage({ params }: PageProps) {
+export default async function CatalogoPage({ params, searchParams }: PageProps) {
   const business = await getBusiness(params.slug)
   if (!business) redirect('/catalogo/no-disponible')
 
@@ -102,6 +106,11 @@ export default async function CatalogoPage({ params }: PageProps) {
     (session?.role === 'admin' && session.businessId === business.id)
 
   if (!isOwnerPreview && !isCatalogLive(business)) redirect('/catalogo/no-disponible')
+
+  // Catálogo estándar 360: interruptor por negocio (Configuración › Tema Visual). El dueño puede verlo antes con ?vista=v2.
+  if (catalogoV2Activo(business.settings) || (isOwnerPreview && searchParams?.vista === 'v2')) {
+    return <PaginaV2 slug={params.slug} businessId={business.id} />
+  }
 
   const [products, rate, stockEntries, paymentMethods, dbCategories] = await Promise.all([
     prisma.product.findMany({
@@ -166,6 +175,7 @@ export default async function CatalogoPage({ params }: PageProps) {
       priceUsd,
       priceBs,
       isService:    p.sale_mode === 'service',
+      byWeight:     p.sale_mode === 'weight',
       stockQty:     hideStock || p.sale_mode === 'service' ? null : effectiveStock({ has_variants: p.has_variants, variants: p.variants, net_stock: netQty ?? null }),
       stockHidden:   hideStock,
       outOfStock:   isOutOfStock({ sale_mode: p.sale_mode, has_variants: p.has_variants, variants: p.variants, net_stock: netQty ?? null }),
@@ -257,6 +267,7 @@ export default async function CatalogoPage({ params }: PageProps) {
         businessCity={location || null}
         businessDesc={businessDesc}
         businessHours={business.catalog_hours ?? null}
+        openStatus={catalogOpenState(business.settings)}
         businessInstagram={business.catalog_instagram ?? null}
         heroCover={business.catalog_cover_path ?? null}
         heroCovers={[

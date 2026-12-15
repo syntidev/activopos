@@ -89,6 +89,13 @@ export function openState(hours: CartaHours | null, paused: boolean, now: Date =
   return { open: false, label: 'Cerrado' }
 }
 
+/** Estado del catálogo estándar: solo con al menos un tramo guardado (un horario vacío = sin horario, nunca "Cerrado" fijo). */
+export function catalogOpenState(settings: unknown, now: Date = new Date()): CartaOpenState | null {
+  const hours = readCartaHours(settings)
+  if (!hours || !Object.values(hours).some(spans => (spans?.length ?? 0) > 0)) return null
+  return openState(hours, false, now)
+}
+
 /** Horario completo por día, para mostrarlo en la portada ("Lun 11:00 am – 10:00 pm", "Dom Cerrado"). */
 export function formatHours(hours: CartaHours | null): { day: string; text: string }[] {
   if (!hours) return []

@@ -8,8 +8,13 @@ import { useToast } from '@/components/ui/Toast'
 import { ImageField } from '@/components/ui/ImageField'
 import type { BusinessConfig } from '@/types'
 import styles from '../configuracion.module.css'
+import { HorarioSemanal } from './HorarioSemanal'
 
-interface Props { businessId: number }
+interface Props {
+  businessId: number
+  /** Catálogo estándar/premium: horario semanal (Abierto/Cerrado del catálogo). La Carta lo tiene en su pestaña. */
+  horarioSemanal?: boolean
+}
 
 type PosMode = 'ticket' | 'invoice'
 
@@ -40,7 +45,7 @@ const EMPTY_FORM: EmpresaForm = {
   catalog_instagram: '', catalog_hours: '',
 }
 
-export function TabEmpresa({ businessId: _businessId }: Props) {
+export function TabEmpresa({ businessId: _businessId, horarioSemanal = false }: Props) {
   const { toast } = useToast()
 
   const [loading, setLoading]         = useState(true)
@@ -356,6 +361,10 @@ export function TabEmpresa({ businessId: _businessId }: Props) {
           </Button>
         </div>
       </div>
+
+      {horarioSemanal && (
+        <HorarioSemanal ayuda="Hora de Caracas. Con este horario tu catálogo muestra si estás abierto o cerrado; sin tramos en ningún día no se muestra estado. Un día sin tramos aparece como cerrado." />
+      )}
     </div>
   )
 }

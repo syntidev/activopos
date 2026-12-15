@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { X, MessageCircle, ShoppingBag, Plus, Minus, CheckCircle, Loader2, MapPin } from 'lucide-react'
 import { useCart } from './CartContext'
-import { fmtUsd, fmtBs, isValidVePhone, currencyVisibility } from './catalogUtils'
+import { fmtUsd, fmtBs, fmtCantidad, isValidVePhone, currencyVisibility } from './catalogUtils'
 import type { PaymentMethod } from './CatalogoGrid'
 import { checkCedula, normalizeCedula } from '@/lib/cedula'
 import { CheckoutPaymentKind } from '@/components/catalog/CheckoutPaymentKind'
@@ -404,10 +404,10 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                       <span className={styles.drawerItemVariant}>{item.variant_label}</span>
                     )}
                     {showUsd && (
-                      <span className={styles.drawerItemPrice}>{fmtUsd(item.price_usd)} c/u</span>
+                      <span className={styles.drawerItemPrice}>{fmtUsd(item.price_usd)} {item.by_weight ? '/kg' : 'c/u'}</span>
                     )}
                     {showBs && !bsSoloTotal && (
-                      <span className={styles.drawerItemPriceBs}>{fmtBs(item.price_usd * rate)} c/u</span>
+                      <span className={styles.drawerItemPriceBs}>{fmtBs(item.price_usd * rate)} {item.by_weight ? '/kg' : 'c/u'}</span>
                     )}
                     <span className={styles.drawerItemSubtotal}>
                       {showUsd
@@ -424,7 +424,7 @@ export function CartDrawer({ slug, rate, currency, paymentMethods }: Props) {
                     >
                       <Minus size={12} />
                     </button>
-                    <span className={styles.drawerQtyNum}>{item.qty}</span>
+                    <span className={styles.drawerQtyNum} data-testid="cart-qty">{fmtCantidad(item.qty, item.by_weight)}</span>
                     <button
                       type="button"
                       className={styles.drawerQtyBtn}

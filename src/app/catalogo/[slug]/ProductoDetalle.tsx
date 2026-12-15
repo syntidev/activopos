@@ -6,14 +6,15 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { lastListUrl } from '@/lib/catalog/useCatalogUrlState'
 import type { CatalogProductVariant, PaymentMethod } from './CatalogoGrid'
-import { useCart } from './CartContext'
+import { useCart, WEIGHT_STEP, roundKg } from './CartContext'
 import { CartHeaderButton } from './CartHeaderButton'
 import { CartDrawer } from './CartDrawer'
 import { SizeGuideModal } from './SizeGuideModal'
 import { hasSizeGuide } from '@/lib/size-guide'
 import { FinancingNote } from '@/components/catalog/FinancingNote'
 import type { PublicFinancing } from '@/lib/financing'
-import { fmtUsd, fmtBs, capitalize, currencyVisibility } from './catalogUtils'
+import { fmtUsd, fmtBs, fmtCantidad, capitalize, currencyVisibility } from './catalogUtils'
+import { AdaptiveGrid } from '@/components/ui/AdaptiveGrid'
 import { productosHref } from '@/lib/subcategory'
 import { availabilityWaUrl, questionWaUrl } from '@/lib/availability-message'
 import styles from './productoDetalle.module.css'
@@ -24,6 +25,7 @@ interface RelatedProduct {
   name:     string
   image:    string | null
   priceUsd: number
+  byWeight: boolean
 }
 
 interface Props {
@@ -36,6 +38,8 @@ interface Props {
   categoryColor: string | null
   priceUsd:      number
   priceBs:       number | null
+  /** sale_mode='weight': precio por kg y cantidad decimal (paso 0,1 kg, igual que el POS). */
+  byWeight:      boolean
   variants:      CatalogProductVariant[]
   businessName:  string
   slug:          string
@@ -54,7 +58,7 @@ interface Props {
 
 export function ProductoDetalle({
   productId, name, description, images, categoryName, subcategory, categoryColor,
-  priceUsd, priceBs, variants, businessName,
+  priceUsd, priceBs, byWeight, variants, businessName,
   catalogUrl, rate, currency, slug, paymentMethods, relatedProducts, businessLogo, outOfStock, financing, stockHidden, businessPhone,
 }: Props) {
   const { bsSoloTotal } = useCobroFlags()
@@ -90,6 +94,9 @@ export function ProductoDetalle({
     ? effectivePrice * rate
     : null
 
+  // Por peso: kg con paso 0,1 (mínimo 0,1 kg); por unidad: enteros desde 1.
+  const step   = byWeight ? WEIGHT_STEP : 1
+  const minQty = step
   const availableStock = selectedVariant
     ? (selectedVariant.stock ?? 10)
     : (stockHidden ? 10 : Infinity)
@@ -136,6 +143,7 @@ export function ProductoDetalle({
       qty,
       price_usd:     effectivePrice,
       image_url:     images[0] ?? null,
+      by_weight:     byWeight || undefined,
       variant_id:    selectedVariant?.id,
       variant_label: selectedVariant ? `${capitalize(selectedVariant.tipo)}: ${selectedVariant.valor}` : undefined,
     })
@@ -243,10 +251,10 @@ export function ProductoDetalle({
 
           <div className={styles.priceBlock}>
             {showUsd && (
-              <span className={styles.priceUsd}>{fmtUsd(effectivePrice)}</span>
+              <span className={styles.priceUsd}>{fmtUsd(effectivePrice)}{byWeight && <span className={styles.priceUnit}>/kg</span>}</span>
             )}
             {showBs && effectivePriceBs !== null && (
-              <span className={styles.priceBs}>{fmtBs(effectivePriceBs)}</span>
+              <span className={styles.priceBs}>{fmtBs(effectivePriceBs)}{byWeight && ' /kg'}</span>
             )}
           </div>
 
@@ -372,18 +380,18 @@ export function ProductoDetalle({
                   <button
                     type="button"
                     className={styles.qtyBtn}
-                    onClick={() => setQty(q => Math.max(1, q - 1))}
-                    disabled={qty <= 1}
+                    onClick={() => setQty(q => Math.max(minQty, roundKg(q - step)))}
+                    disabled={qty <= minQty}
                     aria-label="Reducir cantidad"
                   >
                     <Minus size={14} />
                   </button>
-                  <span className={styles.qtyValue} aria-label="Cantidad">{qty}</span>
+                  <span className={styles.qtyValue} aria-label="Cantidad" data-testid="ficha-qty">{fmtCantidad(qty, byWeight)}</span>
                   <button
                     type="button"
                     className={styles.qtyBtn}
-                    onClick={() => setQty(q => Math.min(availableStock, q + 1))}
-                    disabled={qty >= availableStock}
+                    onClick={() => setQty(q => Math.min(availableStock, roundKg(q + step)))}
+                    disabled={roundKg(qty + step) > availableStock}
                     aria-label="Aumentar cantidad"
                   >
                     <Plus size={14} />
@@ -432,7 +440,7 @@ export function ProductoDetalle({
               Ver todos →
             </Link>
           </div>
-          <div className={styles.relatedGrid}>
+          <AdaptiveGrid className={styles.relatedGrid}>
             {relatedProducts.map(rp => (
               <Link
                 key={rp.id}
@@ -450,11 +458,11 @@ export function ProductoDetalle({
                 </div>
                 <p className={styles.relatedName}>{rp.name}</p>
                 <p className={styles.relatedPrice}>
-                  {fmtUsd(rp.priceUsd)}{!bsSoloTotal && <><br />{fmtBs(rp.priceUsd * rate)}</>}
+                  {fmtUsd(rp.priceUsd)}{rp.byWeight && ' /kg'}{!bsSoloTotal && <><br />{fmtBs(rp.priceUsd * rate)}{rp.byWeight && ' /kg'}</>}
                 </p>
               </Link>
             ))}
-          </div>
+          </AdaptiveGrid>
         </section>
       )}
 

@@ -1,0 +1,238 @@
+/* Catálogo 360 · fila de producto (teléfono), tarjeta A (computador y "Los más pedidos") y control de cantidad.
+   Ley: claude/SISTEMA_Diseno_Generico.md. Solo tokens --gen-* / --space-* (src/styles/tokens.css). */
+
+/* ── Fila (B · Mostrador rápido) ─────────────────────────────── */
+.fila {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--gen-foto-fila) minmax(0, 1fr) auto;
+  grid-template-areas: 'foto info control';
+  align-items: center;
+  column-gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--gen-line);
+  background: var(--gen-bg);
+}
+
+.foto {
+  grid-area: foto;
+  display: grid;
+  place-items: center;
+  width: var(--gen-foto-fila);
+  height: var(--gen-foto-fila);
+  overflow: hidden;
+  border-radius: var(--gen-radius);
+  background: var(--gen-foto-bg);
+}
+
+.foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sinFoto { color: var(--gen-muted); opacity: 0.55; }
+
+.info {
+  grid-area: info;
+  min-width: 0;
+}
+
+.nombre {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--gen-ink);
+  font-size: var(--gen-text-nombre);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.enlace, .enlace:hover, .enlace:visited { color: inherit; text-decoration: none; }
+/* El nombre cubre toda la fila/tarjeta: tocar la foto o el texto abre la ficha; el control queda por encima. */
+.enlace::after { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
+.enlace:focus-visible { outline: none; }
+.enlace:focus-visible::after { outline: 3px solid var(--gen-brand-ink); outline-offset: 2px; }
+
+.precio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: var(--space-1) 0 0;
+  color: var(--gen-ink);
+  font-size: var(--gen-text-precio);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.usd, .bs { white-space: nowrap; }
+.bs { color: var(--gen-ink-2); font-size: var(--gen-text-bs); font-weight: var(--weight-semibold); }
+.sep { color: var(--gen-muted); white-space: pre; }
+
+/* Teléfono con el control ancho ("− N +", agotado): $ y Bs en dos líneas, nunca cortados ni montados. */
+@media (max-width: 479px) {
+  .fila:has(.paso, .agotado) .precio { flex-direction: column; align-items: flex-start; }
+  .fila:has(.paso, .agotado) .sep { display: none; }
+}
+
+.precioNota { margin: var(--space-1) 0 0; color: var(--gen-muted); font-size: var(--text-sm); }
+.pocas { margin: var(--space-0-5) 0 0; color: var(--gen-warn); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+
+.control {
+  grid-area: control;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.apagado .foto img { opacity: 0.5; filter: grayscale(0.7); }
+.apagado .nombre { color: var(--gen-muted); }
+
+/* ── Tarjeta A (Vitrina clara) ───────────────────────────────── */
+.tarjeta {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--gen-radius-lg);
+  background: var(--gen-bg);
+  box-shadow: var(--gen-shadow-card);
+  transition: transform 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.tarjeta .foto { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 0; }
+.tarjeta .info { flex: 1; padding: var(--space-3) var(--space-3) 0; }
+.tarjeta .precio { flex-direction: column; align-items: flex-start; }
+.tarjeta .sep { display: none; }
+.tarjeta .control { padding: var(--space-2) var(--space-3) var(--space-3); }
+
+@media (hover: hover) {
+  .tarjeta:hover { transform: translateY(-1px); box-shadow: var(--gen-shadow-card-hover); }
+}
+
+/* Desde 1024 px la fila ES la tarjeta A (misma pieza, mismo control). */
+@media (min-width: 1024px) {
+  .fila {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    border-bottom: 0;
+    border-radius: var(--gen-radius-lg);
+    box-shadow: var(--gen-shadow-card);
+    transition: transform 160ms ease-out, box-shadow 160ms ease-out;
+  }
+  .fila .foto { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 0; }
+  .fila .info { flex: 1; padding: var(--space-3) var(--space-3) 0; }
+  .fila .precio { flex-direction: column; align-items: flex-start; }
+  .fila .sep { display: none; }
+  .fila .control { padding: var(--space-2) var(--space-3) var(--space-3); }
+}
+
+@media (min-width: 1024px) and (hover: hover) {
+  .fila:hover { transform: translateY(-1px); box-shadow: var(--gen-shadow-card-hover); }
+}
+
+/* ── Control de cantidad ─────────────────────────────────────── */
+.mas {
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  flex: none;
+  padding: 0;
+  border: 2px solid var(--gen-brand-ink);
+  border-radius: var(--radius-full);
+  background: var(--gen-bg);
+  color: var(--gen-brand-ink);
+  cursor: pointer;
+  transition: background-color 120ms ease-out, transform 120ms ease-out;
+}
+
+.mas:active:not(:disabled) { transform: scale(0.94); }
+.mas:disabled { opacity: 0.4; cursor: not-allowed; }
+.mas:focus-visible, .pasoBtn:focus-visible, .avisame:focus-visible, .consultar:focus-visible {
+  outline: 3px solid var(--gen-brand-ink);
+  outline-offset: 2px;
+}
+
+.paso {
+  display: inline-flex;
+  align-items: center;
+  height: var(--touch-min);
+  border-radius: var(--radius-full);
+  background: var(--gen-brand-ink);
+  color: var(--gen-on-brand);
+}
+
+.pasoBtn {
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pasoBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.pasoNum {
+  min-width: var(--space-6);
+  font-size: var(--gen-text-precio);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.agotado { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+
+.agotadoTexto {
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--gen-off-soft);
+  color: var(--gen-off);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.avisame, .consultar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--gen-line-strong);
+  border-radius: var(--radius-full);
+  background: var(--gen-bg);
+  color: var(--gen-ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.consultar { border-color: var(--gen-brand-ink); color: var(--gen-brand-ink); }
+
+.estadoNota { color: var(--gen-muted); font-size: var(--text-sm); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta, .fila, .mas { transition: none; }
+}
+
+/* globals.css pinta a:hover con el azul del panel: los enlaces del catálogo conservan su color. */
+.avisame:hover { color: var(--gen-ink-2); }
+.consultar:hover, a.mas:hover { color: var(--gen-brand-ink); }

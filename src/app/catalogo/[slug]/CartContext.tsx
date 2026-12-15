@@ -10,7 +10,14 @@ export interface CartItem {
   image_url:      string | null
   variant_id?:    number
   variant_label?: string
+  /** Venta por peso: qty en kg (decimal, paso WEIGHT_STEP). */
+  by_weight?:     boolean
 }
+
+/** Paso de la cantidad por peso: el mismo del POS (TicketPanel, 0,1 kg). */
+export const WEIGHT_STEP = 0.1
+/** Redondeo a gramos: 0,1 + 0,2 no debe quedar en 0,30000000000000004. */
+export const roundKg = (n: number): number => Math.round(n * 1000) / 1000
 
 interface CartContextValue {
   cart:            CartItem[]
@@ -72,7 +79,7 @@ export function CartProvider({ slug, children }: Props) {
       if (existing) {
         return prev.map(i =>
           (i.product_id === item.product_id && i.variant_id === item.variant_id)
-            ? { ...i, qty: i.qty + item.qty }
+            ? { ...i, qty: roundKg(i.qty + item.qty) }
             : i,
         )
       }
@@ -86,7 +93,8 @@ export function CartProvider({ slug, children }: Props) {
     setCart(prev => {
       const item = prev.find(i => i.product_id === productId && i.variant_id === variantId)
       if (!item) return prev
-      const newQty = item.qty + delta
+      // delta = ±1 paso: 1 unidad, o 0,1 kg si es por peso.
+      const newQty = roundKg(item.qty + delta * (item.by_weight ? WEIGHT_STEP : 1))
       if (newQty <= 0) return prev.filter(i => !(i.product_id === productId && i.variant_id === variantId))
       return prev.map(i => (i.product_id === productId && i.variant_id === variantId) ? { ...i, qty: newQty } : i)
     })
@@ -94,7 +102,8 @@ export function CartProvider({ slug, children }: Props) {
 
   const clearCart = () => setCart([])
 
-  const totalItems  = cart.reduce((acc, i) => acc + i.qty, 0)
+  // Una línea por peso cuenta como 1 artículo (0,5 kg no es "0.5 artículos").
+  const totalItems  = cart.reduce((acc, i) => acc + (i.by_weight ? 1 : i.qty), 0)
   const subtotalUsd = cart.reduce((acc, i) => acc + i.qty * i.price_usd, 0)
 
   return (

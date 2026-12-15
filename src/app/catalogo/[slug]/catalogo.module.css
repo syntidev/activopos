@@ -113,6 +113,8 @@
   background:    var(--color-success);
   flex-shrink:   0;
 }
+/* Cerrado según el horario: punto neutro (nunca verde). */
+.headerStatusDotClosed { background: var(--color-text-muted); }
 
 .headerCity {
   font-size:     var(--text-2xs);
@@ -841,14 +843,6 @@
   color:         var(--color-text-primary);
 }
 
-.featuredGrid {
-  display:               grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap:                   10px;
-}
-
-@media (min-width: 640px)  { .featuredGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .featuredGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 
 .productsSection { flex: 1; }
@@ -862,26 +856,16 @@
   }
 }
 
+/* Layout de columnas: AdaptiveGrid (regla sellada). Acá solo el contenedor. */
 .productsGrid {
-  display:               grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap:                   14px;
   padding:               0 16px 16px;
   max-width:             1600px;
   width:                 100%;
   margin:                0 auto;
 }
 
-@media (min-width: 768px) {
-  .productsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
 @media (min-width: 1024px) {
-  .productsGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap:     16px;
-    padding: 0 24px 24px;
-  }
+  .productsGrid { padding: 0 24px 24px; }
 }
 
 /* ── CATEGORY SECTION — vitrina apilada + scroll-spy ─────────── */
@@ -902,46 +886,7 @@
 
 /* ── SHELF / RAIL — browse mode por categoría ───────────── */
 
-/* Contenedor del shelf horizontal */
-.shelfTrack {
-  display:                    flex;
-  flex-direction:             row;
-  gap:                        12px;
-  overflow-x:                 auto;
-  overflow-y:                 hidden;
-  scroll-snap-type:           x mandatory;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width:            none;        /* Firefox */
-  padding:                    0 16px 8px;
-  /* Permite que el último card no quede pegado al borde */
-  padding-right:              calc(16px + 10%);
-}
-.shelfTrack::-webkit-scrollbar { display: none; }
-
-/* Card dentro del shelf — ancho fijo para que se vean parciales */
-.shelfCard {
-  flex-shrink:   0;
-  width:         calc(68vw - 20px);    /* mobile: 1.5 cards — la parcial insinúa scroll */
-  scroll-snap-align: start;
-}
-
-@media (min-width: 768px) {
-  .shelfCard {
-    width:  calc(33vw - 20px);          /* tablet: ~3 cards */
-  }
-}
-
 @media (min-width: 1024px) {
-  .shelfCard {
-    width: 210px;
-  }
-
-  .shelfTrack {
-    padding:       0 24px 12px;
-    padding-right: 24px;    /* sin el extra de mobile */
-    gap:           16px;
-  }
-
   /* Secciones del catálogo con max-width en desktop */
   .catSection {
     max-width:    1280px;
@@ -1361,22 +1306,6 @@
 /* Rating placeholder bajo el nombre -- señal de "tienda real" (patrón de la
    referencia). Estático, sin data de reseñas aún: 5 estrellas outline +
    "Sin reseñas". No es un rating falso, es un placeholder honesto. */
-.productStars {
-  display:     inline-flex;
-  align-items: center;
-  gap:         4px;
-  margin:      1px 0 0;
-  line-height: 1;
-}
-.productStarsIcons {
-  color:          #F5A623;
-  font-size:      12px;
-  letter-spacing: 1px;
-}
-.productStarsLabel {
-  color:     var(--color-text-muted);
-  font-size: 10px;
-}
 
 .productPriceBlock {
   display:        flex;
@@ -1399,6 +1328,14 @@
   font-weight:  var(--weight-semibold);
   opacity:      0.55;
   margin-right: 1px;
+}
+
+/* Venta por peso: precio por kilo. */
+.priceUnit {
+  font-size:   0.6em;
+  font-weight: var(--weight-semibold);
+  opacity:     0.7;
+  margin-left: 2px;
 }
 
 .priceBs {
@@ -2149,7 +2086,9 @@
 .drawerQtyBtn:hover { background: var(--color-surface-2); }
 
 .drawerQtyNum {
-  width:       28px;
+  min-width:   28px;
+  padding:     0 var(--space-1);
+  white-space: nowrap;
   text-align:  center;
   font-size:   var(--text-sm);
   font-weight: var(--weight-semibold);
@@ -3325,22 +3264,9 @@
 .catCircleVerTodos:hover { text-decoration: underline; }
 
 .catCircleTrack {
-  display:          flex;
-  justify-content:  flex-start; /* fallback si el browser no soporta safe center */
-  justify-content:  safe center;
-  /* wrap (no nowrap): con 8+ categorías se parten en 2 filas donde hay espacio,
-     en vez de quedar en 1 sola fila con scroll horizontal. overflow-x:auto queda
-     inofensivo -- al envolverse ya no hay desborde horizontal que scrollear. */
-  flex-wrap:        wrap;
-  overflow-x:       auto;
-  gap:              var(--space-5);
-  padding-top:      var(--space-2);
-  padding-bottom:   var(--space-4);
-  padding-left:     var(--space-4);
-  padding-right:    calc(var(--space-4) + 10%);
-  scrollbar-width:  none;
+  /* Columnas y centrado: AdaptiveGrid (regla sellada). Acá solo el contenedor. */
+  padding: var(--space-2) var(--space-4) var(--space-4);
 }
-.catCircleTrack::-webkit-scrollbar { display: none; }
 
 .catCircleItem {
   display:        flex;

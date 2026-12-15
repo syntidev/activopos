@@ -197,7 +197,7 @@ export function ConfiguracionView({
           <ChevronLeft size={20} aria-hidden="true" />Volver a Configuración
         </button>
         {activeTab === 'general'        && <TabGeneral        businessId={session.businessId} />}
-        {activeTab === 'empresa'        && <TabEmpresa        businessId={session.businessId} />}
+        {activeTab === 'empresa'        && <TabEmpresa        businessId={session.businessId} horarioSemanal={!isCarta} />}
         {activeTab === 'impresion'      && <TabImpresion      businessId={session.businessId} />}
         {activeTab === 'cobros'         && <TabCobros         businessId={session.businessId} />}
         {activeTab === 'cobroprecios'   && <TabCobroPrecios   businessId={session.businessId} />}

@@ -7,6 +7,11 @@ export function fmtBs(n: number): string {
   return `Bs. ${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+/** Cantidad visible: por peso "0,5 kg" (coma decimal, hasta gramos); por unidad, el entero tal cual. */
+export function fmtCantidad(qty: number, byWeight: boolean | undefined): string {
+  return byWeight ? `${qty.toLocaleString('es-VE', { maximumFractionDigits: 3 })} kg` : String(qty)
+}
+
 export type CatalogCurrency = 'usd' | 'bs' | 'both'
 
 /* REGLA SELLADA (CLAUDE.md, Monetario): todo precio del catálogo muestra USD

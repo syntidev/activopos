@@ -9,6 +9,7 @@ import {
 import { logError } from '@/lib/safe-log'
 import { isCatalogLive, CATALOG_WHERE_FILTER, tracksStock } from '@/lib/catalog'
 import { buildWhatsAppMessage, whatsappUrl } from '@/lib/whatsapp-message'
+import { fmtBsTexto } from '@/lib/format-bs'
 import { checkCedula } from '@/lib/cedula'
 import { FinancingError, PAYMENT_KINDS, assertFinancingEligible } from '@/lib/ticket-financing'
 import type { PaymentKind } from '@/lib/ticket-financing'
@@ -113,6 +114,7 @@ interface ResolvedItem {
   variant_label: string | null
   note:          string | null
   modifiers:     ChosenOption[]
+  by_weight:     boolean
 }
 
 /** Número que sigue a `last` (o el primero). Mismo formato de siempre: PREFIJO-00001. */
@@ -417,6 +419,7 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
         variant_label: variantLabel,
         note:          item.note ? item.note : null,
         modifiers:     picked.chosen,
+        by_weight:     p.sale_mode === 'weight',
       })
     }
     resolvedItems = items
@@ -659,9 +662,11 @@ async function createOrder(req: NextRequest, { params }: RouteContext): Promise<
       variantLabel: i.variant_label,
       options:      i.modifiers.map(m => m.option),
       note:         i.note,
+      byWeight:     i.by_weight,
     })),
     totalUsd:     Number(order.total_usd),
     rate,
+    formatBs:     fmtBsTexto, // mismo formato que la pantalla del catálogo (Bs. 1.250,00)
     bsSoloTotal:  readCobroEffective(business.settings).bsSoloTotal, // solo formato del mensaje: cada línea en $, el total en $ y Bs
     paymentMethod: body.payment_method,
     fulfillment:  body.delivery_type === 'delivery'

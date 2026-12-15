@@ -136,6 +136,7 @@ export default async function ProductoPage({ params }: PageProps) {
       price_per_unit_usd: true,
       price_per_kg_usd:   true,
       subcategory:        true,
+      sale_mode:          true,
     },
     orderBy: { is_featured: 'desc' },
   })
@@ -150,6 +151,7 @@ export default async function ProductoPage({ params }: PageProps) {
     name:     rp.name,
     image:    parseImages(rp.images)[0] ?? null,
     priceUsd: Number(rp.price_per_unit_usd ?? rp.price_per_kg_usd ?? 0),
+    byWeight: rp.sale_mode === 'weight',
   }))
 
   return (
@@ -171,6 +173,7 @@ export default async function ProductoPage({ params }: PageProps) {
         categoryColor={product.category?.color ?? null}
         priceUsd={priceUsd}
         priceBs={priceBs}
+        byWeight={product.sale_mode === 'weight'}
         variants={product.variants.map(v => ({
           id:              v.id,
           tipo:            v.tipo,

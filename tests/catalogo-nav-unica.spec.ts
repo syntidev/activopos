@@ -22,6 +22,7 @@ const SUPERFICIES = [
   'src/app/catalogo-premium/[slug]/CatalogFooter.tsx',
   'src/components/catalog/PlatformCredit.tsx',
   'src/lib/catalog-sitemap.ts',
+  'src/app/catalogo/[slug]/v2/Pie.tsx',
 ]
 const RUTA_A_MANO = /(?:href|entry|toUrl)\(\s*(?:'\/[^']*'|"\/[^"]*"|`\/[^`$]*`)/
 

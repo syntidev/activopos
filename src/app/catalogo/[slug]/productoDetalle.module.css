@@ -492,14 +492,9 @@
 }
 .relatedVerTodos:hover { text-decoration: underline; }
 
+/* Columnas y centrado de relacionados: AdaptiveGrid (regla sellada). */
 .relatedGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-@media (min-width: 768px) {
-  .relatedGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  --ag-gap: var(--space-3);
 }
 
 .relatedCard {
@@ -610,4 +605,12 @@
   content:  "";
   position: absolute;
   inset:    calc((var(--touch-min) - 100%) / -2) 0;
+}
+
+/* Venta por peso: precio por kilo junto al $. */
+.priceUnit {
+  font-size:   0.5em;
+  font-weight: var(--weight-semibold);
+  opacity:     0.7;
+  margin-left: var(--space-1);
 }

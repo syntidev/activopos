@@ -539,6 +539,19 @@
 .pedidoCuerpo { padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
 .pedidoAviso { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--pos-porcobrar-bg); color: var(--pos-porcobrar-text); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 
+/* ── Preparando / bloqueo breve mientras se abre una cuenta vacía ── */
+.preparando { grid-row: 1 / -1; display: flex; align-items: center; justify-content: center; }
+.spinner {
+  width: var(--space-9);
+  height: var(--space-9);
+  border: var(--pos-hair) solid var(--color-border);
+  border-top-color: var(--pos-navy);
+  border-radius: var(--radius-full);
+  animation: girar 0.7s linear infinite;
+}
+@keyframes girar { to { transform: rotate(360deg); } }
+.bloqueo { position: absolute; inset: 0; z-index: calc(var(--z-overlay) + 1); cursor: progress; }
+
 /* ── Barra inferior (teléfono) y cortina (tableta) ── */
 
 .barraInferior { display: none; }
@@ -667,5 +680,6 @@
 @media (prefers-reduced-motion: reduce) {
   .fila, .tarjeta, .chip, .modo, .extraBoton, .cuentas { transition: none; }
   .lineaEntra, .menu, .avisoAgregado { animation: none; }
+  .spinner { animation-duration: 2s; }
   .tarjeta:hover:not(:disabled), .tarjeta:active:not(:disabled), .fila:active, .extraBoton:active { transform: none; }
 }

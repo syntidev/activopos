@@ -105,6 +105,11 @@ export function ModoCaja(props: ModoCajaProps) {
   const [drawer, setDrawer] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [irVacia, setIrVacia] = useState(true) // al entrar: la caja arranca en una cuenta vacía
+  // Mientras se abre una cuenta vacía (POST del borrador) se bloquea el toque: un producto o una fila tocados en ese
+  // instante caerían en la cuenta equivocada. Al entrar, además, no se pinta nada hasta tener la cuenta lista.
+  const [ocupado, setOcupado] = useState(false)
+  const [listo, setListo] = useState(false)
+  const normalizando = useRef(false)
   const [etiquetasCobradas, setEtiquetasCobradas] = useState<Record<number, string>>({})
 
   const cargar = useCallback(() => {
@@ -136,19 +141,28 @@ export function ModoCaja(props: ModoCajaProps) {
   const irACuentaVacia = useCallback(async () => {
     const vacia = drafts.tabs.find(t => t.id !== drafts.activeId && !t.named && ticketVacio(t.snapshot))
     if (vacia) { setTicket(drafts.switchTo(vacia.id, ticket)); return }
-    const nuevo = await drafts.addTab(ticket)
-    if (!nuevo) { toast(`Máximo ${maxTickets} cuentas abiertas por cajero`, 'warning'); return }
-    setTicket(nuevo)
+    setOcupado(true)
+    try {
+      const nuevo = await drafts.addTab(ticket)
+      if (!nuevo) { toast(`Máximo ${maxTickets} cuentas abiertas por cajero`, 'warning'); return }
+      setTicket(nuevo)
+    } finally {
+      setOcupado(false)
+    }
   }, [drafts, ticket, setTicket, toast, maxTickets])
 
   // Tras cargar o anular: si la activa es una cuenta EN ESPERA, se retoma la cuenta en curso (sin etiqueta) o se abre una vacía.
   useEffect(() => {
-    if (!irVacia || drafts.loading || !activa) return
+    // El ref evita la doble ejecución (React en modo estricto corre el efecto dos veces): dos POST abrirían dos cuentas y
+    // la segunda, al llegar tarde, le quitaría al cajero la cuenta que ya tocó.
+    if (!irVacia || drafts.loading || !activa || normalizando.current) return
+    normalizando.current = true
     setIrVacia(false)
-    if (!activa.named) return
+    const fin = (): void => { normalizando.current = false; setListo(true) }
+    if (!activa.named) { fin(); return }
     const enCurso = drafts.tabs.find(t => !t.named && !ticketVacio(t.snapshot)) ?? drafts.tabs.find(t => !t.named)
-    if (enCurso) setTicket(drafts.switchTo(enCurso.id, ticket))
-    else void irACuentaVacia()
+    if (enCurso) { setTicket(drafts.switchTo(enCurso.id, ticket)); fin() }
+    else void irACuentaVacia().finally(fin)
   }, [irVacia, drafts, activa, ticket, setTicket, irACuentaVacia])
 
   /** La cuenta activa sin etiqueta y con platos no se deja atrás: primero se nombra. */
@@ -246,8 +260,12 @@ export function ModoCaja(props: ModoCajaProps) {
   const minutosActiva = activa?.createdAt && (activa.named || conPlatos) ? minutosDesde(activa.createdAt, ahora) : null
   const horaCaja = datos?.caja ? new Date(datos.caja.abierta_desde).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }) : null
 
+  if (!listo) {
+    return <div className={s.raiz} aria-busy="true"><div className={s.preparando}><span className={s.spinner} aria-label="Preparando la caja" /></div>{props.children}</div>
+  }
+
   return (
-    <div className={s.raiz} data-vista={vista} data-drawer={drawer ? '1' : '0'} data-testid="modo-caja">
+    <div className={s.raiz} data-vista={vista} data-drawer={drawer ? '1' : '0'} data-testid="modo-caja" aria-busy={ocupado}>
       <header className={s.barra}>
         {/* ui-ok: abre el panel de cuentas en tableta (contador y alerta) */}
         <button type="button" className={s.botonCuentas} onClick={() => setDrawer(d => !d)} aria-expanded={drawer} aria-controls="caja-cuentas" data-testid="boton-cuentas">
@@ -342,6 +360,7 @@ export function ModoCaja(props: ModoCajaProps) {
         </button>
       </nav>
 
+      {ocupado && <div className={s.bloqueo} aria-hidden="true" />}
       {aviso && vista === 'productos' && <div className={s.avisoAgregado} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
       {props.children}
     </div>

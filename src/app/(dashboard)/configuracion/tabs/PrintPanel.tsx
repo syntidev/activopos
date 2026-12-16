@@ -168,7 +168,7 @@ export function PrintPanel({ businessId, businessName, config }: Props) {
         key: 'sign', title: 'Modo de firma',
         level: info.signed === true ? 'ok' : info.signed === false ? 'warn' : 'idle',
         detail: info.signed === true
-          ? 'Firmado por el servidor: imprime sin avisos.'
+          ? 'Firmado por el servidor. Para que no pregunte cada vez, instala override.crt en QZ Tray (paso 4 de la guía).'
           : info.signed === false
             ? 'Sin certificado: autoriza una vez y marca «Recordar esta decisión» en el aviso de QZ Tray.'
             : 'Se sabe al conectar con QZ Tray.',
@@ -381,7 +381,13 @@ export function PrintPanel({ businessId, businessName, config }: Props) {
           <li>Descarga QZ Tray desde <a href={QZ_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className={styles.statusLink}>qz.io/download</a> e instálalo en la computadora que tiene la impresora.</li>
           <li>Ábrelo: vas a ver un icono junto al reloj de Windows. Debe quedar abierto mientras vendes.</li>
           <li>Vuelve aquí y pulsa «Comprobar de nuevo». Si el navegador pregunta por el acceso a tu red local, dile que sí.</li>
-          <li>Cuando QZ Tray te muestre un aviso de sitio no confiable, marca «Recordar esta decisión» y pulsa «Permitir». Solo se pide una vez.</li>
+          <li>
+            Para que QZ Tray no pregunte en cada impresión, confía en el certificado de ActivoPOS (una sola vez por equipo):
+            descarga <a href="/api/qz/certificate" download="override.crt" className={styles.statusLink}>override.crt</a>, cópialo
+            en la carpeta de instalación de QZ Tray (normalmente <code>C:\Program Files\QZ Tray\</code>), cierra QZ Tray desde el
+            icono junto al reloj (Exit) y vuelve a abrirlo. Desde ahí el aviso dice «Trusted website»: marca «Remember this decision»
+            y pulsa «Allow». Sin este archivo, QZ Tray no deja recordar el permiso y lo pide siempre.
+          </li>
           <li>Elige tu impresora en la lista y pulsa «Imprimir prueba». Si el ticket sale con la regla completa y las letras con acento bien, ya está listo.</li>
         </ol>
       </div>

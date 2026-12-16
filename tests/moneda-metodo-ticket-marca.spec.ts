@@ -172,9 +172,11 @@ test('L — esMetodoUsd lee la moneda (no el tipo); esMetodoDivisa respeta los m
   // Efectivo USD (cash) cuenta como divisa por su moneda; Pago Móvil no.
   expect(esMetodoDivisa({ id: 1, currency: 'USD' }, [])).toBe(true)
   expect(esMetodoDivisa({ id: 2, currency: 'VES' }, [])).toBe(false)
-  // Si el dueño fijó métodos Divisa, mandan ellos.
+  // Si el dueño fijó métodos Divisa, solo acotan entre los métodos en $.
   expect(esMetodoDivisa({ id: 1, currency: 'USD' }, [2])).toBe(false)
-  expect(esMetodoDivisa({ id: 2, currency: 'VES' }, [2])).toBe(true)
+  expect(esMetodoDivisa({ id: 1, currency: 'USD' }, [1])).toBe(true)
+  // Candado: un método en Bs marcado por error (Pago Móvil en 55) nunca recibe el descuento.
+  expect(esMetodoDivisa({ id: 2, currency: 'VES' }, [2])).toBe(false)
 
   const prev = process.env.CUSTOM_DOMAINS
   process.env.CUSTOM_DOMAINS = `${HOST}=${SLUG}:premium,200k.${HOST}=zz-otro-slug:evento`

@@ -37,8 +37,11 @@ export function readDescuentoDivisa(settings: unknown): DescuentoDivisaConfig {
 }
 
 export function esMetodoDivisa(method: { id: number; currency?: string | null }, divisaIds: readonly number[]): boolean {
+  // Candado (Carlos, 2026-12-16): un método en Bs (Pago Móvil, transferencia…) NUNCA recibe el descuento, aunque esté marcado
+  // en la lista. La lista del dueño solo puede ACOTAR entre los métodos en $.
+  if (!esMetodoUsd(method)) return false
   if (divisaIds.length > 0) return divisaIds.includes(method.id)
-  return esMetodoUsd(method)
+  return true
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100

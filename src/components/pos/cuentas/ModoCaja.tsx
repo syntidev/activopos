@@ -20,6 +20,7 @@ import { CuentaPanel } from './CuentaPanel'
 import { PedidoWebPanel } from './PedidoWebPanel'
 import { useComanda } from './useComanda'
 import { SepararCaja } from './SepararCaja'
+import { NuevaCuenta } from './NuevaCuenta'
 import type { CuentaFila, Seleccion } from './tipos'
 import s from './ModoCaja.module.css'
 
@@ -60,7 +61,7 @@ export interface ModoCajaDrafts {
   activeId: string
   loading:  boolean
   switchTo: (targetId: string, current: TicketState) => TicketState
-  addTab:   (current: TicketState) => Promise<TicketState | null>
+  addTab:   (current: TicketState, label?: string) => Promise<TicketState | null>
   holdTab:  (id: string, label: string, current: TicketState) => void
   sincronizar:       (id: string, current: TicketState) => Promise<{ draft: ApiDraft | null; error: string | null }>
   aplicarSeparacion: (origen: ApiDraft, destino: ApiDraft, current: TicketState, activar: 'origen' | 'destino') => TicketState
@@ -101,6 +102,15 @@ interface ModoCajaProps {
 
 const REFRESCO_MS = 30_000
 const AVISO_MS = 1600
+const RESALTE_MS = 1600
+
+/** Tecla N: solo fuera de un campo de texto y sin un diálogo encima (cobro, separar cuenta…). */
+function teclaLibre(e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false
+  const t = e.target instanceof HTMLElement ? e.target : null
+  if (t && (t.isContentEditable || t.closest('input, textarea, select'))) return false
+  return document.querySelector('[aria-modal="true"]') === null
+}
 
 const pedirEtiqueta = 'Ponle una etiqueta: mesa, nombre o «Para llevar».'
 
@@ -130,6 +140,10 @@ export function ModoCaja(props: ModoCajaProps) {
   const [preparandoSeparar, setPreparandoSeparar] = useState(false)
   // Tras "Cobrar ahora": se abre el cobro cuando la cuenta separada ya es la activa.
   const [cobrarEn, setCobrarEn] = useState<string | null>(null)
+  // "+ Nueva": campo «Mesa o nombre…» abierto en la columna de cuentas; tras crear, la cuenta activa se resalta un instante.
+  const [creando, setCreando] = useState(false)
+  const [resaltar, setResaltar] = useState(false)
+  const vistaAntes = useRef<Vista>('productos')
 
   const cargar = useCallback(() => {
     fetch('/api/pos/cuentas')
@@ -144,6 +158,12 @@ export function ModoCaja(props: ModoCajaProps) {
     const t = setInterval(() => { setAhora(new Date()); cargar() }, REFRESCO_MS)
     return () => clearInterval(t)
   }, [cargar])
+
+  useEffect(() => {
+    if (!resaltar) return
+    const t = setTimeout(() => setResaltar(false), RESALTE_MS)
+    return () => clearTimeout(t)
+  }, [resaltar])
 
   useEffect(() => {
     if (!aviso) return
@@ -228,6 +248,7 @@ export function ModoCaja(props: ModoCajaProps) {
   }
 
   const abrirCuenta = (id: string): void => {
+    setCreando(false); setResaltar(false)
     setDrawer(false); setPedidoSel(null); setVista('cuenta')
     if (id === drafts.activeId) return
     if (exigirEtiqueta({ tipo: 'cambiar', id })) return
@@ -235,15 +256,60 @@ export function ModoCaja(props: ModoCajaProps) {
     setTicket(drafts.switchTo(id, ticket))
   }
 
-  const abrirPedido = (id: number): void => { setDrawer(false); setPedidoSel(id); setVista('cuenta'); setEditando(false) }
+  const abrirPedido = (id: number): void => { setCreando(false); setDrawer(false); setPedidoSel(id); setVista('cuenta'); setEditando(false) }
 
-  const nueva = (): void => {
-    setDrawer(false); setPedidoSel(null)
+  const cerrarNueva = (): void => { setCreando(false); setVista(vistaAntes.current) }
+
+  /** "+ Nueva" (o tecla N): abre «Mesa o nombre…» en la columna de cuentas, donde el cajero ya está mirando. */
+  const abrirNueva = (): void => {
+    if (ocupado) return
+    if (creando) { cerrarNueva(); return }
+    setPedidoSel(null)
     if (exigirEtiqueta({ tipo: 'nueva' })) return
     setEditando(false); setErrorEtiqueta(null)
-    if (activa && !activa.named && !conPlatos) { setVista('productos'); buscarRef.current?.focus(); return }
-    void irACuentaVacia().then(() => { setVista('productos'); buscarRef.current?.focus() })
+    if (!creando) vistaAntes.current = vista
+    // Teléfono: la vista de cuentas; tableta: el panel deslizable. En escritorio la columna ya está a la vista.
+    setCreando(true); setVista('cuentas'); setDrawer(true)
   }
+
+  /** Crea la cuenta (con etiqueta, o sin ella = regla de siempre), la deja activa y lleva el foco al buscador de productos. */
+  const crearNueva = async (etiqueta: string): Promise<void> => {
+    setCreando(false)
+    const reusar = activa && !activa.named && !conPlatos ? activa.id
+      : drafts.tabs.find(t => t.id !== drafts.activeId && !t.named && ticketVacio(t.snapshot))?.id
+    if (!etiqueta) {
+      if (reusar !== activa?.id) await irACuentaVacia()
+    } else if (reusar) {
+      // La cuenta vacía que ya existe recibe la etiqueta (un PATCH): no se abre un borrador de más.
+      const snap = reusar === drafts.activeId ? ticket : drafts.switchTo(reusar, ticket)
+      if (reusar !== drafts.activeId) setTicket(snap)
+      drafts.holdTab(reusar, etiqueta, snap)
+    } else {
+      setOcupado(true)
+      try {
+        const nuevo = await drafts.addTab(ticket, etiqueta)
+        if (!nuevo) { toast(`Máximo ${maxTickets} cuentas abiertas por cajero`, 'warning'); return }
+        setTicket(nuevo)
+      } finally {
+        setOcupado(false)
+      }
+    }
+    if (etiqueta) setResaltar(true)
+    setDrawer(false); setVista('productos')
+    requestAnimationFrame(() => buscarRef.current?.focus())
+  }
+
+  const abrirNuevaRef = useRef(abrirNueva)
+  abrirNuevaRef.current = abrirNueva
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.key !== 'n' && e.key !== 'N') || !teclaLibre(e)) return
+      e.preventDefault()
+      abrirNuevaRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const enEspera = (): void => {
     if (!activa) return
@@ -263,7 +329,7 @@ export function ModoCaja(props: ModoCajaProps) {
     const p = pendiente
     setPendiente(null)
     if (p?.tipo === 'espera') { toast(`${etiqueta} en espera`, 'success'); void irACuentaVacia(); setVista('productos') }
-    else if (p?.tipo === 'nueva') { void irACuentaVacia(); setVista('productos') }
+    else if (p?.tipo === 'nueva') { vistaAntes.current = 'productos'; setCreando(true); setVista('cuentas'); setDrawer(true) }
     else if (p?.tipo === 'cambiar') setTicket(drafts.switchTo(p.id, ticket))
   }
 
@@ -345,7 +411,16 @@ export function ModoCaja(props: ModoCajaProps) {
             seleccion={seleccion}
             onCuenta={abrirCuenta}
             onPedido={abrirPedido}
-            onNueva={nueva}
+            onNueva={abrirNueva}
+            formNueva={creando ? (
+              <NuevaCuenta
+                abiertas={drafts.tabs.filter(t => t.named).map(t => ({ id: t.id, etiqueta: t.label }))}
+                onCrear={e => { void crearNueva(e) }}
+                onAbrir={abrirCuenta}
+                onCerrar={cerrarNueva}
+              />
+            ) : null}
+            resaltada={resaltar ? drafts.activeId : null}
           />
         </section>
 

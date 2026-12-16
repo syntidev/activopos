@@ -16,6 +16,8 @@ const createDraftSchema = z.object({
   price_mode: priceModeSchema.default('bcv'),
   // Cliente del ticket: se guarda en el borrador para que el cobro conserve client_id (se valida contra el negocio de la sesión).
   client_id: z.number().int().positive().nullable().optional(),
+  // Modo Caja "+ Nueva": la cuenta nace ya con su etiqueta (mesa o nombre), sin esperar al primer plato. Mismo tope que el PATCH.
+  label: z.string().trim().max(20).optional(),
 })
 
 // Tope configurable por negocio (Configuración > General) -- reemplaza el
@@ -158,6 +160,7 @@ export async function POST(req: NextRequest) {
           total_bs,
           rate_used:     rate,
           notes:         body.notes ?? null,
+          draft_label:   body.label || null,
           ...(saleItemsData.length > 0 && {
             items: { create: saleItemsData },
           }),

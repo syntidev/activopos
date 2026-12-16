@@ -451,6 +451,40 @@
 .etiquetaFila > :first-child { flex: 1 1 auto; min-width: 0; }
 .sugerencias { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
+/* "+ Nueva": «Mesa o nombre…» justo debajo del botón, en la columna de cuentas. */
+.nuevaForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 var(--space-5) var(--space-3);
+  animation: lineaEntra var(--pos-enter-ms) var(--pos-ease-out);
+  scroll-margin-top: var(--space-3);
+}
+.nuevaAyuda { margin: 0; font-size: var(--text-xs); color: var(--text-secondary); }
+.nuevaRepetida {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--pos-ambar-soft);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.chipTenue { color: var(--text-secondary); }
+.chipTenue:hover { color: var(--text-primary); }
+/* Sin teclado físico (teléfono, tableta) la pista de Enter/Esc no aplica. */
+@media (pointer: coarse) { .nuevaAyuda { display: none; } }
+
+/* Cuenta recién creada: un pulso del anillo de foco que se apaga solo (sin movimiento con movimiento reducido). */
+.fila[data-nueva='1'] { animation: filaNueva var(--pos-resalte-ms) var(--pos-ease-out); }
+@keyframes filaNueva {
+  from { box-shadow: 0 0 0 var(--ctl-focus-width) var(--pos-navy-ring); background: var(--pos-cobro-soft); }
+}
+
 .menuWrap { position: relative; flex: 0 0 auto; }
 /* Barra de acciones de la cuenta: Marchar · Imprimir ▾ · ⋯ (una fila también a 390 px). */
 .accionesCuenta { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex: 0 0 auto; }
@@ -667,6 +701,7 @@
   .raiz[data-vista='productos'] .productos,
   .raiz[data-vista='cuenta'] .cuenta { display: flex; }
   .productosCabecera, .columnaCabecera, .cuentasFiltros, .cuentaCabecera, .pie { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .nuevaForm { margin-left: var(--space-4); margin-right: var(--space-4); }
   .grilla { padding-left: var(--space-4); padding-right: var(--space-4); }
   .pista { display: none; }
 
@@ -706,7 +741,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fila, .tarjeta, .chip, .modo, .extraBoton, .cuentas { transition: none; }
-  .lineaEntra, .menu, .avisoAgregado { animation: none; }
+  .lineaEntra, .menu, .avisoAgregado, .nuevaForm { animation: none; }
+  .fila[data-nueva='1'] { animation: none; box-shadow: 0 0 0 var(--ctl-focus-width) var(--pos-navy-ring); }
   .spinner { animation-duration: 2s; }
   .tarjeta:hover:not(:disabled), .tarjeta:active:not(:disabled), .fila:active, .extraBoton:active { transform: none; }
 }

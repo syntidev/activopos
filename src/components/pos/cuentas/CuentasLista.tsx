@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { AlertTriangle, Clock, Globe, Plus, Search } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
 import { plano } from '@/lib/catalog-deportes'
@@ -23,6 +24,10 @@ interface CuentasListaProps {
   onCuenta:       (id: string) => void
   onPedido:       (id: number) => void
   onNueva:        () => void
+  /** Campo «Mesa o nombre…» de "+ Nueva" (NuevaCuenta), debajo del botón; null = cerrado. */
+  formNueva:      ReactNode
+  /** Cuenta recién creada: se resalta un instante y se trae a la vista. */
+  resaltada:      string | null
 }
 
 /** Varias palabras = Y; sin tildes ni mayúsculas (convención de búsqueda híbrida de CLAUDE.md). */
@@ -33,9 +38,16 @@ function coincide(campos: ReadonlyArray<string | null | undefined>, q: string): 
   return palabras.every(p => texto.includes(p.replace(/^#/, '')))
 }
 
-export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiquetasCobradas, seleccion, onCuenta, onPedido, onNueva }: CuentasListaProps) {
+export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiquetasCobradas, seleccion, onCuenta, onPedido, onNueva, formNueva, resaltada }: CuentasListaProps) {
   const [q, setQ] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todas')
+  const listaRef = useRef<HTMLUListElement | null>(null)
+
+  // La cuenta nueva queda en su lugar del orden por antigüedad (la más vieja arriba: alerta de 1 h); se trae a la vista.
+  useEffect(() => {
+    if (!resaltada) return
+    listaRef.current?.querySelector<HTMLElement>(`[data-cuenta-id="${CSS.escape(resaltada)}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [resaltada])
 
   const abiertas = useMemo(() => cuentas.filter(c => coincide([c.etiqueta], q)), [cuentas, q])
   const pendientes = useMemo(() => porCobrar.filter(p => coincide([p.order_number, p.cliente, 'web'], q)), [porCobrar, q])
@@ -52,8 +64,14 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
     <>
       <div className={s.columnaCabecera}>
         <h2 className={s.columnaTitulo}>Cuentas de hoy</h2>
-        <Button variant="primary" size="sm" leftIcon={<Plus size={16} aria-hidden="true" />} onClick={onNueva}>Nueva</Button>
+        <Button
+          variant="primary" size="sm" leftIcon={<Plus size={16} aria-hidden="true" />} onClick={onNueva}
+          title="Nueva cuenta (tecla N)" aria-keyshortcuts="N" aria-expanded={formNueva !== null} data-testid="cuentas-nueva"
+        >
+          Nueva
+        </Button>
       </div>
+      {formNueva}
       <div className={s.cuentasFiltros}>
         <Input
           type="search"
@@ -81,7 +99,7 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
             {abiertas.length === 0 ? (
               <p className={s.vacio}>{cuentas.length === 0 ? 'Sin cuentas abiertas. Las que pongas en espera aparecen aquí.' : 'Ninguna coincide con la búsqueda.'}</p>
             ) : (
-              <ul className={s.lista} data-testid="cuentas-abiertas">
+              <ul ref={listaRef} className={s.lista} data-testid="cuentas-abiertas">
                 {abiertas.map(c => (
                   <li key={c.id}>
                     {/* ui-ok: fila de lista seleccionable (cuenta abierta) */}
@@ -89,6 +107,8 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
                       type="button"
                       className={s.fila}
                       data-edad={c.edad}
+                      data-cuenta-id={c.id}
+                      data-nueva={resaltada === c.id ? '1' : undefined}
                       data-testid="cuenta-fila"
                       aria-current={seleccion.tipo === 'cuenta' && seleccion.id === c.id ? 'true' : undefined}
                       onClick={() => onCuenta(c.id)}

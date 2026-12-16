@@ -104,18 +104,35 @@ export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob
     { left: 'Comprobante de venta', muted: true },
     { left: `N° ${s.ticket_number}`, bold: true },
   ]
-  if (s.sold_at) rows.push({ left: new Date(s.sold_at).toLocaleString('es-VE'), muted: true })
+  if (s.sold_at) rows.push({ left: new Date(s.sold_at).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }), muted: true })
+  if (s.cashier_name) rows.push({ left: `Atendió: ${s.cashier_name}`, muted: true })
   if (s.client_name) rows.push({ left: `Cliente: ${s.client_name}`, muted: true })
   if (s.table) rows.push({ left: `Mesa ${s.table.label}${s.table.waiter_name ? ` · Mesonero ${s.table.waiter_name}` : ''}`, muted: true })
   rows.push({ left: '', gap: 8 })
+  // Cada valor en $ y Bs (regla de moneda dual): la línea en $ y debajo su Bs, a la misma tasa de la venta.
+  let subtotalUsd = 0
   for (const i of s.items) {
-    const label = `${i.name}${i.variant_label ? ` (${i.variant_label})` : ''} x${i.quantity}`
+    const label = `${i.quantity} × ${i.name}${i.variant_label ? ` (${i.variant_label})` : ''}`
     rows.push({ left: label, right: `$${i.subtotal_usd.toFixed(2)}` })
+    rows.push({ left: i.quantity !== 1 ? `$${i.price_per_unit_usd.toFixed(2)} c/u` : '', right: bs(i.subtotal_bs), muted: true })
+    if (i.discount_usd > 0) rows.push({ left: '   Descuento', right: `−$${i.discount_usd.toFixed(2)}`, muted: true })
+    subtotalUsd += i.subtotal_usd
   }
   rows.push({ left: '', gap: 8 })
+  const dd = s.descuento_divisa && s.descuento_divisa.usd > 0 ? s.descuento_divisa : null
+  // Si el total difiere de la suma de líneas (descuento en divisa u otro ajuste), se muestra el subtotal y la diferencia explicada.
+  if (dd || Math.abs(subtotalUsd - s.total_usd) > 0.005) {
+    rows.push({ left: 'Subtotal', right: `$${subtotalUsd.toFixed(2)}` })
+    if (dd) {
+      rows.push({ left: `Descuento pago en divisa (−${dd.pct} %)`, right: `−$${dd.usd.toFixed(2)}` })
+    } else {
+      const diff = s.total_usd - subtotalUsd
+      rows.push({ left: diff < 0 ? 'Descuento' : 'Cargo', right: `${diff < 0 ? '−' : '+'}$${Math.abs(diff).toFixed(2)}` })
+    }
+  }
   rows.push({ left: 'Total', right: `$${s.total_usd.toFixed(2)}`, bold: true })
   rows.push({ left: `Tasa BCV ${s.rate.toFixed(2)}`, right: bs(s.total_bs), muted: true })
-  if (s.payments.length > 0) rows.push({ left: `Pago: ${s.payments.map(p => p.method).join(', ')}`, muted: true })
+  for (const p of s.payments) rows.push({ left: `Pagó con ${p.method}`, right: `$${p.amount_usd.toFixed(2)}`, muted: true })
   if (s.tips && s.tips.length > 0) {
     const usd = s.tips.reduce((a, t) => a + t.amount_usd, 0)
     const tbs = s.tips.reduce((a, t) => a + t.amount_bs, 0)

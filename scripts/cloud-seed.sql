@@ -52,3 +52,7 @@ WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = 'super_admin');
 -- Una categoría en el 267: Alta rápida (/api/quick-add/context) usa la primera categoría del negocio.
 INSERT INTO categories (business_id, name, sort_order, active)
 SELECT 267, 'ZZ D General', 0, 1 WHERE NOT EXISTS (SELECT 1 FROM categories WHERE business_id = 267);
+
+-- Alta rápida (alta-rapida, alta-rapida-camara) elige la categoría "Accesorios" del 267 por etiqueta.
+INSERT INTO categories (business_id, name, sort_order, active)
+SELECT 267, 'Accesorios', 1, 1 WHERE NOT EXISTS (SELECT 1 FROM categories WHERE business_id = 267 AND name = 'Accesorios');

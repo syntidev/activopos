@@ -7,6 +7,7 @@ import { rutaFicha } from '@/lib/catalog/nav'
 import { useEnlaceV2 } from './enlaces'
 import type { ProductoV2 } from '@/types/catalogo-v2'
 import { ControlCantidad } from './ControlCantidad'
+import { FotoProducto } from './FotoProducto'
 import styles from './producto.module.css'
 
 export interface FilaProductoProps {
@@ -33,7 +34,7 @@ export function FilaProducto({ producto: p, tasa, telefono, bsSoloTotal, forma =
     <article className={`${forma === 'tarjeta' ? styles.tarjeta : styles.fila} ${p.estado === 'agotado' ? styles.apagado : ''}`}>
       <div className={styles.foto}>
         {p.foto ? (
-          <img src={p.foto} alt="" loading={prioridad ? 'eager' : 'lazy'} decoding="async" />
+          <FotoProducto src={p.foto} prioridad={prioridad} />
         ) : (
           <ImageOff size={24} strokeWidth={1.5} className={styles.sinFoto} aria-hidden="true" />
         )}

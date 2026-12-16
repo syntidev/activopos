@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { descartarPedidoRecibido, guardarPedidoRecibido, leerPedidosRecibidos } from '@/lib/catalog/v2'
 import type { NegocioV2, PedidoRecibidoV2, TasaV2 } from '@/types/catalogo-v2'
 import { useCart } from '../CartContext'
@@ -26,7 +26,7 @@ interface Props {
   onBuscar:      () => void
   /** Entre el encabezado y el cuerpo: banda, franja, pestañas o chips. */
   cabecera?:     ReactNode
-  /** La pantalla trae su propia barra fija (ficha: precio + cantidad + Agregar): sin barra del pedido; se abre desde el encabezado. */
+  /** La pantalla trae su propia barra fija (ficha: precio + cantidad + Agregar): sin barra del pedido (queda el del encabezado). */
   barraPropia?:  boolean
   /** Capas propias de la pantalla (búsqueda a pantalla completa). */
   capas?:        ReactNode
@@ -46,7 +46,7 @@ export const useMarcoV2 = (): MarcoCtx => useContext(Ctx)
 export function MarcoV2({ negocio, tasa, pie, razonSocial, porPeso, barraBusqueda, onBuscar, cabecera, barraPropia = false, capas, children }: Props) {
   const { subtotalUsd } = useCart()
   const escritorio = useEscritorio()
-  const { unidades, kg } = useResumenPedido(porPeso)
+  const { unidades, kg, lineasKg } = useResumenPedido(porPeso)
 
   const [info, setInfo]                   = useState(false)
   const [pedidoAbierto, setPedidoAbierto] = useState(false)
@@ -68,9 +68,17 @@ export function MarcoV2({ negocio, tasa, pie, razonSocial, porPeso, barraBusqued
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [negocio.slug])
   const cerrarPedido = useCallback(() => setPedidoAbierto(false), [])
-  const abrirPedido = useCallback(() => setPedidoAbierto(true), [])
+  const lateral = useRef<HTMLElement>(null)
+  // Teléfono: el pedido se abre a pantalla completa. Computador: vive en el panel lateral; se lleva a la vista y recibe el foco.
+  const abrirPedido = useCallback((): void => {
+    if (!escritorio) { setPedidoAbierto(true); return }
+    const panel = lateral.current
+    if (!panel) return
+    const r = panel.getBoundingClientRect()
+    if (r.top < 0 || r.bottom > window.innerHeight) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    panel.querySelector<HTMLElement>('[data-testid="pedido"]')?.focus({ preventScroll: true })
+  }, [escritorio])
   const cerrarInfo = useCallback(() => setInfo(false), [])
-  const hayPedido = unidades > 0 || kg > 0
 
   return (
     <Ctx.Provider value={{ abrirPedido, escritorio }}>
@@ -80,7 +88,7 @@ export function MarcoV2({ negocio, tasa, pie, razonSocial, porPeso, barraBusqued
           onBuscar={onBuscar}
           onInfo={() => setInfo(true)}
           barra={barraBusqueda}
-          pedido={barraPropia && hayPedido ? { unidades, kg, onAbrir: abrirPedido } : null}
+          pedido={{ unidades, kg, lineasKg, totalUsd: subtotalUsd, tasa: tasa.valor, onAbrir: abrirPedido }}
         />
 
         {cabecera}
@@ -99,7 +107,7 @@ export function MarcoV2({ negocio, tasa, pie, razonSocial, porPeso, barraBusqued
             {children}
           </main>
 
-          <aside className={styles.lateral} aria-label="Pedido">
+          <aside ref={lateral} className={styles.lateral} aria-label="Pedido">
             <PedidoUnaPantalla
               negocio={negocio}
               tasa={tasa}

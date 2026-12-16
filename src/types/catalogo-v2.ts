@@ -51,13 +51,23 @@ export interface NegocioV2 {
   /** Texto libre de Configuración (catalog_hours). */
   horarioTexto: string | null
   estado:      EstadoAbiertoV2 | null
-  /** Banda de portada (≤160 px). null = sin portada. */
-  portada:     { src: string; srcSet: string } | null
+  /** Portada PROPIA del negocio, mostrada entera a su proporción real. null = sin portada propia (cabecera simple). */
+  portada:     PortadaV2 | null
   metodosPago: string[]
   /** Nombre del método financiadora (is_financing) — viaja como payment_method al elegir Cashea. */
   financiadora: string | null
   /** Delivery configurado (settings.delivery). null = sin delivery: la franja no dice nada de envío. */
   entrega:     { tarifaUsd: number | null; zonas: number } | null
+}
+
+export interface PortadaV2 {
+  src:    string
+  srcSet: string
+  /** Medidas reales (px) de la imagen: dan la proporción de la caja (sin recorte y sin salto de diseño). */
+  ancho:  number
+  alto:   number
+  /** Enfoque de Configuración como object-position ("50% 50%" si no hay). */
+  foco:   string
 }
 
 /** Tasa del día con la que se calcula todo Bs (Bs = USD × tasa). */

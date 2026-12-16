@@ -14,6 +14,18 @@ const inter = localFont({
   display: 'swap',
 })
 
+/** Fraunces autoalojada (OFL-fraunces.txt): display del sistema para el nombre del negocio y los títulos. Sin precarga: el LCP es la
+ *  portada o la primera foto, y el texto sale con el respaldo serif hasta que llega (swap). */
+const fraunces = localFont({
+  src: [
+    { path: '../../../../fonts/fraunces-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../../../../fonts/fraunces-latin.woff2', weight: '700', style: 'normal' },
+  ],
+  variable: '--font-gen-display',
+  display: 'swap',
+  preload: false,
+})
+
 interface Props {
   slug:     string
   /** theme_color del negocio: es todo el tema (--biz-color). */
@@ -23,12 +35,12 @@ interface Props {
   children: ReactNode
 }
 
-/** Raíz común de las tres pantallas del 360 (portada, listado y ficha): siempre clara, fuente, color de marca y enlaces. */
+/** Raíz común de las tres pantallas del 360 (portada, listado y ficha): siempre clara, fuentes (Inter + Fraunces), color de marca y enlaces. */
 export function RaizV2({ slug, color, vista, children }: Props) {
   return (
     <div
       data-theme="light"
-      className={`${inter.variable} ${styles.raiz}`}
+      className={`${inter.variable} ${fraunces.variable} ${styles.raiz}`}
       style={color ? ({ '--biz-color': color } as CSSProperties) : undefined}
     >
       <EnlacesV2 slug={slug} vista={vista}>{children}</EnlacesV2>

@@ -241,7 +241,8 @@ export function TabEmpresa({ businessId: _businessId, horarioSemanal = false }: 
         <div className={styles.formDivider} />
 
         <div className={styles.fieldRow}>
-          <Input label="Teléfono" value={form.phone} onChange={set('phone')} placeholder="0412-0000000" hint="Opcional" />
+          <Input label="Teléfono" value={form.phone} onChange={set('phone')} placeholder="0412-0000000"
+            hint={form.phone.trim() ? 'Opcional' : 'Sin teléfono, los pedidos del catálogo no abren tu WhatsApp: el cliente deja su número y tú lo contactas.'} />
           <Input label="Correo"   type="email" value={form.email} onChange={set('email')} placeholder="info@empresa.com" hint="Opcional" />
         </div>
 

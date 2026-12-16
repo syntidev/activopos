@@ -1,31 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { esRecorte } from '@/lib/imagen-recorte'
 import styles from './carta.module.css'
-
-/** Lado del lienzo de muestra: basta para leer las 4 esquinas sin costo. */
-const MUESTRA = 24
-/** Una esquina con alfa por debajo de esto cuenta como transparente. */
-const ALFA_TRANSPARENTE = 16
-
-/**
- * ¿La foto viene recortada (fondo transparente)? Mira las 4 esquinas en un lienzo chico.
- * Las fotos salen de /storage del mismo dominio, así que el lienzo no queda "contaminado". Si algo falla → false (cuadro de siempre).
- */
-function esRecorte(img: HTMLImageElement): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    canvas.width = MUESTRA
-    canvas.height = MUESTRA
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) return false
-    ctx.drawImage(img, 0, 0, MUESTRA, MUESTRA)
-    const esquinas: ReadonlyArray<readonly [number, number]> = [[0, 0], [MUESTRA - 1, 0], [0, MUESTRA - 1], [MUESTRA - 1, MUESTRA - 1]]
-    return esquinas.filter(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3] < ALFA_TRANSPARENTE).length >= 3
-  } catch {
-    return false
-  }
-}
 
 /**
  * Plato sobre la rueda (ley D). Con foto cuadrada: cuadro carbón de siempre. Con PNG/WebP recortado: sin cuadro,

@@ -26,11 +26,16 @@
   background: var(--gen-foto-bg);
 }
 
+/* Un solo tratamiento de foto: marco cuadrado fijo, cover (llena el marco). Un recorte con fondo transparente
+   (data-recorte, FotoProducto) va en contain sobre el fondo de la tarjeta: sin franja gris. El gris queda solo para "sin foto". */
 .foto img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
+
+.foto:has(img[data-recorte]) { background: var(--gen-bg); }
+.foto img[data-recorte] { object-fit: contain; }
 
 .sinFoto { color: var(--gen-muted); opacity: 0.55; }
 
@@ -107,7 +112,7 @@
   transition: transform 160ms ease-out, box-shadow 160ms ease-out;
 }
 
-.tarjeta .foto { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 0; }
+.tarjeta .foto { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 0; }
 .tarjeta .info { flex: 1; padding: var(--space-3) var(--space-3) 0; }
 .tarjeta .precio { flex-direction: column; align-items: flex-start; }
 .tarjeta .sep { display: none; }
@@ -130,7 +135,7 @@
     box-shadow: var(--gen-shadow-card);
     transition: transform 160ms ease-out, box-shadow 160ms ease-out;
   }
-  .fila .foto { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 0; }
+  .fila .foto { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 0; }
   .fila .info { flex: 1; padding: var(--space-3) var(--space-3) 0; }
   .fila .precio { flex-direction: column; align-items: flex-start; }
   .fila .sep { display: none; }

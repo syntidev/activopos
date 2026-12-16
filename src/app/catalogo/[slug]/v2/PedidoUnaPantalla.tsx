@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
-import { AlertTriangle, ImageOff, Loader2, MapPin, MessageCircle, Minus, Plus, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, ChevronRight, ImageOff, Loader2, MapPin, MessageCircle, Minus, Plus, Send, X } from 'lucide-react'
 import { useCart, WEIGHT_STEP } from '../CartContext'
 import { CheckoutPaymentKind } from '@/components/catalog/CheckoutPaymentKind'
 import { WEIGHT_STEP_CATALOGO_V2, fmtBs, fmtKg, fmtUsd } from '@/lib/catalog/v2'
 import type { NegocioV2, PedidoRecibidoV2, TasaV2 } from '@/types/catalogo-v2'
 import { usePedido } from './usePedido'
+import { FotoProducto } from './FotoProducto'
 import styles from './pedido.module.css'
 
 interface Props {
@@ -27,14 +28,18 @@ interface Props {
 const TOPE_PENDIENTES = 3
 
 /**
- * Pedido en 1 pantalla (sin modal sobre cajón): líneas, datos, entrega, pago, total $ y Bs con tasa y fecha y
- * "Enviar pedido por WhatsApp". Lo que puede impedir el pedido se avisa ARRIBA, antes de rellenar.
+ * Pedido en 1 pantalla (sin modal sobre cajón ni asistente de pasos). De entrada solo el resumen: líneas, total $ y Bs con tasa
+ * y fecha y "Hacer pedido". Al pulsarlo se despliegan, en la misma pantalla, datos, entrega y pago con "Enviar pedido".
+ * Lo que puede impedir el pedido se avisa ARRIBA, antes de rellenar. Nada de configuración interna del negocio al cliente.
  */
 export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio, onCerrar, onEnviado, pendientes }: Props) {
   const { cart, updateCartQty } = useCart()
   const visible = escritorio || abierto
   const p = usePedido(negocio.slug, negocio.financiadora, visible, onEnviado, tasa.valor)
   const cerrarRef = useRef<HTMLButtonElement>(null)
+  const datosRef = useRef<HTMLFieldSetElement>(null)
+  /** Datos, entrega y pago: plegados hasta "Hacer pedido". */
+  const [datos, setDatos] = useState(false)
 
   // Pantalla completa en teléfono: bloquea el scroll de fondo, Escape cierra y el foco entra al diálogo.
   useEffect(() => {
@@ -49,6 +54,21 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
 
   const vacio = cart.length === 0
   const deshabilitado = p.enviando
+  const conWhatsapp = negocio.telefono.length > 0
+
+  // Sin productos vuelve al resumen: el próximo pedido empieza otra vez por "Hacer pedido".
+  useEffect(() => { if (vacio) setDatos(false) }, [vacio])
+
+  const hacerPedido = (): void => {
+    setDatos(true)
+    // Tras desplegar: los datos a la vista y el foco en el primer campo vacío.
+    window.setTimeout(() => {
+      const caja = datosRef.current
+      caja?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const vacioCampo = Array.from(caja?.querySelectorAll<HTMLInputElement>('input') ?? []).find(i => !i.value)
+      vacioCampo?.focus({ preventScroll: true })
+    }, 30)
+  }
 
   return (
     <div
@@ -57,6 +77,7 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
       aria-modal={escritorio ? undefined : true}
       aria-label="Tu pedido"
       data-testid="pedido"
+      tabIndex={-1}
     >
       <div className={styles.cabeza}>
         <h2 className={styles.titulo}>Tu pedido</h2>
@@ -72,21 +93,13 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
       ) : (
         <div className={styles.cuerpo}>
           {/* ── Avisos ANTES de rellenar ─────────────────────── */}
-          {(pendientes >= TOPE_PENDIENTES || !negocio.telefono) && (
+          {pendientes >= TOPE_PENDIENTES && (
             <div className={styles.avisos} role="status">
-              {pendientes >= TOPE_PENDIENTES && (
-                <p className={styles.aviso} data-testid="aviso-pendientes">
-                  <AlertTriangle size={16} aria-hidden="true" />
-                  Ya tienes {pendientes} pedidos pendientes en este negocio. Se admiten {TOPE_PENDIENTES} sin atender por teléfono:
-                  espera a que los confirmen antes de enviar otro.
-                </p>
-              )}
-              {!negocio.telefono && (
-                <p className={styles.aviso}>
-                  <AlertTriangle size={16} aria-hidden="true" />
-                  Este negocio aún no tiene WhatsApp configurado: tu pedido se registra con un número y lo coordinas directamente.
-                </p>
-              )}
+              <p className={styles.aviso} data-testid="aviso-pendientes">
+                <AlertTriangle size={16} aria-hidden="true" />
+                Ya tienes {pendientes} pedidos pendientes en este negocio. Se admiten {TOPE_PENDIENTES} sin atender por teléfono:
+                espera a que los confirmen antes de enviar otro.
+              </p>
             </div>
           )}
 
@@ -101,7 +114,7 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
               return (
                 <li key={`${i.product_id}-${i.variant_id ?? 'b'}`} className={styles.linea}>
                   <span className={styles.lineaFoto}>
-                    {i.image_url ? <img src={i.image_url} alt="" loading="lazy" /> : <ImageOff size={18} aria-hidden="true" />}
+                    {i.image_url ? <FotoProducto src={i.image_url} /> : <ImageOff size={18} aria-hidden="true" />}
                   </span>
                   <span className={styles.lineaInfo}>
                     <span className={styles.lineaNombre}>{i.name}</span>
@@ -122,8 +135,18 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
             })}
           </ul>
 
+          {!datos && <Totales p={p} tasa={tasa} />}
+
+          {!datos && (
+            <button type="button" className={styles.enviar} onClick={hacerPedido} data-testid="hacer-pedido">
+              Hacer pedido
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          )}
+
+          {datos && (<>
           {/* ── Tus datos ───────────────────────────────────── */}
-          <fieldset className={styles.bloque} disabled={deshabilitado}>
+          <fieldset ref={datosRef} className={`${styles.bloque} ${styles.bloqueDatos}`} disabled={deshabilitado}>
             <legend className={styles.bloqueTitulo}>Tus datos</legend>
             {p.memoria && (
               <p className={styles.memoria} role="status" data-testid="checkout-memory-notice">
@@ -253,23 +276,7 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
             )}
           </fieldset>
 
-          {/* ── Total y envío ───────────────────────────────── */}
-          <div className={styles.totales}>
-            {p.costoEnvio > 0 && (
-              <>
-                <p className={styles.filaTotal}><span>Productos</span><span>{fmtUsd(p.subtotalUsd)} · {fmtBs(p.subtotalUsd, tasa.valor)}</span></p>
-                <p className={styles.filaTotal}><span>Envío</span><span>{fmtUsd(p.costoEnvio)} · {fmtBs(p.costoEnvio, tasa.valor)}</span></p>
-              </>
-            )}
-            <p className={styles.total} data-testid="pedido-total">
-              <span>Total</span>
-              <span className={styles.totalMontos}>
-                <b>{fmtUsd(p.totalUsd)}</b>
-                <b>{fmtBs(p.totalUsd, tasa.valor)}</b>
-              </span>
-            </p>
-            <p className={styles.tasa}>Tasa BCV {tasa.valor.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {tasa.fecha}</p>
-          </div>
+          <Totales p={p} tasa={tasa} />
 
           {p.error && <p className={styles.error} role="alert" data-testid="checkout-error">{p.error}</p>}
           {p.faltan.length > 0 && <p className={styles.faltan}>Para enviar falta {p.faltan.join(', ')}.</p>}
@@ -281,11 +288,36 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
             disabled={deshabilitado || p.faltan.length > 0 || (p.esCashea && p.bloqueadosCashea.length > 0)}
             data-testid="checkout-submit"
           >
-            {p.enviando ? <Loader2 size={18} className={styles.girar} aria-hidden="true" /> : <MessageCircle size={18} aria-hidden="true" />}
-            {p.enviando ? 'Enviando…' : 'Enviar pedido por WhatsApp'}
+            {p.enviando ? <Loader2 size={18} className={styles.girar} aria-hidden="true" />
+              : conWhatsapp ? <MessageCircle size={18} aria-hidden="true" /> : <Send size={18} aria-hidden="true" />}
+            {p.enviando ? 'Enviando…' : conWhatsapp ? 'Enviar pedido por WhatsApp' : 'Enviar pedido'}
           </button>
+          {!conWhatsapp && <p className={styles.faltan} data-testid="pedido-contacto">Te contactaremos al número que dejes.</p>}
+          </>)}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Total del pedido ($ y Bs, con envío si aplica) con la tasa y la fecha: igual en el resumen y con los datos desplegados. */
+function Totales({ p, tasa }: { p: ReturnType<typeof usePedido>; tasa: TasaV2 }) {
+  return (
+    <div className={styles.totales}>
+      {p.costoEnvio > 0 && (
+        <>
+          <p className={styles.filaTotal}><span>Productos</span><span>{fmtUsd(p.subtotalUsd)} · {fmtBs(p.subtotalUsd, tasa.valor)}</span></p>
+          <p className={styles.filaTotal}><span>Envío</span><span>{fmtUsd(p.costoEnvio)} · {fmtBs(p.costoEnvio, tasa.valor)}</span></p>
+        </>
+      )}
+      <p className={styles.total} data-testid="pedido-total">
+        <span>Total</span>
+        <span className={styles.totalMontos}>
+          <b>{fmtUsd(p.totalUsd)}</b>
+          <b>{fmtBs(p.totalUsd, tasa.valor)}</b>
+        </span>
+      </p>
+      <p className={styles.tasa}>Tasa BCV {tasa.valor.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {tasa.fecha}</p>
     </div>
   )
 }

@@ -38,6 +38,7 @@
 .preTotal { display: flex; justify-content: space-between; align-items: flex-end; padding-top: 12px; }
 .preTotal span { font: 600 12px var(--rs-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--rs-ink-2); }
 .preTotal strong { font: 700 26px var(--rs-mono); letter-spacing: -0.02em; text-align: right; }
+.preDivisa { margin: 8px 0 0; font: 600 12.5px/1.45 var(--rs-ui); color: var(--rs-ink-2); text-align: right; }
 
 /* Dividir */
 .split { display: flex; flex-direction: column; gap: 12px; }

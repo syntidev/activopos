@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useToast } from '@/components/ui'
 import { calcularMarcha, claveLinea, hayMarcha } from '@/lib/comanda'
 import { agruparExtras } from '@/lib/pos-modo-cuentas'
+import { lineaPagandoEnDivisa } from '@/lib/descuento-divisa'
 import { colsForPaper, renderPreview } from '@/lib/printing/escpos'
 import { layoutAnulado, layoutComanda, layoutCuenta, trabajoCuenta, trabajosMarcha } from '@/lib/printing/comanda-layout'
 import { printTrabajosThermal } from '@/lib/thermal-print'
@@ -40,8 +41,9 @@ export interface ComandaUi {
   reimprimirComanda: () => Promise<void>
   /** Vuelve a leer el estado (tras Separar cuenta, lo marchado de la cuenta cambia sin cambiar de cuenta). */
   recargar:         () => Promise<void>
-  /** Anular una cuenta ya marchada: imprime ANULADO con todo lo marchado (y queda en la bitácora). Sin marchado, no hace nada. */
-  anularMarchado:   () => Promise<void>
+  /** Anular una cuenta ya marchada: imprime ANULADO con todo lo marchado (y queda en la bitácora). Con `merma`, lo marchado
+   *  sale del inventario como merma. Sin marchado, no hace nada. */
+  anularMarchado:   (opts: { merma: boolean }) => Promise<void>
   /** La cuenta tiene platos marchados vivos (anularla debe avisar a cocina). */
   hayMarchado:      boolean
 }
@@ -124,7 +126,7 @@ export function useComanda({ draftId, ticket, totals, rate, etiqueta, usuario, o
       body: JSON.stringify({ accion: 'cuenta', items: itemsApi(ticket) }),
     })
     if (!r.ok) return null
-    const body = await r.json() as { reimpresion: boolean; nombres: NombresCuenta; meta: ImpresionMeta }
+    const body = await r.json() as { reimpresion: boolean; nombres: NombresCuenta; meta: ImpresionMeta; divisa_pct?: number | null }
     const lineas = agruparExtras(ticket.items).flatMap(({ plato, extras }) => [plato, ...extras]).map(i => {
       const n = body.nombres[claveLinea(i.product_id, i.variant_id)]
       return {
@@ -136,6 +138,7 @@ export function useComanda({ draftId, ticket, totals, rate, etiqueta, usuario, o
       etiqueta: etiqueta ?? 'Cuenta', usuario, at: new Date().toISOString(), lineas,
       subtotal_usd: totals.subtotal_usd, descuento_usd: totals.discount_usd, cargo_usd: totals.cargo_usd, iva_usd: totals.iva_usd,
       total_usd: totals.total_usd, total_bs: totals.total_bs, rate,
+      divisa: lineaPagandoEnDivisa(totals.total_usd, body.divisa_pct),
     }
     return { cuenta, reimpresion: body.reimpresion, meta: body.meta }
   }, [draftId, ticket, etiqueta, usuario, totals, rate])
@@ -213,15 +216,16 @@ export function useComanda({ draftId, ticket, totals, rate, etiqueta, usuario, o
     )
   }, [estado, imprimir])
 
-  const anularMarchado = useCallback(async (): Promise<void> => {
+  const anularMarchado = useCallback(async ({ merma }: { merma: boolean }): Promise<void> => {
     if (esLocal(draftId) || !estado || Object.keys(estado.marchado).length === 0) return
     try {
       const r = await fetch(`/api/pos/cuentas/${draftId}/comanda`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accion: 'anular', etiqueta: (etiqueta ?? estado.ultima?.etiqueta ?? 'Cuenta').slice(0, 20) }),
+        body: JSON.stringify({ accion: 'anular', etiqueta: (etiqueta ?? estado.ultima?.etiqueta ?? 'Cuenta').slice(0, 20), merma }),
       })
       if (!r.ok) { toast('No se pudo avisar la anulación a cocina: avísales de palabra.', 'warning'); return }
-      const body = await r.json() as { comanda: ComandaImpresa | null; meta: ImpresionMeta }
+      const body = await r.json() as { comanda: ComandaImpresa | null; meta: ImpresionMeta; merma?: number }
+      if (body.merma && body.merma > 0) toast('Merma registrada en inventario', 'success')
       const comanda = body.comanda
       if (!comanda || comanda.anuladas.length === 0) return
       const meta = body.meta

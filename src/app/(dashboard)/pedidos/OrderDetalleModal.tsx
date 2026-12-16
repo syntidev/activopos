@@ -81,6 +81,9 @@ interface PricedLine {
   price_source: PriceSource
 }
 
+/** Paso de los botones ± en líneas por peso: el mismo del POS (TicketPanel, QtyInput). */
+const PASO_PESO_KG = 0.1
+
 export interface OrderDetail extends FinancingColumns, PedidoPagoFields {
   id: number
   order_number: string
@@ -305,9 +308,15 @@ export function OrderDetalleModal({ open, orderId, onClose, onUpdated, onDeliver
     setPickingId(null)
   }
 
+  // ± por peso = paso del POS (0,1 kg) y nunca llega a 0 ni sube por el "−"; por unidad, enteros desde 1.
   const changeQty = (idx: number, delta: number) => {
     setItems((prev) =>
-      prev.map((item, i) => (i === idx ? { ...item, quantity: Math.max(1, item.quantity + delta) } : item))
+      prev.map((item, i) => {
+        if (i !== idx) return item
+        if (item.sale_mode !== 'weight') return { ...item, quantity: Math.max(1, item.quantity + delta) }
+        const next = Math.round((item.quantity + delta * PASO_PESO_KG) * 1000) / 1000
+        return next > 0 ? { ...item, quantity: next } : item
+      })
     )
   }
 

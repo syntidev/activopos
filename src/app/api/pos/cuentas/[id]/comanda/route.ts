@@ -5,6 +5,8 @@ import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { esExtra, readModoCuentas } from '@/lib/pos-modo-cuentas'
 import { parsePrintSettings } from '@/lib/print-settings'
+import { readDescuentoDivisa } from '@/lib/descuento-divisa'
+import { registrarMermaTx, type LineaMerma } from '@/lib/merma'
 import { ACCION_COMANDA, ACCION_CUENTA, ACCION_CUENTA_ANULADA, ACCIONES_MARCHADO, calcularMarcha, claveLinea, hayMarcha, parseMarchado } from '@/lib/comanda'
 import type { ComandaEstado, ComandaImpresa, ComandaLineaEntrada, ImpresionMeta } from '@/types/comanda'
 
@@ -15,7 +17,8 @@ import type { ComandaEstado, ComandaImpresa, ComandaLineaEntrada, ImpresionMeta 
  *        devuelve la comanda a imprimir (null si no hay nada que marchar).
  *   POST { accion:'cuenta', items } registra que se imprimió la cuenta y devuelve los nombres de cada línea.
  *   POST { accion:'anular', etiqueta } (antes de borrar la cuenta) devuelve el ANULADO con todo lo marchado y lo registra
- *        (action 'pos_cuenta_anulada_marchada'); null si no había nada marchado. No toca stock ni ventas: la merma es aparte.
+ *        (action 'pos_cuenta_anulada_marchada'); null si no había nada marchado. Con `merma: true` (cocina ya lo preparó)
+ *        lo marchado sale del inventario como merma (lib/merma, misma transacción). Nunca toca ventas ni ingresos.
  * Sin schema: lo marchado vive en activity_logs (model_type 'sale', model_id = borrador). Nombres y "va a cocina" salen
  * de la DB; del cliente solo llegan producto, variante y cantidad de la cuenta que está en pantalla.
  * business_id siempre de la sesión. 404 sin Modo Caja.
@@ -39,6 +42,8 @@ const postSchema = z.discriminatedUnion('accion', [
   z.object({
     accion:   z.literal('anular'),
     etiqueta: z.string().trim().min(1).max(20),
+    /** "¿Se preparó? Registrar como merma": lo marchado sale del inventario como merma. */
+    merma:    z.boolean().optional(),
   }),
 ])
 
@@ -80,7 +85,9 @@ async function contexto(params: Ctx['params']) {
     print:            parsePrintSettings(business.settings),
     impresora_cocina: estacion?.printer_name?.trim() || null,
   }
-  return { ok: true as const, session, draftId, meta }
+  // Descuento por pago en divisa: la cuenta impresa lleva una línea informativa (no cambia el total oficial).
+  const dd = readDescuentoDivisa(business.settings)
+  return { ok: true as const, session, draftId, meta, divisaPct: dd.activo ? dd.pct : null }
 }
 
 /** Nombre impreso y "va a cocina" de cada línea, desde la DB del negocio. Un producto ajeno o inexistente se ignora. */
@@ -168,6 +175,7 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
       reimpresion: previas > 0,
       nombres:     Object.fromEntries(lineas.map(l => [l.clave, { impreso: l.impreso, extra: esExtra(l.product_name), peso: l.peso }])),
       meta:        c.meta,
+      divisa_pct:  c.divisaPct,
     })
   }
 
@@ -179,8 +187,9 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
       tx.activityLog.findFirst({ where: { ...where, action: { in: [...ACCIONES_MARCHADO] } }, orderBy: { id: 'desc' }, select: { new_values: true } }),
       tx.activityLog.count({ where }),
     ])
-    const r = calcularMarcha(lineas, parseMarchado(ultima?.new_values ?? null))
-    if (!hayMarcha(r)) return { comanda: null, veces }
+    const previo = parseMarchado(ultima?.new_values ?? null)
+    const r = calcularMarcha(lineas, previo)
+    if (!hayMarcha(r)) return { comanda: null, veces, merma: 0 }
     const anula = body.accion === 'anular'
     const comanda: ComandaImpresa = {
       // El ANULADO de la cuenta no es una marcha nueva: lleva el número de la última.
@@ -194,7 +203,22 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
         new_values: { marchado: r.marchado, comanda } as unknown as Prisma.InputJsonValue,
       },
     })
-    return { comanda, veces: anula ? veces : veces + 1 }
+    // Merma: todo lo marchado (clave "producto-variante") sale del inventario. Solo al anular y si el cajero lo marcó.
+    let merma = 0
+    if (anula && body.merma) {
+      const lineasMerma: LineaMerma[] = Object.entries(previo).flatMap(([clave, l]) => {
+        const [pid, vid] = clave.split('-')
+        const product_id = Number(pid)
+        return Number.isInteger(product_id) && product_id > 0 && l.q > 0
+          ? [{ product_id, variant_id: vid && vid !== 'x' ? Number(vid) : null, quantity: l.q }]
+          : []
+      })
+      merma = await registrarMermaTx(tx, {
+        businessId, userId, lineas: lineasMerma, motivo: 'Cuenta anulada con platos ya preparados',
+        referencia: `Cuenta ${body.etiqueta}`, modelType: tipoLog, modelId: c.draftId,
+      })
+    }
+    return { comanda, veces: anula ? veces : veces + 1, merma }
   })
   return NextResponse.json({ ...resultado, meta: c.meta })
 }

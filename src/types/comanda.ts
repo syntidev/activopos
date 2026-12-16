@@ -96,4 +96,6 @@ export interface CuentaImpresion {
   total_usd:    number
   total_bs:     number
   rate:         number
+  /** Descuento por pago en divisa activo: línea informativa al pie ("Pagando en divisa: $X (−N %)"). No cambia el total. */
+  divisa?:      { texto: string; total_usd: number } | null
 }

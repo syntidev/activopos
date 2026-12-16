@@ -189,7 +189,7 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin, hasStations 
         </button>
       </div>
 
-      {canCharge && <CobroMesa open={charging} account={account} onClose={() => setCharging(false)} onAccount={setAccount} />}
+      {canCharge && <CobroMesa open={charging} account={account} isAdmin={isAdmin} onClose={() => setCharging(false)} onAccount={setAccount} />}
 
       <HelpButton module="restaurante" lifted />
 

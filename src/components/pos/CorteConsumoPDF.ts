@@ -19,6 +19,8 @@ export interface CorteOptions {
   totalUsd: number
   totalBs: number
   businessName: string
+  /** Descuento por pago en divisa activo: línea informativa (lib/descuento-divisa › lineaPagandoEnDivisa). No cambia el total. */
+  divisaTexto?: string | null
 }
 
 const fUSD = (n: number) => '$' + n.toFixed(2)
@@ -68,6 +70,7 @@ export function generarCorteConsumoPDF(options: CorteOptions): void {
     '<div class="totals">',
     `  <div class="trow"><span>Total USD</span><span>${esc(fUSD(options.totalUsd))}</span></div>`,
     `  <div class="trow main"><span>Total Bs</span><span>${esc(fBs(options.totalBs))}</span></div>`,
+    options.divisaTexto ? `  <div class="trow"><span>${esc(options.divisaTexto)}</span></div>` : '',
     '</div>',
     '<div class="footer">Cuenta abierta — sigue activo y editable.</div>',
   ].join('\n')

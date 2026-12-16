@@ -77,3 +77,14 @@ export function repartirDescuento(lineasNetoUsd: readonly number[], descuentoIte
     return share
   })
 }
+
+/**
+ * Línea informativa de la cuenta que se entrega ANTES de cobrar (impresa en Modo Caja, en pantalla en Mesas):
+ * "Pagando en divisa: $22.50 (−50 %)". Solo informa el precio si paga todo en divisa; no cambia el total oficial
+ * (el descuento real se decide y se registra en el cobro). null si el ajuste está apagado o no hay total.
+ */
+export function lineaPagandoEnDivisa(totalUsd: number, pct: number | null | undefined): { texto: string; total_usd: number } | null {
+  if (!pct || pct <= 0 || totalUsd <= 0) return null
+  const { totalUsd: enDivisa } = calcDescuentoDivisa(totalUsd, 0, pct)
+  return { texto: `Pagando en divisa: $${enDivisa.toFixed(2)} (−${pct} %)`, total_usd: enDivisa }
+}

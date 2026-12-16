@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Modal, useToast } from '@/components/ui'
-import { CobroModal } from '@/components/pos/CobroModal'
+import { CobroModal, type DescuentoDivisaOferta, type DescuentoDivisaPedido } from '@/components/pos/CobroModal'
 import type { SaleItemForPanel } from '@/components/pos/SuccessTicketPanel'
 import type { PaymentInput, SaleResult } from '@/lib/pos'
 import { callApi } from '@/lib/restaurante-client'
@@ -20,7 +20,7 @@ interface ChargeResponse { sales: SaleRef[]; parts: Array<{ usd: number }> | nul
 
 type Step = 'resumen' | 'dividir' | 'cobro' | 'propina'
 
-interface Props { open: boolean; account: AccountDTO; onClose: () => void; onAccount: (a: AccountDTO) => void }
+interface Props { open: boolean; account: AccountDTO; isAdmin: boolean; onClose: () => void; onAccount: (a: AccountDTO) => void }
 
 const left = (i: AccountItemDTO): number => Number((i.quantity - i.billed_quantity).toFixed(3))
 const toPanel = (i: AccountItemDTO, qty: number): SaleItemForPanel => ({ name: itemLabel(i), qty, price_usd: i.price_per_unit_usd })
@@ -37,9 +37,10 @@ function panelItems(account: AccountDTO, choice: SplitChoice | null, count: numb
 
 /**
  * Cobro de la cuenta (cajero y admin): pre-cuenta → cobrar todo o dividir → cada venta se paga con el cobro del POS
- * (PATCH /api/sales/[id]/pay, sin tocar) → propina opcional → al terminar se sincroniza y la cuenta se cierra.
+ * (PATCH /api/sales/[id]/pay) → propina opcional → al terminar se sincroniza y la cuenta se cierra.
+ * Descuento por pago en divisa: el mismo del POS (CobroModal + lib/descuento-divisa-cobro en /pay), con el mismo ajuste y permiso.
  */
-export function CobroMesa({ open, account, onClose, onAccount }: Props) {
+export function CobroMesa({ open, account, isAdmin, onClose, onAccount }: Props) {
   const { toast } = useToast()
   const [step, setStep] = useState<Step>('resumen')
   const [busy, setBusy] = useState(false)
@@ -50,7 +51,11 @@ export function CobroMesa({ open, account, onClose, onAccount }: Props) {
   const [idx, setIdx] = useState(0)
   const [parts, setParts] = useState<Array<{ usd: number }> | null>(null)
   const [showCobro, setShowCobro] = useState(false)
+  // Descuento por pago en divisa (Configuración › Cobro y precios): null = apagado.
+  const [dd, setDd] = useState<Omit<DescuentoDivisaOferta, 'esCajero'> | null>(null)
   const paid = useRef(false)
+  // Total realmente cobrado (con descuento en divisa baja): se aplica al cerrar el cobro, no con el modal abierto.
+  const cobrado = useRef<{ usd: number; bs: number } | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -58,12 +63,14 @@ export function CobroMesa({ open, account, onClose, onAccount }: Props) {
     void Promise.all([
       callApi<{ methods: Method[] }>('/api/payment-methods', 'GET'),
       callApi<{ rate: number }>('/api/rates/bcv', 'GET'),
-      callApi<{ business?: { name?: string } }>('/api/config/business', 'GET'),
+      callApi<{ business?: { name?: string; descuento_divisa?: { activo?: boolean; pct?: number | null }; divisa_method_ids?: number[] } }>('/api/config/business', 'GET'),
     ]).then(([m, r, b]) => {
       // Crédito (fiado) no aplica a la mesa: /pay no lo maneja.
       if (m.ok) setMethods(m.data.methods.filter(x => x.type !== 'credit'))
       if (r.ok && Number(r.data.rate) > 0) setRate(Number(r.data.rate))
       if (b.ok && b.data.business?.name) setBusinessName(b.data.business.name)
+      const cfg = b.ok ? b.data.business?.descuento_divisa : undefined
+      setDd(cfg?.activo && typeof cfg.pct === 'number' ? { pct: cfg.pct, divisaMethodIds: b.ok ? b.data.business?.divisa_method_ids ?? [] : [] } : null)
     })
   }, [open])
 
@@ -79,14 +86,16 @@ export function CobroMesa({ open, account, onClose, onAccount }: Props) {
 
   const current = queue[idx]
 
-  const pay = useCallback(async (payments: PaymentInput[], cedula?: string | null): Promise<SaleResult> => {
+  const pay = useCallback(async (payments: PaymentInput[], cedula?: string | null, descuento?: DescuentoDivisaPedido): Promise<SaleResult> => {
     if (!current) throw new Error('No hay venta por cobrar')
     const res = await callApi<{ sale: { id: number; ticket_number: string; total_usd: number | string; total_bs: number | string } }>(
-      `/api/sales/${current.ref.id}/pay`, 'PATCH', { payments, ...(cedula ? { client_cedula: cedula } : {}) })
+      `/api/sales/${current.ref.id}/pay`, 'PATCH', { payments, ...(cedula ? { client_cedula: cedula } : {}), ...(descuento ? { descuento_divisa: descuento } : {}) })
     if (!res.ok) throw new Error(res.error)
     paid.current = true
     const s = res.data.sale
-    return { id: s.id, ticket_number: s.ticket_number, status: 'paid', total_usd: Number(s.total_usd), total_bs: Number(s.total_bs) }
+    const totalUsd = Number(s.total_usd), totalBs = Number(s.total_bs)
+    cobrado.current = { usd: totalUsd, bs: totalBs }
+    return { id: s.id, ticket_number: s.ticket_number, status: 'paid', total_usd: totalUsd, total_bs: totalBs }
   }, [current])
 
   const finish = useCallback(async (): Promise<void> => {
@@ -103,7 +112,14 @@ export function CobroMesa({ open, account, onClose, onAccount }: Props) {
 
   function closeCobro(): void {
     setShowCobro(false)
-    if (paid.current) { paid.current = false; setStep('propina') }
+    if (paid.current) {
+      paid.current = false
+      // La propina y el resumen usan el total real de la venta (con descuento en divisa baja).
+      const c = cobrado.current
+      if (c) setQueue(q => q.map((x, i) => (i === idx ? { ...x, ref: { ...x.ref, total_usd: c.usd, total_bs: c.bs } } : x)))
+      cobrado.current = null
+      setStep('propina')
+    }
   }
 
   const total = pendingUsd(account)
@@ -115,7 +131,7 @@ export function CobroMesa({ open, account, onClose, onAccount }: Props) {
         <div className={styles.body} data-restaurante="">
           {step === 'resumen' && (
             <>
-              <PreCuenta account={account} />
+              <PreCuenta account={account} divisaPct={dd?.pct ?? null} />
               <div className={styles.row}>
                 <button type="button" className={styles.ghost} onClick={() => setStep('dividir')}>Dividir</button>
                 <button type="button" className={styles.primary} disabled={busy || total <= 0} onClick={() => { void start(null) }}>Cobrar todo</button>
@@ -151,6 +167,7 @@ export function CobroMesa({ open, account, onClose, onAccount }: Props) {
           open={showCobro} onClose={closeCobro} rate={current.ref.rate_used || rate} paymentMethods={methods} items={current.items} businessName={businessName || 'ActivoPOS'}
           totals={{ subtotal_usd: current.ref.total_usd, discount_usd: 0, cargo_usd: 0, iva_usd: 0, total_usd: current.ref.total_usd, total_bs: current.ref.total_bs }}
           onConfirm={pay}
+          descuentoDivisa={dd ? { ...dd, esCajero: !isAdmin } : null}
         />
       )}
     </>

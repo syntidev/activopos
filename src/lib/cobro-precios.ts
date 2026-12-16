@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { readFinancingConfig } from '@/lib/financing'
 import { readDivisaMethodIds, splitPayMethods } from '@/lib/catalog-divisa'
 import { VENCE_HORAS_MAX, horasParaVencer } from '@/lib/pedido-vence'
+import { DESCUENTO_DIVISA_MAX_PCT, readDescuentoDivisa, type DescuentoDivisaConfig } from '@/lib/descuento-divisa'
 
 /**
  * Configuración → "Cobro y precios": un solo lugar para lo que el negocio decide sobre moneda, precio Divisa, Cashea,
@@ -43,6 +44,8 @@ export interface CobroPrecios {
   template: CatalogTemplate
   /** Horas tras las que un pedido web sin pago se cancela solo y libera su reserva (settings.pedido_vence_horas). 0 = nunca. Ausente = 24. */
   pedido_vence_horas: number
+  /** Descuento por pago en divisa real en el cobro (settings.cobro_precios.descuento_divisa). Ausente = apagado. Ver lib/descuento-divisa. */
+  descuento_divisa: DescuentoDivisaConfig
 }
 
 /** Lo que de verdad se aplica (suma el interruptor y "Cobras en"). */
@@ -99,6 +102,7 @@ export function readCobroPrecios(business: BusinessLike, businessId?: number): C
     divisa_method_ids: readDivisaMethodIds(business.settings),
     template:       business.catalog_template === 'premium' || business.catalog_template === 'carta' ? business.catalog_template : 'generic',
     pedido_vence_horas: horasParaVencer(business.settings),
+    descuento_divisa: readDescuentoDivisa(business.settings),
   }
 }
 
@@ -110,6 +114,11 @@ export const cobroPatchSchema = z.strictObject({
   divisa_method_ids: z.array(z.number().int().positive()).max(50).optional(),
   template:          z.enum(SELECTABLE_TEMPLATES).optional(),
   pedido_vence_horas: z.number().int().min(0).max(VENCE_HORAS_MAX).optional(),
+  // Encendido exige un % sugerido (1–90). Apagado conserva el % para cuando se vuelva a encender.
+  descuento_divisa:  z.strictObject({
+    activo: z.boolean(),
+    pct:    z.number().min(1).max(DESCUENTO_DIVISA_MAX_PCT).nullable(),
+  }).refine(d => !d.activo || d.pct !== null, { message: 'Indica el porcentaje sugerido', path: ['pct'] }).optional(),
 }).refine(d => Object.values(d).some(v => v !== undefined), { message: 'Nada que guardar' })
 export type CobroPatch = z.infer<typeof cobroPatchSchema>
 

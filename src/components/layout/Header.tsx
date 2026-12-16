@@ -7,6 +7,7 @@ import { useTheme } from 'next-themes'
 import { Menu, Sun, Moon, Bell, ShoppingBag, Package, CreditCard, CheckCheck, X, Store, ChevronDown, LogOut } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { useRate } from '@/context/RateContext'
+import { describeRate } from '@/lib/rate-badge'
 import { useCaja } from '@/context/CajaContext'
 import styles from './Header.module.css'
 
@@ -209,6 +210,7 @@ function RateModal({ info, isAdmin, onClose, onChanged }: RateModalProps) {
               </div>
             )}
 
+            {manualOn && <p className={styles.rateReadonlyNote}>La tasa manual vale solo hoy: mañana vuelve sola a la BCV.</p>}
             {err && <p className={styles.rateErr}>{err}</p>}
           </>
         ) : (
@@ -275,7 +277,8 @@ export function Header({
   /* ── Tasa del día (badge + modal) — RateContext es la única fuente; ya no
      hay fetch/poll/listener local, así que Header, Sidebar y Configuración
      quedan sincronizados al instante al llamar refreshRate() desde cualquiera. */
-  const { rate, source, manualActive, bcvRate, parallelRate, refreshRate } = useRate()
+  const { rate, source, manualActive, bcvRate, parallelRate, refreshRate, bcvFetchedAt, bcvIsToday } = useRate()
+  const badge = describeRate({ rate, manualActive, bcvRate, bcvFetchedAt, bcvIsToday })
   const [rateModalOpen, setRateModalOpen] = useState(false)
 
   /* ── Business brand (desktop left) ── */
@@ -463,15 +466,25 @@ export function Header({
             <>
               <button
                 type="button"
-                className={`${styles.bcvPill} ${manualActive ? styles.bcvPillManual : ''}`}
+                className={`${styles.bcvPill} ${badge.alerta ? styles.bcvPillAlerta : manualActive ? styles.bcvPillManual : ''}`}
                 onClick={() => setRateModalOpen(true)}
-                title={manualActive ? 'Tasa manual activa — clic para configurar' : 'Tasa BCV oficial — clic para configurar'}
-                aria-label={`Tasa ${manualActive ? 'manual' : 'BCV'}: ${formatRate(rate)} bolívares por dólar. Abrir configuración de tasa.`}
+                data-testid="rate-pill"
+                data-alerta={badge.alerta ? 'true' : 'false'}
+                title={badge.alerta
+                  ? 'La tasa manual se aparta más de 2 % de la BCV del día (vale solo hoy) — clic para configurar'
+                  : manualActive ? 'Tasa manual vigente solo hoy — clic para configurar' : `Tasa ${badge.etiqueta} — clic para configurar`}
+                aria-label={`Tasa ${badge.detalle ?? `${badge.etiqueta} ${formatRate(rate)}`} bolívares por dólar. Abrir configuración de tasa.`}
               >
-                <span className={styles.bcvCurrency}>USD/VES</span>
-                <span className={styles.bcvAmount}>{formatRate(rate)}</span>
-                <span className={styles.bcvBs}>Bs</span>
-                {manualActive && <span className={styles.bcvManualDot} aria-hidden="true" />}
+                {badge.detalle ? (
+                  <span className={styles.bcvAmount}>{badge.detalle}</span>
+                ) : (
+                  <>
+                    <span className={styles.bcvCurrency}>{badge.etiqueta === 'BCV' ? 'USD/VES' : badge.etiqueta}</span>
+                    <span className={styles.bcvAmount}>{formatRate(rate)}</span>
+                    <span className={styles.bcvBs}>Bs</span>
+                  </>
+                )}
+                {manualActive && !badge.alerta && <span className={styles.bcvManualDot} aria-hidden="true" />}
               </button>
               <div className={styles.separator} aria-hidden="true" />
             </>

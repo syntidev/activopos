@@ -11,20 +11,35 @@ import type { CreditTerms } from './CreditoModal'
 import type { TicketTotals, PaymentInput } from '@/lib/pos'
 import type { PaymentMethod } from '@/hooks/usePOS'
 import type { SaleResult } from '@/lib/pos'
+import { calcDescuentoDivisa, esMetodoDivisa, DESCUENTO_DIVISA_MAX_PCT } from '@/lib/descuento-divisa'
 import styles from './CobroModal.module.css'
+
+/** Descuento por pago en divisa (Configuración › Cobro y precios). null/ausente = la opción no aparece. */
+export interface DescuentoDivisaOferta {
+  /** % sugerido: pre-autorizado para el cajero. */
+  pct:             number
+  /** Métodos Divisa del negocio (settings.catalog_divisa_methods); vacío = por tipo (zelle, binance, usdt). */
+  divisaMethodIds: number[]
+  /** Por encima del sugerido el cajero necesita PIN (admin no). */
+  esCajero:        boolean
+}
+
+/** Lo que el modal pide al cobrar: el % aplicado (el servidor recalcula el monto) y el PIN si superó el sugerido. */
+export interface DescuentoDivisaPedido { pct: number; auth_pin?: string }
 
 interface CobroModalProps {
   open: boolean
   onClose: () => void
   totals: TicketTotals
   paymentMethods: PaymentMethod[]
-  onConfirm: (payments: PaymentInput[], clientCedula?: string | null) => Promise<SaleResult>
+  onConfirm: (payments: PaymentInput[], clientCedula?: string | null, descuentoDivisa?: DescuentoDivisaPedido) => Promise<SaleResult>
   /** Cédula del cliente elegido (precarga); lo corregido aquí es solo snapshot de esta venta. */
   clientCedula?: string | null
   rate: number
   clientId?: number | null
   items: SaleItemForPanel[]
   businessName: string
+  descuentoDivisa?: DescuentoDivisaOferta | null
 }
 
 interface MixedEntry {
@@ -40,7 +55,7 @@ const isUsd = (type: string) =>
 
 export function CobroModal({
   open, onClose, totals, paymentMethods, onConfirm, rate, clientId, clientCedula,
-  items, businessName,
+  items, businessName, descuentoDivisa,
 }: CobroModalProps) {
   const { toast } = useToast()
 
@@ -64,6 +79,13 @@ export function CobroModal({
   const [methodRate, setMethodRate]   = useState(rate)
   const [editingRate, setEditingRate] = useState(false)
   const [rateStr, setRateStr]         = useState(String(Math.round(rate)))
+  // La tasa del método acompaña a la tasa activa mientras el cajero no la haya editado a mano.
+  useEffect(() => {
+    if (editingRate) return
+    setMethodRate(rate)
+    setRateStr(String(Math.round(rate)))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rate])
 
   /* ── B2: credit modal ── */
   const [showCreditoModal, setShowCreditoModal] = useState(false)
@@ -74,7 +96,34 @@ export function CobroModal({
   const [snapPaymentMethod, setSnapPaymentMethod] = useState('')
   const [snapDueDate,       setSnapDueDate]       = useState<string | null>(null)
 
-  const { total_bs: totalBs, total_usd: totalUsd } = totals
+  /* ── Descuento por pago en divisa: sutil y opcional, nunca impide cobrar ── */
+  const [ddAplicado, setDdAplicado] = useState(false)
+  const [ddPctStr, setDdPctStr]     = useState('')
+  const [ddPin, setDdPin]           = useState('')
+  const [snapDdUsd, setSnapDdUsd]   = useState(0)
+  // Se reinicia al abrir (no en cada render del padre: la oferta llega como objeto nuevo y borraría lo que el cajero aplicó).
+  const ddSugerido = descuentoDivisa?.pct ?? null
+  useEffect(() => {
+    if (open) { setDdAplicado(false); setDdPctStr(ddSugerido !== null ? String(ddSugerido) : ''); setDdPin('') }
+  }, [open, ddSugerido])
+  const esDivisa = (m: PaymentMethod): boolean => !!descuentoDivisa && !m.is_financing && esMetodoDivisa(m, descuentoDivisa.divisaMethodIds)
+
+  const { total_bs: totalBsBase, total_usd: totalUsdBase } = totals
+
+  // Pago mixto: el % aplica SOLO a la parte pagada en divisa (total − lo pagado con métodos que no son divisa).
+  const ddVisible = !!descuentoDivisa && (isMixed
+    ? mixedEntries.some(e => esDivisa(e.method))
+    : !!selectedMethod && esDivisa(selectedMethod))
+  const ddPct = (() => { const n = parseFloat(ddPctStr.replace(',', '.')); return n > 0 && n <= DESCUENTO_DIVISA_MAX_PCT ? n : null })()
+  const ddActivo = ddVisible && ddAplicado && ddPct !== null
+  const ddNoDivisaUsd = isMixed && rate > 0
+    ? mixedEntries.filter(e => !esDivisa(e.method)).reduce((a, e) => a + (parseFloat(e.amountBs) || 0), 0) / rate
+    : 0
+  const ddCalc = ddActivo && ddPct !== null ? calcDescuentoDivisa(totalUsdBase, ddNoDivisaUsd, ddPct) : null
+  const ddNecesitaPin = ddActivo && ddPct !== null && !!descuentoDivisa?.esCajero && ddPct > descuentoDivisa.pct
+  const totalUsd = ddCalc ? ddCalc.totalUsd : totalUsdBase
+  const totalBs  = ddCalc ? Math.round(ddCalc.totalUsd * rate * 100) / 100 : totalBsBase
+  const fmt2 = (n: number): string => n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   /* ── Derived: BUG-01 vuelto ── */
   const effectiveRate = selectedMethod && isUsd(selectedMethod.type) ? methodRate : rate
@@ -106,7 +155,9 @@ export function CobroModal({
   const singleRefRequired = !isMixed && selectedMethod != null && REFERENCE_TYPES.has(selectedMethod.type)
   const singleRefOk       = !singleRefRequired || reference.trim() !== ''
 
-  const canConfirm = (isMixed
+  // La tasa llega en milisegundos al abrir el POS: hasta entonces no se puede armar el pago en Bs (se reintenta sola).
+  const rateReady = rate > 0
+  const canConfirm = rateReady && (!ddNecesitaPin || ddPin.trim() !== '') && (isMixed
     ? mixedOk && mixedRefOk
     : !!selectedMethod && singleRefOk) && (!financingMethod || cedulaCheck.ok)
 
@@ -119,6 +170,7 @@ export function CobroModal({
     setShowCreditoModal(false); setCreditTerms(null)
     setSaleResult(null)
     setSnapItems([]); setSnapPaymentMethod(''); setSnapDueDate(null)
+    setDdAplicado(false); setDdPin(''); setSnapDdUsd(0)
     onClose()
   }
 
@@ -185,9 +237,14 @@ export function CobroModal({
         : null
     )
 
+    const dd: DescuentoDivisaPedido | undefined = ddCalc && ddPct !== null && ddCalc.descuentoUsd > 0
+      ? { pct: ddPct, ...(ddNecesitaPin ? { auth_pin: ddPin.trim() } : {}) }
+      : undefined
+    setSnapDdUsd(dd && ddCalc ? ddCalc.descuentoUsd : 0)
+
     setLoading(true)
     try {
-      const result = await onConfirm(payments, cedulaToSend)
+      const result = await onConfirm(payments, cedulaToSend, dd)
       setSaleResult(result)
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Error al procesar el pago', 'error')
@@ -253,6 +310,7 @@ export function CobroModal({
             rate:           rate,
             items:          snapItems,
             price_mode:     saleResult.price_mode,
+            descuento_divisa_usd: snapDdUsd > 0 ? snapDdUsd : undefined,
           }}
           businessName={businessName}
           onClose={handleReset}
@@ -278,8 +336,9 @@ export function CobroModal({
         <div className={styles.body}>
           {/* Total */}
           <div className={styles.totalDisplay}>
-            <span className={styles.totalBs}>
-              Bs.&nbsp;{totalBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+            {/* Sin tasa todavía: nunca un Bs calculado con un número inventado. */}
+            <span className={styles.totalBs} data-testid="cobro-total-bs">
+              {rateReady ? <>Bs.&nbsp;{totalBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</> : 'Cargando tasa…'}
             </span>
             <span className={styles.totalUsd}>${totalUsd.toFixed(2)} USD</span>
             {/* IVA desconectado -- ver auditoría 2026-07-16, no borrar (riesgo
@@ -288,6 +347,52 @@ export function CobroModal({
               <span className={styles.ivaLine}>IVA incl. ${totals.iva_usd.toFixed(2)}</span>
             )}
           </div>
+
+          {/* Descuento por pago en divisa: línea discreta, solo con un método divisa elegido. Quitarlo es un toque. */}
+          {ddVisible && descuentoDivisa && (
+            <div className={`${styles.ddLinea} ${ddActivo ? styles.ddLineaActiva : ''}`} data-testid="dd-linea">
+              <span className={styles.ddTexto}>Pago en divisa · descuento</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                className={styles.ddPct}
+                value={ddPctStr}
+                onChange={(e) => setDdPctStr(e.target.value)}
+                aria-label="Porcentaje de descuento por pago en divisa"
+                data-testid="dd-pct"
+                maxLength={5}
+              />
+              <span className={styles.ddTexto}>%</span>
+              <Button
+                variant={ddActivo ? 'ghost' : 'secondary'}
+                size="sm"
+                onClick={() => { setDdAplicado(!ddAplicado); setReceivedBs('') }}
+                disabled={!ddAplicado && ddPct === null}
+                data-testid="dd-aplicar"
+              >
+                {ddActivo ? 'Quitar' : 'Aplicar'}
+              </Button>
+              {ddCalc && (
+                <span className={styles.ddAntesAhora} data-testid="dd-antes-ahora">
+                  Antes ${fmt2(totalUsdBase)} → Ahora ${fmt2(ddCalc.totalUsd)}
+                </span>
+              )}
+              {ddNecesitaPin && (
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  className={styles.ddPin}
+                  placeholder={`PIN (más de ${descuentoDivisa.pct} %)`}
+                  value={ddPin}
+                  onChange={(e) => setDdPin(e.target.value)}
+                  aria-label="PIN de autorización del descuento"
+                  data-testid="dd-pin"
+                  maxLength={20}
+                />
+              )}
+              {isMixed && <span className={styles.ddAyuda}>En pago mixto el descuento aplica solo a la parte pagada en divisa.</span>}
+            </div>
+          )}
 
           {/* Mode toggle */}
           <div className={styles.modeToggle}>

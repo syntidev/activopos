@@ -163,6 +163,10 @@ export function layoutSaleTicket(
   }
   L.push(txt(hr))
 
+  if (s.descuento_divisa && s.descuento_divisa.usd > 0) {
+    const dd = showForeign ? foreign(s.descuento_divisa.usd) : fmtBs(s.descuento_divisa.usd * s.rate)
+    L.push(txt(row('Desc. pago en divisa:', `-${dd}`, cols)))
+  }
   if (showForeign) L.push(txt(row(`TOTAL ${isRef ? 'REF' : 'USD'}:`, foreign(s.total_usd), cols), true))
   if (showBs)      L.push(txt(row('TOTAL Bs:', fmtBs(s.total_bs), cols), true))
   if (f.show_bcv_rate) L.push(txt(row('Tasa BCV:', s.rate.toFixed(4), cols)))

@@ -906,6 +906,14 @@
   margin-top: var(--space-1);
 }
 
+.rateManualVigente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
 /* ── Field helpers ── */
 .pageHeader {
   margin-bottom: var(--space-6);

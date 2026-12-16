@@ -39,14 +39,17 @@ export function MovimientoModal({
   const [loading, setLoading]   = useState(false)
   const [error, setError]       = useState('')
 
-  const safeRate = rate > 0 ? rate : 36.5
+  // Sin respaldo fijo: sin tasa no se convierte (se avisa y no se guarda un monto calculado con un número inventado).
+  const safeRate = rate > 0 ? rate : 0
   const numAmount = parseFloat(amount) || 0
 
-  const amount_usd = currency === 'usd' ? numAmount : numAmount / safeRate
+  const amount_usd = currency === 'usd' ? numAmount : safeRate > 0 ? numAmount / safeRate : 0
   const amount_bs  = currency === 'bs'  ? numAmount : numAmount * safeRate
 
   const preview =
-    numAmount > 0
+    numAmount > 0 && safeRate <= 0
+      ? 'Sin tasa registrada: no se puede convertir'
+      : numAmount > 0
       ? currency === 'usd'
         ? `≈ Bs ${amount_bs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a tasa ${safeRate.toFixed(2)}`
         : `≈ $ ${amount_usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a tasa ${safeRate.toFixed(2)}`
@@ -69,6 +72,7 @@ export function MovimientoModal({
   const handleSubmit = async () => {
     if (!amount || numAmount <= 0) { setError('Ingresa un monto válido'); return }
     if (!concept.trim() || concept.trim().length < 3) { setError('El concepto debe tener al menos 3 caracteres'); return }
+    if (safeRate <= 0) { setError('Sin tasa registrada para convertir el monto'); return }
 
     setError('')
     setLoading(true)

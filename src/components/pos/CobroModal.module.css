@@ -561,3 +561,40 @@
   .modeBtn,
   .currencyBtn { height: auto; min-height: var(--touch-min); }
 }
+
+/* ── Descuento por pago en divisa: una línea discreta, nunca un paso obligatorio ── */
+.ddLinea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.ddLineaActiva { background: var(--color-success-subtle); }
+.ddTexto { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.ddPct,
+.ddPin {
+  height: var(--touch-min);
+  padding: 0 var(--space-2);
+  background: var(--input-bg);
+  border: var(--ctl-border-w) solid var(--ctl-border);
+  border-radius: var(--radius-md);
+  color: var(--input-text);
+  font-size: var(--ctl-font-size);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.ddPct { width: 4.5rem; text-align: center; }
+.ddPin { flex: 1 1 10rem; min-width: 0; }
+.ddPct:focus,
+.ddPin:focus { border-color: var(--input-border-focus); box-shadow: var(--focus-ring); }
+.ddAntesAhora {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-success-text);
+  font-variant-numeric: tabular-nums;
+}
+.ddAyuda { flex-basis: 100%; font-size: var(--text-xs); color: var(--color-text-muted); }

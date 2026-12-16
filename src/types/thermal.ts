@@ -77,6 +77,8 @@ export interface ThermalTicketData {
     total_usd:     number
     total_bs:      number
     rate:          number
+    /** Descuento por pago en divisa (línea aparte antes del total). null/ausente = no hubo. */
+    descuento_divisa?: { usd: number; pct: number } | null
     items:         ThermalTicketItem[]
     payments:      { method: string; amount_usd: number }[]
     /** Restaurante (R4): solo en ventas de una cuenta de mesa. */

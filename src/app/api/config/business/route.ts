@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
-import { storeManualRate, releaseManualRate } from '@/lib/bcv'
+import { storeManualRate, releaseManualRate, readActiveRate } from '@/lib/bcv'
 import { readCobroEffective } from '@/lib/cobro-precios'
+import { readDescuentoDivisa } from '@/lib/descuento-divisa'
+import { readDivisaMethodIds } from '@/lib/catalog-divisa'
 import { readModoCuentas } from '@/lib/pos-modo-cuentas'
 import { FAVORITOS_MAX_FIJADOS, FAVORITOS_MODOS, readFavoritosModo, readFavoritosOrden } from '@/lib/pos-favoritos'
 import type { FavoritosModo } from '@/types/pos-favoritos'
@@ -121,14 +123,10 @@ export async function GET() {
   const { settings, ...publicBusiness } = business
   const cobro = readCobroEffective(settings)
 
-  const latestRate = await prisma.dollarRate.findFirst({
-    orderBy: { created_at: 'desc' },
-    select: { rate: true },
-  })
+  // Tasa activa del negocio (manual vigente hoy o última BCV). Antes: última fila GLOBAL (otro negocio) o 36,50 fijo.
+  const current_rate = await readActiveRate(session.businessId)
 
-  const current_rate = latestRate ? Number(latestRate.rate) : 36.50
-
-  return NextResponse.json({ ok: true, business: { ...publicBusiness, cobro, pos_modo_cuentas: readModoCuentas(settings), pos_favoritos_modo: readFavoritosModo(settings), pos_favoritos_orden: readFavoritosOrden(settings) }, current_rate })
+  return NextResponse.json({ ok: true, business: { ...publicBusiness, cobro, descuento_divisa: readDescuentoDivisa(settings), divisa_method_ids: readDivisaMethodIds(settings), pos_modo_cuentas: readModoCuentas(settings), pos_favoritos_modo: readFavoritosModo(settings), pos_favoritos_orden: readFavoritosOrden(settings) }, current_rate })
 }
 
 export async function PATCH(request: Request) {

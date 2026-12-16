@@ -30,6 +30,8 @@ export interface SaleSummary {
   items:          SaleItemForPanel[]
   /** Modo de precio con el que se cobró; se muestra en solo lectura. */
   price_mode?:    PriceMode
+  /** Descuento por pago en divisa aplicado en el cobro (el total ya lo trae descontado). */
+  descuento_divisa_usd?: number
 }
 
 interface Props {
@@ -55,7 +57,9 @@ function buildWhatsappMessage(sale: SaleSummary, businessName: string): string {
     totalUsd:      sale.total_usd,
     rate:          sale.rate,
     paymentMethod: isCredit ? 'Crédito' : sale.payment_method,
-    notes:         isCredit ? `Crédito registrado${due ? `, vence ${due}` : ''}. Saldo pendiente: $${sale.total_usd.toFixed(2)}.` : null,
+    notes:         isCredit
+      ? `Crédito registrado${due ? `, vence ${due}` : ''}. Saldo pendiente: $${sale.total_usd.toFixed(2)}.`
+      : sale.descuento_divisa_usd ? `Descuento pago en divisa −$${sale.descuento_divisa_usd.toFixed(2)}` : null,
   })
 }
 
@@ -147,6 +151,11 @@ export function SuccessTicketPanel({ sale, businessName, onClose }: Props) {
           <div className={styles.totals}>
             <span className={styles.totalUsd}>{totalUsd}</span>
             <span className={styles.totalBs}>{totalBs}</span>
+            {sale.descuento_divisa_usd ? (
+              <span className={styles.totalBs} data-testid="success-dd">
+                Descuento pago en divisa −${sale.descuento_divisa_usd.toFixed(2)} · Bs. {(sale.descuento_divisa_usd * sale.rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            ) : null}
             {sale.payment_method && (
               <span className={styles.paymentPill}>{sale.payment_method}</span>
             )}

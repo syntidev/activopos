@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { grossProfitUsd, netByProduct, netCogs, netSales } from '@/lib/sales-returns'
 import { prisma } from '@/lib/prisma'
+import { readActiveRate } from '@/lib/bcv'
 import { calcTrend, getGreeting } from '@/lib/dashboard'
 import { businessDateKey, businessDayStart, businessHour, businessMonthKey, businessMonthRange, businessToday, shiftDateKey } from '@/lib/business-day'
 
@@ -36,7 +37,6 @@ type MethodRow  = { method_name: string; total_usd: string; total_bs: string; cn
 type ProductRow = { product_id: number; name: string; qty: string; total_usd: string }
 type CxcRow     = { client_name: string | null; total_usd: string; created_at: Date }
 type StockRow   = { cnt: BigIntable }
-type RateRow    = { rate: string | number }
 
 export async function GET(req: NextRequest) {
   try {
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
     netoProdMes,
     cancellations, creditToday,
     methodsRows, topProductsRows, cxcRows, stockRows,
-    rateRows, creditAggToday, ordenesCount,
+    activeRate, creditAggToday, ordenesCount,
   ] = await Promise.all([
     // Ingreso neto y COGS neto por ventana -- fuente única (src/lib/sales-returns.ts).
     // Reemplaza 5 aggregates + 3 counts + 5 raws de utilidad que replicaban el
@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
       WHERE p.business_id=${bid} AND p.active=1
         AND IFNULL(ie.net_qty,0) < p.min_stock AND p.min_stock>0`,
     // BCV rate
-    prisma.$queryRaw<RateRow[]>`SELECT rate FROM dollar_rates ORDER BY created_at DESC LIMIT 1`,
+    readActiveRate(bid),
     // Ventas a crédito (pending) creadas hoy — para coherencia dashboard
     db.sale.aggregate({
       where: { status: 'credit', created_at: { gte: todayStart, lt: tomorrowStart } }, // business_id inyectado
@@ -131,7 +131,7 @@ export async function GET(req: NextRequest) {
     }),
   ])
 
-  const rate = parseFloat(String(rateRows[0]?.rate ?? '36.50')) || 36.50
+  const rate = activeRate // tasa activa del negocio (manual vigente hoy o última BCV); 0 = sin tasa
   const now   = new Date()
   const nowMs = now.getTime()
 

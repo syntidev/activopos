@@ -78,6 +78,8 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
   const [saving, setSaving] = useState(false)
   // Texto libre del campo de horas: se valida antes de entrar al patch (vacío o fuera de rango no se guarda).
   const [venceTxt, setVenceTxt] = useState('')
+  // % sugerido del descuento por pago en divisa: texto libre, se valida antes de entrar al patch.
+  const [ddPctTxt, setDdPctTxt] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -87,6 +89,7 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
       setLoaded(j)
       setForm(j.config)
       setVenceTxt(String(j.config.pedido_vence_horas))
+      setDdPctTxt(j.config.descuento_divisa.pct != null ? String(j.config.descuento_divisa.pct) : '')
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar')
@@ -109,6 +112,11 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
   const venceValida = /^\d{1,3}$/.test(venceTxt.trim()) && Number(venceTxt) <= VENCE_MAX
   const venceHoras = venceValida ? Number(venceTxt) : null
   if (venceHoras !== null && venceHoras !== base.pedido_vence_horas) patch.pedido_vence_horas = venceHoras
+  const ddPct = /^\d{1,2}(\.\d{1,2})?$/.test(ddPctTxt.trim()) && Number(ddPctTxt) >= 1 && Number(ddPctTxt) <= 90 ? Number(ddPctTxt) : null
+  const ddValido = !form.descuento_divisa.activo || ddPct !== null
+  if (ddValido && (form.descuento_divisa.activo !== base.descuento_divisa.activo || (ddPct ?? null) !== base.descuento_divisa.pct)) {
+    patch.descuento_divisa = { activo: form.descuento_divisa.activo, pct: ddPct ?? (ddPctTxt.trim() === '' ? null : base.descuento_divisa.pct) }
+  }
   const dirty = Object.keys(patch).length > 0
 
   const set = (p: Partial<CobroPrecios>): void => setForm({ ...form, ...p })
@@ -200,7 +208,7 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
       {/* 4. Métodos Divisa */}
       <section className={styles.formCard}>
         <h3 className={styles.formCardTitle}>4. Métodos Divisa</h3>
-        <p className={styles.formCardHint}>Los medios de pago que cuentan como Divisa: aparecen como «Paga con» junto al precio Divisa.</p>
+        <p className={styles.formCardHint}>Los medios de pago que cuentan como Divisa: aparecen como «Paga con» junto al precio Divisa y son los que activan el descuento por pago en divisa en el cobro.</p>
         {divisaMethods.length === 0 ? (
           <p className={own.muted}>No hay medios de cobro activos. Créalos en «Medios de Cobro».</p>
         ) : (
@@ -208,7 +216,7 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
             {divisaMethods.map(m => (
               <li key={m.id}>
                 <label className={own.method}>
-                  <input type="checkbox" checked={form.divisa_method_ids.includes(m.id)} onChange={() => toggleMethod(m.id)} disabled={!eff.divisa} />
+                  <input type="checkbox" checked={form.divisa_method_ids.includes(m.id)} onChange={() => toggleMethod(m.id)} disabled={!eff.divisa && !form.descuento_divisa.activo} />
                   {m.name}
                 </label>
               </li>
@@ -247,8 +255,36 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
         />
       </section>
 
+      {/* 7. Descuento por pago en divisa (en el cobro del POS) */}
+      <section className={styles.formCard} data-testid="cp-descuento-divisa">
+        <h3 className={styles.formCardTitle}>7. Descuento por pago en divisa</h3>
+        <div className={styles.toggleRow}>
+          <div>
+            <p className={styles.toggleLabel}>Ofrecer descuento al pagar en divisa real</p>
+            <p className={styles.toggleHint}>En el cobro del POS, al elegir un método Divisa (los marcados en el punto 4) aparece una línea discreta «Pago en divisa · descuento %» con el porcentaje sugerido. Es opcional: nunca impide cobrar. No cambia los precios.</p>
+          </div>
+          <Toggle on={form.descuento_divisa.activo} onChange={v => set({ descuento_divisa: { ...form.descuento_divisa, activo: v } })} label="Ofrecer descuento por pago en divisa" testId="cp-dd-activo" />
+        </div>
+        <Campo
+          label="Porcentaje sugerido (1–90 %)"
+          hint="Hasta este % el cajero lo aplica sin PIN. Por encima, pide PIN (como cualquier descuento). En pago mixto el % se aplica solo a la parte pagada en divisa."
+          error={ddValido ? undefined : 'Escribe un porcentaje de 1 a 90.'}
+          type="number"
+          inputMode="decimal"
+          min={1}
+          max={90}
+          step={1}
+          value={ddPctTxt}
+          onChange={e => setDdPctTxt(e.target.value)}
+          data-testid="cp-dd-pct"
+        />
+        {form.descuento_divisa.activo && form.divisa_method_ids.length === 0 && (
+          <p className={own.muted}>Sin métodos marcados en el punto 4 cuentan como divisa Zelle, Binance y USDT.</p>
+        )}
+      </section>
+
       <div className={styles.saveRow}>
-        <Button variant="primary" onClick={() => { void save() }} loading={saving} disabled={!dirty || !venceValida}>Guardar cambios</Button>
+        <Button variant="primary" onClick={() => { void save() }} loading={saving} disabled={!dirty || !venceValida || !ddValido}>Guardar cambios</Button>
       </div>
     </div>
   )

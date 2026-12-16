@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   TicketState,
   TicketTotals,
@@ -13,6 +13,7 @@ import {
   PriceMode,
   ServerPricedLine,
   limpiarTicket,
+  conTasa,
   cambiarModoPrecio,
   hidratarPreciosBase,
   aplicarPreciosServidor,
@@ -28,8 +29,10 @@ import {
 } from '@/lib/pos'
 import type { ProductVariant } from '@/components/products/VariantSelector'
 import { toPOSProduct, type ApiPOSProduct } from '@/lib/pos-products'
+import { useRate } from '@/context/RateContext'
 import type { CreditTerms } from '@/components/pos/CreditoModal'
 import type { TicketFinancing } from '@/types/financing'
+import type { DescuentoDivisaPedido } from '@/components/pos/CobroModal'
 
 export interface PaymentMethod {
   id: number
@@ -39,7 +42,9 @@ export interface PaymentMethod {
   is_financing?: boolean
 }
 
-const FALLBACK_RATE = 36.50
+// Sin respaldo fijo: hasta que llega la tasa activa el POS no calcula Bs con un número inventado (rate = 0 => "cargando
+// tasa…"). La tasa sale de RateContext: la MISMA que muestra la píldora del encabezado (manual vigente hoy o BCV), se
+// refresca sola (sondeo, foco, reintento) y cualquier cambio de tasa llega al ticket abierto.
 
 const HYDRATE_ATTEMPTS = 3
 const HYDRATE_RETRY_MS = 1000
@@ -62,9 +67,13 @@ async function fetchProductPrices(ids: number[]): Promise<ProductPrices[] | null
 }
 
 export function usePOS() {
-  const [rate, setRate]         = useState(FALLBACK_RATE)
+  const { rate: rateCtx }       = useRate()
+  const rate                    = rateCtx ?? 0
   const [ivaPct, setIvaPct]     = useState(0)
-  const [ticket, setTicket]     = useState<TicketState>(() => limpiarTicket(FALLBACK_RATE, 0))
+  const [rawTicket, setTicket]  = useState<TicketState>(() => limpiarTicket(0, 0))
+  // Raíz del bug "Bs. 1.642,50 con tasa 939,56": un ticket restaurado/creado/separado podía guardar la tasa de su momento.
+  // Ahora el ticket que ve toda la pantalla (y el cobro) se deriva SIEMPRE con la tasa activa, venga de donde venga.
+  const ticket = useMemo(() => conTasa(rawTicket, rate), [rawTicket, rate])
   const [search, setSearch]     = useState('')
   const [searchResults, setSearchResults] = useState<ProductForPOS[]>([])
   const [isSearching, setIsSearching]     = useState(false)
@@ -94,22 +103,12 @@ export function usePOS() {
   const pendingOverridePinRef  = useRef<string | undefined>(undefined)
 
   const fetchCajaStatus = useCallback(async () => {
-    const [rateRes, cajaRes, methodsRes, configRes, cajaModeRes] = await Promise.all([
-      fetch('/api/rates/bcv').catch(() => null),
+    const [cajaRes, methodsRes, configRes, cajaModeRes] = await Promise.all([
       fetch('/api/cash/status').catch(() => null),
       fetch('/api/payment-methods').catch(() => null),
       fetch('/api/config/business').catch(() => null),
       fetch('/api/config/caja-mode').catch(() => null),
     ])
-
-    if (rateRes?.ok) {
-      const json = await rateRes.json().catch(() => null)
-      if (json?.rate) {
-        const r = Number(json.rate)
-        setRate(r)
-        setTicket(prev => ({ ...prev, rate: r }))
-      }
-    }
 
     if (configRes?.ok) {
       const json = await configRes.json().catch(() => null)
@@ -334,7 +333,8 @@ export function usePOS() {
     payments?: PaymentInput[],
     options?: QuoteOptions,
     creditTerms?: CreditTerms,
-    clientCedula?: string | null
+    clientCedula?: string | null,
+    descuentoDivisa?: DescuentoDivisaPedido
   ): Promise<SaleResult> => {
     const totals           = calcularTotales(currentTicket)
     const items            = buildSalePayload(currentTicket, totals)
@@ -360,6 +360,7 @@ export function usePOS() {
         credit_days:  creditTerms?.credit_days,
         credit_notes: creditTerms?.credit_notes || undefined,
         ...(overrideAuthPin ? { override_auth_pin: overrideAuthPin } : {}),
+        ...(descuentoDivisa ? { descuento_divisa: descuentoDivisa } : {}),
       }),
     })
 
@@ -399,9 +400,11 @@ export function usePOS() {
   }, [])
 
   // financingSaleId: borrador del ticket cuando tiene Cashea vivo; se cobra con PATCH /pay sobre esa venta (no se crea otra).
-  const procesarPago = async (payments: PaymentInput[], clientCedula?: string | null, financingSaleId?: number): Promise<SaleResult> => {
+  const procesarPago = async (payments: PaymentInput[], clientCedula?: string | null, financingSaleId?: number, descuentoDivisa?: DescuentoDivisaPedido): Promise<SaleResult> => {
     let result: SaleResult
     const payId = pendingSaleId ?? financingSaleId
+    // El descuento por pago en divisa se calcula al crear la venta; una venta ya guardada (PIN/Cashea) no lo ofrece.
+    if (payId && descuentoDivisa) throw new Error('El descuento por pago en divisa no aplica a una venta ya guardada.')
     if (payId) {
       // Venta pendiente (descuento con PIN): el cargo de la pantalla se guarda en la venta por el flujo autenticado; /pay solo cobra lo guardado.
       if (pendingSaleId) {
@@ -431,7 +434,7 @@ export function usePOS() {
         price_mode:    data.sale.price_mode === 'divisa' ? 'divisa' : 'bcv',
       }
     } else {
-      result = await postSale(ticket, 'paid', 'pos', payments, undefined, undefined, clientCedula)
+      result = await postSale(ticket, 'paid', 'pos', payments, undefined, undefined, clientCedula, descuentoDivisa)
     }
     setPendingSaleId(null)
     setTicket(limpiarTicket(rate, ivaPct))

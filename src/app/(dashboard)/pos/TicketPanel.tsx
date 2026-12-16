@@ -162,9 +162,9 @@ export function TicketPanel({
         <span className={styles.totalUsdValue}>${totals.total_usd.toFixed(2)}</span>
       </div>
       <div className={styles.totalBsRow}>
-        <span className={styles.totalBsLabel}>En Bs. (@ {ticket.rate.toFixed(2)})</span>
+        <span className={styles.totalBsLabel}>{ticket.rate > 0 ? `En Bs. (@ ${ticket.rate.toFixed(2)})` : 'En Bs.'}</span>
         <span className={styles.totalBsValue}>
-          Bs.&nbsp;{totals.total_bs.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+          {ticket.rate > 0 ? <>Bs.&nbsp;{totals.total_bs.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</> : 'Cargando tasa…'}
         </span>
       </div>
     </div>

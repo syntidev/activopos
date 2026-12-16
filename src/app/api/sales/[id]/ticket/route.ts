@@ -24,11 +24,11 @@ function fmtDate(d: Date): string {
   })
 }
 
-/* Medidas por formato. El ancho en px es el que usa la vista previa en
-   pantalla; @page manda a la hora de imprimir. */
+/* Medidas por formato EN mm/pt (no px): el driver de la térmica escala los px y la Courier fina sale cortada y
+   desvaída. Patrón probado en Kredix con la Xprinter XP-58: ancho = papel, padding 3mm, Arial en negrita, solo negro. */
 const FORMATS = {
-  '58mm':  { page: '58mm auto', width: '220px', font: '10px', pad: '2px'  },
-  '80mm':  { page: '80mm auto', width: '300px', font: '11px', pad: '3px'  },
+  '58mm':  { page: '58mm auto', width: '58mm',  font: '9pt',  pad: '3mm'  },
+  '80mm':  { page: '80mm auto', width: '80mm',  font: '10pt', pad: '3mm'  },
   'carta': { page: 'letter',    width: '700px', font: '12px', pad: '12px' },
 } as const
 
@@ -120,7 +120,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 
     const isRef = business.ticket_foreign_format === 'ref'
     const fForeign = (n: number): string => (isRef ? `REF ${fmt2(n)}` : `$${fmt2(n)}`)
-    const fBs = (n: number): string => `Bs.${fmt2(n)}`
+    const fBs = (n: number): string => `Bs. ${fmt2(n)}`
     // El rótulo sigue al formato: "TOTAL USD: REF 22.00" se contradice solo.
     const foreignLabel = isRef ? 'REF' : 'USD'
 
@@ -166,10 +166,10 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         ? fForeign(Number(item.subtotal_usd) + share)
         : fBs(Number(item.subtotal_bs) + share * Number(sale.rate_used))
       const descLine = business.ticket_show_description && item.product.description
-        ? `<div style="font-size:8px;color:#555;margin-left:6px">${esc(item.product.description).slice(0, 60)}</div>`
+        ? `<div style="font-size:0.85em;margin-left:6px">${esc(item.product.description).slice(0, 60)}</div>`
         : ''
       const discLine = disc > 0
-        ? `<div class="row" style="font-size:9px;color:#555"><span>  Desc.:</span><span>-${fForeign(disc)}</span></div>`
+        ? `<div class="row" style="font-size:0.9em"><span>  Desc.:</span><span>-${fForeign(disc)}</span></div>`
         : ''
       return `<div class="row"><span>${qty}&times; ${name}</span><span>${amount}</span></div>${descLine}${discLine}`
     }).join('')
@@ -201,7 +201,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     // Marca del NEGOCIO (lib/marca-ticket): su logo (/uploads/) y su dominio propio si lo tiene; nunca el logo de ActivoPOS.
     const marca = marcaTicket(business)
     const catalogUrl = marca.sitio
-      ? `<div class="c" style="margin-top:4px;font-size:9px" data-ticket-sitio>${esc(marca.sitio)}</div>`
+      ? `<div class="c" style="margin-top:4px" data-ticket-sitio>${esc(marca.sitio)}</div>`
       : ''
     const logoHtml = marca.logoUrl
       ? `<div class="c" style="margin-bottom:2px"><img src="${esc(marca.logoUrl)}" alt="" class="logo" data-ticket-logo></div>`
@@ -220,20 +220,26 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 @page { size: ${fmt.page}; margin: 2mm 1mm; }
 *     { box-sizing: border-box; margin: 0; padding: 0; }
 body  {
-  font-family: 'Courier New', Courier, monospace;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
   font-size: ${fmt.font};
+  line-height: 1.25;
   width: ${fmt.width};
   color: #000;
   background: #fff;
   padding: ${fmt.pad};
   margin: 0 auto;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .c   { text-align: center; }
-.b   { font-weight: bold; }
-.biz { font-size: 12px; font-weight: bold; margin-bottom: 2px; }
+.b   { font-weight: 900; font-size: 1.1em; }
+.biz { font-size: 1.3em; font-weight: 900; margin-bottom: 2px; }
 .logo { max-width: 60%; max-height: 64px; object-fit: contain; filter: grayscale(1); }
 .hr  { border: none; border-top: 1px dashed #000; margin: 3px 0; }
-.row { display: flex; justify-content: space-between; margin: 1px 0; }
+.row { display: flex; justify-content: space-between; gap: 2mm; margin: 1px 0; }
+.row > span:first-child { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.row > span:last-child  { white-space: nowrap; text-align: right; }
 @media print {
   @page { size: ${fmt.page}; margin: 0; }
 }
@@ -260,7 +266,7 @@ ${ivaLineHtml}
 ${dd ? `<div class="row"><span>Desc. pago en divisa:</span><span>-${showForeign ? fForeign(dd.usd) : fBs(dd.usd * Number(sale.rate_used))}</span></div>` : ''}
 ${showForeign ? `<div class="row b"><span>TOTAL ${foreignLabel}:</span><span>${fForeign(totalUsd)}</span></div>` : ''}
 ${showBs      ? `<div class="row b"><span>TOTAL Bs:</span><span>${fBs(totalBs)}</span></div>` : ''}
-${business.ticket_show_bcv_rate ? `<div class="row"><span>Tasa BCV:</span><span>${rate.toFixed(4)}</span></div>` : ''}
+${business.ticket_show_bcv_rate ? `<div class="row"><span>Tasa BCV:</span><span>${fmt2(rate)}</span></div>` : ''}
 <div class="hr"></div>
 ${paymentsHtml}
 ${tipsHtml}
@@ -269,7 +275,7 @@ ${footerMsg}
 <div class="c">&#161;Gracias por su compra!</div>
 <div class="hr"></div>
 ${catalogUrl}
-<div class="c" style="font-size:8px;color:#999;margin-top:4px">Powered by ActivoPOS</div>
+<div class="c" style="font-size:0.8em;margin-top:4px">Powered by ActivoPOS</div>
 </body>
 </html>`
 

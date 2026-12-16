@@ -85,7 +85,7 @@ test.afterAll(async () => {
   if (activosOriginales) sql(`UPDATE payment_methods SET is_active=1 WHERE business_id=${BID} AND id IN (${activosOriginales})`)
   sql(divisaOriginal === 'NULL'
     ? `UPDATE businesses SET settings=JSON_REMOVE(settings,'$.catalog_divisa_methods') WHERE id=${BID} AND settings IS NOT NULL`
-    : `UPDATE businesses SET settings=JSON_SET(settings,'$.catalog_divisa_methods',CAST('${divisaOriginal}' AS JSON)) WHERE id=${BID}`)
+    : `UPDATE businesses SET settings=JSON_SET(settings,'$.catalog_divisa_methods',JSON_EXTRACT('${divisaOriginal}','$')) WHERE id=${BID}`)
   sql(`UPDATE businesses SET catalog_template='${plantilla}' WHERE id=${BID}`)
   await admin?.dispose()
   await sa?.dispose()

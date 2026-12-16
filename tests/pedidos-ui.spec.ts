@@ -66,7 +66,7 @@ test.afterAll(() => {
   limpiar()
   sql(financingOriginal === 'NULL'
     ? `UPDATE businesses SET settings=JSON_REMOVE(settings,'$.financing') WHERE id=${BIZ} AND settings IS NOT NULL`
-    : `UPDATE businesses SET settings=JSON_SET(settings,'$.financing',CAST('${financingOriginal}' AS JSON)) WHERE id=${BIZ}`)
+    : `UPDATE businesses SET settings=JSON_SET(settings,'$.financing',JSON_EXTRACT('${financingOriginal}','$')) WHERE id=${BIZ}`)
   expect(sql(`SELECT COUNT(*) FROM orders WHERE business_id=${BIZ} AND client_name LIKE '${P} %'`)).toBe('0')
 })
 

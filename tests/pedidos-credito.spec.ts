@@ -89,7 +89,7 @@ test.afterAll(async () => {
   limpiar()
   sql(financingOriginal === 'NULL'
     ? `UPDATE businesses SET settings=JSON_REMOVE(settings,'$.financing') WHERE id=${BID} AND settings IS NOT NULL`
-    : `UPDATE businesses SET settings=JSON_SET(settings,'$.financing',CAST('${financingOriginal}' AS JSON)) WHERE id=${BID}`)
+    : `UPDATE businesses SET settings=JSON_SET(settings,'$.financing',JSON_EXTRACT('${financingOriginal}','$')) WHERE id=${BID}`)
   if (abrimosCaja) await admin?.post('/api/cash/close', { data: { closing_amount_usd: 0, closing_amount_bs: 0 } })
   await admin?.dispose()
   await cajero?.dispose()

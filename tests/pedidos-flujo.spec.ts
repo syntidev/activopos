@@ -82,7 +82,7 @@ test.afterAll(async () => {
   limpiar()
   sql(financingOriginal === 'NULL'
     ? `UPDATE businesses SET settings=JSON_REMOVE(settings,'$.financing') WHERE id=${BID} AND settings IS NOT NULL`
-    : `UPDATE businesses SET settings=JSON_SET(settings,'$.financing',CAST('${financingOriginal}' AS JSON)) WHERE id=${BID}`)
+    : `UPDATE businesses SET settings=JSON_SET(settings,'$.financing',JSON_EXTRACT('${financingOriginal}','$')) WHERE id=${BID}`)
   await admin?.dispose()
   await cajero?.dispose()
 })

@@ -14,6 +14,8 @@ const PREMIUM = 'premium.zza.test'
 const CARTA = 'carta.zza.test'
 const FLAG_ON = process.env.CD_FLAG === 'on'
 
+// Visitante anónimo: el chequeo "/productos pide sesión" (307) no debe heredar la sesión por defecto de auth.setup.ts.
+test.use({ storageState: { cookies: [], origins: [] } })
 test.describe.configure({ mode: 'serial', timeout: 180_000 })
 
 let productId = 0

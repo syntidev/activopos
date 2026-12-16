@@ -57,7 +57,7 @@ test('servicio: POST /order lo acepta (sin "Stock insuficiente") y sold_out_date
     data: { items: [{ product_id: idOf(SIN_TAMANOS), qty: 1 }], customer_name: 'ZZB Servicio ' + n, customer_phone: '0414777' + String(1000 + n), customer_reference: 'Prueba', payment_method: 'Zelle', payment_kind: 'bs', delivery_type: 'pickup' },
   })
   expect((await pedir(1)).status()).toBe(201)
-  q('UPDATE products SET sold_out_date=CURDATE() WHERE id=' + idOf(SIN_TAMANOS))
+  q('UPDATE products SET sold_out_date=DATE(UTC_TIMESTAMP() - INTERVAL 4 HOUR) WHERE id=' + idOf(SIN_TAMANOS))
   expect((await pedir(2)).status()).toBe(409)
   await ficha(page, idOf(SIN_TAMANOS))
   await expect(page.getByTestId('carta-agotado-hoy')).toBeVisible()

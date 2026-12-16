@@ -63,12 +63,12 @@ test('POST /order: opción inventada, dos en grupo único o sobre el tope respon
 
 test('agotado del día: la ficha lo marca, /order responde 409 y el día siguiente se limpia solo', async ({ page, request }) => {
   const opts = [optId('Proteína', 'Pavo'), optId('Papas', 'Fritas')]
-  q('UPDATE products SET sold_out_date=CURDATE() WHERE id=' + smashId())
+  q('UPDATE products SET sold_out_date=DATE(UTC_TIMESTAMP() - INTERVAL 4 HOUR) WHERE id=' + smashId())
   expect((await pedir(request, [{ product_id: smashId(), qty: 1, options: opts }])).status()).toBe(409)
   await page.goto('/catalogo-carta/' + OWN_SLUG + '/p/' + smashId())
   await expect(page.getByTestId('carta-agotado-hoy')).toBeVisible()
   await expect(page.getByTestId('carta-ficha-agregar')).toBeDisabled()
-  q('UPDATE products SET sold_out_date=DATE_SUB(CURDATE(), INTERVAL 1 DAY) WHERE id=' + smashId())
+  q('UPDATE products SET sold_out_date=DATE_SUB(DATE(UTC_TIMESTAMP() - INTERVAL 4 HOUR), INTERVAL 1 DAY) WHERE id=' + smashId())
   await page.reload()
   await expect(page.getByTestId('carta-agotado-hoy')).toHaveCount(0)
   expect((await pedir(request, [{ product_id: smashId(), qty: 1, options: opts }])).status()).toBe(201)

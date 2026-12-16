@@ -7,7 +7,7 @@ import { sql } from '../alta-helpers'
  *
  * Datos que los specs dan por hechos:
  *  - "Corte de Cabello" (servicio, sin stock) · "Audífonos Bluetooth" (físico, stock 0) · "Arepa con Pollo" (físico, stock 47).
- *  - Medios de pago Efectivo USD / Pago Móvil / Zelle, las 6 categorías de gasto de sistema (como prisma/seed.ts) y una caja abierta.
+ *  - Medios de pago Efectivo Bs / Efectivo USD / Pago Móvil / Zelle, las 6 categorías de gasto de sistema (como prisma/seed.ts) y una caja abierta.
  */
 export const DEMO_SLUG = 'zz-demo'
 const NAME = 'ZZ Demo Pruebas'
@@ -33,10 +33,13 @@ export function ensureDemoZz(): DemoZz {
   const adminId = idDe(`SELECT id FROM users WHERE business_id=${bid} AND role='admin' ORDER BY id LIMIT 1`)
   const cashierId = idDe(`SELECT id FROM users WHERE business_id=${bid} AND role='cashier' ORDER BY id LIMIT 1`)
 
-  if (!idDe(`SELECT COUNT(*) FROM payment_methods WHERE business_id=${bid}`)) {
-    sql(`INSERT INTO payment_methods (business_id,name,type,is_active,is_financing,sort_order) VALUES
-         (${bid},'Efectivo USD','cash',1,0,1),(${bid},'Pago Móvil','transfer',1,0,2),(${bid},'Zelle','zelle',1,0,3)`)
-  }
+  // Los mismos medios que prisma/seed.ts (pos-core cobra con "Efectivo Bs"); se agrega solo el que falte, por nombre.
+  const metodos: [string, string][] = [['Efectivo Bs', 'cash'], ['Efectivo USD', 'cash'], ['Pago Móvil', 'transfer'], ['Zelle', 'zelle']]
+  metodos.forEach(([nombre, tipo], i) => {
+    if (!idDe(`SELECT COUNT(*) FROM payment_methods WHERE business_id=${bid} AND name='${nombre}'`)) {
+      sql(`INSERT INTO payment_methods (business_id,name,type,is_active,is_financing,sort_order) VALUES (${bid},'${nombre}','${tipo}',1,0,${i + 1})`)
+    }
+  })
   sql(`INSERT IGNORE INTO expense_categories (business_id,name,color,is_system,active) VALUES
        (${bid},'Alquiler','#6366f1',1,1),(${bid},'Servicios públicos','#0ea5e9',1,1),(${bid},'Nómina','#f59e0b',1,1),
        (${bid},'Insumos','#10b981',1,1),(${bid},'Marketing','#ec4899',1,1),(${bid},'Otros','#94a3b8',1,1)`)

@@ -294,6 +294,12 @@ export async function POST(req: NextRequest) {
       if (!brand) return NextResponse.json({ error: 'Marca no encontrada', field: 'brand_id' }, { status: 422 })
     }
 
+    // Categoría: el id llega del body; sin esto un producto podía enlazar (y leer vía include) la categoría de otro negocio.
+    if (data.category_id) {
+      const cat = await db.category.findFirst({ where: { id: data.category_id }, select: { id: true } }) // business_id inyectado
+      if (!cat) return NextResponse.json({ error: 'Categoría no encontrada', field: 'category_id' }, { status: 422 })
+    }
+
     const product = await db.product.create({
       data: {
         business_id:        session.businessId, // explícito: el tipo de create lo exige; la capa re-inyecta igual valor

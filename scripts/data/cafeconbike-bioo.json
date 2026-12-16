@@ -1,0 +1,4185 @@
+{
+ "fuente": "productos_CAFE_11122026.xlsx (BIOO, 2026-12-11)",
+ "productos": [
+  {
+   "bioo_id": 422,
+   "nombre_bioo": "EXTRA CASABE PARMESANO OLIVA",
+   "nombre": "Extra Casabe Parmesano Oliva",
+   "categoria": "Extras",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 18,
+   "nombre_bioo": "PAPAS FRITAS QUESO TOCINETA",
+   "nombre": "Papas Fritas Queso Tocineta",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 339,
+   "nombre_bioo": "PUNTA BURGUER 200GR",
+   "nombre": "Punta Burger 200g",
+   "categoria": "Hamburguesas",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 156,
+   "nombre_bioo": "1 TEQUEÑO",
+   "nombre": "1 Tequeño",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 10,
+   "nombre_bioo": "4to PISO",
+   "nombre": "4to Piso",
+   "categoria": "Hamburguesas",
+   "precio_usd": 19.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 431,
+   "nombre_bioo": "4to PISO PAN KETO",
+   "nombre": "4to Piso Pan Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 25.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 155,
+   "nombre_bioo": "5 TEQUEÑOS",
+   "nombre": "5 Tequeños",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 57,
+   "nombre_bioo": "AGUA BOTELLA 600CC",
+   "nombre": "Agua Botella 600cc",
+   "categoria": "Bebidas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 353,
+   "nombre_bioo": "ALFAJORES",
+   "nombre": "Alfajores",
+   "categoria": "Postres",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 1,
+   "nombre_bioo": "AMERICAN CLASSIC",
+   "nombre": "American Classic",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 140,
+   "nombre_bioo": "AROS DE CEBOLLA",
+   "nombre": "Aros de Cebolla",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 440,
+   "nombre_bioo": "AURELIO 2.0",
+   "nombre": "Aurelio 2.0",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 438,
+   "nombre_bioo": "AURELIO BURGER",
+   "nombre": "Aurelio Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 380,
+   "nombre_bioo": "BACONISE",
+   "nombre": "Baconise",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 409,
+   "nombre_bioo": "BACONISE / BACORN JR",
+   "nombre": "Baconise / Bacorn Jr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 439,
+   "nombre_bioo": "BACONJAM  BURGER",
+   "nombre": "Baconjam Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 162,
+   "nombre_bioo": "Beck's",
+   "nombre": "Beck's",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 228,
+   "nombre_bioo": "BEEF JUNIOR",
+   "nombre": "Beef Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 11,
+   "nombre_bioo": "BEFF BURGER",
+   "nombre": "Beef Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 19.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 370,
+   "nombre_bioo": "BEFF POLLO",
+   "nombre": "Beef Pollo",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 450,
+   "nombre_bioo": "BEFF SOLO LOMITO 300GR",
+   "nombre": "Beef Solo Lomito 300g",
+   "categoria": "Hamburguesas",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 236,
+   "nombre_bioo": "BERENJENA CON PIMENTON",
+   "nombre": "Berenjena con Pimentón",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 360,
+   "nombre_bioo": "BERENJENA MEDIANA",
+   "nombre": "Berenjena Mediana",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 12.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 233,
+   "nombre_bioo": "BLUECHEESE BURGUER",
+   "nombre": "Bluecheese Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 458,
+   "nombre_bioo": "BOTELLA DE OLD PARR",
+   "nombre": "Botella de Old Parr",
+   "categoria": "Bebidas",
+   "precio_usd": 45.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 349,
+   "nombre_bioo": "botella de vino",
+   "nombre": "Botella de Vino",
+   "categoria": "Bebidas",
+   "precio_usd": 25.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 167,
+   "nombre_bioo": "BOTELLA DE VINO",
+   "nombre": "Botella de Vino",
+   "categoria": "Bebidas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 176,
+   "nombre_bioo": "BOTELLA WHISKY",
+   "nombre": "Botella Whisky",
+   "categoria": "Bebidas",
+   "precio_usd": 30.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 180,
+   "nombre_bioo": "BROWNIE CON HELADO",
+   "nombre": "Brownie con Helado",
+   "categoria": "Postres",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 223,
+   "nombre_bioo": "BROWNIE KETO",
+   "nombre": "Brownie Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 203,
+   "nombre_bioo": "BROWNIE SOLO",
+   "nombre": "Brownie Solo",
+   "categoria": "Postres",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 394,
+   "nombre_bioo": "BURGUER LOMITO",
+   "nombre": "Burger Lomito",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 281,
+   "nombre_bioo": "BURGUERS",
+   "nombre": "Burguers",
+   "categoria": "Hamburguesas",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 97,
+   "nombre_bioo": "CABRA MIEL",
+   "nombre": "Cabra Miel",
+   "categoria": "Hamburguesas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 170,
+   "nombre_bioo": "CABRA MIEL JUNIOR",
+   "nombre": "Cabra Miel Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 291,
+   "nombre_bioo": "CAFE CON LECHE /CAPPUCCINO MED",
+   "nombre": "Café con Leche /cappuccino Med",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 80,
+   "nombre_bioo": "CAFE EXPRESO",
+   "nombre": "Café Expreso",
+   "categoria": "Bebidas",
+   "precio_usd": 1.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 238,
+   "nombre_bioo": "CAFE GRANDE",
+   "nombre": "Café Grande",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 52,
+   "nombre_bioo": "CAFE VENITA",
+   "nombre": "Café Venita",
+   "categoria": "Bebidas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 463,
+   "nombre_bioo": "CAFE+HELADO",
+   "nombre": "Cafe+helado",
+   "categoria": "Postres",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 283,
+   "nombre_bioo": "CAJITA OFERTA",
+   "nombre": "Cajita Oferta",
+   "categoria": "Menú infantil",
+   "precio_usd": 6.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 205,
+   "nombre_bioo": "CANNOLO",
+   "nombre": "Cannolo",
+   "categoria": "Postres",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 213,
+   "nombre_bioo": "CAVAS DE ANIME",
+   "nombre": "Cavas de Anime",
+   "categoria": "Menú infantil",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 328,
+   "nombre_bioo": "CERVEZA 1906",
+   "nombre": "Cerveza 1906",
+   "categoria": "Bebidas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 388,
+   "nombre_bioo": "CERVEZA AGUILA LATA",
+   "nombre": "Cerveza Aguila Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 386,
+   "nombre_bioo": "CERVEZA BUDWEISER LATA",
+   "nombre": "Cerveza Budweiser Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 432,
+   "nombre_bioo": "CERVEZA CARDENAL LATA",
+   "nombre": "Cerveza Cardenal Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 138,
+   "nombre_bioo": "CERVEZA CHELADA",
+   "nombre": "Cerveza Chelada",
+   "categoria": "Bebidas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 158,
+   "nombre_bioo": "CERVEZA KOZEL",
+   "nombre": "Cerveza Kozel",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 174,
+   "nombre_bioo": "CERVEZA LATA",
+   "nombre": "Cerveza Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 1.75,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 447,
+   "nombre_bioo": "CERVEZA MODELO",
+   "nombre": "Cerveza Modelo",
+   "categoria": "Bebidas",
+   "precio_usd": 4.5,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 98,
+   "nombre_bioo": "CERVEZA MORETTI",
+   "nombre": "Cerveza Moretti",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 62,
+   "nombre_bioo": "CERVEZA NACIONAL POLAR SOLERA",
+   "nombre": "Cerveza Nacional Polar Solera",
+   "categoria": "Bebidas",
+   "precio_usd": 1.5,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 92,
+   "nombre_bioo": "CERVEZA PERONI",
+   "nombre": "Cerveza Peroni",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 89,
+   "nombre_bioo": "CERVEZA PRESIDENTE",
+   "nombre": "Cerveza Presidente",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 95,
+   "nombre_bioo": "CERVEZA STELA",
+   "nombre": "Cerveza Stela",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 359,
+   "nombre_bioo": "CERVEZA TOVAR",
+   "nombre": "Cerveza Tovar",
+   "categoria": "Bebidas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 299,
+   "nombre_bioo": "CERVICHE DE CHICHARRRON 300GR",
+   "nombre": "Cerviche de Chicharrron 300g",
+   "categoria": "Platos healthy",
+   "precio_usd": 0.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 278,
+   "nombre_bioo": "CEVICHE DE CHICHARRON",
+   "nombre": "Ceviche de Chicharron",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 369,
+   "nombre_bioo": "CEVICHE DE CHICHARRON 250GR",
+   "nombre": "Ceviche de Chicharron 250g",
+   "categoria": "Platos healthy",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 300,
+   "nombre_bioo": "CEVICHE DE CHICHARRON 300GR",
+   "nombre": "Ceviche de Chicharron 300g",
+   "categoria": "Platos healthy",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 301,
+   "nombre_bioo": "CEVICHE DE CHICHARRON 350GR",
+   "nombre": "Ceviche de Chicharron 350g",
+   "categoria": "Platos healthy",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 65,
+   "nombre_bioo": "CHEESE CAKE /SABORES VARIOS",
+   "nombre": "Cheese Cake /sabores Varios",
+   "categoria": "Postres",
+   "precio_usd": 6.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 220,
+   "nombre_bioo": "CHEESE CAKE SIN AZUCAR /BASE KETO HARINA ALMENDRAS",
+   "nombre": "Cheese Cake sin Azúcar /base Keto Harina Almendras",
+   "categoria": "Hamburguesas",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 226,
+   "nombre_bioo": "CHEESE CAKE TOPPING NUTELLA / DULCE DE LECHE",
+   "nombre": "Cheese Cake Topping Nutella / Dulce de Leche",
+   "categoria": "Postres",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 404,
+   "nombre_bioo": "CHELADA CERVEZA AGULA LATA",
+   "nombre": "Chelada Cerveza Agula Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 3.5,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 22,
+   "nombre_bioo": "CHICKEN TENDERS + PAPAS + JUGUETE",
+   "nombre": "Chicken Tenders + Papas + Juguete",
+   "categoria": "Menú infantil",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 259,
+   "nombre_bioo": "CHOCOLATE FIT VARIADO",
+   "nombre": "Chocolate Fit Variado",
+   "categoria": "Postres",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 81,
+   "nombre_bioo": "CHORI BURGER",
+   "nombre": "Chori Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 55,
+   "nombre_bioo": "CHURRASCO DE LOMITO",
+   "nombre": "Churrasco de Lomito",
+   "categoria": "Platos healthy",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 340,
+   "nombre_bioo": "CHURRASCO DE PUNTA 250GR",
+   "nombre": "Churrasco de Punta 250g",
+   "categoria": "Platos healthy",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 224,
+   "nombre_bioo": "CHURRASCO DE PUNTA 300GR",
+   "nombre": "Churrasco de Punta 300g",
+   "categoria": "Platos healthy",
+   "precio_usd": 32.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 285,
+   "nombre_bioo": "CHURRASCO DE PUNTA 400GR",
+   "nombre": "Churrasco de Punta 400g",
+   "categoria": "Platos healthy",
+   "precio_usd": 40.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 341,
+   "nombre_bioo": "CHURRASCO DE SALMON 300GR",
+   "nombre": "Churrasco de Salmón 300g",
+   "categoria": "Platos healthy",
+   "precio_usd": 45.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 74,
+   "nombre_bioo": "CHURRASCO ESPECIAL ANGUS",
+   "nombre": "Churrasco Especial Angus",
+   "categoria": "Platos healthy",
+   "precio_usd": 24.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 287,
+   "nombre_bioo": "CHURRASCO LOMITO 250G",
+   "nombre": "Churrasco Lomito 250g",
+   "categoria": "Platos healthy",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 358,
+   "nombre_bioo": "CHURRASCO PUNTA 500G",
+   "nombre": "Churrasco Punta 500g",
+   "categoria": "Platos healthy",
+   "precio_usd": 45.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 72,
+   "nombre_bioo": "CHURRASCO SALMON",
+   "nombre": "Churrasco Salmón",
+   "categoria": "Platos healthy",
+   "precio_usd": 32.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 462,
+   "nombre_bioo": "CIABATTA DE LANGOSTINO",
+   "nombre": "Ciabatta de Langostino",
+   "categoria": "Delis",
+   "precio_usd": 30.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 338,
+   "nombre_bioo": "CIABATTA ITALIANA 200GR PROSCIUTTO",
+   "nombre": "Ciabatta Italiana 200g Prosciutto",
+   "categoria": "Delis",
+   "precio_usd": 30.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 373,
+   "nombre_bioo": "CIABATTA PULLED PORK",
+   "nombre": "Ciabatta Pulled Pork",
+   "categoria": "Delis",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 282,
+   "nombre_bioo": "COMBO BURGUERS",
+   "nombre": "Combo Burguers",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 209,
+   "nombre_bioo": "COMBO FIESTA",
+   "nombre": "Combo Fiesta",
+   "categoria": "Hamburguesas",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 181,
+   "nombre_bioo": "COMBO FIESTA",
+   "nombre": "Combo Fiesta",
+   "categoria": "Hamburguesas",
+   "precio_usd": 0.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 68,
+   "nombre_bioo": "COMBO HAMBURGUESAS",
+   "nombre": "Combo Hamburguesas",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 86,
+   "nombre_bioo": "COMBO HAMBURGUESAS JUNIOR",
+   "nombre": "Combo Hamburguesas Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 25.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 464,
+   "nombre_bioo": "cookie pie",
+   "nombre": "Cookie Pie",
+   "categoria": "Postres",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 91,
+   "nombre_bioo": "COPA DE HELADO",
+   "nombre": "Copa de Helado",
+   "categoria": "Postres",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 154,
+   "nombre_bioo": "COPA DE HELADO 1 BOLA",
+   "nombre": "Copa de Helado 1 Bola",
+   "categoria": "Postres",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 264,
+   "nombre_bioo": "COPA DE HELADO ESPECIAL",
+   "nombre": "Copa de Helado Especial",
+   "categoria": "Postres",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 168,
+   "nombre_bioo": "COPA DE VINO",
+   "nombre": "Copa de Vino",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 79,
+   "nombre_bioo": "CORONA",
+   "nombre": "Corona",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 211,
+   "nombre_bioo": "CORONITA LATA",
+   "nombre": "Coronita Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 255,
+   "nombre_bioo": "CORONITA MICHELADA",
+   "nombre": "Coronita Michelada",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 337,
+   "nombre_bioo": "DELI DE POLLO 300GR",
+   "nombre": "Deli de Pollo 300g",
+   "categoria": "Delis",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 15,
+   "nombre_bioo": "DELI LANGONSTINO ROLLS 200gr",
+   "nombre": "Deli Langonstino Rolls 200g",
+   "categoria": "Delis",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 125,
+   "nombre_bioo": "DELI LANGOSTINO ESPECIAL 400GR",
+   "nombre": "Deli Langostino Especial 400g",
+   "categoria": "Delis",
+   "precio_usd": 40.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 325,
+   "nombre_bioo": "DELI LOMITO 300G",
+   "nombre": "Deli Lomito 300g",
+   "categoria": "Hamburguesas",
+   "precio_usd": 30.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 307,
+   "nombre_bioo": "DELI LOMITO 400GR ESPECIAL",
+   "nombre": "Deli Lomito 400g Especial",
+   "categoria": "Delis",
+   "precio_usd": 38.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 457,
+   "nombre_bioo": "DELI MIXTO",
+   "nombre": "Deli Mixto",
+   "categoria": "Delis",
+   "precio_usd": 25.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 335,
+   "nombre_bioo": "DELI MIXTO C/P",
+   "nombre": "Deli Mixto C/p",
+   "categoria": "Delis",
+   "precio_usd": 30.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 411,
+   "nombre_bioo": "DELI MORTADELA",
+   "nombre": "Deli Mortadela",
+   "categoria": "Delis",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 14,
+   "nombre_bioo": "DELI PROSCIUTTO",
+   "nombre": "Deli Prosciutto",
+   "categoria": "Delis",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 397,
+   "nombre_bioo": "DELIS DE ATUN",
+   "nombre": "Delis de Atun",
+   "categoria": "Delis",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 16,
+   "nombre_bioo": "DELIS DE LOMITO 200gr",
+   "nombre": "Delis de Lomito 200g",
+   "categoria": "Delis",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 317,
+   "nombre_bioo": "DELIS DE LOMITO 250GR",
+   "nombre": "Delis de Lomito 250g",
+   "categoria": "Delis",
+   "precio_usd": 24.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 257,
+   "nombre_bioo": "DELIS DE POLLO 200gr",
+   "nombre": "Delis de Pollo 200g",
+   "categoria": "Delis",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 333,
+   "nombre_bioo": "DELIS DE POLLO 250gr",
+   "nombre": "Delis de Pollo 250g",
+   "categoria": "Delis",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 210,
+   "nombre_bioo": "DELIS DE PUNTA TRASERA",
+   "nombre": "Delis de Punta Trasera",
+   "categoria": "Delis",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 265,
+   "nombre_bioo": "DELIS ESPECIAL",
+   "nombre": "Delis Especial",
+   "categoria": "Delis",
+   "precio_usd": 26.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 256,
+   "nombre_bioo": "DELIS ESPECIAL 400 GR",
+   "nombre": "Delis Especial 400 Gr",
+   "categoria": "Delis",
+   "precio_usd": 44.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 351,
+   "nombre_bioo": "DELIS ESPECIAL ALBONDIGA",
+   "nombre": "Delis Especial Albondiga",
+   "categoria": "Delis",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 415,
+   "nombre_bioo": "DELIS ESPECIAL PUNTA",
+   "nombre": "Delis Especial Punta",
+   "categoria": "Delis",
+   "precio_usd": 40.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 378,
+   "nombre_bioo": "DELIS LANGOSTINO 250GR",
+   "nombre": "Delis Langostino 250g",
+   "categoria": "Delis",
+   "precio_usd": 24.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 385,
+   "nombre_bioo": "DELIS LANGOSTINO 300GR",
+   "nombre": "Delis Langostino 300g",
+   "categoria": "Delis",
+   "precio_usd": 24.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 66,
+   "nombre_bioo": "DELIVERY ZONA 1",
+   "nombre": "Delivery Zona 1",
+   "categoria": "Hamburguesas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 90,
+   "nombre_bioo": "DELIVERY ZONA 2",
+   "nombre": "Delivery Zona 2",
+   "categoria": "Hamburguesas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 208,
+   "nombre_bioo": "DESCORCHE WHISKY",
+   "nombre": "Descorche Whisky",
+   "categoria": "Bebidas",
+   "precio_usd": 0.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 2,
+   "nombre_bioo": "DIAVOLA",
+   "nombre": "Diavola",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 389,
+   "nombre_bioo": "DIAVOLA + PULLE PORK",
+   "nombre": "Diavola + Pulle Pork",
+   "categoria": "Hamburguesas",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 5,
+   "nombre_bioo": "DOBLE BURGER EXTRA CHEESE",
+   "nombre": "Doble Burger Extra Cheese",
+   "categoria": "Hamburguesas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 428,
+   "nombre_bioo": "DULCE CIABATTA",
+   "nombre": "Dulce Ciabatta",
+   "categoria": "Delis",
+   "precio_usd": 7.99,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 246,
+   "nombre_bioo": "DULCES KETO",
+   "nombre": "Dulces Keto",
+   "categoria": "Postres",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 215,
+   "nombre_bioo": "DULCES KETO",
+   "nombre": "Dulces Keto",
+   "categoria": "Postres",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 169,
+   "nombre_bioo": "DULCES PREMIUM",
+   "nombre": "Dulces Premium",
+   "categoria": "Postres",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 70,
+   "nombre_bioo": "DULCES VARIOS",
+   "nombre": "Dulces Varios",
+   "categoria": "Postres",
+   "precio_usd": 6.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 400,
+   "nombre_bioo": "ENSALADA CAPRESA",
+   "nombre": "Ensalada Caprese",
+   "categoria": "Platos healthy",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 454,
+   "nombre_bioo": "ENSALADA CESAR 250GR",
+   "nombre": "Ensalada César 250g",
+   "categoria": "Platos healthy",
+   "precio_usd": 19.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 356,
+   "nombre_bioo": "ENSALADA CESAR CAMARON 100GR",
+   "nombre": "Ensalada César Camarón 100g",
+   "categoria": "Platos healthy",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 321,
+   "nombre_bioo": "ENSALADA CESAR TOPPING TOCIENTA",
+   "nombre": "Ensalada César Topping Tocineta",
+   "categoria": "Platos healthy",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 406,
+   "nombre_bioo": "ENSALADA DE CAMARON",
+   "nombre": "Ensalada de Camarón",
+   "categoria": "Platos healthy",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 284,
+   "nombre_bioo": "ENSALADA ESPECIAL",
+   "nombre": "Ensalada Especial",
+   "categoria": "Platos healthy",
+   "precio_usd": 26.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 263,
+   "nombre_bioo": "ENSALADA ESPECIAL CESAR CON POLLLO",
+   "nombre": "Ensalada Especial César con Pollo",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 350,
+   "nombre_bioo": "ENSALADA ESPECIAL CESAR DE CAMARON",
+   "nombre": "Ensalada Especial César de Camarón",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 313,
+   "nombre_bioo": "ensalada jamon cerrano",
+   "nombre": "Ensalada Jamón Serrano",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 204,
+   "nombre_bioo": "ENSALADA SOLA",
+   "nombre": "Ensalada Sola",
+   "categoria": "Platos healthy",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 361,
+   "nombre_bioo": "ENTRADA",
+   "nombre": "Entrada",
+   "categoria": "Platos healthy",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 446,
+   "nombre_bioo": "ENTRADA CIABATTA BERENJENA",
+   "nombre": "Entrada Ciabatta Berenjena",
+   "categoria": "Delis",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 304,
+   "nombre_bioo": "ENVASE",
+   "nombre": "Envase",
+   "categoria": "Platos healthy",
+   "precio_usd": 0.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 214,
+   "nombre_bioo": "ENVASES",
+   "nombre": "Envases",
+   "categoria": "Menú infantil",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 326,
+   "nombre_bioo": "estrella galicia",
+   "nombre": "Estrella Galicia",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 402,
+   "nombre_bioo": "EXPRESSO ITALIANO",
+   "nombre": "Expresso Italiano",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 302,
+   "nombre_bioo": "extra",
+   "nombre": "Extra",
+   "categoria": "Extras",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 403,
+   "nombre_bioo": "EXTRA  TOCINETA PAVO",
+   "nombre": "Extra Tocineta Pavo",
+   "categoria": "Extras",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 172,
+   "nombre_bioo": "EXTRA BUFALA",
+   "nombre": "Extra Bufala",
+   "categoria": "Extras",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 196,
+   "nombre_bioo": "EXTRA DE AGUACATE",
+   "nombre": "Extra de Aguacate",
+   "categoria": "Extras",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 399,
+   "nombre_bioo": "EXTRA DE BERENJENA O PIMENTON ENCURTIDO",
+   "nombre": "Extra de Berenjena o Pimentón Encurtido",
+   "categoria": "Extras",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 111,
+   "nombre_bioo": "EXTRA DE CARNE",
+   "nombre": "Extra de Carne",
+   "categoria": "Extras",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 324,
+   "nombre_bioo": "EXTRA DE LOMITO 100G",
+   "nombre": "Extra de Lomito 100g",
+   "categoria": "Extras",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 115,
+   "nombre_bioo": "EXTRA DE PEPINILLO",
+   "nombre": "Extra de Pepinillo",
+   "categoria": "Extras",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 377,
+   "nombre_bioo": "EXTRA DE POLLO",
+   "nombre": "Extra de Pollo",
+   "categoria": "Extras",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 178,
+   "nombre_bioo": "EXTRA LANGOSTINOS",
+   "nombre": "Extra Langostinos",
+   "categoria": "Extras",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 124,
+   "nombre_bioo": "EXTRA PAN KETO",
+   "nombre": "Extra Pan Keto",
+   "categoria": "Extras",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 371,
+   "nombre_bioo": "EXTRA PEPINILLO",
+   "nombre": "Extra Pepinillo",
+   "categoria": "Extras",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 207,
+   "nombre_bioo": "EXTRA POSTRE",
+   "nombre": "Extra Postre",
+   "categoria": "Extras",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 331,
+   "nombre_bioo": "extra queso cabra",
+   "nombre": "Extra Queso Cabra",
+   "categoria": "Extras",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 67,
+   "nombre_bioo": "EXTRA TOC /QUESO",
+   "nombre": "Extra Toc /queso",
+   "categoria": "Extras",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 437,
+   "nombre_bioo": "FILET DE LOMITO 150G/ ARROZ / ENSALADA",
+   "nombre": "Filet de Lomito 150g/ Arroz / Ensalada",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 329,
+   "nombre_bioo": "filet de punta 200gr",
+   "nombre": "Filet de Punta 200g",
+   "categoria": "Platos healthy",
+   "precio_usd": 26.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 71,
+   "nombre_bioo": "FILET SALMON 140G",
+   "nombre": "Filet Salmón 140g",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 352,
+   "nombre_bioo": "FOCCACIA",
+   "nombre": "Foccacia",
+   "categoria": "Platos healthy",
+   "precio_usd": 6.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 121,
+   "nombre_bioo": "FOCCACIA ESPECIAL  JAMON SERRANO",
+   "nombre": "Foccacia Especial Jamón Serrano",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 346,
+   "nombre_bioo": "FOCCACIA SOLA",
+   "nombre": "Foccacia Sola",
+   "categoria": "Platos healthy",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 122,
+   "nombre_bioo": "FRANZISKANER CERVEZA",
+   "nombre": "Franziskaner Cerveza",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 443,
+   "nombre_bioo": "FRENCHIE BURGER",
+   "nombre": "Frenchie Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 449,
+   "nombre_bioo": "FRENCHIE JR",
+   "nombre": "Frenchie Jr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 444,
+   "nombre_bioo": "GALLETA CON HELADO",
+   "nombre": "Galleta con Helado",
+   "categoria": "Postres",
+   "precio_usd": 6.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 408,
+   "nombre_bioo": "GALLETAS",
+   "nombre": "Galletas",
+   "categoria": "Postres",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 303,
+   "nombre_bioo": "GALLETAS DE AVENA Y PASAS",
+   "nombre": "Galletas de Avena y Pasas",
+   "categoria": "Postres",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 212,
+   "nombre_bioo": "GATORADE",
+   "nombre": "Gatorade",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 151,
+   "nombre_bioo": "GATORADE SABOR SURTIDO",
+   "nombre": "Gatorade Sabor Surtido",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 63,
+   "nombre_bioo": "GLUTEN FREE BURGUER",
+   "nombre": "Gluten Free Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 93,
+   "nombre_bioo": "GRANJERO",
+   "nombre": "Granjero",
+   "categoria": "Hamburguesas",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 164,
+   "nombre_bioo": "GRAPPA",
+   "nombre": "Grappa",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 119,
+   "nombre_bioo": "GRECA CAFE",
+   "nombre": "Greca Café",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 193,
+   "nombre_bioo": "greca cafe",
+   "nombre": "Greca Café",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 375,
+   "nombre_bioo": "GRECA CAFE IMPORTADO",
+   "nombre": "Greca Café Importado",
+   "categoria": "Bebidas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 362,
+   "nombre_bioo": "GRECA XL",
+   "nombre": "Greca Xl",
+   "categoria": "Bebidas",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 64,
+   "nombre_bioo": "GUARANA REGULAR/ DIET",
+   "nombre": "Guarana Regular/ Diet",
+   "categoria": "Bebidas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 229,
+   "nombre_bioo": "HAMBURGUESA CARBONARA",
+   "nombre": "Hamburguesa Carbonara",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 110,
+   "nombre_bioo": "HAMBURGUESA CRISPY DOBLE",
+   "nombre": "Hamburguesa Crispy Doble",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 105,
+   "nombre_bioo": "HAMBURGUESA CRISPY JUNIOR",
+   "nombre": "Hamburguesa Crispy Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 231,
+   "nombre_bioo": "HAMBURGUESA D PUNTA",
+   "nombre": "Hamburguesa D Punta",
+   "categoria": "Hamburguesas",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 78,
+   "nombre_bioo": "HAMBURGUESA DE LANGOSTINO",
+   "nombre": "Hamburguesa de Langostino",
+   "categoria": "Hamburguesas",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 59,
+   "nombre_bioo": "HAMBURGUESA JR",
+   "nombre": "Hamburguesa Jr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 330,
+   "nombre_bioo": "HAMBURGUESA JR QUESO GOUDA",
+   "nombre": "Hamburguesa Jr Queso Gouda",
+   "categoria": "Hamburguesas",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 20,
+   "nombre_bioo": "HAMBURGUESA JUNIOR + JUGUETE",
+   "nombre": "Hamburguesa Junior + Juguete",
+   "categoria": "Menú infantil",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 344,
+   "nombre_bioo": "HAMBURGUESA PAN DELI",
+   "nombre": "Hamburguesa Pan Deli",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 137,
+   "nombre_bioo": "HAMBURGUESA WAGYU",
+   "nombre": "Hamburguesa Wagyu",
+   "categoria": "Hamburguesas",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 54,
+   "nombre_bioo": "HEINEKEN BOTELLA",
+   "nombre": "Heineken Botella",
+   "categoria": "Bebidas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 185,
+   "nombre_bioo": "Helados Mausi y Peppa",
+   "nombre": "Helados Mausi y Peppa",
+   "categoria": "Postres",
+   "precio_usd": 1.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 187,
+   "nombre_bioo": "Helados Maxi Sandwinch",
+   "nombre": "Helados Maxi Sandwinch",
+   "categoria": "Postres",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 186,
+   "nombre_bioo": "Helados Paleta Donut",
+   "nombre": "Helados Paleta Donut",
+   "categoria": "Postres",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 188,
+   "nombre_bioo": "Helados Polet Ferrero",
+   "nombre": "Helados Polet Ferrero",
+   "categoria": "Postres",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 269,
+   "nombre_bioo": "JARRA DE NESTEA",
+   "nombre": "Jarra de Nestea",
+   "categoria": "Bebidas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 382,
+   "nombre_bioo": "JR BACONISE",
+   "nombre": "Jr Baconise",
+   "categoria": "Hamburguesas",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 334,
+   "nombre_bioo": "JR DIAVOLA",
+   "nombre": "Jr Diavola",
+   "categoria": "Hamburguesas",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 451,
+   "nombre_bioo": "JUGO CON LECHE",
+   "nombre": "Jugo con Leche",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 425,
+   "nombre_bioo": "JUGO LIMON",
+   "nombre": "Jugo Limón",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 149,
+   "nombre_bioo": "JUGO NATURAL PREMIUM",
+   "nombre": "Jugo Natural Premium",
+   "categoria": "Bebidas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 343,
+   "nombre_bioo": "JUGO NIÑO",
+   "nombre": "Jugo Niño",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 365,
+   "nombre_bioo": "JUGUETE",
+   "nombre": "Juguete",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 120,
+   "nombre_bioo": "JUNIOR DE POLLO",
+   "nombre": "Junior de Pollo",
+   "categoria": "Hamburguesas",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 225,
+   "nombre_bioo": "JUNIOR KETO",
+   "nombre": "Junior Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 221,
+   "nombre_bioo": "KETO",
+   "nombre": "Keto",
+   "categoria": "Postres",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 390,
+   "nombre_bioo": "KETO BACONISE",
+   "nombre": "Keto Baconise",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 218,
+   "nombre_bioo": "KETO BEEF O TRIPLE",
+   "nombre": "Keto Beef o Triple",
+   "categoria": "Hamburguesas",
+   "precio_usd": 19.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 12,
+   "nombre_bioo": "KETO BURGER",
+   "nombre": "Keto Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 459,
+   "nombre_bioo": "KETO CABRA FRENCHIE",
+   "nombre": "Keto Cabra Frenchie",
+   "categoria": "Hamburguesas",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 401,
+   "nombre_bioo": "KETO CABRA MIEL",
+   "nombre": "Keto Cabra Miel",
+   "categoria": "Hamburguesas",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 139,
+   "nombre_bioo": "KETO CON QUESO CABRA",
+   "nombre": "Keto con Queso Cabra",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 230,
+   "nombre_bioo": "KETO CON QUESO CABRA TRIPLE",
+   "nombre": "Keto con Queso Cabra Triple",
+   "categoria": "Hamburguesas",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 290,
+   "nombre_bioo": "KETO DIAVOLA",
+   "nombre": "Keto Diavola",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 323,
+   "nombre_bioo": "KETO DIAVOLA 3X",
+   "nombre": "Keto Diavola 3x",
+   "categoria": "Hamburguesas",
+   "precio_usd": 19.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 286,
+   "nombre_bioo": "KETO DOBLE BURGUER XTRA",
+   "nombre": "Keto Doble Burger Xtra",
+   "categoria": "Hamburguesas",
+   "precio_usd": 19.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 217,
+   "nombre_bioo": "KETO JUNIOR",
+   "nombre": "Keto Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 235,
+   "nombre_bioo": "KETO JUNIOR",
+   "nombre": "Keto Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 0.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 157,
+   "nombre_bioo": "KETO Plate",
+   "nombre": "Keto Plate",
+   "categoria": "Platos healthy",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 242,
+   "nombre_bioo": "KETO PUNTA",
+   "nombre": "Keto Punta",
+   "categoria": "Hamburguesas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 312,
+   "nombre_bioo": "KETO TRIPLE",
+   "nombre": "Keto Triple",
+   "categoria": "Hamburguesas",
+   "precio_usd": 19.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 240,
+   "nombre_bioo": "KETOGUACATE",
+   "nombre": "Ketoguacate",
+   "categoria": "Hamburguesas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 145,
+   "nombre_bioo": "KETOLECHUGA",
+   "nombre": "Ketolechuga",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 99,
+   "nombre_bioo": "KETOMATE",
+   "nombre": "Ketomate",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 393,
+   "nombre_bioo": "KETOMATE DIAVOLA",
+   "nombre": "Ketomate Diavola",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 426,
+   "nombre_bioo": "LA CALLEJERA",
+   "nombre": "La Callejera",
+   "categoria": "Hamburguesas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 354,
+   "nombre_bioo": "LA EXPLOSION 100/100GR",
+   "nombre": "La Explosion 100/100gr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 355,
+   "nombre_bioo": "LA EXPLOSION 150/150GR",
+   "nombre": "La Explosion 150/150gr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 159,
+   "nombre_bioo": "LA LUIS BURGUERS",
+   "nombre": "La Luis Burguers",
+   "categoria": "Hamburguesas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 197,
+   "nombre_bioo": "LA LUIS JUNIOR",
+   "nombre": "La Luis Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 318,
+   "nombre_bioo": "LA MATATAN",
+   "nombre": "La Matatan",
+   "categoria": "Hamburguesas",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 448,
+   "nombre_bioo": "LA MATATAN KETO",
+   "nombre": "La Matatan Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 25.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 216,
+   "nombre_bioo": "LA NUEVA",
+   "nombre": "La Nueva",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 452,
+   "nombre_bioo": "LA TRUFADA",
+   "nombre": "La Trufada",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 453,
+   "nombre_bioo": "LA TRUFADA JUNIOR",
+   "nombre": "La Trufada Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 298,
+   "nombre_bioo": "LA VIEJA",
+   "nombre": "La Vieja",
+   "categoria": "Hamburguesas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 296,
+   "nombre_bioo": "LA VIEJA COMBO",
+   "nombre": "La Vieja Combo",
+   "categoria": "Hamburguesas",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 190,
+   "nombre_bioo": "LIMONADA DE JENGIBRE",
+   "nombre": "Limonada de Jengibre",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 117,
+   "nombre_bioo": "LOBSTER ROLL",
+   "nombre": "Lobster Roll",
+   "categoria": "Hamburguesas",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 366,
+   "nombre_bioo": "LOMITO 150GR",
+   "nombre": "Lomito 150g",
+   "categoria": "Platos healthy",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 77,
+   "nombre_bioo": "MAGNUM",
+   "nombre": "Magnum",
+   "categoria": "Postres",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 130,
+   "nombre_bioo": "MAGNUM MINI",
+   "nombre": "Magnum Mini",
+   "categoria": "Postres",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 315,
+   "nombre_bioo": "MALTA",
+   "nombre": "Malta",
+   "categoria": "Bebidas",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 173,
+   "nombre_bioo": "MALTA",
+   "nombre": "Malta",
+   "categoria": "Bebidas",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 268,
+   "nombre_bioo": "MARQUESA DE CHOCOLATE",
+   "nombre": "Marquesa de Chocolate",
+   "categoria": "Postres",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 410,
+   "nombre_bioo": "MARQUESAS KETO",
+   "nombre": "Marquesas Keto",
+   "categoria": "Postres",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 274,
+   "nombre_bioo": "MARQUESAS KETO",
+   "nombre": "Marquesas Keto",
+   "categoria": "Postres",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 199,
+   "nombre_bioo": "MEDIA CIABATTA",
+   "nombre": "Media Ciabatta",
+   "categoria": "Delis",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 433,
+   "nombre_bioo": "MEDIA CIABATTA LOMITO 150G",
+   "nombre": "Media Ciabatta Lomito 150g",
+   "categoria": "Delis",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 177,
+   "nombre_bioo": "MEDIA RACION AROS",
+   "nombre": "Media Racion Aros",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 266,
+   "nombre_bioo": "MEDIA RACION DE COSTILLA",
+   "nombre": "Media Racion de Costilla",
+   "categoria": "Platos healthy",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 88,
+   "nombre_bioo": "MEDIA RACION DE PAPAS FRITAS",
+   "nombre": "Media Racion de Papas Fritas",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 1.75,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 184,
+   "nombre_bioo": "Media ración de pasta con Camarones",
+   "nombre": "Media Ración de Pasta con Camarones",
+   "categoria": "Platos healthy",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 374,
+   "nombre_bioo": "MEDIA RACION PAPA/CARNE/JALAPEÑO",
+   "nombre": "Media Racion Papa/carne/jalapeño",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 455,
+   "nombre_bioo": "MEDIA RACION PAPAS/QUESO/TOCINETA",
+   "nombre": "Media Racion Papas/queso/tocineta",
+   "categoria": "Hamburguesas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 232,
+   "nombre_bioo": "MEDIA RACION TEQUEÑOS",
+   "nombre": "Media Racion Tequeños",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 3.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 441,
+   "nombre_bioo": "medio ciabatta",
+   "nombre": "Medio Ciabatta",
+   "categoria": "Delis",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 61,
+   "nombre_bioo": "MESSI",
+   "nombre": "Messi",
+   "categoria": "Hamburguesas",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 136,
+   "nombre_bioo": "MESSINA",
+   "nombre": "Messina",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 161,
+   "nombre_bioo": "MIA",
+   "nombre": "Mia",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 126,
+   "nombre_bioo": "MICHELADA",
+   "nombre": "Michelada",
+   "categoria": "Bebidas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 25,
+   "nombre_bioo": "MILK SHAKE ESPECIAL",
+   "nombre": "Milk Shake Especial",
+   "categoria": "Postres",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 24,
+   "nombre_bioo": "MILK SHAKE GRANDE",
+   "nombre": "Milk Shake Grande",
+   "categoria": "Postres",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 94,
+   "nombre_bioo": "MILK SHAKE PARTY",
+   "nombre": "Milk Shake Party",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 23,
+   "nombre_bioo": "MILK SHAKE PEQUEÑO",
+   "nombre": "Milk Shake Pequeño",
+   "categoria": "Postres",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 420,
+   "nombre_bioo": "MINI BURGER ESPECIAL",
+   "nombre": "Mini Burger Especial",
+   "categoria": "Hamburguesas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 412,
+   "nombre_bioo": "MINI BURGERS",
+   "nombre": "Mini Burgers",
+   "categoria": "Hamburguesas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 405,
+   "nombre_bioo": "MINI LATA",
+   "nombre": "Mini Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 1.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 416,
+   "nombre_bioo": "MINI TRIO",
+   "nombre": "Mini Trio",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 347,
+   "nombre_bioo": "MITAD CIABATTA ITALIANA",
+   "nombre": "Mitad Ciabatta Italiana",
+   "categoria": "Delis",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 200,
+   "nombre_bioo": "MITAD DE TEQUEÑOS",
+   "nombre": "Mitad de Tequeños",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 407,
+   "nombre_bioo": "MITAD DELIS",
+   "nombre": "Mitad Delis",
+   "categoria": "Delis",
+   "precio_usd": 11.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 202,
+   "nombre_bioo": "MITAD DELIS PROSCIUTTO O SALMON",
+   "nombre": "Mitad Delis Prosciutto o Salmón",
+   "categoria": "Delis",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 9,
+   "nombre_bioo": "MIXTA",
+   "nombre": "Mixta",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 372,
+   "nombre_bioo": "MIXTA PAN KETO",
+   "nombre": "Mixta Pan Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 118,
+   "nombre_bioo": "MODELO",
+   "nombre": "Modelo",
+   "categoria": "Bebidas",
+   "precio_usd": 3.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 442,
+   "nombre_bioo": "MOJITO",
+   "nombre": "Mojito",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 247,
+   "nombre_bioo": "MOJITO",
+   "nombre": "Mojito",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 58,
+   "nombre_bioo": "NESTEA",
+   "nombre": "Nestea",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 69,
+   "nombre_bioo": "NUGGET ADULTOS CON PAPA",
+   "nombre": "Nugget Adultos con Papa",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 56,
+   "nombre_bioo": "NUGGET JR CON PAPAS",
+   "nombre": "Nugget Jr con Papas",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 194,
+   "nombre_bioo": "OKLAHOMA",
+   "nombre": "Oklahoma",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 258,
+   "nombre_bioo": "OKLAHOMA JUNIOR",
+   "nombre": "Oklahoma Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 107,
+   "nombre_bioo": "OTROS EXTRAS",
+   "nombre": "Otros Extras",
+   "categoria": "Hamburguesas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 147,
+   "nombre_bioo": "PALITOS DE TRIGO",
+   "nombre": "Palitos de Trigo",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 82,
+   "nombre_bioo": "PAN KETO",
+   "nombre": "Pan Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 254,
+   "nombre_bioo": "PAN KETO 4TO PISO",
+   "nombre": "Pan Keto 4to Piso",
+   "categoria": "Hamburguesas",
+   "precio_usd": 21.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 292,
+   "nombre_bioo": "PAN KETO CON CAMARONES",
+   "nombre": "Pan Keto con Camarones",
+   "categoria": "Hamburguesas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 430,
+   "nombre_bioo": "PAN KETO JR",
+   "nombre": "Pan Keto Jr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 13.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 116,
+   "nombre_bioo": "PAN KETO POLLO CRISPY / ASADO",
+   "nombre": "Pan Keto Pollo Crispy / Asado",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 322,
+   "nombre_bioo": "PAN KETO PUNTA",
+   "nombre": "Pan Keto Punta",
+   "categoria": "Hamburguesas",
+   "precio_usd": 23.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 336,
+   "nombre_bioo": "PAPA CHEDDAR/CARNE/JALAPEÑO",
+   "nombre": "Papa Cheddar/carne/jalapeño",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 9.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 376,
+   "nombre_bioo": "PAPA SAZONADA",
+   "nombre": "Papa Sazonada",
+   "categoria": "Hamburguesas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 383,
+   "nombre_bioo": "PAPA TRUFADAS",
+   "nombre": "Papa Trufadas",
+   "categoria": "Hamburguesas",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 262,
+   "nombre_bioo": "PAPAS Q/ T & TEQUEÑO",
+   "nombre": "Papas Q/ T & Tequeño",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 127,
+   "nombre_bioo": "PAPAS TRUFADAS O QUESO",
+   "nombre": "Papas Trufadas o Queso",
+   "categoria": "Hamburguesas",
+   "precio_usd": 6.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 53,
+   "nombre_bioo": "PAPELON CON LIMON",
+   "nombre": "Papelon con Limón",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 114,
+   "nombre_bioo": "PARRILLA",
+   "nombre": "Parrilla",
+   "categoria": "Platos healthy",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 198,
+   "nombre_bioo": "PARRILLA ESPECIAL 300G",
+   "nombre": "Parrilla Especial 300g",
+   "categoria": "Platos healthy",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 166,
+   "nombre_bioo": "PARRILLA LOMITO",
+   "nombre": "Parrilla Lomito",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 12.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 445,
+   "nombre_bioo": "PARRILLA MIXTA",
+   "nombre": "Parrilla Mixta",
+   "categoria": "Platos healthy",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 96,
+   "nombre_bioo": "PASTA",
+   "nombre": "Pasta",
+   "categoria": "Platos healthy",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 85,
+   "nombre_bioo": "PASTA BOLOÑA / FILETO",
+   "nombre": "Pasta Boloña / Fileto",
+   "categoria": "Platos healthy",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 101,
+   "nombre_bioo": "PASTA CARBONARA",
+   "nombre": "Pasta Carbonara",
+   "categoria": "Platos healthy",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 100,
+   "nombre_bioo": "PASTA DE SALMON MEDIANA",
+   "nombre": "Pasta de Salmón Mediana",
+   "categoria": "Platos healthy",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 195,
+   "nombre_bioo": "PASTA EN SALSA ROJA/BLANCA LANGOSTINOS",
+   "nombre": "Pasta en Salsa Roja/blanca Langostinos",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 348,
+   "nombre_bioo": "PASTA ESPECIAL",
+   "nombre": "Pasta Especial",
+   "categoria": "Platos healthy",
+   "precio_usd": 36.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 460,
+   "nombre_bioo": "PASTA ESPECIAL GUSTAVO",
+   "nombre": "Pasta Especial Gustavo",
+   "categoria": "Platos healthy",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 113,
+   "nombre_bioo": "PASTA ESPECIAL POLLO / LOMITO EN CREMA",
+   "nombre": "Pasta Especial Pollo / Lomito en Crema",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 60,
+   "nombre_bioo": "PAULANER CERVEZA",
+   "nombre": "Paulaner Cerveza",
+   "categoria": "Bebidas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 316,
+   "nombre_bioo": "PAULANER PEQUEÑA",
+   "nombre": "Paulaner Pequeña",
+   "categoria": "Platos healthy",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 48,
+   "nombre_bioo": "PECHUGA DE POLLO 200GR",
+   "nombre": "Pechuga de Pollo 200g",
+   "categoria": "Platos healthy",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 357,
+   "nombre_bioo": "PECHUGA DE POLLO 250GR",
+   "nombre": "Pechuga de Pollo 250g",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 342,
+   "nombre_bioo": "PECHUGA DE POLLO 300 GR",
+   "nombre": "Pechuga de Pollo 300 Gr",
+   "categoria": "Platos healthy",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 456,
+   "nombre_bioo": "PECHUGA DE POLLO 400GR",
+   "nombre": "Pechuga de Pollo 400g",
+   "categoria": "Platos healthy",
+   "precio_usd": 26.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 112,
+   "nombre_bioo": "PERONI GRAN RESERVA",
+   "nombre": "Peroni Gran Reserva",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 135,
+   "nombre_bioo": "PERONI NASTRO AZURRO",
+   "nombre": "Peroni Nastro Azurro",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 234,
+   "nombre_bioo": "PERRO CALIENTE",
+   "nombre": "Perro Caliente",
+   "categoria": "Hamburguesas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 239,
+   "nombre_bioo": "PERROS KETO",
+   "nombre": "Perros Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 367,
+   "nombre_bioo": "PIE DE MANZANA",
+   "nombre": "Pie de Manzana",
+   "categoria": "Postres",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 368,
+   "nombre_bioo": "PIE DE MANZANA CON HELADO",
+   "nombre": "Pie de Manzana con Helado",
+   "categoria": "Postres",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 183,
+   "nombre_bioo": "PIMENTON",
+   "nombre": "Pimentón",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 332,
+   "nombre_bioo": "PIMENTON GRANDE",
+   "nombre": "Pimentón Grande",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 10.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 253,
+   "nombre_bioo": "PINCHOS CON PAPAS",
+   "nombre": "Pinchos con Papas",
+   "categoria": "Platos healthy",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 327,
+   "nombre_bioo": "PLATO CAMARONES 200GR",
+   "nombre": "Plato Camarones 200g",
+   "categoria": "Platos healthy",
+   "precio_usd": 26.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 153,
+   "nombre_bioo": "PLATO ESPECIAL LANGOSTINOS",
+   "nombre": "Plato Especial Langostinos",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 429,
+   "nombre_bioo": "PLATO FIESTA",
+   "nombre": "Plato Fiesta",
+   "categoria": "Platos healthy",
+   "precio_usd": 30.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 306,
+   "nombre_bioo": "plato lomito kids",
+   "nombre": "Plato Lomito Kids",
+   "categoria": "Platos healthy",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 271,
+   "nombre_bioo": "PLATO T-BONE",
+   "nombre": "Plato T-bone",
+   "categoria": "Platos healthy",
+   "precio_usd": 35.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 179,
+   "nombre_bioo": "POLAR LATA",
+   "nombre": "Polar Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 1.5,
+   "vende": true,
+   "es_cerveza": true,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 364,
+   "nombre_bioo": "POLLO",
+   "nombre": "Pollo",
+   "categoria": "Platos healthy",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 4,
+   "nombre_bioo": "POLLO CRISPY",
+   "nombre": "Pollo Crispy",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 131,
+   "nombre_bioo": "POLLO DOBLE CRISPY",
+   "nombre": "Pollo Doble Crispy",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 273,
+   "nombre_bioo": "PORK BELLY",
+   "nombre": "Pork Belly",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 294,
+   "nombre_bioo": "PROMO BURGUERS JR",
+   "nombre": "Promo Burguers Jr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 305,
+   "nombre_bioo": "PROMO BURGUERS JR PARA LLEVAR",
+   "nombre": "Promo Burguers Jr para Llevar",
+   "categoria": "Hamburguesas",
+   "precio_usd": 11.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 8,
+   "nombre_bioo": "PULLE PORK",
+   "nombre": "Pulle Pork",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 252,
+   "nombre_bioo": "PULLE PORK CON CARNE",
+   "nombre": "Pulle Pork con Carne",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 297,
+   "nombre_bioo": "PULLE PORK JR",
+   "nombre": "Pulle Pork Jr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 345,
+   "nombre_bioo": "PUNTA TRASERA kilo",
+   "nombre": "Punta Trasera Kilo",
+   "categoria": "Platos healthy",
+   "precio_usd": 100.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 363,
+   "nombre_bioo": "PUNTA TRASERA NOVILLO 1KG",
+   "nombre": "Punta Trasera Novillo 1kg",
+   "categoria": "Platos healthy",
+   "precio_usd": 80.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 417,
+   "nombre_bioo": "QUESILLO",
+   "nombre": "Quesillo",
+   "categoria": "Postres",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 418,
+   "nombre_bioo": "QUESILLO + TOPPING",
+   "nombre": "Quesillo + Topping",
+   "categoria": "Postres",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 277,
+   "nombre_bioo": "RACION DE BATATAS",
+   "nombre": "Racion de Batatas",
+   "categoria": "Platos healthy",
+   "precio_usd": 3.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 384,
+   "nombre_bioo": "RACION DE CAMARON",
+   "nombre": "Racion de Camarón",
+   "categoria": "Delis",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 244,
+   "nombre_bioo": "RACION DE CHICHARRON CON GUACAMOLE",
+   "nombre": "Racion de Chicharron con Guacamole",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 280,
+   "nombre_bioo": "racion de chicharron con limon 250g",
+   "nombre": "Racion de Chicharron con Limón 250g",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 15.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 245,
+   "nombre_bioo": "RACION DE COCHINO",
+   "nombre": "Racion de Cochino",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 8.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 267,
+   "nombre_bioo": "RACION DE COSTILLA",
+   "nombre": "Racion de Costilla",
+   "categoria": "Platos healthy",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 19,
+   "nombre_bioo": "RACIÓN DE PAPAS",
+   "nombre": "Ración de Papas",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 3.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 276,
+   "nombre_bioo": "RACION DE PRK",
+   "nombre": "Racion de Prk",
+   "categoria": "Platos healthy",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 206,
+   "nombre_bioo": "RACION DE TEQUEÑOS",
+   "nombre": "Racion de Tequeños",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 222,
+   "nombre_bioo": "RACION PUNTA",
+   "nombre": "Racion Punta",
+   "categoria": "Platos healthy",
+   "precio_usd": 20.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 165,
+   "nombre_bioo": "RED BULL",
+   "nombre": "Red Bull",
+   "categoria": "Bebidas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 75,
+   "nombre_bioo": "REFRESCO 1 LITRO",
+   "nombre": "Refresco 1 Litro",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 51,
+   "nombre_bioo": "Refresco de botella",
+   "nombre": "Refresco de Botella",
+   "categoria": "Bebidas",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 50,
+   "nombre_bioo": "Refresco de lata",
+   "nombre": "Refresco de Lata",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 392,
+   "nombre_bioo": "REFRESCO DE LATA F",
+   "nombre": "Refresco de Lata F",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 436,
+   "nombre_bioo": "RIB EYE",
+   "nombre": "Rib Eye",
+   "categoria": "Platos healthy",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 398,
+   "nombre_bioo": "RIB EYE 300GR",
+   "nombre": "Rib Eye 300g",
+   "categoria": "Platos healthy",
+   "precio_usd": 32.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 435,
+   "nombre_bioo": "RIB EYE PROMOCION",
+   "nombre": "Rib Eye Promocion",
+   "categoria": "Platos healthy",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 461,
+   "nombre_bioo": "ROSETTA",
+   "nombre": "Rosetta",
+   "categoria": "Delis",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 132,
+   "nombre_bioo": "SALMON",
+   "nombre": "Salmón",
+   "categoria": "Platos healthy",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 146,
+   "nombre_bioo": "SANTERO",
+   "nombre": "Santero",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 152,
+   "nombre_bioo": "SERVICIO DE DESCORCHE",
+   "nombre": "Servicio de Descorche",
+   "categoria": "Bebidas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 150,
+   "nombre_bioo": "SERVICIO DE VINO TINTO/ BLANCO",
+   "nombre": "Servicio de Vino Tinto/ Blanco",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 391,
+   "nombre_bioo": "SERVICIO DESCORCHE",
+   "nombre": "Servicio Descorche",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 30.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 249,
+   "nombre_bioo": "SMASH 3 CARNES",
+   "nombre": "Smash 3 Carnes",
+   "categoria": "Hamburguesas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 6,
+   "nombre_bioo": "SMASH BURGER",
+   "nombre": "Smash Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 11.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 129,
+   "nombre_bioo": "SMASH JUNIOR",
+   "nombre": "Smash Junior",
+   "categoria": "Hamburguesas",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 83,
+   "nombre_bioo": "SMASH PAN KETO",
+   "nombre": "Smash Pan Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 108,
+   "nombre_bioo": "SODA",
+   "nombre": "Soda",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 427,
+   "nombre_bioo": "SODA GASIFICADA NEVADA",
+   "nombre": "Soda Gasificada Nevada",
+   "categoria": "Bebidas",
+   "precio_usd": 1.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 395,
+   "nombre_bioo": "SODA ICE",
+   "nombre": "Soda Ice",
+   "categoria": "Bebidas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 310,
+   "nombre_bioo": "SODA PETRICHOR",
+   "nombre": "Soda Petrichor",
+   "categoria": "Bebidas",
+   "precio_usd": 2.5,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 309,
+   "nombre_bioo": "SPARKLING EVIAN",
+   "nombre": "Sparkling Evian",
+   "categoria": "Bebidas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 314,
+   "nombre_bioo": "SUPER CHURRASCO",
+   "nombre": "Super Churrasco",
+   "categoria": "Platos healthy",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 320,
+   "nombre_bioo": "SUPER CHURRASCO LOMITO 300G",
+   "nombre": "Super Churrasco Lomito 300g",
+   "categoria": "Platos healthy",
+   "precio_usd": 32.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 261,
+   "nombre_bioo": "SUPER CHURRASCO NOVILLO 400G",
+   "nombre": "Super Churrasco Novillo 400g",
+   "categoria": "Platos healthy",
+   "precio_usd": 28.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 419,
+   "nombre_bioo": "SUPER CHURRASCO POLLO 400GR",
+   "nombre": "Super Churrasco Pollo 400g",
+   "categoria": "Platos healthy",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 421,
+   "nombre_bioo": "SUPER CHURRASCO SALMON 350G",
+   "nombre": "Super Churrasco Salmón 350g",
+   "categoria": "Platos healthy",
+   "precio_usd": 45.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 275,
+   "nombre_bioo": "SUPER DELI DE LOMITO 400G",
+   "nombre": "Super Deli de Lomito 400g",
+   "categoria": "Hamburguesas",
+   "precio_usd": 22.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 272,
+   "nombre_bioo": "super parrilla mixta",
+   "nombre": "Super Parrilla Mixta",
+   "categoria": "Platos healthy",
+   "precio_usd": 36.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 189,
+   "nombre_bioo": "SWING /TRAGO",
+   "nombre": "Swing /trago",
+   "categoria": "Bebidas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 160,
+   "nombre_bioo": "TE (PEQUEÑO)",
+   "nombre": "Té (pequeño)",
+   "categoria": "Bebidas",
+   "precio_usd": 2.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 104,
+   "nombre_bioo": "TE DE JENGIBRE",
+   "nombre": "Té de Jengibre",
+   "categoria": "Bebidas",
+   "precio_usd": 4.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 148,
+   "nombre_bioo": "TE FRIO SABOR VARIADO",
+   "nombre": "Té Frio Sabor Variado",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 3,
+   "nombre_bioo": "TEQUE BURGER",
+   "nombre": "Teque Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 14.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 251,
+   "nombre_bioo": "TEQUE JR",
+   "nombre": "Teque Jr",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 21,
+   "nombre_bioo": "TEQUEÑOS + PAPAS + JUGUETE",
+   "nombre": "Tequeños + Papas + Juguete",
+   "categoria": "Menú infantil",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 17,
+   "nombre_bioo": "TEQUEÑOS CON QUESO",
+   "nombre": "Tequeños con Queso",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 423,
+   "nombre_bioo": "TEQUEÑOS PREMIUM",
+   "nombre": "Tequeños Premium",
+   "categoria": "Tequeños y acompañantes",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 109,
+   "nombre_bioo": "TORTA DE PISTACHO Y CHOCOLATE BLANCO",
+   "nombre": "Torta de Pistacho y Chocolate Blanco",
+   "categoria": "Postres",
+   "precio_usd": 7.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 414,
+   "nombre_bioo": "TORTA QUESILLO",
+   "nombre": "Torta Quesillo",
+   "categoria": "Postres",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 243,
+   "nombre_bioo": "TORTA VARIADA",
+   "nombre": "Torta Variada",
+   "categoria": "Postres",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 192,
+   "nombre_bioo": "TRAGO  18 AÑOS",
+   "nombre": "Trago 18 Años",
+   "categoria": "Bebidas",
+   "precio_usd": 12.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 191,
+   "nombre_bioo": "TRAGO 12 AÑOS",
+   "nombre": "Trago 12 Años",
+   "categoria": "Bebidas",
+   "precio_usd": 6.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 424,
+   "nombre_bioo": "TRAGO BLUE LABEL",
+   "nombre": "Trago Blue Label",
+   "categoria": "Bebidas",
+   "precio_usd": 25.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 182,
+   "nombre_bioo": "TRAGO DE RON",
+   "nombre": "Trago de Ron",
+   "categoria": "Bebidas",
+   "precio_usd": 3.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 128,
+   "nombre_bioo": "TRAGO LIMONCELLO",
+   "nombre": "Trago Limoncello",
+   "categoria": "Bebidas",
+   "precio_usd": 9.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 413,
+   "nombre_bioo": "TRIO BURGER",
+   "nombre": "Trio Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 381,
+   "nombre_bioo": "triple baconise",
+   "nombre": "Triple Baconise",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 319,
+   "nombre_bioo": "TRIPLE DIAVOLA",
+   "nombre": "Triple Diavola",
+   "categoria": "Hamburguesas",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 84,
+   "nombre_bioo": "TRIPLE PAN KETO",
+   "nombre": "Triple Pan Keto",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 7,
+   "nombre_bioo": "TRIPLE X",
+   "nombre": "Triple x",
+   "categoria": "Hamburguesas",
+   "precio_usd": 16.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 102,
+   "nombre_bioo": "TURA VINO SPUMANTE",
+   "nombre": "Tura Vino Spumante",
+   "categoria": "Bebidas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 396,
+   "nombre_bioo": "VIP",
+   "nombre": "Vip",
+   "categoria": "Hamburguesas",
+   "precio_usd": 15.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 143,
+   "nombre_bioo": "WHYSKY",
+   "nombre": "Whysky",
+   "categoria": "Bebidas",
+   "precio_usd": 5.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 270,
+   "nombre_bioo": "BLUE CHEESE ANTHONY",
+   "nombre": "Blue Cheese Anthony",
+   "categoria": "Hamburguesas",
+   "precio_usd": 12.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 45,
+   "nombre_bioo": "con los extras que pidas en base de mantecado o chocolate.",
+   "nombre": "Con los Extras Que Pidas en Base de Mantecado o Chocolate.",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 0.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 289,
+   "nombre_bioo": "DANITO BURGUER",
+   "nombre": "Danito Burger",
+   "categoria": "Hamburguesas",
+   "precio_usd": 10.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 44,
+   "nombre_bioo": "Extra de queso derretido y tocineta asada picada en trozos.",
+   "nombre": "Extra de Queso Derretido y Tocineta Asada Picada en Trozos.",
+   "categoria": "Extras",
+   "precio_usd": 0.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 30,
+   "nombre_bioo": "La clásica con doble queso y tocineta (pidela con o sin vegetales)",
+   "nombre": "La Clásica con Doble Queso y Tocineta (pidela con o sin Vegetales)",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 0.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 46,
+   "nombre_bioo": "levemente calentado al horno, con helado de mantecado y topping de sirope de caramelo.",
+   "nombre": "Levemente Calentado al Horno, con Helado de Mantecado y Topping de Sirope de Caramelo.",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 0.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 33,
+   "nombre_bioo": "Para los amantes del cochino 180 gr de PALETA de cerdo asada a fuego lento por mas de 6 horas y nuestras mezclas que hacen esta una Burger especial (preguntar por disponibilidad yq ue se hace muy limitada)",
+   "nombre": "Para los Amantes del Cochino 180 Gr de Paleta de Cerdo Asada a Fuego Lento Por Mas de 6 Horas y Nuestras Mezclas Que Hacen Esta Una Burger Especial (preguntar Por Disponibilidad Yq Ue Se Hace Muy Limitada)",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 0.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 43,
+   "nombre_bioo": "Ración.",
+   "nombre": "Ración.",
+   "categoria": "Recetas (insumos)",
+   "precio_usd": 0.0,
+   "vende": false,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 295,
+   "nombre_bioo": "agua 300c",
+   "nombre": "Agua 300c",
+   "categoria": "Extras",
+   "precio_usd": 1.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 279,
+   "nombre_bioo": "media racion de ceviche",
+   "nombre": "Media Racion de Ceviche",
+   "categoria": "Extras",
+   "precio_usd": 10.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  },
+  {
+   "bioo_id": 434,
+   "nombre_bioo": "MEDIO DELI D CAMARON 200G",
+   "nombre": "Medio Deli D Camarón 200g",
+   "categoria": "Extras",
+   "precio_usd": 18.0,
+   "vende": true,
+   "es_cerveza": false,
+   "codigo_barras": null
+  }
+ ]
+}

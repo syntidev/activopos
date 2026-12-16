@@ -22,6 +22,11 @@ export function useEscritorio(): boolean {
   return es
 }
 
+/** 'smooth' salvo que el usuario pida menos movimiento (prefers-reduced-motion): entonces el salto es instantáneo. */
+export function desplazamiento(): ScrollBehavior {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+}
+
 const normal = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 /**

@@ -24,6 +24,7 @@ import { type EnlacePie } from './Pie'
 import { useEnlaceV2 } from './enlaces'
 import styles from './catalogoV2.module.css'
 import f from './ficha.module.css'
+import { desplazamiento } from './hooks'
 
 interface Props {
   negocio:      NegocioV2
@@ -126,7 +127,7 @@ function Contenido({ negocio, tasa, p, relacionados, financing }: {
   const agregar = (): void => {
     if (vars.length > 0 && !sel) {
       setFaltaVar(true)
-      variantesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      variantesRef.current?.scrollIntoView({ behavior: desplazamiento(), block: 'center' })
       return
     }
     if (sinCupo) return

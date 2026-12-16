@@ -32,7 +32,8 @@
 
 .marcoFoto {
   position: relative;
-  aspect-ratio: 4 / 5;
+  /* Cuadrada como los marcos de la fila y la tarjeta: una foto cuadrada (lo normal) llena la caja sin franjas arriba y abajo. */
+  aspect-ratio: 1 / 1;
   max-height: 70vh;
   margin: 0 auto;
   overflow: hidden;
@@ -135,6 +136,7 @@
   margin: 0;
   color: var(--gen-ink);
   font-family: var(--gen-font-display);
+  word-spacing: var(--gen-display-word);
   font-size: var(--gen-text-nombre-ficha);
   font-weight: var(--weight-bold);
   line-height: 1.25;

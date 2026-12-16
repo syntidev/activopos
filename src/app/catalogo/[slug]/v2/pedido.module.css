@@ -29,7 +29,7 @@
   background: var(--gen-bg);
 }
 
-.titulo { margin: 0; font-family: var(--gen-font-display); font-size: var(--gen-text-titulo); font-weight: var(--weight-bold); }
+.titulo { margin: 0; font-family: var(--gen-font-display); word-spacing: var(--gen-display-word); font-size: var(--gen-text-titulo); font-weight: var(--weight-bold); }
 
 .cerrar {
   display: grid;

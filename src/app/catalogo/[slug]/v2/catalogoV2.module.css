@@ -15,11 +15,19 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.pagina { padding-bottom: calc(var(--gen-bar-h) + var(--space-4)); }
+/* Con la barra del pedido a la vista (teléfono), el final de la página queda por encima de ella: alto de la barra + su
+   separación del borde (zona segura del iPhone incluida) + aire. Lo mismo para el desplazamiento por foco o por ancla. */
+.pagina:has(.barra) { padding-bottom: calc(var(--gen-bar-h) + max(var(--space-2), env(safe-area-inset-bottom)) + var(--space-4)); }
+:global(html):has(.barra) { scroll-padding-bottom: calc(var(--gen-bar-h) + max(var(--space-2), env(safe-area-inset-bottom)) + var(--space-4)); }
 
 /* globals.css pone overflow-x: hidden en html Y body (< 1024 px): eso vuelve a body un contenedor de scroll y rompe los
    elementos sticky (encabezado y pestañas). Solo en las páginas del catálogo 360: clip recorta igual sin crear scroll. */
 :global(html):has(.raiz), :global(body):has(.raiz) { overflow-x: clip; }
+
+/* globals.css anima todo desplazamiento (scroll-behavior: smooth): con prefers-reduced-motion el catálogo salta sin animar. */
+@media (prefers-reduced-motion: reduce) {
+  :global(html):has(.raiz) { scroll-behavior: auto; }
+}
 
 /* ── Encabezado de una fila ─────────────────────────────────── */
 .encabezado {
@@ -69,6 +77,7 @@
 .nombreNegocio {
   overflow: hidden;
   font-family: var(--gen-font-display);
+  word-spacing: var(--gen-display-word);
   font-size: var(--text-base);
   font-weight: var(--weight-bold);
   line-height: 1.25;
@@ -76,16 +85,8 @@
   white-space: nowrap;
 }
 
-/* Teléfono: el pedido del encabezado ocupa sitio; sin estado de horario, el nombre puede usar dos líneas en vez de cortarse. */
+/* Teléfono: el nombre va SIEMPRE en una línea (si no cabe, elipsis); nunca se parte en dos. */
 @media (max-width: 639px) {
-  .marcaTexto:not(:has(.estado)) .nombreNegocio {
-    display: -webkit-box;
-    font-size: var(--text-sm);
-    line-height: 1.2;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
   .marca { gap: var(--space-2); }
   .encabezado { padding-left: var(--space-3); }
 }
@@ -176,6 +177,7 @@
   background: var(--gen-brand-ink);
   color: var(--gen-on-brand);
   font-family: var(--gen-font-display);
+  word-spacing: var(--gen-display-word);
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
 }
@@ -186,6 +188,7 @@
   margin: 0;
   color: var(--gen-ink);
   font-family: var(--gen-font-display);
+  word-spacing: var(--gen-display-word);
   font-size: var(--gen-text-cabecera);
   font-weight: var(--weight-bold);
   line-height: 1.15;
@@ -227,6 +230,15 @@
 
 .pestanasPista::-webkit-scrollbar { display: none; }
 
+/* Indicio de scroll: los chips se desvanecen en el borde por donde la pista continúa (Pestanas.tsx mide la posición). */
+.pestanasPista {
+  --fade-izq: 0px;
+  --fade-der: 0px;
+  mask-image: linear-gradient(to right, transparent, black var(--fade-izq), black calc(100% - var(--fade-der)), transparent);
+}
+.pestanasPista[data-mas-izq] { --fade-izq: var(--gen-fade-w); }
+.pestanasPista[data-mas-der] { --fade-der: var(--gen-fade-w); }
+
 .pestana {
   display: inline-flex;
   flex: none;
@@ -260,6 +272,7 @@
   margin: 0 0 var(--space-2);
   color: var(--gen-ink);
   font-family: var(--gen-font-display);
+  word-spacing: var(--gen-display-word);
   font-size: var(--gen-text-titulo);
   font-weight: var(--weight-bold);
   line-height: 1.3;
@@ -334,8 +347,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--gen-bar-h);
-  padding: var(--space-2-5) var(--space-2-5) var(--space-2-5) var(--space-4);
+  height: var(--gen-bar-h); /* alto fijo: es la medida que reserva .pagina */
+  padding: 0 var(--space-3) 0 var(--space-4);
   border-radius: var(--gen-radius-lg);
   background: var(--gen-ink);
   color: var(--gen-on-brand);
@@ -343,11 +356,12 @@
 }
 
 .barraTexto { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.barraCant { color: var(--gen-line-strong); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+.barraCant { color: var(--gen-line-strong); font-size: var(--text-xs); font-weight: var(--weight-semibold); white-space: nowrap; }
 
 .barraTotal {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   align-items: baseline;
   gap: 0 var(--space-2);
   font-size: var(--text-base);
@@ -466,14 +480,15 @@
 
 @media (min-width: 640px) {
   .banda { max-height: var(--gen-banda-max-md); }
-  .seccion .gridFilas { --ag-gap: 0px var(--space-5); }
+  /* --ag-gap entra en el calc del ancho de celda de AdaptiveGrid: debe ser UN valor (con dos, el calc es inválido y cada
+     fila toma el ancho de su contenido). Las filas van pegadas en vertical con row-gap. */
+  .seccion .gridFilas { --ag-gap: var(--space-5); row-gap: 0; }
   .velo { align-items: center; }
   .info { border-radius: var(--gen-radius-lg); }
 }
 
 /* ── Computador ─────────────────────────────────────────────── */
 @media (min-width: 1024px) {
-  .pagina { padding-bottom: 0; }
   .encabezado { gap: var(--space-2); padding: 0 var(--space-6); }
   .marca { flex: 0 1 auto; }
   .barraBusqueda { display: flex; flex: 1; justify-content: center; }
@@ -484,7 +499,8 @@
   .cabeceraNombre { font-size: var(--gen-text-cabecera-lg); }
   .franja { justify-content: center; padding: var(--space-2-5) var(--space-6); }
 
-  .pestanasPista { justify-content: center; gap: var(--space-2); padding: var(--space-1-5) var(--space-6); }
+  /* safe center: centrados si caben; si no, empiezan a la izquierda (centrar con desborde esconde el primer chip). */
+  .pestanasPista { justify-content: safe center; gap: var(--space-2); padding: var(--space-1-5) var(--space-6); }
   .pestana {
     min-height: var(--touch-min);
     padding: 0 var(--space-4);
@@ -512,6 +528,7 @@
     margin-top: var(--space-6);
   }
   .barra { display: none; }
+  .pagina:has(.barra) { padding-bottom: 0; }
 }
 
 /* globals.css pinta a:hover con el azul del panel: los enlaces del catálogo conservan su color. */
@@ -520,15 +537,18 @@
 .pestanaActiva:hover { color: var(--gen-brand-ink); }
 .pieEnlace:hover, .infoBtn:hover { color: var(--gen-ink); }
 
-/* ── Pedido en el encabezado (todos los anchos): lo que lleva + total $ y Bs; abre (teléfono) o lleva al panel (computador) ── */
+/* ── Bolsa del pedido en el encabezado (todos los anchos) ──────────────────────────────────────────────────────
+   Teléfono y tablet (< 1024): solo la bolsa con su contador en línea (el acceso con montos es la barra inferior).
+   Computador: la bolsa rellena con el contador y el total en $ y Bs; lleva al panel lateral. */
 .pedidoBtn {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1-5);
+  justify-content: center;
+  gap: var(--space-1);
   min-width: var(--touch-min);
   height: var(--touch-min);
-  padding: 0 var(--space-2-5);
+  padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
@@ -536,48 +556,54 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background-color 120ms ease-out;
 }
 
-.pedidoBtn svg { flex: none; }
-.pedidoLleno { gap: var(--space-2-5); padding: 0 var(--space-2-5); background: var(--gen-brand-ink); color: var(--gen-on-brand); }
+.pedidoIcono { flex: none; }
 
-.pedidoIcono { position: relative; display: grid; flex: none; place-items: center; }
-
-/* Contador sobre la bolsa: artículos del pedido (unidades + productos por peso). */
+/* Contador: pastilla en línea a la derecha de la bolsa (no se monta sobre el ícono ni se sale del botón). */
 .pedidoCant {
-  position: absolute;
-  top: calc(-1 * var(--space-2));
-  right: calc(-1 * var(--space-2-5));
-  min-width: var(--space-4-5);
-  height: var(--space-4-5);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--gen-badge);
+  height: var(--gen-badge);
   padding: 0 var(--space-1);
-  border: 2px solid var(--gen-brand-ink);
   border-radius: var(--radius-full);
-  background: var(--gen-bg);
-  color: var(--gen-brand-ink);
-  font-size: var(--text-xs);
+  background: var(--gen-brand-ink);
+  color: var(--gen-on-brand);
+  font-size: var(--gen-text-badge);
   font-weight: var(--weight-bold);
   line-height: 1;
-  display: grid;
-  place-items: center;
 }
 
-/* $ y Bs juntos, mismo peso (regla monetaria): dos líneas compactas. */
-.pedidoMontos {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  font-size: var(--gen-text-pedido-enc);
-  font-weight: var(--weight-semibold);
-  line-height: 1.2;
-  white-space: nowrap;
-}
+.pedidoMontos { display: none; }
 
-.pedidoMontos b { font-weight: var(--weight-bold); }
+@media (hover: hover) { .pedidoBtn:hover { background: var(--gen-bg-soft); } }
+.pedidoBtn:active { background: var(--gen-line); }
 .pedidoBtn:focus-visible { outline: 3px solid var(--gen-brand-ink); outline-offset: 2px; }
 
 @media (min-width: 1024px) {
-  .pedidoMontos { font-size: var(--text-sm); }
+  .pedidoLleno { gap: var(--space-2); padding: 0 var(--space-3); background: var(--gen-brand-ink); color: var(--gen-on-brand); }
+  .pedidoLleno:hover, .pedidoLleno:active { background: var(--gen-brand-ink); filter: brightness(1.08); }
+  .pedidoLleno .pedidoCant { background: var(--gen-on-brand); color: var(--gen-brand-ink); }
+
+  /* $ y Bs juntos (regla monetaria): dos líneas compactas, mismo peso. */
+  .pedidoMontos {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .pedidoMontos b { font-weight: var(--weight-bold); }
+
   /* El panel lateral recibe el foco al pulsar el pedido del encabezado. */
   .lateral > :focus { outline: 3px solid var(--gen-brand-ink); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pedidoBtn { transition: none; }
 }

@@ -9,6 +9,7 @@ import type { NegocioV2, PedidoRecibidoV2, TasaV2 } from '@/types/catalogo-v2'
 import { usePedido } from './usePedido'
 import { FotoProducto } from './FotoProducto'
 import styles from './pedido.module.css'
+import { desplazamiento } from './hooks'
 
 interface Props {
   negocio:    NegocioV2
@@ -64,7 +65,7 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
     // Tras desplegar: los datos a la vista y el foco en el primer campo vacío.
     window.setTimeout(() => {
       const caja = datosRef.current
-      caja?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      caja?.scrollIntoView({ behavior: desplazamiento(), block: 'start' })
       const vacioCampo = Array.from(caja?.querySelectorAll<HTMLInputElement>('input') ?? []).find(i => !i.value)
       vacioCampo?.focus({ preventScroll: true })
     }, 30)

@@ -13,7 +13,7 @@ import { TicketPanel } from './TicketPanel'
 import { DraftTabs } from '@/components/pos/DraftTabs'
 import { CajaAperturaScreen } from '@/components/pos/CajaAperturaScreen'
 import { MobileCartBar } from '@/components/pos/MobileCartBar'
-import { CobroModal } from '@/components/pos/CobroModal'
+import { CobroModal, type DescuentoDivisaPedido } from '@/components/pos/CobroModal'
 import { printSaleThermal } from '@/lib/thermal-print'
 import { ScannerModal } from '@/components/pos/ScannerModal'
 import { ClienteModal } from '@/components/pos/ClienteModal'
@@ -28,7 +28,7 @@ import { generarCorteConsumoPDF } from '@/components/pos/CorteConsumoPDF'
 import { useToast } from '@/components/ui'
 import { useConfirm } from '@/context/ConfirmContext'
 import { useHardwareScanner } from '@/hooks/useHardwareScanner'
-import type { ProductForPOS } from '@/lib/pos'
+import type { PaymentInput, ProductForPOS, SaleResult } from '@/lib/pos'
 import { ModoCaja, recordarEtiquetaCobrada } from '@/components/pos/cuentas/ModoCaja'
 import { MODO_CUENTAS_MAX_TICKETS } from '@/lib/pos-modo-cuentas'
 import styles from './pos.module.css'
@@ -185,7 +185,7 @@ function POSView() {
   }
 
   // Con productos, cerrar la pestaña borra el borrador de la DB: se pide confirmar. Vacía: no se pierde nada.
-  const handleCloseTab = async (id: string) => {
+  const handleCloseTab = async (id: string, antesDeBorrar?: () => Promise<void>) => {
     const tab = drafts.tabs.find(t => t.id === id)
     if (!tab) return
     const ticket = id === drafts.activeId ? pos.ticket : tab.snapshot
@@ -197,18 +197,20 @@ function POSView() {
       })
       if (!ok) return
     }
+    if (antesDeBorrar) await antesDeBorrar()
     const result = drafts.closeTab(id, pos.ticket)
     if (!result) return
     if (result.switched) pos.setTicketDirect(result.newTicket)
   }
 
   // Modo Caja: "Anular cuenta" = cerrar la pestaña (borra el borrador, con confirmación si tiene platos); si es la única, se vacía.
-  const handleAnularCuenta = async (): Promise<void> => {
-    if (drafts.tabs.length > 1) await handleCloseTab(drafts.activeId)
-    else await handleClearTicket()
+  // Con platos marchados, `antesDeBorrar` imprime el ANULADO para cocina (solo si se confirmó).
+  const handleAnularCuenta = async (antesDeBorrar?: () => Promise<void>): Promise<void> => {
+    if (drafts.tabs.length > 1) await handleCloseTab(drafts.activeId, antesDeBorrar)
+    else await handleClearTicket(antesDeBorrar)
   }
 
-  const handleClearTicket = async () => {
+  const handleClearTicket = async (antesDeBorrar?: () => Promise<void>) => {
     if (isEmpty) return
     const label = drafts.tabs.find(t => t.id === drafts.activeId)?.label ?? 'Ticket'
     const ok = await confirm({
@@ -216,7 +218,51 @@ function POSView() {
       message: <>Se quitarán todos los productos del ticket.<br /><strong>{describeTicket(label, pos.ticket)}</strong></>,
       confirmLabel: 'Vaciar ticket',
     })
-    if (ok) pos.clearTicket()
+    if (!ok) return
+    if (antesDeBorrar) await antesDeBorrar()
+    pos.clearTicket()
+  }
+
+  /** Cobro de la cuenta activa (CobroModal y "Partes iguales" del Modo Caja): una venta, impresión y siguiente cuenta. */
+  const confirmarCobro = async (payments: PaymentInput[], cedula?: string | null, dd?: DescuentoDivisaPedido): Promise<SaleResult> => {
+    // Con Cashea vivo se guardan los ítems y se cobra la venta del borrador (PATCH /pay); si dejó de estar aprobado, lanza.
+    const financingSaleId = await financing.prepareCobro()
+    const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
+    const result = await pos.procesarPago(payments, cedula, financingSaleId, dd, draftId)
+    if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
+    // Impresión térmica automática (QZ Tray, config por equipo). Sin await
+    // y sin lanzar: una falla de impresión nunca debe demorar ni afectar
+    // una venta ya cobrada, solo avisar. Apagada en este equipo = no hace nada.
+    if (result.status === 'paid') {
+      void printSaleThermal(result.id, { auto: true }).then(printed => {
+        if (printed.state === 'error') {
+          // Respaldo (ticket HTML ya existente) SOLO si nada llegó a la impresora: si QZ ya recibió
+          // el trabajo, abrirlo imprimiría el ticket dos veces.
+          if (printed.sent) {
+            toast(`${printed.message} Revisa la impresora antes de reimprimir.`, 'warning')
+          } else {
+            toast(`${printed.message} Se abre el ticket para imprimirlo desde el navegador.`, 'warning')
+            window.open(`/api/sales/${result.id}/ticket`, '_blank')
+          }
+        }
+      })
+    }
+    await handlePaymentComplete()
+    return result
+  }
+
+  /** Separar cuenta › Partes iguales: la misma venta del cobro de siempre, con un pago por parte. */
+  const cobrarPartes = async (pagos: PaymentInput[]): Promise<boolean> => {
+    if (isEmpty) { toast('Agrega productos antes de cobrar', 'warning'); return false }
+    if (pos.ticket.financing?.status === 'requested') { toast('Cashea solicitado: falta la aprobación para cobrar', 'warning'); return false }
+    try {
+      const r = await confirmarCobro(pagos, pos.ticket.client_cedula ?? null)
+      toast(`Cobrada ${r.ticket_number} en ${pagos.length} partes`, 'success')
+      return true
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error al procesar el pago', 'error')
+      return false
+    }
   }
 
   const handlePaymentComplete = async () => {
@@ -283,32 +329,7 @@ function POSView() {
         paymentMethods={cobroMethods}
         // Descuento en divisa: solo al crear la venta en el cobro (no sobre una venta ya guardada por PIN ni con Cashea).
         descuentoDivisa={ddConfig && !pos.pendingSaleId && !pos.ticket.financing ? { ...ddConfig, esCajero: userRole === 'cashier' } : null}
-        onConfirm={async (payments, cedula, dd) => {
-          // Con Cashea vivo se guardan los ítems y se cobra la venta del borrador (PATCH /pay); si dejó de estar aprobado, lanza.
-          const financingSaleId = await financing.prepareCobro()
-          const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
-          const result = await pos.procesarPago(payments, cedula, financingSaleId, dd)
-          if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
-          // Impresión térmica automática (QZ Tray, config por equipo). Sin await
-          // y sin lanzar: una falla de impresión nunca debe demorar ni afectar
-          // una venta ya cobrada, solo avisar. Apagada en este equipo = no hace nada.
-          if (result.status === 'paid') {
-            void printSaleThermal(result.id, { auto: true }).then(printed => {
-              if (printed.state === 'error') {
-                // Respaldo (ticket HTML ya existente) SOLO si nada llegó a la impresora: si QZ ya recibió
-                // el trabajo, abrirlo imprimiría el ticket dos veces.
-                if (printed.sent) {
-                  toast(`${printed.message} Revisa la impresora antes de reimprimir.`, 'warning')
-                } else {
-                  toast(`${printed.message} Se abre el ticket para imprimirlo desde el navegador.`, 'warning')
-                  window.open(`/api/sales/${result.id}/ticket`, '_blank')
-                }
-              }
-            })
-          }
-          await handlePaymentComplete()
-          return result
-        }}
+        onConfirm={confirmarCobro}
         rate={pos.rate}
         clientId={pos.ticket.client_id}
         clientCedula={pos.ticket.client_cedula}
@@ -424,6 +445,8 @@ function POSView() {
         onAnular={handleAnularCuenta}
         onCuentaPdf={handleImprimirCuenta}
         puedeFijar={userRole !== 'cashier'}
+        metodosPartes={casheaApproved ? [] : cobroMethods.filter(m => !m.is_financing && m.type !== 'credit')}
+        onCobrarPartes={cobrarPartes}
         acciones={[
           { texto: pos.ticket.client_name ? `Cliente: ${pos.ticket.client_name}` : 'Asignar cliente', onClick: () => pos.setShowCliente(true) },
           { texto: 'Descuento (PIN)', onClick: () => pos.setShowPinDescuento(true), deshabilitada: isEmpty },

@@ -1053,6 +1053,8 @@ model ActivityLog {
   business Business @relation(fields: [business_id], references: [id])
   user     User     @relation(fields: [user_id], references: [id])
 
+  // Lectura por objeto (comanda marchada de una cuenta, historia de un pedido): WHERE business_id AND model_type AND model_id.
+  @@index([business_id, model_type, model_id])
   @@map("activity_logs")
 }
 

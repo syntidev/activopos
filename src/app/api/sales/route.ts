@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { overridesYaAutorizados } from '@/lib/precio-manual'
 import { getSession } from '@/lib/auth'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
@@ -53,6 +54,8 @@ const saleSchema = z.object({
   credit_days:       z.number().int().positive().optional(),
   credit_notes:      z.string().max(500).optional(),
   override_auth_pin: z.string().min(1).max(20).optional(),
+  // Borrador del POS que se está cobrando: sus precios manuales ya autorizados no vuelven a pedir PIN (lib/precio-manual.ts).
+  draft_id:          z.number().int().positive().optional(),
   // Modo de precio del ticket. Si falta (clientes viejos) se deriva del tier del cliente; el explícito siempre gana.
   price_mode:        priceModeSchema.optional(),
   // Cargo global del ticket en % (0-100); se suma al total tras los descuentos.
@@ -303,7 +306,9 @@ export async function POST(req: NextRequest) {
         })
         const cashierCanOverride = bizConfig?.allow_cashier_price_override ?? false
 
-        if (!cashierCanOverride) {
+        const yaAutorizado = body.draft_id != null
+          && await overridesYaAutorizados(prisma, { businessId: session.businessId, cashierId: session.userId }, body.draft_id, body.items)
+        if (!cashierCanOverride && !yaAutorizado) {
           if (!body.override_auth_pin) {
             return NextResponse.json(
               { error: 'Se requiere PIN de administrador para modificar precios' },

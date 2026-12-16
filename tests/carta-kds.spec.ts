@@ -41,6 +41,9 @@ function limpiar(): void {
   if (!id) return
   sql(`UPDATE orders SET sale_id=NULL WHERE business_id=${id}`)
   sql(`DELETE sp FROM sale_payments sp JOIN sales s ON s.id=sp.sale_id WHERE s.business_id=${id}`)
+  // Devoluciones (caso 6 cancela un cobrado tras devolverlo): antes que las ventas y sus líneas.
+  sql(`DELETE ri FROM return_items ri JOIN returns r ON r.id=ri.return_id WHERE r.business_id=${id}`)
+  sql(`DELETE FROM returns WHERE business_id=${id}`)
   sql(`DELETE si FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.business_id=${id}`)
   sql(`DELETE FROM sales WHERE business_id=${id}`)
   sql(`DELETE FROM activity_logs WHERE business_id=${id}`)
@@ -285,6 +288,17 @@ test('6 · con Restaurante: no está en estaciones antes de validar; tras el pag
   expect((await page.request.post(`/api/orders/${c.id}/cobrar`, { data: { payment_method_id: pagoMovilId } })).status()).toBe(200)
   expect((await page.request.post(`/api/orders/${c.id}/enviar-cocina`)).status()).toBe(200)
   expect((await tablero()).find(t => t.order_number === c.numero)?.items[0].status).toBe('sent')
+  // Cobrado: no se cancela hasta devolver la venta (Lote pulido POS, punto 1, 2026-12-15).
+  const bloqueado = await page.request.post(`/api/orders/${c.id}/cancelar`)
+  expect(bloqueado.status()).toBe(409)
+  expect((await bloqueado.json() as { error: string }).error).toBe('Tiene pagos registrados: haz la devolución primero')
+  const saleId = Number(sql(`SELECT sale_id FROM orders WHERE id=${c.id}`))
+  const devolucion = await page.request.post('/api/returns', { data: {
+    sale_id: saleId, reason: 'Cliente cancela el pedido', refund_payment_method_id: pagoMovilId,
+    items: [{ product_id: productoId(PLATO_A.nombre), qty: 1 }],
+  } })
+  expect(devolucion.status(), await devolucion.text()).toBe(201)
+  expect(sql(`SELECT status FROM sales WHERE id=${saleId}`)).toBe('returned')
   expect((await page.request.post(`/api/orders/${c.id}/cancelar`)).status()).toBe(200)
   const tras = (await tablero()).find(t => t.order_number === c.numero)
   expect(tras?.items[0].status).toBe('void')

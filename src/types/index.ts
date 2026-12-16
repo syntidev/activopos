@@ -81,6 +81,8 @@ export interface BusinessConfig {
   rate_source:                 'bcv' | 'parallel' | 'manual' | string
   current_rate:                number
   allow_cashier_price_override: boolean
+  /** Tope de descuento (%) que autoriza el PIN de un cajero; por encima, PIN de administrador. */
+  max_discount_pct?:           number
   max_open_tickets:            number
   /** Modo Caja restaurante (settings.pos_modo_cuentas): cuentas en lista en vez de pestañas. */
   pos_modo_cuentas?:           boolean

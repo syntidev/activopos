@@ -18,6 +18,13 @@ interface UseHardwareScannerOptions {
  * Guard: silenced when an INPUT, TEXTAREA or SELECT has focus so the scanner
  * never hijacks text fields.
  */
+/**
+ * use-scan-detection toma `document` como valor por defecto de `container` EN EL RENDER, y en el render del servidor no hay
+ * `document` (ReferenceError → "1 error" en /pos en dev). Se le pasa el contenedor explícito: `document` en el navegador y,
+ * en el servidor, un marcador que nunca se usa (los efectos que agregan el listener no corren en el servidor).
+ */
+const scanContainer = (): Node => (typeof document === 'undefined' ? (null as unknown as Node) : document)
+
 export function useHardwareScanner({ onScan, enabled = true }: UseHardwareScannerOptions): void {
   // Stable ref so useScanDetection's closure always calls the latest onScan
   const onScanRef = useRef(onScan)
@@ -26,6 +33,7 @@ export function useHardwareScanner({ onScan, enabled = true }: UseHardwareScanne
   useScanDetection({
     averageWaitTime: 50,
     minLength:       4,
+    container:       scanContainer(),
     onComplete: (code) => {
       if (!enabled) return
       const tag = document.activeElement?.tagName?.toUpperCase()

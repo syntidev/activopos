@@ -273,7 +273,8 @@ export function usePOS() {
     // el precio mostrado ya no puede divergir del facturado. El lápiz de
     // TicketPanel se deshabilita visualmente; esto cubre cualquier otro path.
     if (pendingSaleId !== null) return
-    setTicket(prev => overridePrecioItem(prev, productId, variantId, newPrice, reason))
+    // El PIN queda también en el ticket (en memoria) para que el guardado del borrador lo lleve una vez (lib/precio-manual.ts).
+    setTicket(prev => ({ ...overridePrecioItem(prev, productId, variantId, newPrice, reason), ...(pin ? { override_auth_pin: pin } : {}) }))
     if (pin) pendingOverridePinRef.current = pin
   }, [pendingSaleId])
 
@@ -334,11 +335,12 @@ export function usePOS() {
     options?: QuoteOptions,
     creditTerms?: CreditTerms,
     clientCedula?: string | null,
-    descuentoDivisa?: DescuentoDivisaPedido
+    descuentoDivisa?: DescuentoDivisaPedido,
+    draftId?: number
   ): Promise<SaleResult> => {
     const totals           = calcularTotales(currentTicket)
     const items            = buildSalePayload(currentTicket, totals)
-    const overrideAuthPin  = pendingOverridePinRef.current
+    const overrideAuthPin  = pendingOverridePinRef.current ?? currentTicket.override_auth_pin
     pendingOverridePinRef.current = undefined
 
     const res = await fetch('/api/sales', {
@@ -361,6 +363,8 @@ export function usePOS() {
         credit_notes: creditTerms?.credit_notes || undefined,
         ...(overrideAuthPin ? { override_auth_pin: overrideAuthPin } : {}),
         ...(descuentoDivisa ? { descuento_divisa: descuentoDivisa } : {}),
+        // Borrador que se cobra: el servidor da por autorizados sus precios manuales ya guardados.
+        ...(draftId ? { draft_id: draftId } : {}),
       }),
     })
 
@@ -400,7 +404,7 @@ export function usePOS() {
   }, [])
 
   // financingSaleId: borrador del ticket cuando tiene Cashea vivo; se cobra con PATCH /pay sobre esa venta (no se crea otra).
-  const procesarPago = async (payments: PaymentInput[], clientCedula?: string | null, financingSaleId?: number, descuentoDivisa?: DescuentoDivisaPedido): Promise<SaleResult> => {
+  const procesarPago = async (payments: PaymentInput[], clientCedula?: string | null, financingSaleId?: number, descuentoDivisa?: DescuentoDivisaPedido, draftId?: number): Promise<SaleResult> => {
     let result: SaleResult
     const payId = pendingSaleId ?? financingSaleId
     // El descuento por pago en divisa se calcula al crear la venta; una venta ya guardada (PIN/Cashea) no lo ofrece.
@@ -434,7 +438,7 @@ export function usePOS() {
         price_mode:    data.sale.price_mode === 'divisa' ? 'divisa' : 'bcv',
       }
     } else {
-      result = await postSale(ticket, 'paid', 'pos', payments, undefined, undefined, clientCedula, descuentoDivisa)
+      result = await postSale(ticket, 'paid', 'pos', payments, undefined, undefined, clientCedula, descuentoDivisa, draftId)
     }
     setPendingSaleId(null)
     setTicket(limpiarTicket(rate, ivaPct))

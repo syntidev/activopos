@@ -1,0 +1,43 @@
+/* Partes iguales (Separar cuenta › Modo Caja). Solo tokens de tokens.css. */
+
+.raiz { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+
+.selector { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.selectorTexto { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); color: var(--text-primary); }
+.stepper { display: flex; align-items: center; gap: var(--space-2); }
+.stepper > button { min-width: var(--touch-min); min-height: var(--touch-min); }
+.cantidad { min-width: 3ch; text-align: center; font-size: var(--text-lg); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+
+.partes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.parte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  box-shadow: var(--pos-card-shadow);
+}
+.parteCabecera { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.parteNombre { font-weight: var(--weight-bold); color: var(--text-primary); }
+.parteMonto { text-align: right; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.bs { display: block; font-size: var(--text-xs); font-weight: var(--weight-normal); color: var(--text-secondary); }
+.parteCampos { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+
+.pie { display: flex; flex-direction: column; gap: var(--space-3); }
+.pie > button { min-height: var(--touch-min); }
+.total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: var(--border-width-thin) solid var(--color-border); font-weight: var(--weight-bold); }
+.aviso { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
+
+@media (max-width: 639px) {
+  .partes { grid-template-columns: minmax(0, 1fr); }
+}

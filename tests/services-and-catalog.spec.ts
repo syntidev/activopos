@@ -29,7 +29,7 @@ test.describe('Servicios sin restricción de stock — POS', () => {
     await expect(serviceBtn).toBeVisible({ timeout: 6_000 })
     await expect(serviceBtn).toBeEnabled()
 
-    // Badge muestra "Disponible" (no "Sin stock")
+    // Badge muestra "Disponible" (no "Agotado")
     await expect(serviceBtn.getByText('Disponible', { exact: false })).toBeVisible()
   })
 
@@ -60,8 +60,8 @@ test.describe('Servicios sin restricción de stock — POS', () => {
     await expect(physBtn).toBeVisible({ timeout: 5_000 })
     await expect(physBtn).toBeDisabled()
 
-    // Badge muestra "Sin stock" (no "Disponible")
-    await expect(physBtn.getByText('Sin stock', { exact: false })).toBeVisible()
+    // Badge muestra "Agotado" (no "Disponible"), igual que el Modo Caja
+    await expect(physBtn.getByText('Agotado', { exact: false })).toBeVisible()
   })
 })
 

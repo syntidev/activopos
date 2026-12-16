@@ -112,6 +112,9 @@ export interface TicketState {
   iva_pct: number
   status: 'open' | 'quote' | 'credit'
   rate: number
+  /** PIN del administrador que autorizó un precio manual del cajero (solo en memoria): viaja con el guardado del borrador
+   *  y con el cobro. Una vez guardado, el servidor ya da la línea por autorizada (lib/precio-manual.ts). */
+  override_auth_pin?: string
 }
 
 export interface TicketTotals {
@@ -429,8 +432,12 @@ export const buildSalePayload = (
       sale_mode:           i.sale_mode,
       discount_usd:        round4(Math.max(0, i.discount_usd + extraDiscount)),
       ...(i.variant_id            ? { variant_id:          i.variant_id }          : {}),
-      ...(i.price_override_original != null ? { unit_price_override: i.price_per_unit_usd } : {}),
+      ...(esPrecioManual(i) ? { unit_price_override: i.price_per_unit_usd } : {}),
       ...(i.override_reason        ? { override_reason:     i.override_reason }     : {}),
     }
   })
 }
+
+/** Línea con precio manual: puesta en esta pantalla (price_override_original) o restaurada de un borrador (price_source). */
+export const esPrecioManual = (i: Pick<TicketItem, 'price_override_original' | 'price_source'>): boolean =>
+  i.price_override_original != null || i.price_source === 'manual'

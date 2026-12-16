@@ -47,3 +47,30 @@ export function zzbId(): number {
   zzbCache = id
   return id
 }
+
+/**
+ * Negocio ZZ VACÍO y propio de un spec (sin productos, categorías ni pedidos), con su admin. Para los specs que exigían "el 217
+ * vacío" y el admin 162 fijos de la PC de Carlos (duplicar-producto, lanzamiento-kds, lanzamiento-kds-capturas). Idempotente:
+ * lo crea si falta; el spec deja sus datos como estaban (ya lo hacía con el 217). Nunca toca otro negocio.
+ */
+export function zzVacio(slug: string, nombre: string): { businessId: number; adminId: number } {
+  if (!/^zz[a-z0-9-]+$/.test(slug) || !nombre.startsWith('ZZ ')) throw new Error('zzVacio solo crea negocios ZZ')
+  const buscar = (): number => Number(sql(`SELECT COALESCE(MAX(id),0) FROM businesses WHERE catalog_slug='${slug}'`))
+  let businessId = buscar()
+  if (!businessId) {
+    sql(`INSERT INTO businesses (name,email,catalog_slug,catalog_active,catalog_title,onboarding_completed,segment,catalog_plan,catalog_template,settings,updated_at)
+         VALUES ('${nombre}','${slug}@zz.test','${slug}',1,'${nombre}',1,'pruebas','negocio_activo','generic','{}',NOW(3))`)
+    businessId = buscar()
+  }
+  // Contraseña inválida a propósito: los specs firman su propio JWT.
+  if (sql(`SELECT COUNT(*) FROM users WHERE business_id=${businessId} AND role='admin'`) === '0') {
+    sql(`INSERT INTO users (business_id,name,email,password,role,updated_at) VALUES (${businessId},'${nombre} Admin','${slug}-admin@zz.test','!no-login','admin',NOW(3))`)
+  }
+  const adminId = Number(sql(`SELECT id FROM users WHERE business_id=${businessId} AND role='admin' ORDER BY id LIMIT 1`))
+  return { businessId, adminId }
+}
+
+/** Admin de "ZZ B Pruebas" (lo crea la semilla). Reemplaza el usuario 162 fijo de la PC de Carlos. */
+export function zzbAdminId(): number {
+  return Number(sql(`SELECT id FROM users WHERE business_id=${zzbId()} AND role='admin' ORDER BY id LIMIT 1`))
+}

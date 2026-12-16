@@ -3,7 +3,7 @@ import { SignJWT } from 'jose'
 import fs from 'node:fs'
 import path from 'node:path'
 import { envValue, sql } from './alta-helpers'
-import { ownBusinessId } from './helpers/own-business'
+import { zzVacio } from './helpers/own-business-carta'
 import {
   ADDON_DISPLAY, BILLING_CYCLES, LEGACY_BILLING_CYCLES, MODULE_DISPLAY, PLAN_DISPLAY, PLAN_FRASE, PLAN_VERB, PRICES_PUBLISHED, WORKING_ADDON_CYCLES, WORKING_BILLING_CYCLES, isLegacyPrice,
 } from '../src/lib/plan-limits'
@@ -18,8 +18,8 @@ import {
  * Capturas en .doc/lanzamiento/. Correr con la copia local de la rama: TEST_DB=activopos_kds E2E_BASE_URL=http://localhost:3000.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BID = ownBusinessId()
-const ADMIN = 162
+// Negocio ZZ vacío propio del spec (antes el 217 vacío y el admin 162 fijos de la PC de Carlos).
+const { businessId: BID, adminId: ADMIN } = zzVacio('zzb-lanzamiento', 'ZZ B Lanzamiento')
 const OUT = path.join(__dirname, '..', '.doc', 'lanzamiento')
 const ROOT = path.join(__dirname, '..')
 const VIEWPORTS = [{ n: '1280', w: 1280, h: 900 }, { n: '375', w: 375, h: 812 }]

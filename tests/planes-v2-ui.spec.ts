@@ -3,7 +3,7 @@ import { SignJWT } from 'jose'
 import fs from 'fs'
 import path from 'path'
 import { envValue, sql } from './alta-helpers'
-import { zzbId } from './helpers/own-business-carta'
+import { zzbAdminId, zzbId } from './helpers/own-business-carta'
 
 /**
  * Planes v2 UI: el admin gestiona el add-on KDS DENTRO del formulario de plan (un solo botón Guardar, sin guardados automáticos,
@@ -14,7 +14,7 @@ import { zzbId } from './helpers/own-business-carta'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
-const USER = 162
+const USER = zzbAdminId() // admin de zzb-pruebas (antes el 162 fijo)
 const OUT = path.join(__dirname, '..', '.doc', 'planes-v2')
 const P = 'ZZB Planes'
 const VIEWPORTS = [{ n: '1280', w: 1280, h: 900 }, { n: '375', w: 375, h: 812 }]

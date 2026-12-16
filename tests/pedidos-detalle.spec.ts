@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
-import { zzbId } from './helpers/own-business-carta'
+import { zzbAdminId, zzbId } from './helpers/own-business-carta'
 
 /**
  * Pedidos · detalle legible y tarjeta del tablero. Negocio de prueba 217 (prefijo ZZB): siembra y limpia solo sus filas.
@@ -9,7 +9,7 @@ import { zzbId } from './helpers/own-business-carta'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
-const USER = 162
+const USER = zzbAdminId() // admin de zzb-pruebas (antes el 162 fijo)
 const NUM = 'ZZB-T01'
 const CAUCHO = 'ZZB Caucho Continental Grand Prix 5000'
 const CASCO = 'ZZB Casco Aero'

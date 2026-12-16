@@ -3,7 +3,7 @@ import { SignJWT } from 'jose'
 import fs from 'node:fs'
 import path from 'node:path'
 import { envValue, sql } from './alta-helpers'
-import { ownBusinessId } from './helpers/own-business'
+import { zzVacio } from './helpers/own-business-carta'
 
 /**
  * Capturas del KDS para la web pública (portada y /planes): se hacen SOLO en el tenant propio ZZ B (217) con datos ficticios
@@ -12,8 +12,8 @@ import { ownBusinessId } from './helpers/own-business'
  * Salidas: public/marketing/kds/{estacion,pedidos}.png (las usa KdsOferta) y copia en .doc/lanzamiento/.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BID = ownBusinessId()
-const ADMIN = 162 // usuario admin de ZZ B (único usuario del tenant)
+// Negocio ZZ vacío propio del spec (antes el 217 vacío y el admin 162 fijos de la PC de Carlos).
+const { businessId: BID, adminId: ADMIN } = zzVacio('zzb-kds-capturas', 'ZZ B KDS Capturas')
 const PUBLICO = path.join(__dirname, '..', 'public', 'marketing', 'kds')
 const DOC = path.join(__dirname, '..', '.doc', 'lanzamiento')
 const VIEWPORT = { width: 1280, height: 800 }

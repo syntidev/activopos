@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
-import { zzbId } from './helpers/own-business-carta'
+import { zzbAdminId, zzbId } from './helpers/own-business-carta'
 
 /**
  * Landing > Hero con textos opcionales + revalidación inmediata de la portada.
@@ -12,7 +12,7 @@ import { zzbId } from './helpers/own-business-carta'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
-const ADMIN_ID = 162
+const ADMIN_ID = zzbAdminId() // admin de zzb-pruebas (antes el 162 fijo)
 const HOME = '/catalogo-premium/zzb-pruebas'
 const OUT = path.join(__dirname, '..', '.doc', 'landing')
 const IMG = `/storage/tenants/${BIZ}/landing/zzb-hero.png`

@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
-import { PmType } from '@prisma/client'
+import { PmCurrency, PmType } from '@prisma/client'
 
 const PostSchema = z.object({
   name: z.string().min(1).max(60),
   type: z.nativeEnum(PmType).default('other'),
+  // Moneda en que se recibe (Bs o $). Ausente: zelle y binance nacen en $, el resto en Bs.
+  currency: z.nativeEnum(PmCurrency).optional(),
 })
 
 const CobroSchema = z.object({
@@ -54,6 +56,7 @@ export async function POST(request: Request) {
         business_id: session.businessId, // explícito: el tipo de create lo exige; la capa re-inyecta igual valor
         name: data.name,
         type: data.type,
+        currency: data.currency ?? (data.type === 'zelle' || data.type === 'binance' ? 'USD' : 'VES'),
         sort_order,
       },
     })

@@ -276,8 +276,19 @@
 
 .mixedAmountInput:focus { border-color: var(--input-border-focus); box-shadow: var(--focus-ring); }
 
+/* Moneda del método junto a su monto ("$" o "Bs."): el cajero ve en qué moneda escribe. */
+.mixedSymbol {
+  align-self: center;
+  min-width: var(--space-6);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .mixedRefInput {
   flex: 1;
+  min-width: 0; /* con el símbolo de moneda al lado no debe desbordar a 390 px */
   height: var(--touch-min);
   padding: 0 var(--space-3);
   background: var(--input-bg);

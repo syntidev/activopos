@@ -3,7 +3,7 @@
  *
  * Ajuste del dueño: settings.cobro_precios.descuento_divisa = { activo: boolean, pct: number } (0–90). Ausente = apagado.
  * Métodos que cuentan como divisa real: los mismos de settings.catalog_divisa_methods (Configuración › Cobro y precios);
- * si el negocio no marcó ninguno, los de tipo divisa por PaymentMethod.type (zelle, binance, usdt). No hay otra lista.
+ * si el negocio no marcó ninguno, los métodos cuya moneda es USD (PaymentMethod.currency, lib/payment-currency). No hay otra lista.
  *
  * Regla del cálculo (una sola, la usan el modal y el servidor):
  *   base      = total del ticket − lo pagado con métodos que NO son divisa (en $, tope el total)
@@ -13,6 +13,8 @@
  * Contabilidad: el descuento se reparte en discount_usd de las líneas (como el descuento global); COGS intacto; ventas
  * netas vía lib/sales-returns. No cambia precios ni price_mode. Bitácora: ActivityLog action='descuento_divisa'.
  */
+
+import { esMetodoUsd } from './payment-currency'
 
 export const DESCUENTO_DIVISA_MAX_PCT = 90
 export const DESCUENTO_DIVISA_MOTIVO = 'Pago en divisa'
@@ -34,12 +36,9 @@ export function readDescuentoDivisa(settings: unknown): DescuentoDivisaConfig {
   return { activo: raw.activo === true && pct !== null, pct }
 }
 
-/** Tipos de PaymentMethod que son divisa real cuando el negocio no marcó métodos Divisa. Efectivo ('cash') no: hay Bs y USD. */
-const DIVISA_TYPES = new Set(['zelle', 'binance', 'usdt', 'binance_usdt', 'efectivo_usd'])
-
-export function esMetodoDivisa(method: { id: number; type: string }, divisaIds: readonly number[]): boolean {
+export function esMetodoDivisa(method: { id: number; currency?: string | null }, divisaIds: readonly number[]): boolean {
   if (divisaIds.length > 0) return divisaIds.includes(method.id)
-  return DIVISA_TYPES.has(method.type) || method.type.endsWith('_usd') || method.type.endsWith('_usdt')
+  return esMetodoUsd(method)
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100

@@ -128,6 +128,8 @@ export interface PaymentMethodRecord {
   business_id: number
   name:        string
   type:        string
+  /** Moneda en que se recibe: 'VES' (Bs) o 'USD' ($). Fuente única: lib/payment-currency. */
+  currency?:   'VES' | 'USD'
   is_active:   boolean
   is_financing?: boolean
   sort_order:  number

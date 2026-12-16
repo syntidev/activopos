@@ -46,10 +46,12 @@ async function submitPaymentExtras(data: OnboardingState): Promise<boolean> {
     extras.map(id => {
       const name = id === 'binance' ? 'Binance Pay / USDT' : 'Transferencia bancaria'
       const type = id === 'binance' ? 'binance' : 'transfer'
+      // Moneda del método (PaymentMethod.currency): Binance/USDT se recibe en $; la transferencia, en Bs.
+      const currency = id === 'binance' ? 'USD' : 'VES'
       return fetch('/api/config/payment-methods', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, type }),
+        body: JSON.stringify({ name, type, currency }),
       })
     })
   )

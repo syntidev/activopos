@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Printer, MessageCircle, ArrowRight, X } from 'lucide-react'
+import { ArrowRight, X } from 'lucide-react'
 import styles from './SuccessTicketPanel.module.css'
-import { buildWhatsAppMessage, whatsappPickChatUrl } from '@/lib/whatsapp-message'
+import { buildWhatsAppMessage } from '@/lib/whatsapp-message'
+import { ComprobanteActions } from '@/components/comprobante/ComprobanteActions'
 import { PriceModeSwitch } from './PriceModeSwitch'
 import type { PriceMode } from '@/lib/pos'
 
@@ -74,16 +75,6 @@ export function SuccessTicketPanel({ sale, businessName, onClose }: Props) {
       })
       .catch(() => {})
   }, [])
-
-  const handleWhatsApp = () => {
-    const msg = buildWhatsappMessage(sale, businessName)
-    window.open(whatsappPickChatUrl(msg), '_blank')
-  }
-
-  const handlePrint = () => {
-    const endpoint = posMode === 'invoice' ? 'invoice' : 'ticket'
-    window.open(`/api/sales/${sale.id}/${endpoint}`, '_blank')
-  }
 
   const isCredit = sale.status === 'credit'
   const totalUsd = `$${sale.total_usd.toFixed(2)}`
@@ -171,23 +162,12 @@ export function SuccessTicketPanel({ sale, businessName, onClose }: Props) {
 
           {/* ── Actions ── */}
           <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.btnWhatsapp}
-              onClick={handleWhatsApp}
-            >
-              <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />
-              Enviar por WhatsApp
-            </button>
-
-            <button
-              type="button"
-              className={styles.btnPrint}
-              onClick={handlePrint}
-            >
-              <Printer size={16} strokeWidth={1.75} aria-hidden="true" />
-              {posMode === 'invoice' ? 'Imprimir factura' : 'Imprimir ticket'}
-            </button>
+            {/* Comprobante (POS, Modo Caja y Mesas): imprimir/reimprimir, WhatsApp e imagen PNG con la marca del negocio. */}
+            <ComprobanteActions
+              saleId={sale.id}
+              factura={posMode === 'invoice'}
+              whatsappMensaje={buildWhatsappMessage(sale, businessName)}
+            />
 
             <button
               type="button"

@@ -180,8 +180,6 @@
 }
 
 /* ── Shared button base ── */
-.btnWhatsapp,
-.btnPrint,
 .btnNew {
   display: inline-flex;
   align-items: center;
@@ -201,44 +199,8 @@
     transform 80ms ease;
 }
 
-.btnWhatsapp:active,
-.btnPrint:active,
 .btnNew:active {
   transform: scale(0.975);
-}
-
-/* WhatsApp — verde */
-.btnWhatsapp {
-  background: var(--whatsapp);
-  color: var(--whatsapp-on);
-  box-shadow: 0 2px 8px rgba(37, 211, 102, 0.30);
-}
-
-.btnWhatsapp:hover {
-  background: var(--whatsapp-hover);
-  box-shadow: 0 4px 14px rgba(37, 211, 102, 0.38);
-}
-
-.btnWhatsapp:focus-visible {
-  outline: 2px solid var(--whatsapp);
-  outline-offset: 2px;
-}
-
-/* Imprimir — ghost */
-.btnPrint {
-  background: transparent;
-  border: var(--ctl-border-w) solid var(--ctl-border);
-  color: var(--color-text-primary);
-}
-
-.btnPrint:hover {
-  background: var(--color-surface-2);
-  border-color: var(--color-border-strong);
-}
-
-.btnPrint:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: 2px;
 }
 
 /* Nueva venta — CTA naranja, texto a la izquierda, flecha a la derecha */

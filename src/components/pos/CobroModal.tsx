@@ -12,13 +12,14 @@ import type { TicketTotals, PaymentInput } from '@/lib/pos'
 import type { PaymentMethod } from '@/hooks/usePOS'
 import type { SaleResult } from '@/lib/pos'
 import { calcDescuentoDivisa, esMetodoDivisa, DESCUENTO_DIVISA_MAX_PCT } from '@/lib/descuento-divisa'
+import { esMetodoUsd, simboloMoneda } from '@/lib/payment-currency'
 import styles from './CobroModal.module.css'
 
 /** Descuento por pago en divisa (Configuración › Cobro y precios). null/ausente = la opción no aparece. */
 export interface DescuentoDivisaOferta {
   /** % sugerido: pre-autorizado para el cajero. */
   pct:             number
-  /** Métodos Divisa del negocio (settings.catalog_divisa_methods); vacío = por tipo (zelle, binance, usdt). */
+  /** Métodos Divisa del negocio (settings.catalog_divisa_methods); vacío = los métodos en USD (PaymentMethod.currency). */
   divisaMethodIds: number[]
   /** Por encima del sugerido el cajero necesita PIN (admin no). */
   esCajero:        boolean
@@ -44,14 +45,13 @@ interface CobroModalProps {
 
 interface MixedEntry {
   method: PaymentMethod
-  amountBs: string
+  /** Monto en la moneda DEL MÉTODO ($ si es USD, Bs si es VES). Se convierte con la tasa de la venta. */
+  amount: string
   reference: string
 }
 
 const REFERENCE_TYPES = new Set(['pago_movil', 'zelle', 'transfer', 'binance'])
-const USD_TYPES        = new Set(['zelle', 'binance', 'binance_usdt', 'efectivo_usd', 'usdt'])
-const isUsd = (type: string) =>
-  USD_TYPES.has(type) || type.endsWith('_usd') || type.endsWith('_usdt')
+const round2 = (n: number): number => Math.round(n * 100) / 100
 
 export function CobroModal({
   open, onClose, totals, paymentMethods, onConfirm, rate, clientId, clientCedula,
@@ -116,8 +116,12 @@ export function CobroModal({
     : !!selectedMethod && esDivisa(selectedMethod))
   const ddPct = (() => { const n = parseFloat(ddPctStr.replace(',', '.')); return n > 0 && n <= DESCUENTO_DIVISA_MAX_PCT ? n : null })()
   const ddActivo = ddVisible && ddAplicado && ddPct !== null
+  /* Pago mixto: cada campo está en la moneda de SU método; se lleva a Bs y a $ con la tasa de la venta. */
+  const entryAmt = (e: MixedEntry): number => parseFloat(e.amount.replace(',', '.')) || 0
+  const entryBs  = (e: MixedEntry): number => esMetodoUsd(e.method) ? entryAmt(e) * rate : entryAmt(e)
+  const entryUsd = (e: MixedEntry): number => esMetodoUsd(e.method) ? entryAmt(e) : (rate > 0 ? entryAmt(e) / rate : 0)
   const ddNoDivisaUsd = isMixed && rate > 0
-    ? mixedEntries.filter(e => !esDivisa(e.method)).reduce((a, e) => a + (parseFloat(e.amountBs) || 0), 0) / rate
+    ? mixedEntries.filter(e => !esDivisa(e.method)).reduce((a, e) => a + entryUsd(e), 0)
     : 0
   const ddCalc = ddActivo && ddPct !== null ? calcDescuentoDivisa(totalUsdBase, ddNoDivisaUsd, ddPct) : null
   const ddNecesitaPin = ddActivo && ddPct !== null && !!descuentoDivisa?.esCajero && ddPct > descuentoDivisa.pct
@@ -126,7 +130,7 @@ export function CobroModal({
   const fmt2 = (n: number): string => n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   /* ── Derived: BUG-01 vuelto ── */
-  const effectiveRate = selectedMethod && isUsd(selectedMethod.type) ? methodRate : rate
+  const effectiveRate = selectedMethod && esMetodoUsd(selectedMethod) ? methodRate : rate
   const receivedNum   = changeMode === 'bs'
     ? parseFloat(receivedBs) || 0
     : (parseFloat(receivedBs) || 0) * effectiveRate
@@ -134,19 +138,21 @@ export function CobroModal({
   const vueltoBs   = Math.max(0, receivedNum - totalBs)
   const vueltoUsd  = effectiveRate > 0 ? vueltoBs / effectiveRate : 0
   const faltaBs    = hasInput ? Math.max(0, totalBs - receivedNum) : 0
+  const faltaUsd   = effectiveRate > 0 ? faltaBs / effectiveRate : 0
   const isCovered  = !hasInput || receivedNum >= totalBs - 0.01
 
   /* ── Mixed derived ── */
-  const mixedTotal  = mixedEntries.reduce((s, e) => s + (parseFloat(e.amountBs) || 0), 0)
+  const mixedTotal  = mixedEntries.reduce((s, e) => s + entryBs(e), 0)
   const mixedDiff   = totalBs - mixedTotal
-  const mixedOk     = mixedTotal >= totalBs
+  const mixedDiffUsd = rate > 0 ? Math.abs(mixedDiff) / rate : 0
+  const mixedOk     = mixedTotal >= totalBs - 0.01
   const mixedRefOk  = !mixedEntries.some(
     e => REFERENCE_TYPES.has(e.method.type) && !e.reference.trim()
   )
 
   /* ── Cédula: obligatoria solo con financiadora (campo is_financing del método) ── */
   const financingMethod = isMixed
-    ? mixedEntries.find(e => parseFloat(e.amountBs) > 0 && e.method.is_financing)?.method
+    ? mixedEntries.find(e => entryAmt(e) > 0 && e.method.is_financing)?.method
     : (selectedMethod?.is_financing ? selectedMethod : undefined)
   const cedulaCheck = checkCedula(cedula, financingMethod?.name ?? null)
   // Opcional con cédula mal escrita: no se envía (nunca frena el ticket).
@@ -177,7 +183,7 @@ export function CobroModal({
   const handleSelectMethod = (m: PaymentMethod) => {
     setSelectedMethod(m)
     setCreditTerms(null)
-    if (isUsd(m.type)) {
+    if (esMetodoUsd(m)) {
       setChangeMode('usd')
       setMethodRate(rate)
       setRateStr(String(Math.round(rate)))
@@ -196,7 +202,7 @@ export function CobroModal({
 
   const buildSingle = (): PaymentInput[] => {
     if (!selectedMethod) return []
-    if (isUsd(selectedMethod.type)) {
+    if (esMetodoUsd(selectedMethod)) {
       const usdAmt = parseFloat(receivedBs) || totalUsd
       return [{
         payment_method_id: selectedMethod.id,
@@ -214,20 +220,29 @@ export function CobroModal({
     }]
   }
 
+  // Método en Bs: amount_bs es lo escrito y amount_usd se deriva (como siempre). Método en $: amount_usd es lo escrito y
+  // amount_bs se deriva con la tasa de la venta (mismo par que antes daba escribir su equivalente en Bs).
   const buildMixed = (): PaymentInput[] =>
     mixedEntries
-      .filter((e) => parseFloat(e.amountBs) > 0)
-      .map((e) => ({
-        payment_method_id: e.method.id,
-        amount_bs:  parseFloat(e.amountBs),
-        amount_usd: Math.round(parseFloat(e.amountBs) / rate * 100) / 100,
-        reference:  e.reference || undefined,
-      }))
+      .filter((e) => entryAmt(e) > 0)
+      .map((e) => esMetodoUsd(e.method)
+        ? {
+            payment_method_id: e.method.id,
+            amount_bs:  round2(entryAmt(e) * rate),
+            amount_usd: round2(entryAmt(e)),
+            reference:  e.reference || undefined,
+          }
+        : {
+            payment_method_id: e.method.id,
+            amount_bs:  entryAmt(e),
+            amount_usd: round2(entryAmt(e) / rate),
+            reference:  e.reference || undefined,
+          })
 
   const doConfirm = async (payments: PaymentInput[]) => {
     /* Snapshot sale data before onConfirm clears the ticket */
     const pmName = isMixed
-      ? mixedEntries.filter(e => parseFloat(e.amountBs) > 0).map(e => e.method.name).join(' + ')
+      ? mixedEntries.filter(e => entryAmt(e) > 0).map(e => e.method.name).join(' + ')
       : selectedMethod?.name ?? ''
     setSnapItems([...items])
     setSnapPaymentMethod(pmName)
@@ -261,7 +276,7 @@ export function CobroModal({
     }
     if (isMixed) {
       const missingRef = mixedEntries.find(
-        (e) => parseFloat(e.amountBs) > 0 && REFERENCE_TYPES.has(e.method.type) && !e.reference.trim()
+        (e) => entryAmt(e) > 0 && REFERENCE_TYPES.has(e.method.type) && !e.reference.trim()
       )
       if (missingRef) {
         toast(`Ingresa la referencia para ${missingRef.method.name}`, 'warning')
@@ -284,7 +299,7 @@ export function CobroModal({
       const exists = prev.find((e) => e.method.id === m.id)
       return exists
         ? prev.filter((e) => e.method.id !== m.id)
-        : [...prev, { method: m, amountBs: '', reference: '' }]
+        : [...prev, { method: m, amount: '', reference: '' }]
     })
 
   const updateEntry = (id: number, field: keyof MixedEntry, val: string) =>
@@ -292,7 +307,7 @@ export function CobroModal({
       prev.map((e) => (e.method.id === id ? { ...e, [field]: val } : e))
     )
 
-  const isUsdMethod = selectedMethod ? isUsd(selectedMethod.type) : false
+  const isUsdMethod = selectedMethod ? esMetodoUsd(selectedMethod) : false
 
   return (
     <>
@@ -467,6 +482,7 @@ export function CobroModal({
                     value={receivedBs}
                     onChange={(e) => setReceivedBs(e.target.value)}
                     aria-label={isUsdMethod ? 'Monto recibido (USD)' : 'Monto recibido'}
+                    data-testid="cobro-recibido"
                   />
 
                   {/* BUG-01b: inline rate for USD methods */}
@@ -511,7 +527,7 @@ export function CobroModal({
 
                   {/* BUG-01: vuelto / falta */}
                   {hasInput && isCovered && vueltoBs > 0.01 && (
-                    <div className={styles.vueltoBox}>
+                    <div className={styles.vueltoBox} data-testid="cobro-vuelto">
                       <span className={styles.vueltoLabel}>Vuelto</span>
                       <div className={styles.vueltoAmts}>
                         <span className={styles.vueltoMonto}>${vueltoUsd.toFixed(2)}</span>
@@ -520,9 +536,12 @@ export function CobroModal({
                     </div>
                   )}
                   {hasInput && !isCovered && faltaBs > 0.01 && (
-                    <div className={styles.faltaBox}>
+                    <div className={styles.faltaBox} data-testid="cobro-falta">
                       <span>Falta por cubrir</span>
-                      <span className={styles.faltaMonto}>Bs. {faltaBs.toFixed(2)}</span>
+                      <div className={styles.vueltoAmts}>
+                        <span className={styles.faltaMonto}>${faltaUsd.toFixed(2)}</span>
+                        <span className={styles.vueltoBs}>Bs. {faltaBs.toFixed(2)}</span>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -565,14 +584,17 @@ export function CobroModal({
                       </button>
                       {entry && (
                         <div className={styles.mixedInputs}>
+                          {/* El campo va en la moneda de SU método: $ para métodos USD, Bs. para los demás. */}
+                          <span className={styles.mixedSymbol} aria-hidden="true">{simboloMoneda(m)}</span>
                           <input
                             type="text"
                             inputMode="decimal"
                             className={styles.mixedAmountInput}
-                            placeholder="Bs."
-                            value={entry.amountBs}
-                            onChange={(e) => updateEntry(m.id, 'amountBs', e.target.value)}
-                            aria-label={`Monto en Bs. para ${m.name}`}
+                            placeholder={esMetodoUsd(m) ? '0.00 $' : '0,00 Bs.'}
+                            value={entry.amount}
+                            onChange={(e) => updateEntry(m.id, 'amount', e.target.value)}
+                            aria-label={`Monto en ${esMetodoUsd(m) ? 'USD' : 'Bs.'} para ${m.name}`}
+                            data-testid={`mixto-monto-${m.id}`}
                           />
                           {REFERENCE_TYPES.has(m.type) && (
                             <input
@@ -590,10 +612,10 @@ export function CobroModal({
                   )
                 })}
               </div>
-              <div className={`${styles.mixedStatus} ${mixedOk ? styles.mixedStatusOk : styles.mixedStatusPending}`}>
-                {mixedDiff > 0
-                  ? `Faltan Bs. ${mixedDiff.toFixed(2)}`
-                  : `Cubierto${Math.abs(mixedDiff) > 0.01 ? ` · Vuelto Bs. ${Math.abs(mixedDiff).toFixed(2)}` : ''}`}
+              <div className={`${styles.mixedStatus} ${mixedOk ? styles.mixedStatusOk : styles.mixedStatusPending}`} data-testid="mixto-estado">
+                {!mixedOk
+                  ? `Faltan $${mixedDiffUsd.toFixed(2)} · Bs. ${mixedDiff.toFixed(2)}`
+                  : `Cubierto${mixedDiff < -0.01 ? ` · Vuelto $${mixedDiffUsd.toFixed(2)} · Bs. ${Math.abs(mixedDiff).toFixed(2)}` : ''}`}
               </div>
             </>
           )}

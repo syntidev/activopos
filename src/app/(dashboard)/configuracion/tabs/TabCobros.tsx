@@ -60,6 +60,30 @@ const TYPE_CONFIG: Record<string, { label: string; badgeClass: string; Icon: Rea
   other:    { label: 'Otro',          badgeClass: styles.badgeOther,    Icon: Package        },
 }
 
+/**
+ * Moneda en que se recibe el método (PaymentMethod.currency): decide si el cobro pide el monto en Bs. o en $.
+ * Dos botones de src/components/ui (Button) con aria-pressed: un solo toque, sin SQL.
+ */
+function SelectorMoneda({ valor, onChange, id }: { valor: 'VES' | 'USD'; onChange: (v: 'VES' | 'USD') => void; id: string }) {
+  return (
+    <div className={styles.fieldGroup}>
+      <span className={styles.label} id={`${id}-label`}>Moneda en que se recibe</span>
+      <div className={styles.monedaGrupo} role="group" aria-labelledby={`${id}-label`} data-testid={`${id}`}>
+        <Button type="button" size="sm" variant={valor === 'VES' ? 'primary' : 'secondary'} aria-pressed={valor === 'VES'} onClick={() => onChange('VES')}>
+          Bs.
+        </Button>
+        <Button type="button" size="sm" variant={valor === 'USD' ? 'primary' : 'secondary'} aria-pressed={valor === 'USD'} onClick={() => onChange('USD')}>
+          $ (divisa)
+        </Button>
+      </div>
+      <p className={styles.monedaAyuda}>El cobro pide el monto de este método en esa moneda.</p>
+    </div>
+  )
+}
+
+/** Zelle y Binance se reciben en $; el resto arranca en Bs. (el dueño lo cambia aquí). */
+const monedaPorTipo = (type: string): 'VES' | 'USD' => (type === 'zelle' || type === 'binance' ? 'USD' : 'VES')
+
 const DEVICE_TYPE_LABELS: Record<string, string> = {
   debit:   'Débito',
   credit:  'Crédito',
@@ -235,7 +259,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
   const [dragOverId, setDragOverId]   = useState<number | null>(null)
   const [addMethodOpen, setAddMethodOpen] = useState(false)
   const [editMethodData, setEditMethodData] = useState<PaymentMethodRecord | null>(null)
-  const [newMethod, setNewMethod]     = useState({ name: '', type: 'cash' })
+  const [newMethod, setNewMethod]     = useState<{ name: string; type: string; currency: 'VES' | 'USD' }>({ name: '', type: 'cash', currency: 'VES' })
   const [methodSaving, setMethodSaving] = useState(false)
   const [methodError, setMethodError] = useState('')
 
@@ -373,12 +397,12 @@ export function TabCobros({ businessId: _businessId }: Props) {
       const res  = await fetch('/api/config/payment-methods', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ name: newMethod.name.trim(), type: newMethod.type }),
+        body:    JSON.stringify({ name: newMethod.name.trim(), type: newMethod.type, currency: newMethod.currency }),
       })
       const body = await res.json() as { error?: string; method?: PaymentMethodRecord }
       if (!res.ok) { setMethodError(body.error ?? 'Error al crear el método.'); return }
       setMethods(prev => [...prev, body.method!])
-      setNewMethod({ name: '', type: 'cash' })
+      setNewMethod({ name: '', type: 'cash', currency: 'VES' })
       setAddMethodOpen(false)
       toast('Método de pago agregado.', 'success')
     } catch {
@@ -397,7 +421,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
         // Sin "type": el servidor no lo acepta (join en vivo en cierres/reportes).
-        body:    JSON.stringify({ name: editMethodData.name.trim(), is_financing: !!editMethodData.is_financing }),
+        body:    JSON.stringify({ name: editMethodData.name.trim(), is_financing: !!editMethodData.is_financing, currency: editMethodData.currency ?? 'VES' }),
       })
       if (!res.ok) { setMethodError('Error al actualizar.'); return }
       setMethods(prev => prev.map(m => m.id === editMethodData.id ? { ...m, ...editMethodData } : m))
@@ -600,9 +624,14 @@ export function TabCobros({ businessId: _businessId }: Props) {
                   </div>
                   <div className={styles.methodInfo}>
                     <p className={styles.methodName}>{method.name}</p>
-                    <span className={`${styles.methodBadge} ${config.badgeClass}`}>
-                      {config.label}
-                    </span>
+                    <div className={styles.methodBadges}>
+                      <span className={`${styles.methodBadge} ${config.badgeClass}`}>
+                        {config.label}
+                      </span>
+                      <span className={styles.monedaBadge} data-testid={`metodo-moneda-${method.id}`}>
+                        {method.currency === 'USD' ? '$' : 'Bs.'}
+                      </span>
+                    </div>
                   </div>
                   <div className={styles.methodActions}>
                     <button
@@ -1051,7 +1080,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
       ════════════════════════════════════════ */}
       <Modal
         open={addMethodOpen}
-        onClose={() => { setAddMethodOpen(false); setNewMethod({ name: '', type: 'cash' }); setMethodError('') }}
+        onClose={() => { setAddMethodOpen(false); setNewMethod({ name: '', type: 'cash', currency: 'VES' }); setMethodError('') }}
         title="Nuevo Medio de Pago"
         size="sm"
         footer={
@@ -1079,7 +1108,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
               id="new-method-type"
               className={styles.select}
               value={newMethod.type}
-              onChange={e => setNewMethod(p => ({ ...p, type: e.target.value }))}
+              onChange={e => setNewMethod(p => ({ ...p, type: e.target.value, currency: monedaPorTipo(e.target.value) }))}
             >
               <option value="cash">Efectivo</option>
               <option value="movil">Pago Móvil</option>
@@ -1091,6 +1120,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
               <option value="other">Otro</option>
             </select>
           </div>
+          <SelectorMoneda id="nuevo-metodo-moneda" valor={newMethod.currency} onChange={v => setNewMethod(p => ({ ...p, currency: v }))} />
           {methodError && <p className={styles.errorMsg} role="alert">{methodError}</p>}
         </div>
       </Modal>
@@ -1127,6 +1157,11 @@ export function TabCobros({ businessId: _businessId }: Props) {
               disabled
               readOnly
               hint="El tipo no se puede cambiar en un método ya creado. Si necesitas otro tipo, crea un método nuevo y desactiva este."
+            />
+            <SelectorMoneda
+              id="editar-metodo-moneda"
+              valor={editMethodData.currency ?? 'VES'}
+              onChange={v => setEditMethodData(p => p ? { ...p, currency: v } : p)}
             />
             <div className={styles.toggleRow}>
               <span className={styles.toggleRowLabel}>Financiadora (exige cédula del cliente)</span>

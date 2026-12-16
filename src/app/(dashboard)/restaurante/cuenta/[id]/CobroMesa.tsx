@@ -13,7 +13,7 @@ import { PreCuenta, pendingUsd } from './PreCuenta'
 import { Propina } from './Propina'
 import styles from './cobro.module.css'
 
-interface Method { id: number; name: string; type: string; is_financing?: boolean }
+interface Method { id: number; name: string; type: string; currency?: string; is_financing?: boolean }
 interface SaleRef { id: number; ticket_number: string; total_usd: number; total_bs: number; rate_used: number }
 interface Charged { ref: SaleRef; items: SaleItemForPanel[] }
 interface ChargeResponse { sales: SaleRef[]; parts: Array<{ usd: number }> | null; account: AccountDTO }

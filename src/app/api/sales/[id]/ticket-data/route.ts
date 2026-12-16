@@ -3,6 +3,7 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { parsePrintSettings } from '@/lib/print-settings'
 import type { ThermalTicketData } from '@/types/thermal'
 import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
+import { marcaTicket } from '@/lib/marca-ticket'
 
 type RouteContext = { params: { id: string } }
 
@@ -51,7 +52,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         where:  { id: session.businessId },
         select: {
           name: true, address: true, phone: true, rif: true, ticket_footer: true,
-          settings: true, logo_path: true, catalog_slug: true, ticket_format: true,
+          settings: true, logo_path: true, catalog_slug: true, catalog_active: true, ticket_format: true,
           ticket_show_description:    true,
           ticket_show_bs:             true,
           ticket_show_foreign:        true,
@@ -73,6 +74,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     if (!business) return NextResponse.json({ error: 'Negocio no encontrado' }, { status: 404 })
 
     const dd = await readDescuentoDivisaVenta(session.businessId, sale.id)
+    // Marca del negocio (lib/marca-ticket): la misma para la térmica, la imagen PNG y el ticket HTML.
+    const marca = marcaTicket(business)
     const ticket: ThermalTicketData = {
       business: {
         name:    business.name,
@@ -80,9 +83,11 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         address: business.address,
         phone:   business.phone,
         footer:  business.ticket_footer,
-        // logo_path solo acepta rutas /uploads/ (regla sellada); catalog_slug arma el QR en el cliente.
-        logo_url:     business.logo_path,
+        // logo_path solo acepta rutas /uploads/ (regla sellada, validada en marcaTicket); catalog_slug arma el QR en el cliente.
+        logo_url:     marca.logoUrl,
         catalog_slug: business.catalog_slug,
+        site:         marca.sitio,
+        site_custom:  marca.sitioPropio,
         paper:        business.ticket_format === '58mm' || business.ticket_format === '80mm' ? business.ticket_format : null,
       },
       print: parsePrintSettings(business.settings),

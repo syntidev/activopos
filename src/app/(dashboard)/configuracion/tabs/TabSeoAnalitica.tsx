@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/Toast'
+import { BarraGuardar } from '@/components/ui/Seccion'
 import { GA4_RE, GSC_RE, SEO_DESC_MAX, SEO_TITLE_MAX } from '@/lib/seo'
 import styles from '../configuracion.module.css'
 import own from './TabSeoAnalitica.module.css'
@@ -29,6 +29,8 @@ export function TabSeoAnalitica({ businessId }: Props) {
   void businessId
   const { toast } = useToast()
   const [form, setForm] = useState<Form>(EMPTY)
+  // Último estado guardado: la BarraGuardar solo aparece cuando hay cambios contra él.
+  const [guardado, setGuardado] = useState<Form>(EMPTY)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -36,7 +38,7 @@ export function TabSeoAnalitica({ businessId }: Props) {
     try {
       const res = await fetch('/api/config/seo-analitica')
       const data = (await res.json().catch(() => null)) as { seo?: Server } | null
-      if (res.ok && data?.seo) setForm(toForm(data.seo))
+      if (res.ok && data?.seo) { setForm(toForm(data.seo)); setGuardado(toForm(data.seo)) }
     } finally {
       setLoading(false)
     }
@@ -44,6 +46,7 @@ export function TabSeoAnalitica({ businessId }: Props) {
   useEffect(() => { void load() }, [load])
 
   const errors = fieldError(form)
+  const hayCambios = (Object.keys(form) as (keyof Form)[]).some(k => form[k] !== guardado[k])
   const set = (key: keyof Form) => (value: string): void => setForm(prev => ({ ...prev, [key]: value }))
 
   const save = async (): Promise<void> => {
@@ -53,7 +56,7 @@ export function TabSeoAnalitica({ businessId }: Props) {
       const res = await fetch('/api/config/seo-analitica', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
       const data = (await res.json().catch(() => null)) as { seo?: Server; error?: string } | null
       if (!res.ok) { toast(data?.error ?? 'No se pudo guardar.', 'error'); return }
-      if (data?.seo) setForm(toForm(data.seo))
+      if (data?.seo) { setForm(toForm(data.seo)); setGuardado(toForm(data.seo)) } else setGuardado(form)
       toast('SEO y analítica guardados.', 'success')
     } catch {
       toast('Error de conexión. Intenta de nuevo.', 'error')
@@ -78,6 +81,7 @@ export function TabSeoAnalitica({ businessId }: Props) {
         <p className={styles.pageSubtitle}>Cómo aparece tu catálogo en Google y cómo medir sus visitas. Si lo dejas vacío, se usa el título y la descripción de tu catálogo.</p>
       </div>
 
+      <div className={styles.sectionsGrid}>
       <div className={styles.formCard}>
         <h3 className={styles.formCardTitle}><BarChart3 size={16} aria-hidden="true" />Buscadores</h3>
         <div className={styles.formFields}>
@@ -103,9 +107,9 @@ export function TabSeoAnalitica({ businessId }: Props) {
         </div>
       </div>
 
-      <div className={own.acciones}>
-        <Button variant="primary" onClick={() => void save()} loading={saving}>Guardar</Button>
       </div>
+
+      {hayCambios && <BarraGuardar onGuardar={() => void save()} guardando={saving} estado="Cambios sin guardar" />}
     </div>
   )
 }

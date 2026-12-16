@@ -1,14 +1,19 @@
 'use client'
 
-
 import { confirmAction } from '@/context/ConfirmContext'
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Tag } from 'lucide-react'
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { Plus, Tag, Trash2, ChevronLeft, ChevronRight, Eye, EyeOff, MoreHorizontal, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Modal } from '@/components/ui/Modal'
+import { BarraBusqueda } from '@/components/ui/Busqueda'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { ImageField } from '@/components/ui/ImageField'
+import { matchesSearch } from '@/app/(dashboard)/reservas/format'
 import styles from '../configuracion.module.css'
+import m from './Entidades.module.css'
 
 interface Props { businessId: number }
 
@@ -19,41 +24,55 @@ interface BrandRow {
   search_term: string
   order:       number
   visible:     boolean
-  isNew?:      boolean
 }
 
-const EMPTY_ROW = (order: number): BrandRow => ({
-  id: -Date.now(), name: '', image_url: null, search_term: '', order, visible: true, isNew: true,
-})
+/** Lo que se edita en el modal. id null = marca nueva. */
+interface Borrador { id: number | null; name: string; search_term: string; image_url: string | null }
 
+const VACIO: Borrador = { id: null, name: '', search_term: '', image_url: null }
+
+/** Búsqueda híbrida del proyecto: cada palabra en nombre o término, sin acentos ni mayúsculas. */
+const coincide = (b: BrandRow, q: string): boolean =>
+  matchesSearch({ ticket_number: b.name, cliente_nombre: b.search_term, cliente_telefono: null }, q)
+
+/**
+ * Marcas de "Comprá por marca". Grilla de cards compactas (4 col. en escritorio, 2 en móvil), buscador, edición en
+ * Modal. Ojo, flechas y eliminar se guardan al instante; el orden de la grilla es el orden real del catálogo.
+ */
 export function TabBrands({ businessId: _b }: Props) {
   const { toast } = useToast()
-  const [brands, setBrands]   = useState<BrandRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [busyId, setBusyId]   = useState<number | null>(null)
+  const [brands, setBrands]     = useState<BrandRow[]>([])
+  const [loading, setLoading]   = useState(true)
+  const [busyId, setBusyId]     = useState<number | null>(null)
+  const [q, setQ]               = useState('')
+  const [borrador, setBorrador] = useState<Borrador | null>(null)
+  const [guardando, setGuardando] = useState(false)
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    // Ignora la respuesta de una carga vieja (montaje doble, o recarga tras un error) si ya hubo otra después.
+    const ctrl = new AbortController()
+    void load(ctrl.signal)
+    return () => ctrl.abort()
+  }, [])
 
-  async function load() {
+  async function load(signal?: AbortSignal): Promise<void> {
     setLoading(true)
     try {
-      const res = await fetch('/api/brands')
+      const res = await fetch('/api/brands', { signal })
+      if (signal?.aborted) return
       if (res.ok) {
         const data = await res.json() as { brands: BrandRow[] }
         setBrands(data.brands.slice().sort((a, b) => a.order - b.order))
       }
     } catch {
+      if (signal?.aborted) return
       toast('Error de conexión al cargar las marcas.', 'error')
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
   }
 
-  function addBrand() {
-    setBrands(prev => [...prev, EMPTY_ROW(prev.length)])
-  }
-
-  async function patchBrand(id: number, body: Partial<Pick<BrandRow, 'name' | 'image_url' | 'search_term' | 'visible' | 'order'>>): Promise<boolean> {
+  async function patchBrand(id: number, body: Partial<Omit<BrandRow, 'id'>>): Promise<boolean> {
     const res = await fetch(`/api/brands/${id}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -63,9 +82,8 @@ export function TabBrands({ businessId: _b }: Props) {
     return true
   }
 
-  async function deleteBrand(b: BrandRow) {
-    if (!(await confirmAction({ title: 'Eliminar marca', message: `¿Eliminar la marca "${b.name || 'sin nombre'}"?`, confirmLabel: 'Eliminar marca' }))) return
-    if (b.isNew) { setBrands(prev => prev.filter(x => x.id !== b.id)); return }
+  async function deleteBrand(b: BrandRow): Promise<void> {
+    if (!(await confirmAction({ title: 'Eliminar marca', message: `¿Eliminar la marca "${b.name}"? Sus productos no se borran.`, confirmLabel: 'Eliminar marca' }))) return
     setBusyId(b.id)
     try {
       const res = await fetch(`/api/brands/${b.id}`, { method: 'DELETE' })
@@ -77,193 +95,219 @@ export function TabBrands({ businessId: _b }: Props) {
     }
   }
 
-  async function move(id: number, dir: -1 | 1) {
+  /** Intercambia con la vecina y re-numera 0..n: solo se guardan las que cambiaron de posición. */
+  async function move(id: number, dir: -1 | 1): Promise<void> {
     const idx = brands.findIndex(b => b.id === id)
     const swapIdx = idx + dir
-    if (swapIdx < 0 || swapIdx >= brands.length) return
-    const a = brands[idx]
-    const b = brands[swapIdx]
+    if (idx < 0 || swapIdx < 0 || swapIdx >= brands.length) return
+    const prev = brands
     const next = brands.slice()
-    next[idx]     = { ...b, order: a.order }
-    next[swapIdx] = { ...a, order: b.order }
-    next.sort((x, y) => x.order - y.order)
-    setBrands(next)
+    ;[next[idx], next[swapIdx]] = [next[swapIdx], next[idx]]
+    const renumerada = next.map((b, i) => ({ ...b, order: i }))
+    const cambiadas = renumerada.filter(b => prev.find(p => p.id === b.id)?.order !== b.order)
+    setBrands(renumerada)
     setBusyId(id)
     try {
-      await Promise.all([
-        a.isNew ? Promise.resolve(true) : patchBrand(a.id, { order: b.order }),
-        b.isNew ? Promise.resolve(true) : patchBrand(b.id, { order: a.order }),
-      ])
+      const oks = await Promise.all(cambiadas.map(b => patchBrand(b.id, { order: b.order })))
+      if (oks.every(Boolean)) toast('Orden guardado.', 'success')
+      else void load()
     } finally {
       setBusyId(null)
     }
   }
 
-  async function toggleVisible(b: BrandRow) {
+  async function toggleVisible(b: BrandRow): Promise<void> {
     const nextVisible = !b.visible
     setBrands(prev => prev.map(x => x.id === b.id ? { ...x, visible: nextVisible } : x))
-    if (b.isNew) return
     setBusyId(b.id)
     try {
       const ok = await patchBrand(b.id, { visible: nextVisible })
-      if (!ok) setBrands(prev => prev.map(x => x.id === b.id ? { ...x, visible: b.visible } : x))
+      if (ok) toast(nextVisible ? 'Marca visible en el catálogo.' : 'Marca oculta del catálogo.', 'success')
+      else setBrands(prev => prev.map(x => x.id === b.id ? { ...x, visible: b.visible } : x))
     } finally {
       setBusyId(null)
     }
   }
 
-  function updateField(id: number, field: 'name' | 'search_term', value: string) {
-    setBrands(prev => prev.map(b => b.id === id ? { ...b, [field]: value } : b))
-  }
+  async function guardarBorrador(): Promise<void> {
+    if (!borrador) return
+    const name = borrador.name.trim()
+    // El término es opcional para el dueño: si lo deja vacío, se busca por el nombre.
+    const search_term = borrador.search_term.trim() || name
+    if (!name) { toast('Escribe el nombre de la marca.', 'error'); return }
 
-  async function save(b: BrandRow) {
-    if (!b.name.trim())        { toast('El nombre es requerido.', 'error'); return }
-    if (!b.search_term.trim()) { toast('El término de búsqueda es requerido.', 'error'); return }
-
-    setBusyId(b.id)
+    setGuardando(true)
     try {
-      if (b.isNew) {
+      if (borrador.id === null) {
         const res = await fetch('/api/brands', {
           method:  'POST',
           headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({
-            name:        b.name.trim(),
-            search_term: b.search_term.trim(),
-            ...(b.image_url ? { image_url: b.image_url } : {}),
-            visible:     b.visible,
-          }),
+          body:    JSON.stringify({ name, search_term, ...(borrador.image_url ? { image_url: borrador.image_url } : {}) }),
         })
         if (!res.ok) {
           const data = await res.json().catch(() => null) as { error?: string } | null
-          toast(data?.error ?? 'Revisa los campos requeridos.', 'error')
+          toast(data?.error ?? 'Revisa los datos de la marca.', 'error')
           return
         }
         const data = await res.json() as { brand: BrandRow }
-        setBrands(prev => prev.map(x => x.id === b.id ? { ...data.brand, isNew: false } : x))
+        setBrands(prev => [...prev, data.brand])
         toast('Marca creada.', 'success')
-        return
+      } else {
+        const id = borrador.id
+        const ok = await patchBrand(id, { name, search_term, image_url: borrador.image_url })
+        if (!ok) return
+        setBrands(prev => prev.map(x => x.id === id ? { ...x, name, search_term, image_url: borrador.image_url } : x))
+        toast('Marca guardada.', 'success')
       }
-      const ok = await patchBrand(b.id, { name: b.name.trim(), search_term: b.search_term.trim(), image_url: b.image_url })
-      if (ok) toast('Marca guardada.', 'success')
+      setBorrador(null)
     } finally {
-      setBusyId(null)
+      setGuardando(false)
     }
   }
 
-  if (loading) {
-    return (
-      <div className={styles.configSection}>
-        <div className={styles.pageHeader}>
-          <h2 className={styles.pageTitle}>Marcas</h2>
-        </div>
-        <p className={styles.pageSubtitle}>Cargando…</p>
-      </div>
-    )
-  }
+  const buscando = q.trim().length > 0
+  const lista = buscando ? brands.filter(b => coincide(b, q)) : brands
+  const abrirNueva = (): void => setBorrador(VACIO)
 
   return (
     <div className={styles.configSection}>
-      <div className={styles.pageHeader}>
-        <h2 className={styles.pageTitle}>Marcas</h2>
-        <p className={styles.pageSubtitle}>
-          Marcas mostradas en "Comprá por marca" del catálogo público. El orden acá define el orden real.
-        </p>
-      </div>
-
-      {brands.map((b, i) => (
-        <BrandCard
-          key={b.id}
-          brand={b}
-          isFirst={i === 0}
-          isLast={i === brands.length - 1}
-          busy={busyId === b.id}
-          onMoveUp={() => move(b.id, -1)}
-          onMoveDown={() => move(b.id, 1)}
-          onToggleVisible={() => toggleVisible(b)}
-          onDelete={() => deleteBrand(b)}
-          onNameChange={(v) => updateField(b.id, 'name', v)}
-          onSearchTermChange={(v) => updateField(b.id, 'search_term', v)}
-          onImageChange={(v) => setBrands(prev => prev.map(x => x.id === b.id ? { ...x, image_url: v } : x))}
-          onSave={() => save(b)}
-        />
-      ))}
-
-      <Button variant="secondary" onClick={addBrand}>
-        <Plus size={14} aria-hidden="true" /> Agregar marca
-      </Button>
-    </div>
-  )
-}
-
-interface BrandCardProps {
-  brand:              BrandRow
-  isFirst:            boolean
-  isLast:             boolean
-  busy:               boolean
-  onMoveUp:           () => void
-  onMoveDown:         () => void
-  onToggleVisible:    () => void
-  onDelete:           () => void
-  onNameChange:       (v: string) => void
-  onSearchTermChange: (v: string) => void
-  onImageChange:      (v: string | null) => void
-  onSave:             () => void
-}
-
-function BrandCard({
-  brand, isFirst, isLast, busy,
-  onMoveUp, onMoveDown, onToggleVisible, onDelete, onNameChange, onSearchTermChange, onImageChange, onSave,
-}: BrandCardProps) {
-  return (
-    <div className={styles.formCard}>
-      <div className={styles.landingCardHeader}>
-        <h3 className={styles.formCardTitle}>
-          <Tag size={16} aria-hidden="true" />
-          {brand.name || 'Nueva marca'}
-          {!brand.visible && <span className={styles.landingHiddenBadge}>Oculta</span>}
-        </h3>
-        <div className={styles.landingCardControls}>
-          <button type="button" className={styles.landingIconBtn} onClick={onMoveUp} disabled={isFirst || busy} aria-label="Subir marca">
-            <ChevronUp size={15} aria-hidden="true" />
-          </button>
-          <button type="button" className={styles.landingIconBtn} onClick={onMoveDown} disabled={isLast || busy} aria-label="Bajar marca">
-            <ChevronDown size={15} aria-hidden="true" />
-          </button>
-          <button type="button" className={styles.landingIconBtn} onClick={onToggleVisible} disabled={busy} aria-label={brand.visible ? 'Ocultar marca' : 'Mostrar marca'}>
-            {brand.visible ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
-          </button>
-          <button type="button" className={`${styles.landingIconBtn} ${styles.landingIconBtnDanger}`} onClick={onDelete} disabled={busy} aria-label="Eliminar marca">
-            <Trash2 size={15} aria-hidden="true" />
-          </button>
+      <div className={m.cabecera}>
+        <div>
+          <h2 className={styles.pageTitle}>Marcas</h2>
+          <p className={styles.pageSubtitle}>
+            Las marcas de “Comprá por marca” en tu catálogo. Aparecen en el mismo orden que ves aquí.
+          </p>
         </div>
+        <Button variant="primary" leftIcon={<Plus size={16} aria-hidden="true" />} onClick={abrirNueva} className={m.agregarEscritorio} data-testid="marca-agregar">
+          Agregar marca
+        </Button>
       </div>
 
-      <div className={styles.formFields}>
-        <Input label="Nombre" value={brand.name} onChange={e => onNameChange(e.target.value)} maxLength={60} />
-        <Input
-          label="Término de búsqueda"
-          value={brand.search_term}
-          onChange={e => onSearchTermChange(e.target.value)}
-          placeholder="Igual al nombre si no hay variantes de escritura"
-          maxLength={60}
-        />
-        <ImageField
-          label="Imagen (opcional — sin foto se muestra la inicial)"
-          labelClassName={styles.label}
-          value={brand.image_url}
-          onChange={onImageChange}
-          uploadType="brand"
-          resultField="thumb"
-          removable
-          layout="inline"
-          boxClassName={styles.logoPreview}
-          emptyContent={brand.name.charAt(0).toUpperCase() || '?'}
-        />
-      </div>
+      <BarraBusqueda
+        valor={q}
+        onChange={setQ}
+        placeholder="Buscar marca…"
+        ariaLabel="Buscar marca"
+        accion={{ texto: 'Agregar marca', icono: <Plus size={16} aria-hidden="true" />, onClick: abrirNueva, soloMovil: true }}
+      />
 
-      <div className={styles.saveRow}>
-        <Button variant="primary" onClick={onSave} loading={busy}>Guardar</Button>
-      </div>
+      {loading ? (
+        <p className={styles.pageSubtitle}>Cargando…</p>
+      ) : lista.length === 0 ? (
+        <EmptyState
+          icon={Tag}
+          title={buscando ? 'Ninguna marca coincide' : 'Aún no tienes marcas'}
+          description={buscando ? 'Prueba con otra palabra.' : 'Agrega la primera para mostrarla en tu catálogo.'}
+        />
+      ) : (
+        <>
+          {buscando && <p className={m.aviso}>Para cambiar el orden, borra la búsqueda.</p>}
+          <ul className={m.grilla} aria-label="Marcas" data-testid="marcas-grilla">
+            {lista.map(b => {
+              const pos = brands.findIndex(x => x.id === b.id)
+              const busy = busyId === b.id
+              return (
+                <li key={b.id} className={`${m.card} ${b.visible ? '' : m.oculta}`} data-testid="marca-card" data-marca={b.name}>
+                  <div className={m.cuerpo}>
+                    <span className={m.logo} aria-hidden="true">
+                      {b.image_url
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={b.image_url} alt="" className={m.logoImg} />
+                        : b.name.charAt(0).toUpperCase()}
+                    </span>
+                    <span className={m.textos}>
+                      <span className={m.nombre}>{b.name}</span>
+                      <span className={m.termino} title="Término de búsqueda">{b.search_term}</span>
+                      {!b.visible && <span className={m.estado}>Oculta</span>}
+                    </span>
+                  </div>
+                  <div className={m.acciones}>
+                    <Button variant="ghost" size="sm" className={`${m.icono} ${m.flecha}`} onClick={() => void move(b.id, -1)} disabled={buscando || pos === 0 || busy} aria-label={`Mover ${b.name} antes`}>
+                      <ChevronLeft size={16} aria-hidden="true" />
+                    </Button>
+                    <Button variant="ghost" size="sm" className={`${m.icono} ${m.flecha}`} onClick={() => void move(b.id, 1)} disabled={buscando || pos === brands.length - 1 || busy} aria-label={`Mover ${b.name} después`}>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </Button>
+                    <Button variant="ghost" size="sm" className={m.icono} onClick={() => void toggleVisible(b)} disabled={busy} aria-label={b.visible ? `Ocultar ${b.name}` : `Mostrar ${b.name}`} aria-pressed={!b.visible}>
+                      {b.visible ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+                    </Button>
+                    <Menu.Root>
+                      <Menu.Trigger asChild>
+                        <Button variant="ghost" size="sm" className={m.icono} disabled={busy} aria-label={`Más acciones de ${b.name}`}>
+                          <MoreHorizontal size={16} aria-hidden="true" />
+                        </Button>
+                      </Menu.Trigger>
+                      <Menu.Portal>
+                        <Menu.Content className={m.menu} align="end" sideOffset={4}>
+                          <Menu.Item className={m.menuItem} onSelect={() => setBorrador({ id: b.id, name: b.name, search_term: b.search_term, image_url: b.image_url })}>
+                            <Pencil size={15} aria-hidden="true" /> Editar
+                          </Menu.Item>
+                          {/* En móvil las flechas viven aquí: 4 botones de 44 px no caben en una card de media pantalla. */}
+                          <Menu.Item className={`${m.menuItem} ${m.soloMovil}`} disabled={buscando || pos === 0} onSelect={() => void move(b.id, -1)}>
+                            <ChevronLeft size={15} aria-hidden="true" /> Mover antes
+                          </Menu.Item>
+                          <Menu.Item className={`${m.menuItem} ${m.soloMovil}`} disabled={buscando || pos === brands.length - 1} onSelect={() => void move(b.id, 1)}>
+                            <ChevronRight size={15} aria-hidden="true" /> Mover después
+                          </Menu.Item>
+                          <Menu.Item className={`${m.menuItem} ${m.menuPeligro}`} onSelect={() => void deleteBrand(b)}>
+                            <Trash2 size={15} aria-hidden="true" /> Eliminar
+                          </Menu.Item>
+                        </Menu.Content>
+                      </Menu.Portal>
+                    </Menu.Root>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+
+      <Modal
+        open={borrador !== null}
+        onClose={() => setBorrador(null)}
+        title={borrador?.id === null ? 'Agregar marca' : 'Editar marca'}
+        size="sm"
+        footer={(
+          <>
+            <Button variant="secondary" onClick={() => setBorrador(null)} disabled={guardando}>Cancelar</Button>
+            <Button variant="primary" onClick={() => void guardarBorrador()} loading={guardando} data-testid="marca-guardar">Guardar</Button>
+          </>
+        )}
+      >
+        {borrador && (
+          <div className={m.form}>
+            <Input
+              label="Nombre"
+              value={borrador.name}
+              onChange={e => setBorrador({ ...borrador, name: e.target.value })}
+              maxLength={60}
+              data-testid="marca-nombre"
+            />
+            <Input
+              label="Buscar sus productos por"
+              hint="La palabra con la que se buscan sus productos al tocar la marca. Si la dejas vacía, se usa el nombre."
+              value={borrador.search_term}
+              onChange={e => setBorrador({ ...borrador, search_term: e.target.value })}
+              placeholder={borrador.name || 'Igual al nombre'}
+              maxLength={60}
+              data-testid="marca-termino"
+            />
+            <ImageField
+              label="Logo (opcional — sin logo se muestra la inicial)"
+              labelClassName={styles.label}
+              value={borrador.image_url}
+              onChange={v => setBorrador(prev => prev ? { ...prev, image_url: v } : prev)}
+              uploadType="brand"
+              resultField="thumb"
+              removable
+              layout="inline"
+              boxClassName={styles.logoPreview}
+              emptyContent={borrador.name.charAt(0).toUpperCase() || '?'}
+            />
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

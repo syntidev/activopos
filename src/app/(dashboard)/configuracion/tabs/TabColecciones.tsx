@@ -1,14 +1,19 @@
 'use client'
 
-
 import { confirmAction } from '@/context/ConfirmContext'
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, Layers, Pencil } from 'lucide-react'
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { Plus, Trash2, Layers, Pencil, Star, MoreHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Modal } from '@/components/ui/Modal'
+import { BarraBusqueda } from '@/components/ui/Busqueda'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { ImageField } from '@/components/ui/ImageField'
+import { matchesSearch } from '@/app/(dashboard)/reservas/format'
 import styles from '../configuracion.module.css'
+import m from './Entidades.module.css'
 
 interface Props { businessId: number }
 
@@ -34,6 +39,15 @@ function slugify(s: string): string {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 }
 
+/** Búsqueda híbrida: cada palabra en nombre, enlace o año. */
+const coincide = (c: CollectionRow, q: string): boolean =>
+  matchesSearch({ ticket_number: c.name, cliente_nombre: `${c.slug} ${c.year ?? ''}`, cliente_telefono: null }, q)
+
+/**
+ * Colecciones: grilla de cards compactas con buscador; crear y editar en Modal. La cartelera (estrella) se guarda al
+ * instante. Sin ojo ni flechas: en el modelo `active=false` ES el borrado (soft delete) y no hay columna de orden; el
+ * servidor las lista de la más nueva a la más vieja. Ocultar y reordenar quedan pendientes de CLI-A.
+ */
 export function TabColecciones({ businessId: _b }: Props) {
   const { toast } = useToast()
   const [collections, setCollections] = useState<CollectionRow[]>([])
@@ -43,45 +57,52 @@ export function TabColecciones({ businessId: _b }: Props) {
   const [editingId, setEditingId]     = useState<number | null>(null)
   const [draft, setDraft]             = useState(EMPTY_DRAFT)
   const [slugTouched, setSlugTouched] = useState(false)
+  const [q, setQ]                     = useState('')
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    const ctrl = new AbortController()
+    void load(ctrl.signal)
+    return () => ctrl.abort()
+  }, [])
 
-  async function load() {
+  async function load(signal?: AbortSignal): Promise<void> {
     setLoading(true)
     try {
-      const res = await fetch('/api/collections')
+      const res = await fetch('/api/collections', { signal })
+      if (signal?.aborted) return
       if (res.ok) {
         const data = await res.json() as { collections: CollectionRow[] }
         setCollections(data.collections)
       }
     } catch {
+      if (signal?.aborted) return
       toast('Error de conexión al cargar colecciones.', 'error')
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
   }
 
-  function openCreate() {
+  function openCreate(): void {
     setEditingId(null)
     setDraft(EMPTY_DRAFT)
     setSlugTouched(false)
     setShowForm(true)
   }
 
-  function openEdit(c: CollectionRow) {
+  function openEdit(c: CollectionRow): void {
     setEditingId(c.id)
     setDraft({ slug: c.slug, name: c.name, year: c.year != null ? String(c.year) : '', cover_path: c.cover_path ?? '' })
     setSlugTouched(true)
     setShowForm(true)
   }
 
-  function setName(name: string) {
+  function setName(name: string): void {
     setDraft(d => ({ ...d, name, slug: slugTouched ? d.slug : slugify(name) }))
   }
 
-  async function save() {
+  async function save(): Promise<void> {
     if (!draft.name.trim()) { toast('El nombre es requerido.', 'error'); return }
-    if (!editingId && !draft.slug.trim()) { toast('El slug es requerido.', 'error'); return }
+    if (!editingId && !draft.slug.trim()) { toast('El enlace es requerido.', 'error'); return }
 
     setBusy(true)
     try {
@@ -118,22 +139,21 @@ export function TabColecciones({ businessId: _b }: Props) {
     }
   }
 
-  /* 1 clic: activar una cartelera apaga la anterior (la API lo hace en una
-     transacción), por eso se recarga la lista completa y no solo esta fila. */
-  async function toggleCartelera(c: CollectionRow) {
+  /** PATCH al instante de un solo campo; recarga la lista (la cartelera apaga la anterior en el servidor). */
+  async function patch(c: CollectionRow, body: { is_cartelera_activa: boolean }, ok: string, fallo: string): Promise<void> {
     setBusy(true)
     try {
       const res = await fetch(`/api/collections/${c.slug}`, {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ is_cartelera_activa: !c.is_cartelera_activa }),
+        body:    JSON.stringify(body),
       })
       if (!res.ok) {
         const data = await res.json().catch(() => null) as { error?: string } | null
-        toast(data?.error ?? 'No se pudo cambiar la cartelera.', 'error')
+        toast(data?.error ?? fallo, 'error')
         return
       }
-      toast(c.is_cartelera_activa ? 'Cartelera desactivada.' : `"${c.name}" es ahora la cartelera del momento.`, 'success')
+      toast(ok, 'success')
       await load()
     } catch {
       toast('Error de conexión.', 'error')
@@ -142,7 +162,13 @@ export function TabColecciones({ businessId: _b }: Props) {
     }
   }
 
-  async function remove(c: CollectionRow) {
+  const toggleCartelera = (c: CollectionRow): Promise<void> => patch(
+    c, { is_cartelera_activa: !c.is_cartelera_activa },
+    c.is_cartelera_activa ? 'Cartelera desactivada.' : `"${c.name}" es ahora la cartelera del momento.`,
+    'No se pudo cambiar la cartelera.',
+  )
+
+  async function remove(c: CollectionRow): Promise<void> {
     if (!(await confirmAction({ title: 'Eliminar colección', message: `¿Eliminar la colección "${c.name}"? Los productos no se borran, solo dejan de estar agrupados acá.`, confirmLabel: 'Eliminar colección' }))) return
     setBusy(true)
     try {
@@ -155,108 +181,131 @@ export function TabColecciones({ businessId: _b }: Props) {
     }
   }
 
-  if (loading) {
-    return (
-      <div className={styles.configSection}>
-        <div className={styles.pageHeader}>
-          <h2 className={styles.pageTitle}>Colecciones</h2>
-        </div>
-        <p className={styles.pageSubtitle}>Cargando…</p>
-      </div>
-    )
-  }
+  const buscando = q.trim().length > 0
+  const lista = buscando ? collections.filter(c => coincide(c, q)) : collections
 
   return (
     <div className={styles.configSection}>
-      <div className={styles.pageHeader}>
-        <h2 className={styles.pageTitle}>Colecciones</h2>
-        <p className={styles.pageSubtitle}>
-          Agrupa productos por edición/temporada (ej. "200k 2027") para mostrarlos en un
-          carrusel propio en el catálogo — independiente de las categorías normales.
-        </p>
+      <div className={m.cabecera}>
+        <div>
+          <h2 className={styles.pageTitle}>Colecciones</h2>
+          <p className={styles.pageSubtitle}>
+            Agrupa productos por temporada o edición (ej. “200k 2027”) para mostrarlos juntos en tu catálogo.
+            La estrella marca la cartelera del momento: solo una a la vez.
+          </p>
+        </div>
+        <Button variant="primary" leftIcon={<Plus size={16} aria-hidden="true" />} onClick={openCreate} className={m.agregarEscritorio}>
+          Nueva colección
+        </Button>
       </div>
 
-      {collections.map(c => (
-        <div key={c.id} className={styles.formCard}>
-          <div className={styles.landingCardHeader}>
-            <h3 className={styles.formCardTitle}>
-              <Layers size={16} aria-hidden="true" />
-              {c.name}
-              {c.year && <span className={styles.landingHiddenBadge}>{c.year}</span>}
-            </h3>
-            <div className={styles.landingCardControls}>
-              <span className={styles.pageSubtitle} style={{ margin: 0 }}>
-                {c._count?.products ?? 0} producto{c._count?.products === 1 ? '' : 's'}
-              </span>
-              <button type="button" className={styles.landingIconBtn} onClick={() => openEdit(c)} disabled={busy} aria-label="Editar colección">
-                <Pencil size={15} aria-hidden="true" />
-              </button>
-              <button type="button" className={`${styles.landingIconBtn} ${styles.landingIconBtnDanger}`} onClick={() => remove(c)} disabled={busy} aria-label="Eliminar colección">
-                <Trash2 size={15} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-          <p className={styles.pageSubtitle}>/{c.slug}</p>
-          <div className={styles.toggleRow}>
-            <div>
-              <p className={styles.toggleLabel}>Cartelera del momento</p>
-              <p className={styles.toggleHint}>
-                Grid premium en el catálogo (1 destacado grande + 4). Solo una a la vez: al activar
-                esta se apaga la anterior.
-                {(c._count?.products ?? 0) < CARTELERA_MIN_PRODUCTS && (
-                  <> Necesita {CARTELERA_MIN_PRODUCTS} productos visibles (tiene {c._count?.products ?? 0}); con menos no se muestra.</>
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              className={`${styles.toggleBtn} ${c.is_cartelera_activa ? styles.toggleBtnOn : ''}`}
-              onClick={() => toggleCartelera(c)}
-              disabled={busy}
-              aria-pressed={c.is_cartelera_activa}
-              aria-label={`${c.is_cartelera_activa ? 'Desactivar' : 'Activar'} "${c.name}" como cartelera del momento`}
-            >
-              <span className={`${styles.toggleKnob} ${c.is_cartelera_activa ? styles.toggleKnobOn : ''}`} />
-            </button>
-          </div>
-        </div>
-      ))}
+      <BarraBusqueda
+        valor={q}
+        onChange={setQ}
+        placeholder="Buscar colección…"
+        ariaLabel="Buscar colección"
+        accion={{ texto: 'Nueva colección', icono: <Plus size={16} aria-hidden="true" />, onClick: openCreate, soloMovil: true }}
+      />
 
-      {showForm ? (
-        <div className={styles.formCard}>
-          <h3 className={styles.formCardTitle}>
-            <Layers size={16} aria-hidden="true" />
-            {editingId ? 'Editar colección' : 'Nueva colección'}
-          </h3>
-          <div className={styles.formFields}>
-            <Input label="Nombre" value={draft.name} onChange={e => setName(e.target.value)} maxLength={120} />
-            <Input
-              label="Slug"
-              value={draft.slug}
-              onChange={e => { setSlugTouched(true); setDraft(d => ({ ...d, slug: slugify(e.target.value) })) }}
-              disabled={!!editingId}
-              placeholder="200k-2027"
-              maxLength={60}
-            />
-            <Input
-              label="Edición / año (opcional)"
-              type="number"
-              value={draft.year}
-              onChange={e => setDraft(d => ({ ...d, year: e.target.value }))}
-              placeholder="2027"
-            />
-            <ImageField label="Imagen de portada" value={draft.cover_path || null} onChange={v => setDraft(d => ({ ...d, cover_path: v ?? '' }))} uploadType="landing" compress removable boxClassName={styles.imageFieldDropZone} imgClassName={styles.imageFieldPreview} labelClassName={styles.label} />
-          </div>
-          <div className={styles.saveRow}>
-            <Button variant="secondary" onClick={() => setShowForm(false)} disabled={busy}>Cancelar</Button>
-            <Button variant="primary" onClick={save} loading={busy}>Guardar</Button>
-          </div>
-        </div>
+      {loading ? (
+        <p className={styles.pageSubtitle}>Cargando…</p>
+      ) : lista.length === 0 ? (
+        <EmptyState
+          icon={Layers}
+          title={buscando ? 'Ninguna colección coincide' : 'Aún no tienes colecciones'}
+          description={buscando ? 'Prueba con otra palabra.' : 'Crea la primera para agrupar productos en tu catálogo.'}
+        />
       ) : (
-        <Button variant="secondary" onClick={openCreate}>
-          <Plus size={14} aria-hidden="true" /> Nueva colección
-        </Button>
+        <ul className={m.grilla} aria-label="Colecciones" data-testid="colecciones-grilla">
+          {lista.map(c => {
+            const productos = c._count?.products ?? 0
+            return (
+              <li key={c.id} className={m.card} data-testid="coleccion-card">
+                <div className={m.cuerpo}>
+                  <span className={m.logo} aria-hidden="true">
+                    {c.cover_path
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={c.cover_path} alt="" className={m.portadaImg} />
+                      : <Layers size={18} />}
+                  </span>
+                  <span className={m.textos}>
+                    <span className={m.nombre}>{c.name}</span>
+                    <span className={m.termino}>
+                      {c.year ? `${c.year} · ` : ''}{productos} producto{productos === 1 ? '' : 's'}
+                    </span>
+                    {c.is_cartelera_activa && (
+                      <span className={m.destacada}>
+                        {productos < CARTELERA_MIN_PRODUCTS ? `Cartelera · necesita ${CARTELERA_MIN_PRODUCTS} productos` : 'Cartelera del momento'}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <div className={m.acciones}>
+                  <Button
+                    variant="ghost" size="sm" className={m.icono}
+                    onClick={() => void toggleCartelera(c)} disabled={busy}
+                    aria-pressed={c.is_cartelera_activa}
+                    aria-label={`${c.is_cartelera_activa ? 'Desactivar' : 'Activar'} "${c.name}" como cartelera del momento`}
+                  >
+                    <Star size={16} aria-hidden="true" className={c.is_cartelera_activa ? m.estrellaOn : ''} />
+                  </Button>
+                  <Menu.Root>
+                    <Menu.Trigger asChild>
+                      <Button variant="ghost" size="sm" className={m.icono} disabled={busy} aria-label={`Más acciones de ${c.name}`}>
+                        <MoreHorizontal size={16} aria-hidden="true" />
+                      </Button>
+                    </Menu.Trigger>
+                    <Menu.Portal>
+                      <Menu.Content className={m.menu} align="end" sideOffset={4}>
+                        <Menu.Item className={m.menuItem} onSelect={() => openEdit(c)}>
+                          <Pencil size={15} aria-hidden="true" /> Editar
+                        </Menu.Item>
+                        <Menu.Item className={`${m.menuItem} ${m.menuPeligro}`} onSelect={() => void remove(c)}>
+                          <Trash2 size={15} aria-hidden="true" /> Eliminar
+                        </Menu.Item>
+                      </Menu.Content>
+                    </Menu.Portal>
+                  </Menu.Root>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       )}
+
+      <Modal
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editingId ? 'Editar colección' : 'Nueva colección'}
+        size="sm"
+        footer={(
+          <>
+            <Button variant="secondary" onClick={() => setShowForm(false)} disabled={busy}>Cancelar</Button>
+            <Button variant="primary" onClick={() => void save()} loading={busy}>Guardar</Button>
+          </>
+        )}
+      >
+        <div className={m.form}>
+          <Input label="Nombre" value={draft.name} onChange={e => setName(e.target.value)} maxLength={120} />
+          <Input
+            label="Enlace"
+            hint={editingId ? 'El enlace no se cambia: ya puede estar compartido.' : 'Se arma solo con el nombre. Es la dirección de la colección en tu catálogo.'}
+            value={draft.slug}
+            onChange={e => { setSlugTouched(true); setDraft(d => ({ ...d, slug: slugify(e.target.value) })) }}
+            disabled={!!editingId}
+            placeholder="200k-2027"
+            maxLength={60}
+          />
+          <Input
+            label="Edición / año (opcional)"
+            type="number"
+            value={draft.year}
+            onChange={e => setDraft(d => ({ ...d, year: e.target.value }))}
+            placeholder="2027"
+          />
+          <ImageField label="Imagen de portada" value={draft.cover_path || null} onChange={v => setDraft(d => ({ ...d, cover_path: v ?? '' }))} uploadType="landing" compress removable boxClassName={styles.imageFieldDropZone} imgClassName={styles.imageFieldPreview} labelClassName={styles.label} />
+        </div>
+      </Modal>
     </div>
   )
 }

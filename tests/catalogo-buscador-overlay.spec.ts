@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Hotfix: en escritorio el overlay de búsqueda (montado pero oculto) devolvía su texto vacío y borraba lo tecleado en la barra.
@@ -7,7 +8,7 @@ import { sql } from './alta-helpers'
  */
 const BASE = process.env.E2E_BASE_URL ?? ''
 if (!BASE) throw new Error('catalogo-buscador-overlay.spec: falta E2E_BASE_URL (servidor de ESTA carpeta).')
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const HOME = '/catalogo-premium/zzb-pruebas'
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })

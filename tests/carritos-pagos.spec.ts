@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Carritos Premium y Genérico aplican las reglas de "Cobro y precios": Divisa y Bs no se mezclan, "Cobras en $" no ofrece Bs,
@@ -9,7 +10,7 @@ import { sql } from './alta-helpers'
  * settings (cobro_precios, catalog_divisa_methods, financing) y los métodos de pago; lo que se crea (prefijo ZZB Carr) se borra. Capturas en .doc/carritos/.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const SLUG = 'zzb-pruebas'
 const OUT = path.join(__dirname, '..', '.doc', 'carritos')
 const P = 'ZZB Carr'

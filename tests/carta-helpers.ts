@@ -18,26 +18,56 @@ export const SLUG_SOLO_BS = 'zz-carta-solo-bs'
 export const WHATSAPP = '584141234567'
 export const CEDULA = 'V12345678'
 
-const XLSX_PATH = process.env.CARTA_XLSX ?? 'C:/laragon/www/activopos/.doc/cafeconbike/CafeConBike_menu_normalizado.xlsx'
+/**
+ * Fuente de los platos: scripts/data/cafeconbike.json (versionado, el mismo que usa scripts/seed-carta-demo.ts).
+ * CARTA_XLSX (opcional) apunta al CafeConBike_menu_normalizado.xlsx original y tiene prioridad si se define.
+ */
+const XLSX_PATH = process.env.CARTA_XLSX
+const JSON_PATH = path.join(__dirname, '..', 'scripts', 'data', 'cafeconbike.json')
 
 export interface Plato { id: number; categoria: string; nombre: string; descripcion: string; precio: number; tamanos: boolean; destacado: boolean; etiquetas: string; nota: string; foto: string }
 export interface Tamano { producto: string; tamano: string; precio: number }
 
 function filas(hoja: string): unknown[][] {
-  const wb = XLSX.read(readFileSync(XLSX_PATH), { type: 'buffer' })
+  const wb = XLSX.read(readFileSync(XLSX_PATH as string), { type: 'buffer' })
   return (XLSX.utils.sheet_to_json(wb.Sheets[hoja], { header: 1 }) as unknown[][]).slice(1).filter(r => r.length > 0)
 }
 
-export const PLATOS: Plato[] = filas('Productos').map(r => ({
-  id: Number(r[0]), categoria: String(r[1]), nombre: String(r[2]), descripcion: String(r[3] ?? ''), precio: Number(r[4]),
-  tamanos: r[5] === 'sí', destacado: r[6] === 'sí', etiquetas: String(r[7] ?? ''), nota: String(r[8] ?? ''), foto: String(r[9] ?? ''),
-}))
-export const TAMANOS: Tamano[] = filas('Tamaños').map(r => ({ producto: String(r[1]), tamano: String(r[2]), precio: Number(r[3]) }))
-export const CATEGORIAS: string[] = filas('Categorias').map(r => String(r[1]))
+interface MenuJson {
+  categorias: string[]
+  productos: { id: number; categoria: string; nombre: string; descripcion: string; precio_usd: number; destacado: boolean; etiquetas: string; nota: string; foto_url: string; tamanos: { nombre: string; precio_usd: number }[] }[]
+}
+
+function cargarMenu(): { platos: Plato[]; tamanos: Tamano[]; categorias: string[] } {
+  if (XLSX_PATH) {
+    return {
+      platos: filas('Productos').map(r => ({
+        id: Number(r[0]), categoria: String(r[1]), nombre: String(r[2]), descripcion: String(r[3] ?? ''), precio: Number(r[4]),
+        tamanos: r[5] === 'sí', destacado: r[6] === 'sí', etiquetas: String(r[7] ?? ''), nota: String(r[8] ?? ''), foto: String(r[9] ?? ''),
+      })),
+      tamanos: filas('Tamaños').map(r => ({ producto: String(r[1]), tamano: String(r[2]), precio: Number(r[3]) })),
+      categorias: filas('Categorias').map(r => String(r[1])),
+    }
+  }
+  const menu = JSON.parse(readFileSync(JSON_PATH, 'utf-8')) as MenuJson
+  return {
+    platos: menu.productos.map(p => ({
+      id: p.id, categoria: p.categoria, nombre: p.nombre, descripcion: p.descripcion ?? '', precio: Number(p.precio_usd),
+      tamanos: p.tamanos.length > 0, destacado: p.destacado, etiquetas: p.etiquetas ?? '', nota: p.nota ?? '', foto: p.foto_url ?? '',
+    })),
+    tamanos: menu.productos.flatMap(p => p.tamanos.map(t => ({ producto: p.nombre, tamano: t.nombre, precio: Number(t.precio_usd) }))),
+    categorias: menu.categorias,
+  }
+}
+
+const MENU = cargarMenu()
+export const PLATOS: Plato[] = MENU.platos
+export const TAMANOS: Tamano[] = MENU.tamanos
+export const CATEGORIAS: string[] = MENU.categorias
 
 export const plato = (nombre: string): Plato => {
   const p = PLATOS.find(x => x.nombre === nombre)
-  if (!p) throw new Error(`plato ${nombre} no está en el xlsx`)
+  if (!p) throw new Error(`plato ${nombre} no está en el menú de prueba`)
   return p
 }
 export const tamanosDe = (nombre: string): Tamano[] => TAMANOS.filter(t => t.producto === nombre)

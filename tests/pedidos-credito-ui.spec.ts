@@ -3,6 +3,7 @@ import { SignJWT } from 'jose'
 import fs from 'fs'
 import path from 'path'
 import { envValue, sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Pedidos UI de crédito: cerrar a crédito (cliente confirmado, plazo), crear cliente (CLIENT_EXISTS pide confirmación), cobrar la deuda de
@@ -10,7 +11,7 @@ import { envValue, sql } from './alta-helpers'
  * Negocio propio 217 ("ZZ B Pruebas", carpeta B): todo con prefijo ZZB Cred y se borra al terminar. Capturas en .doc/pedidos-credito/.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const USER = 162
 const OUT = path.join(__dirname, '..', '.doc', 'pedidos-credito')
 const P = 'ZZB Cred'

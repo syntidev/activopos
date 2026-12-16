@@ -1,13 +1,14 @@
 import { test, expect, type Page } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Pedidos · detalle legible y tarjeta del tablero. Negocio de prueba 217 (prefijo ZZB): siembra y limpia solo sus filas.
  * Caso real: varios "Caucho Continental Grand Prix 5000" de distintas medidas; la variante debe leerse completa en el modal y en la tarjeta.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const USER = 162
 const NUM = 'ZZB-T01'
 const CAUCHO = 'ZZB Caucho Continental Grand Prix 5000'

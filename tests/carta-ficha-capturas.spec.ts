@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Capturas de la ficha de la Carta (1440 y 390): con foto, sin foto y relacionados al final del scroll.
@@ -16,7 +17,7 @@ const VIEWPORTS = [{ n: '1440', w: 1440, h: 900 }, { n: '390', w: 390, h: 844 }]
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
 
-const idOf = (name: string): number => Number(sql(`SELECT id FROM products WHERE business_id=217 AND name='${name}'`))
+const idOf = (name: string): number => Number(sql(`SELECT id FROM products WHERE business_id=${zzbId()} AND name='${name}'`))
 
 test.beforeAll(() => { fs.mkdirSync(OUT, { recursive: true }); sql(`UPDATE products SET images='${FOTO}' WHERE id=${idOf('Beef Burger')}`) })
 test.afterAll(() => { sql(`UPDATE products SET images=NULL WHERE id=${idOf('Beef Burger')}`) })

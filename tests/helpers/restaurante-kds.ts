@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process'
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import type { BrowserContext } from '@playwright/test'
 import { SignJWT } from 'jose'
@@ -11,20 +11,26 @@ import { SignJWT } from 'jose'
 
 export const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const ENV_FILE = path.join(__dirname, '..', '..', '.env')
+const ENV_LOCAL_FILE = path.join(__dirname, '..', '..', '.env.local')
 export const CAPTURAS = path.join(__dirname, '..', '..', '.doc', 'restaurante')
 
 export function envValue(key: string): string {
   // El entorno manda sobre .env (así el spec apunta a la base temporal con la que se levantó el servidor).
   if (process.env[key]) return process.env[key] as string
-  const line = readFileSync(ENV_FILE, 'utf8').split(/\r?\n/).find(l => l.startsWith(`${key}=`))
-  if (!line) throw new Error(`${key} no está en .env`)
-  return line.slice(key.length + 1).trim().replace(/^["']|["']$/g, '')
+  // Mismo orden que Next.js: .env.local antes que .env (en la nube solo existe .env.local).
+  for (const file of [ENV_LOCAL_FILE, ENV_FILE]) {
+    if (!existsSync(file)) continue
+    const line = readFileSync(file, 'utf8').split(/\r?\n/).find(l => l.startsWith(`${key}=`))
+    if (line) return line.slice(key.length + 1).trim().replace(/^["']|["']$/g, '')
+  }
+  throw new Error(`${key} no está en el entorno, .env.local ni .env`)
 }
 
 const DB = (envValue('DATABASE_URL').match(/\/([^/?]+)(\?|$)/) ?? [])[1] ?? ''
 
 export function sql(query: string): string {
-  if (DB !== 'activopos_kds' && DB !== 'activopos_rest_tmp') throw new Error(`Estos specs solo corren contra activopos_kds o activopos_rest_tmp (la base del .env es "${DB}")`)
+  // Solo bases desechables: activopos_kds o cualquier *_tmp (activopos_rest_tmp, activopos_cloud_tmp de la nube). Nunca `activopos`.
+  if (DB !== 'activopos_kds' && !/_tmp$/.test(DB)) throw new Error(`Estos specs solo corren contra activopos_kds o una base *_tmp (la base es "${DB}")`)
   return execFileSync('mysql', ['-uroot', '-h127.0.0.1', '--default-character-set=utf8mb4', '-N', '-B', DB, '-e', query], { encoding: 'utf8' }).trim()
 }
 

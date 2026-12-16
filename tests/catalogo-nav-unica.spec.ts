@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 import { NAV, navPara, NAV_NEGOCIO_BASE, type NavLink } from '../src/lib/catalog/nav'
 
 /**
@@ -12,7 +13,7 @@ import { NAV, navPara, NAV_NEGOCIO_BASE, type NavLink } from '../src/lib/catalog
 const ROOT = path.join(__dirname, '..')
 const BASE = process.env.E2E_BASE_URL ?? ''
 const HOME = '/catalogo-premium/zzb-pruebas'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const OUT = path.join(ROOT, '.doc', 'capturas', 'nav-legal')
 
 // Lista blanca: estos son los ÚNICOS sitios de navegación; ahí no se escribe una ruta interna literal.

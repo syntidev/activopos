@@ -20,7 +20,9 @@ export const OWN_SLUG = 'zzb-pruebas'
 
 /** Idempotente: corre el seed (crea o actualiza solo el negocio OWN_SLUG), guarda E2E_BUSINESS_ID en .env.test.local (no versionado) y devuelve el id. */
 export function ensureOwnBusiness(): number {
-  execFileSync(process.execPath, [path.join(ROOT, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', 'tests/tsconfig.json', 'scripts/seed-carta-demo.ts'], { cwd: ROOT, stdio: 'pipe' })
+  // Con TEST_DB la semilla escribe en la MISMA base que lee sql() (si no, iría al DB_NAME de .env).
+  const env = process.env.TEST_DB ? { ...process.env, DB_NAME: process.env.TEST_DB } : process.env
+  execFileSync(process.execPath, [path.join(ROOT, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', 'tests/tsconfig.json', 'scripts/seed-carta-demo.ts'], { cwd: ROOT, stdio: 'pipe', env })
   const id = Number(sql("SELECT id FROM businesses WHERE catalog_slug='" + OWN_SLUG + "'"))
   const prev = fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, 'utf-8').split('\n').filter(l => l && !l.startsWith('E2E_BUSINESS_ID=')) : []
   fs.writeFileSync(ENV_FILE, [...prev, 'E2E_BUSINESS_ID=' + id, ''].join('\n'))

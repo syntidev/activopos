@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * "Solo consulta" (catalog_visibility = on_request) en el catálogo premium.
@@ -9,7 +10,7 @@ import { sql } from './alta-helpers'
  * TEST_DB=activopos_hero_tmp con el servidor apuntando a la misma.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3105'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const HOME = '/catalogo-premium/zzb-pruebas'
 const CONSULTA = 6684
 const VISIBLE = 6685

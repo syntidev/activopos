@@ -1,4 +1,4 @@
-import 'dotenv/config'
+import './helpers/cargar-env' // primero: .env.local/.env y TZ=America/Caracas antes de crear Prisma
 import { prisma } from '../src/lib/prisma'
 import { signToken } from '../src/lib/auth'
 
@@ -13,8 +13,12 @@ import { signToken } from '../src/lib/auth'
  *   npx next dev -p 3019     (o BASE_URL=http://localhost:3000 npm run test:consistency)
  *
  * Sale con código 1 si algo difiere.
+ *
+ * Negocio: TEST_BUSINESS_ID si se define; si no, "ZZ Consistencia" (slug zz-consistencia), que se crea solo
+ * (idempotente) con admin, efectivo, Zelle y un producto simple. Nunca un negocio real (33, 55, 87).
  */
-const BID   = Number(process.env.TEST_BUSINESS_ID ?? 87)
+const ZZ_SLUG = 'zz-consistencia'
+let BID = Number(process.env.TEST_BUSINESS_ID ?? 0)
 const BASE  = process.env.BASE_URL ?? 'http://localhost:3019'
 const RATE  = 100
 
@@ -38,6 +42,31 @@ function checkNear(label: string, got: number, want: number): void {
   results.push({ ok: Math.abs(got - want) < 0.02, label, got, want })
 }
 
+/** Crea (si falta) el negocio propio de la prueba y devuelve su id. Solo escribe filas de ese negocio ZZ. */
+async function ensureZzBusiness(): Promise<number> {
+  // Plan Negocio Activo: /api/finanzas/* lo exige (403 PLAN_LIMIT sin él).
+  const found = await prisma.business.findFirst({ where: { catalog_slug: ZZ_SLUG }, select: { id: true } })
+  const bid = found?.id ?? (await prisma.business.create({
+    data: { name: 'ZZ Consistencia', email: 'zz-consistencia@zz.test', catalog_slug: ZZ_SLUG, catalog_plan: 'negocio_activo', onboarding_completed: true, settings: {} },
+    select: { id: true },
+  })).id
+  if (found) await prisma.business.update({ where: { id: bid }, data: { catalog_plan: 'negocio_activo' } })
+  // Contraseña inválida a propósito: la prueba firma su propio JWT, nadie inicia sesión con este usuario.
+  if (!await prisma.user.findFirst({ where: { business_id: bid, role: 'admin' }, select: { id: true } })) {
+    await prisma.user.create({ data: { business_id: bid, name: 'ZZ Consistencia Admin', email: 'zz-consistencia-admin@zz.test', password: '!no-login', role: 'admin' } })
+  }
+  if (!await prisma.paymentMethod.findFirst({ where: { business_id: bid, type: 'cash' }, select: { id: true } })) {
+    await prisma.paymentMethod.create({ data: { business_id: bid, name: 'Efectivo USD', type: 'cash', sort_order: 1, is_active: true } })
+  }
+  if (!await prisma.paymentMethod.findFirst({ where: { business_id: bid, type: { not: 'cash' } }, select: { id: true } })) {
+    await prisma.paymentMethod.create({ data: { business_id: bid, name: 'Zelle', type: 'zelle', sort_order: 2, is_active: true } })
+  }
+  if (!await prisma.product.findFirst({ where: { business_id: bid, active: true, product_type: 'simple' }, select: { id: true } })) {
+    await prisma.product.create({ data: { business_id: bid, name: 'ZZ Consistencia Producto', price_per_unit_usd: 10, cost_per_unit_usd: 4, active: true } })
+  }
+  return bid
+}
+
 async function resolveCtx(): Promise<Ctx> {
   const user  = await prisma.user.findFirst({ where: { business_id: BID, role: { in: ['admin', 'super_admin'] } }, select: { id: true } })
   const cash  = await prisma.paymentMethod.findFirst({ where: { business_id: BID, type: 'cash' }, select: { id: true } })
@@ -54,6 +83,7 @@ async function resolveCtx(): Promise<Ctx> {
 }
 
 async function main(): Promise<void> {
+  if (!BID) BID = await ensureZzBusiness()
   const ctx = await resolveCtx()
   const token = await signToken({ userId: ctx.userId, businessId: BID, role: 'admin', name: 'Test Consistencia' })
   const headers = { Cookie: `activopos_session=${token}`, 'Content-Type': 'application/json' }

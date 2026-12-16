@@ -4,6 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Hero en Grilla del catálogo premium. SOLO negocio de pruebas 217.
@@ -12,12 +13,12 @@ import { envValue, sql } from './alta-helpers'
  * centro: si algo se deforma, el círculo sale ovalado.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3105'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const ADMIN_ID = 162
 const HOME = '/catalogo-premium/zzb-pruebas'
 const TIENDA = `${HOME}/tienda`
 const OUT = path.join(__dirname, '..', '.doc', 'hero-grilla')
-const RUTA = '/storage/tenants/217/landing/zzb-'
+const RUTA = `/storage/tenants/${BIZ}/landing/zzb-`
 
 const FOTOS = {
   vertical:   [900, 1600, '#274c77'],

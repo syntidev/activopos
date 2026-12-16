@@ -87,6 +87,12 @@ export const ratesLimiter = new RateLimiterMemory({
   duration: 60,   // por minuto
 })
 
+// Suite E2E: cada página del panel pide la tasa, y una corrida completa pasa de 30/min desde 127.0.0.1 → 429 en cascada.
+// Exención SOLO en entorno de pruebas: NODE_ENV=test, o E2E=1 con un servidor que NO sea de producción (`next dev`).
+// `next start`/PM2 corren con NODE_ENV=production, así que en el VPS esto es siempre false aunque alguien exporte E2E=1.
+export const ratesLimiterExentoE2E: boolean =
+  process.env.NODE_ENV === 'test' || (process.env.E2E === '1' && process.env.NODE_ENV !== 'production')
+
 export const uploadLimiter = new RateLimiterMemory({
   points:   20,   // 20 uploads por IP
   duration: 60,   // por minuto

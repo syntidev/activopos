@@ -4,17 +4,18 @@ import fs from 'fs'
 import path from 'path'
 import sharp from 'sharp'
 import { envValue, sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Landing > Hero con textos opcionales + revalidación inmediata de la portada.
  * Negocio de prueba 217 (zzb-pruebas): pasa a plantilla premium temporal y se restaura; solo toca su propia sección hero.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const ADMIN_ID = 162
 const HOME = '/catalogo-premium/zzb-pruebas'
 const OUT = path.join(__dirname, '..', '.doc', 'landing')
-const IMG = '/storage/tenants/217/landing/zzb-hero.png'
+const IMG = `/storage/tenants/${BIZ}/landing/zzb-hero.png`
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
@@ -30,7 +31,7 @@ async function sesion(page: Page): Promise<void> {
     .sign(new TextEncoder().encode(envValue('JWT_SECRET')))
   await page.context().addCookies([{ name: 'activopos_session', value: token, url: BASE }])
   const foto = await sharp({ create: { width: 1600, height: 700, channels: 3, background: '#274c77' } }).png().toBuffer()
-  await page.route('**/storage/tenants/217/landing/**', route => route.fulfill({ body: foto, contentType: 'image/png' }))
+  await page.route(`**/storage/tenants/${BIZ}/landing/**`, route => route.fulfill({ body: foto, contentType: 'image/png' }))
 }
 
 const limpiar = (): void => { sql(`DELETE FROM landing_sections WHERE business_id=${BIZ} AND type='hero'`) }

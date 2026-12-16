@@ -81,8 +81,8 @@ export function CatalogoV2({ datos, pie, razonSocial, sinonimos = NO_SYNONYMS }:
       let actual: HTMLElement | null = null
       for (const el of secciones) if (el.getBoundingClientRect().top <= linea) actual = el
       if (alFinal) actual = secciones[secciones.length - 1]
-      const id = actual?.getAttribute('data-seccion') ?? null
-      if (id) setActiva(id)
+      // Por encima de la primera sección (portada, franja) ninguna pestaña queda marcada.
+      setActiva(actual?.getAttribute('data-seccion') ?? null)
     }
     const alMover = (): void => { if (!cuadro) cuadro = window.requestAnimationFrame(calcular) }
     calcular()

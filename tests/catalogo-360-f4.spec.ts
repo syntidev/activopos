@@ -173,13 +173,13 @@ for (const [ancho, alto] of [[360, 780], [390, 844], [430, 932], [768, 1024], [1
       const mascara = await pista.evaluate(el => getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage)
       expect(mascara).toContain('linear-gradient')
       const desborda = await pista.evaluate(el => el.scrollWidth > el.clientWidth + 1)
-      if (!desborda) {
+      if (desborda) {
+        await expect(pista).toHaveAttribute('data-mas-der', '')
+        await expect(pista).not.toHaveAttribute('data-mas-izq', '')
+      } else {
         await expect(pista).not.toHaveAttribute('data-mas-der', '')
-        return
       }
-      await expect(pista).toHaveAttribute('data-mas-der', '')
-      await expect(pista).not.toHaveAttribute('data-mas-izq', '')
-      await page.getByRole('heading', { name: /ZZ4 Limpieza/ }).scrollIntoViewIfNeeded()
+      // Al final de la página la última sección (corta) queda activa y entera a la vista.
       await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
       const activa = pista.getByRole('link', { name: 'ZZ4 Limpieza' })
       await expect(activa).toHaveAttribute('aria-current', 'true')
@@ -187,7 +187,10 @@ for (const [ancho, alto] of [[360, 780], [390, 844], [430, 932], [768, 1024], [1
         const [p, a] = [await caja(pista), await caja(activa)]
         return a.x >= p.x - 0.5 && a.x + a.width <= p.x + p.width + 0.5
       }, { message: 'la categoría activa queda entera a la vista' }).toBe(true)
-      await expect(pista).toHaveAttribute('data-mas-izq', '')
+      if (desborda) await expect(pista).toHaveAttribute('data-mas-izq', '')
+      // De vuelta arriba (portada): ninguna categoría queda marcada como activa.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      await expect(pista.locator('[aria-current="true"]')).toHaveCount(0)
       // Con prefers-reduced-motion el catálogo no anima el desplazamiento (globals.css pone smooth en html).
       await page.emulateMedia({ reducedMotion: 'reduce' })
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto')

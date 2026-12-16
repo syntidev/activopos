@@ -6,6 +6,8 @@ import { getActiveRate } from '@/lib/bcv'
 import { checkCedula } from '@/lib/cedula'
 import { marcarReservasPagadas } from '@/lib/reserva-pedido'
 import { FinancingError, assertPaymentMatchesFinancing } from '@/lib/ticket-financing'
+import { DESCUENTO_DIVISA_MAX_PCT } from '@/lib/descuento-divisa'
+import { aplicarDescuentoDivisa, autorizarDescuentoDivisa, pctEfectivo, registrarDescuentoDivisa, type DescuentoDivisaAutorizado } from '@/lib/descuento-divisa-cobro'
 
 class InsufficientStockError extends Error {}
 class SaleStateError extends Error {
@@ -35,6 +37,11 @@ const paySchema = z.object({
     )
     .min(1).max(10),
   client_cedula: z.string().max(20).optional(),
+  // Descuento por pago en divisa (Mesas): mismo ajuste, regla, permiso y bitácora que POST /api/sales (lib/descuento-divisa-cobro).
+  descuento_divisa: z.strictObject({
+    pct:      z.number().min(0.01).max(DESCUENTO_DIVISA_MAX_PCT),
+    auth_pin: z.string().min(1).max(20).optional(),
+  }).optional(),
 })
 
 export async function PATCH(
@@ -109,6 +116,17 @@ export async function PATCH(
     }
     const clientCedula = cedulaCheck.value
 
+    // Descuento por pago en divisa: ajuste, método y permiso se validan antes de la transacción (igual que POST /api/sales).
+    let descuentoDivisa: DescuentoDivisaAutorizado | null = null
+    if (body.descuento_divisa) {
+      if (sale.financing_status) {
+        return NextResponse.json({ error: 'El descuento por pago en divisa no aplica a una venta financiada.' }, { status: 422 })
+      }
+      const a = await autorizarDescuentoDivisa(session, body.descuento_divisa, paymentMethodIds)
+      if (!a.ok) return NextResponse.json({ error: a.error, ...(a.code ? { code: a.code } : {}) }, { status: a.status })
+      descuentoDivisa = a.dd
+    }
+
     const { rate: rawRate } = await getActiveRate(session.businessId)
     const rate = Math.round(rawRate * 10000) / 10000 // la columna es Decimal(10,4): total_bs, pagos y rate_used usan la misma tasa
     const payTotalBs   = body.payments.reduce((acc, p) => acc + p.amount_bs,  0)
@@ -124,7 +142,7 @@ export async function PATCH(
         include: {
           items: {
             select: {
-              id: true, product_id: true, quantity: true, subtotal_usd: true,
+              id: true, product_id: true, quantity: true, subtotal_usd: true, discount_usd: true,
               recipe_snapshot: true, variant_id: true,
               product: {
                 select: {
@@ -147,14 +165,25 @@ export async function PATCH(
 
       // Total autoritativo: SOLO lo guardado en la venta (líneas, descuento autorizado y cargo fijados por el flujo autenticado).
       // El body no puede cambiarlo: cargo_pct / discount_pct enviados aquí se descartan en el esquema.
-      const totalUsd = Number(current.total_usd)
+      let totalUsd = Number(current.total_usd)
 
       // Tasa única: total_bs y rate_used salen de la MISMA tasa. Si la tasa del día difiere de la guardada en la venta,
       // se recalcula total_bs (y el Bs de las líneas) con la tasa del día y se guarda esa tasa; si no, queda lo guardado.
       const storedRate = Number(current.rate_used)
       const rateChanged = Math.abs(storedRate - rate) > 0.00005
       const saleRate = rateChanged ? rate : storedRate
-      const totalBs  = rateChanged ? r2(totalUsd * saleRate) : Number(current.total_bs)
+      let totalBs  = rateChanged ? r2(totalUsd * saleRate) : Number(current.total_bs)
+
+      // Descuento por pago en divisa: se reparte en discount_usd de las líneas (orden por id, igual que la bitácora).
+      if (current.financing_status && descuentoDivisa) throw new SaleStateError(422, 'El descuento por pago en divisa no aplica a una venta financiada.')
+      const lineasOrden = [...current.items].sort((a, b) => a.id - b.id)
+      const dd = descuentoDivisa
+        ? aplicarDescuentoDivisa(
+            lineasOrden.map(i => ({ id: i.id, subtotal_usd: Number(i.subtotal_usd), discount_usd: Number(i.discount_usd), subtotal_bs: 0 })),
+            totalUsd, Number(current.cargo_pct ?? 0), body.payments, descuentoDivisa, saleRate)
+        : null
+      const ddRegistro = dd?.registro ?? null
+      if (dd && ddRegistro && dd.totalBs !== null) { totalUsd = dd.totalUsd; totalBs = dd.totalBs }
 
       // Cada pago debe cuadrar amount_usd con amount_bs a la tasa de la venta (el cliente no fija su propia tasa).
       if (body.payments.some(p => !paymentAmountsMatch(p.amount_usd, p.amount_bs, saleRate))) {
@@ -181,10 +210,19 @@ export async function PATCH(
           monto_recibido_usd: montoRecibidoUsd,
           vuelto_usd:         vueltoUsd,
           client_cedula:      clientCedula,
+          ...(ddRegistro && descuentoDivisa ? { total_usd: totalUsd, discount_pct: pctEfectivo(ddRegistro), discount_auth_by: descuentoDivisa.authBy } : {}),
         },
       })
       if (claimed.count !== 1) throw new SaleStateError(409, 'La venta ya fue cobrada')
-      if (rateChanged) {
+      if (dd && ddRegistro && descuentoDivisa) {
+        for (const l of dd.lineas) {
+          await tx.saleItem.update({ where: { id: l.id }, data: { discount_usd: l.discount_usd, subtotal_usd: l.subtotal_usd, subtotal_bs: l.subtotal_bs, rate_used: saleRate } })
+        }
+        await registrarDescuentoDivisa(tx, {
+          businessId: session.businessId, userId: session.userId, saleId, totalUsd,
+          itemIdsEnOrden: lineasOrden.map(i => i.id), registro: ddRegistro, dd: descuentoDivisa,
+        })
+      } else if (rateChanged) {
         for (const it of current.items) {
           await tx.saleItem.update({ where: { id: it.id }, data: { subtotal_bs: r2(Number(it.subtotal_usd) * saleRate), rate_used: saleRate } })
         }

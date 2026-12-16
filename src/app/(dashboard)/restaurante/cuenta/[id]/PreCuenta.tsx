@@ -1,6 +1,7 @@
 'use client'
 
 import { formatBs, formatUsd, itemLabel } from '@/lib/restaurante'
+import { lineaPagandoEnDivisa } from '@/lib/descuento-divisa'
 import type { AccountDTO } from '@/types/restaurante'
 import styles from './cobro.module.css'
 
@@ -11,10 +12,14 @@ export function pendingUsd(account: AccountDTO): number {
   return r2(account.items.filter(i => i.kds_status !== 'void').reduce((a, i) => a + r2((i.quantity - i.billed_quantity) * i.price_per_unit_usd), 0))
 }
 
-/** Pre-cuenta: lo que se debe, línea por línea, en USD y Bs. Los montos son los del servidor (precio vigente + modificadores). */
-export function PreCuenta({ account }: { account: AccountDTO }) {
+/**
+ * Pre-cuenta: lo que se debe, línea por línea, en USD y Bs. Los montos son los del servidor (precio vigente + modificadores).
+ * Con el descuento por pago en divisa activo (`divisaPct`), una línea informativa con el precio pagando en divisa; el total no cambia.
+ */
+export function PreCuenta({ account, divisaPct }: { account: AccountDTO; divisaPct?: number | null }) {
   const rows = account.items.filter(i => i.kds_status !== 'void' && i.quantity - i.billed_quantity > 0.0005)
   const total = pendingUsd(account)
+  const divisa = lineaPagandoEnDivisa(total, divisaPct)
   return (
     <section className={styles.pre} aria-label="Pre-cuenta">
       <ul className={styles.preLines}>
@@ -34,6 +39,7 @@ export function PreCuenta({ account }: { account: AccountDTO }) {
         <span>Por cobrar</span>
         <strong>{formatUsd(total)}<small>{formatBs(total * account.rate_used)}</small></strong>
       </div>
+      {divisa && <p className={styles.preDivisa} data-testid="pre-divisa">{divisa.texto} · {formatBs(divisa.total_usd * account.rate_used)}</p>}
     </section>
   )
 }

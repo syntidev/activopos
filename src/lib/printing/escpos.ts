@@ -39,7 +39,7 @@ export function sanitize(s: string): string {
   return s
     .normalize('NFC')
     .replace(/[×✕]/g, 'x')
-    .replace(/[–—]/g, '-')
+    .replace(/[–—−]/g, '-')
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/[\r\t]/g, ' ')

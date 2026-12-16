@@ -90,6 +90,8 @@ export function layoutCuenta(c: CuentaImpresion, negocio: string, encabezado: st
   L.push(txt(row('TOTAL $:', fmtUsd(c.total_usd), cols), true))
   L.push(txt(row('TOTAL Bs:', fmtBs(c.total_bs), cols), true))
   L.push(txt(row('Tasa BCV:', `${c.rate.toFixed(4)} - ${hora(c.at)}`, cols)))
+  // Solo informa el precio pagando en divisa (lib/descuento-divisa › lineaPagandoEnDivisa); el TOTAL oficial no cambia.
+  if (c.divisa) for (const l of wrap(sanitize(c.divisa.texto), cols)) L.push(txt(l, false, 'center'))
   L.push(txt(hr))
   L.push(txt('Documento no fiscal', true, 'center'))
   return L

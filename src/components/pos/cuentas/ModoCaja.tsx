@@ -49,6 +49,9 @@ export function recordarEtiquetaCobrada(saleId: number, etiqueta: string): void 
 
 /* ── Props ── */
 
+/** Lo que corre tras confirmar la anulación y antes de borrar el borrador (ANULADO a cocina y, si se marcó, merma). */
+export type AntesDeBorrar = (opts: { merma: boolean }) => Promise<void>
+
 type Vista = 'cuentas' | 'productos' | 'cuenta'
 type Pendiente = { tipo: 'espera' } | { tipo: 'nueva' } | { tipo: 'cambiar'; id: string } | null
 
@@ -82,8 +85,8 @@ interface ModoCajaProps {
   onQuitar:       (productId: number, variantId: number | null | undefined) => void
   onCobrar:       () => void
   /** Anula la cuenta activa (confirmación y borrado del borrador: el mismo flujo de cerrar pestaña). `antesDeBorrar` corre
-   *  solo si se confirmó, antes de borrar: con platos marchados imprime el ANULADO para cocina. */
-  onAnular:       (antesDeBorrar?: () => Promise<void>) => Promise<void>
+   *  solo si se confirmó, antes de borrar: con platos marchados imprime el ANULADO para cocina y, si se marcó, registra la merma. */
+  onAnular:       (antesDeBorrar?: AntesDeBorrar) => Promise<void>
   /** Acciones del POS de siempre (cliente, descuento, cargo, crédito), en ⋯ de la cuenta. */
   acciones:       ReadonlyArray<{ texto: string; onClick: () => void; deshabilitada?: boolean }>
   /** Cuenta en PDF ("corte de consumo"): respaldo de Imprimir ▾ › Cuenta cuando este equipo no tiene impresora térmica. */

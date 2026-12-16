@@ -13,8 +13,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'Cuenta no encontrada' }, { status: 404 })
     const parsed = cancelAccountSchema.safeParse((await readJson(req)) ?? {})
     if (!parsed.success) return badRequest(parsed.error)
-    await cancelAccount(access.db, access.session.businessId, { id: access.session.userId, role: access.session.role }, id, parsed.data.motivo)
-    return NextResponse.json({ ok: true, account: await loadAccount(access.db, id) })
+    const r = await cancelAccount(access.db, access.session.businessId, { id: access.session.userId, role: access.session.role }, id, parsed.data.motivo, parsed.data.merma === true)
+    return NextResponse.json({ ok: true, merma: r.merma, account: await loadAccount(access.db, id) })
   } catch (err) {
     return handleRestauranteError(err, 'POST /api/restaurante/cuentas/[id]/cancelar')
   }

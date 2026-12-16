@@ -6,6 +6,7 @@ import { resolveLinePrice, VARIANT_PRICING_SELECT } from '@/lib/pricing'
 import { parseSearch, productSearchWhere } from '@/lib/product-search'
 import type { TenantPrisma } from '@/lib/prisma-tenant'
 import { AccountError, OPEN_ACCOUNT_STATUSES } from '@/lib/restaurante-server'
+import { registrarMermaTx } from '@/lib/merma'
 import type {
   AccountDTO, AccountItemDTO, AccountStatus, AccountSummaryDTO, CatalogDTO, ItemKdsStatus, ItemModifierDTO, ModifierDTO,
 } from '@/types/restaurante'
@@ -351,24 +352,32 @@ export async function voidDraftItem(
 
 /* ── Cancelar la cuenta (mesa abierta por error): la cuenta queda anulada y la mesa libre ── */
 
-export const cancelAccountSchema = z.object({ motivo: z.string().trim().max(120).optional() })
+export const cancelAccountSchema = z.object({
+  motivo: z.string().trim().max(120).optional(),
+  /** "¿Se preparó? Registrar como merma": los platos ya enviados a cocina salen del inventario como merma (lib/merma). */
+  merma:  z.boolean().optional(),
+})
 
 /**
  * Cancela una cuenta de mesa. Sin pedidos enviados a cocina: el mesonero asignado (o, si no hay, quien la abrió) o un admin. Con pedidos
  * enviados a cocina: solo un admin y con motivo (esos ítems pasan a `void` y la cocina los ve tachados). Los ítems sin estación que pasan
  * directo a listo no pasaron por cocina: no cuentan como enviados. Con cobros (ventas no canceladas) no se cancela: se anula primero la venta.
+ * Con `merma`, lo enviado a cocina sale del inventario como merma (no es venta: no toca ingresos). Devuelve los movimientos creados.
  */
 export async function cancelAccount(
-  db: TenantPrisma, businessId: number, user: { id: number; role: string }, orderId: number, motivo: string | undefined,
-): Promise<void> {
+  db: TenantPrisma, businessId: number, user: { id: number; role: string }, orderId: number, motivo: string | undefined, merma = false,
+): Promise<{ merma: number }> {
   const isAdmin = user.role === 'admin' || user.role === 'super_admin'
   const reason = motivo || undefined
-  await db.$transaction(async (tx: Tx) => {
+  return db.$transaction(async (tx: Tx) => {
     const order = await lockOpenOrder(tx, businessId, orderId)
     const sales = await tx.sale.count({ where: { table_order_id: order.id, status: { not: 'cancelled' } } })
     if (sales > 0) throw new AccountError(409, 'Esta cuenta ya tiene pagos. Anula primero la venta desde Ventas.')
 
-    const live = await tx.orderItem.findMany({ where: { order_id: order.id, OR: [{ kds_status: null }, { kds_status: { not: 'void' } }] }, select: { id: true, kds_status: true, station_id: true } })
+    const live = await tx.orderItem.findMany({
+      where:  { order_id: order.id, OR: [{ kds_status: null }, { kds_status: { not: 'void' } }] },
+      select: { id: true, kds_status: true, station_id: true, product_id: true, variant_id: true, quantity: true },
+    })
     if (live.some(i => i.kds_status === 'served')) throw new AccountError(422, 'Ya se sirvieron platos en esta mesa: no se puede cancelar. Cóbrala.')
     const sent = live.filter(i => i.station_id !== null && (i.kds_status ?? 'draft') !== 'draft')
     if (sent.length > 0) {
@@ -391,6 +400,14 @@ export async function cancelAccount(
     }
     await tx.order.update({ where: { id: order.id }, data: { account_status: 'void', status: 'cancelled', total_usd: 0, total_bs: 0, closed_at: now, bill_requested_at: null } })
     await tx.tableEvent.create({ data: { business_id: businessId, order_id: order.id, table_id: order.table_id, type: 'void_order', reason: reason ?? null, user_id: user.id } })
+    const movimientos = merma && sent.length > 0
+      ? await registrarMermaTx(tx, {
+          businessId, userId: user.id, motivo: `Mesa cancelada con platos en cocina${reason ? `: ${reason}` : ''}`,
+          referencia: `Mesa cancelada · cuenta ${order.id}`, modelType: 'Order', modelId: order.id,
+          lineas: sent.map(i => ({ product_id: i.product_id, variant_id: i.variant_id, quantity: Number(i.quantity) })),
+        })
+      : 0
+    return { merma: movimientos }
   })
 }
 

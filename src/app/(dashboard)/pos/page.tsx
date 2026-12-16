@@ -8,6 +8,9 @@ import { useDraftTabs } from '@/hooks/useDraftTabs'
 import { useTicketFinancing } from '@/hooks/useTicketFinancing'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { calcularTotales, ticketVacio } from '@/lib/pos'
+import { lineaPagandoEnDivisa } from '@/lib/descuento-divisa'
+import { OpcionMerma } from '@/components/pos/cuentas/OpcionMerma'
+import type { AntesDeBorrar } from '@/components/pos/cuentas/ModoCaja'
 import { LeftPanel } from './LeftPanel'
 import { TicketPanel } from './TicketPanel'
 import { DraftTabs } from '@/components/pos/DraftTabs'
@@ -185,19 +188,21 @@ function POSView() {
   }
 
   // Con productos, cerrar la pestaña borra el borrador de la DB: se pide confirmar. Vacía: no se pierde nada.
-  const handleCloseTab = async (id: string, antesDeBorrar?: () => Promise<void>) => {
+  const handleCloseTab = async (id: string, antesDeBorrar?: AntesDeBorrar) => {
     const tab = drafts.tabs.find(t => t.id === id)
     if (!tab) return
     const ticket = id === drafts.activeId ? pos.ticket : tab.snapshot
+    // Con platos marchados (antesDeBorrar), la confirmación ofrece registrar lo preparado como merma (por defecto sí).
+    const merma = { activo: true }
     if (!ticketVacio(ticket)) {
       const ok = await confirm({
         title: '¿Cerrar este ticket?',
-        message: <>Se borrará el ticket con todos sus productos y no se podrá recuperar.<br /><strong>{describeTicket(tab.label, ticket)}</strong></>,
+        message: <>Se borrará el ticket con todos sus productos y no se podrá recuperar.<br /><strong>{describeTicket(tab.label, ticket)}</strong>{antesDeBorrar && <OpcionMerma inicial onChange={v => { merma.activo = v }} />}</>,
         confirmLabel: 'Cerrar y borrar ticket',
       })
       if (!ok) return
     }
-    if (antesDeBorrar) await antesDeBorrar()
+    if (antesDeBorrar) await antesDeBorrar({ merma: merma.activo })
     const result = drafts.closeTab(id, pos.ticket)
     if (!result) return
     if (result.switched) pos.setTicketDirect(result.newTicket)
@@ -205,21 +210,22 @@ function POSView() {
 
   // Modo Caja: "Anular cuenta" = cerrar la pestaña (borra el borrador, con confirmación si tiene platos); si es la única, se vacía.
   // Con platos marchados, `antesDeBorrar` imprime el ANULADO para cocina (solo si se confirmó).
-  const handleAnularCuenta = async (antesDeBorrar?: () => Promise<void>): Promise<void> => {
+  const handleAnularCuenta = async (antesDeBorrar?: AntesDeBorrar): Promise<void> => {
     if (drafts.tabs.length > 1) await handleCloseTab(drafts.activeId, antesDeBorrar)
     else await handleClearTicket(antesDeBorrar)
   }
 
-  const handleClearTicket = async (antesDeBorrar?: () => Promise<void>) => {
+  const handleClearTicket = async (antesDeBorrar?: AntesDeBorrar) => {
     if (isEmpty) return
     const label = drafts.tabs.find(t => t.id === drafts.activeId)?.label ?? 'Ticket'
+    const merma = { activo: true }
     const ok = await confirm({
       title: '¿Vaciar el ticket?',
-      message: <>Se quitarán todos los productos del ticket.<br /><strong>{describeTicket(label, pos.ticket)}</strong></>,
+      message: <>Se quitarán todos los productos del ticket.<br /><strong>{describeTicket(label, pos.ticket)}</strong>{antesDeBorrar && <OpcionMerma inicial onChange={v => { merma.activo = v }} />}</>,
       confirmLabel: 'Vaciar ticket',
     })
     if (!ok) return
-    if (antesDeBorrar) await antesDeBorrar()
+    if (antesDeBorrar) await antesDeBorrar({ merma: merma.activo })
     pos.clearTicket()
   }
 
@@ -290,6 +296,7 @@ function POSView() {
       totalUsd:     totals.total_usd,
       totalBs:      totals.total_bs,
       businessName: businessName || 'ActivoPOS',
+      divisaTexto:  lineaPagandoEnDivisa(totals.total_usd, ddConfig?.pct)?.texto ?? null,
     })
   }
 

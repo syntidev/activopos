@@ -46,6 +46,7 @@ import { ImportModal } from '@/components/products/ImportModal'
 import { StockModal } from '@/components/products/StockModal'
 import type { ProductFormData, ModalCategory, EditableProduct } from '@/components/products/ProductModal'
 import styles from './productos.module.css'
+import { matchesProductSearch } from './search'
 
 /* ── Types ── */
 
@@ -65,6 +66,9 @@ interface Product {
   barcode: string | null
   sale_mode: 'unit' | 'weight' | 'service'
   price_per_unit_usd: number
+  /** Precio por kg (productos por peso): price_per_unit_usd viene null en ellos. */
+  price_per_kg_usd?: number | null
+  variants?: { sku: string | null; valor: string }[]
   cost_per_unit_usd: number | null
   wholesale_price_usd?: number | null
   wholesale_price_per_kg_usd?: number | null
@@ -101,6 +105,11 @@ function getStockLevel(qty: number, minStock: number | null): 'ok' | 'low' | 'ou
   if (minStock !== null && qty <= minStock) return 'low'
   if (qty <= 5) return 'low'
   return 'ok'
+}
+
+/** Precio de lista que se muestra y se cuenta: por unidad o, en productos por peso, por kg (mismo criterio que price_bs del API). */
+function listPrice(p: Pick<Product, 'price_per_unit_usd' | 'price_per_kg_usd'>): number {
+  return Number(p.price_per_unit_usd ?? p.price_per_kg_usd ?? 0)
 }
 
 function fmtUsd(n: number | null | undefined): string {
@@ -247,6 +256,8 @@ export default function ProductosPage() {
   /* ── Debounced search ── */
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [debouncedSearch, setDebouncedSearch] = useState('')
+  /** Búsqueda con la que el servidor armó `products`. Mientras el input difiere, se filtra en cliente al instante. */
+  const [loadedSearch, setLoadedSearch] = useState('')
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -255,14 +266,20 @@ export default function ProductosPage() {
   }, [search])
 
   /* ── Data fetching ── */
+  // Una sola petición viva: la nueva aborta la anterior, así una respuesta vieja (p. ej. la carga sin filtro) nunca pisa la búsqueda.
+  const fetchAbortRef = useRef<AbortController | null>(null)
   const fetchProducts = useCallback(async () => {
+    fetchAbortRef.current?.abort()
+    const controller = new AbortController()
+    fetchAbortRef.current = controller
     setIsLoading(true)
     try {
       const params = new URLSearchParams()
       if (debouncedSearch)  params.set('search', debouncedSearch)
       if (selectedCategory) params.set('category_id', selectedCategory)
 
-      const res = await fetch(`/api/products?${params}`)
+      const res = await fetch(`/api/products?${params}`, { signal: controller.signal })
+      if (controller.signal.aborted) return
       if (res.ok) {
         const data = await res.json()
         // API devuelve stock como objeto { net_qty }; la UI lee stock_quantity (number)
@@ -272,12 +289,14 @@ export default function ProductosPage() {
             stock_quantity: p.stock?.net_qty ?? 0,
           })
         )
+        if (controller.signal.aborted) return
         setProducts(list)
+        setLoadedSearch(debouncedSearch)
       }
     } catch {
-      // Keep current list on network error
+      // Abortada o sin red: se conserva la lista actual
     } finally {
-      setIsLoading(false)
+      if (fetchAbortRef.current === controller) setIsLoading(false)
     }
   }, [debouncedSearch, selectedCategory])
 
@@ -365,6 +384,8 @@ export default function ProductosPage() {
                 stock:         v.stock,
                 variant_group: v.variant_group ?? null,
                 sku:           v.sku ?? null,
+                price_usd:        v.price_usd ?? null,
+                divisa_price_usd: v.divisa_price_usd ?? null,
               }))
             : undefined,
         }),
@@ -453,6 +474,9 @@ export default function ProductosPage() {
   /* ── Display list: filter + sort (FIX 3 + FIX 4) ── */
   const displayProducts = useMemo(() => {
     let list = products
+    // Capa cliente de la búsqueda híbrida: filtra lo ya cargado mientras llega la respuesta del servidor para este texto.
+    // Cuando llega, manda el servidor (busca además sinónimos, tallas y códigos de variante).
+    if (search.trim() !== loadedSearch.trim()) list = list.filter(p => matchesProductSearch(p, search))
     if (statusFilter === 'active')   list = list.filter(p => p.is_available !== false)
     if (statusFilter === 'inactive') list = list.filter(p => p.is_available === false)
     // Sin valor se trata como 'hidden', igual que el default del API
@@ -461,17 +485,17 @@ export default function ProductosPage() {
     return [...list].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'name')     cmp = a.name.localeCompare(b.name)
-      if (sortKey === 'price')    cmp = a.price_per_unit_usd - b.price_per_unit_usd
+      if (sortKey === 'price')    cmp = listPrice(a) - listPrice(b)
       if (sortKey === 'stock')    cmp = a.stock_quantity - b.stock_quantity
       if (sortKey === 'utility') {
-        const ua = a.cost_per_unit_usd !== null ? a.price_per_unit_usd - a.cost_per_unit_usd : -Infinity
-        const ub = b.cost_per_unit_usd !== null ? b.price_per_unit_usd - b.cost_per_unit_usd : -Infinity
+        const ua = a.cost_per_unit_usd !== null ? listPrice(a) - a.cost_per_unit_usd : -Infinity
+        const ub = b.cost_per_unit_usd !== null ? listPrice(b) - b.cost_per_unit_usd : -Infinity
         cmp = ua - ub
       }
       if (sortKey === 'category') cmp = (a.category?.name ?? '').localeCompare(b.category?.name ?? '')
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [products, statusFilter, catalogFilter, sortKey, sortDir])
+  }, [products, search, loadedSearch, statusFilter, catalogFilter, sortKey, sortDir])
 
   /* ── KPIs de inventario (inversión / estimado de venta) ── */
   const kpis = useMemo(() => {
@@ -479,7 +503,7 @@ export default function ProductosPage() {
     let estimadoVenta = 0
     products.forEach(p => {
       const cost  = Number(p.cost_per_unit_usd ?? 0)
-      const price = Number(p.price_per_unit_usd ?? 0)
+      const price = listPrice(p)
       const stock = Number(p.stock_quantity ?? 0)
       if (stock > 0) {
         inversion     += cost * stock
@@ -597,19 +621,26 @@ export default function ProductosPage() {
   /* ── Open edit modal ── */
   const handleToggleAvailable = useCallback(async (product: Product) => {
     const next = !(product.is_available ?? true)
+    const apply = (value: boolean) => setProducts(prev => prev.map(p =>
+      p.id === product.id ? { ...p, is_available: value } : p
+    ))
+    // Optimista: se pinta ya y se revierte si el servidor no lo guardó (nunca mostrar un cambio que no ocurrió).
+    apply(next)
     try {
-      await fetch(`/api/products/${product.id}`, {
+      const res = await fetch(`/api/products/${product.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_available: next }),
       })
-      setProducts(prev => prev.map(p =>
-        p.id === product.id ? { ...p, is_available: next } : p
-      ))
+      if (!res.ok) {
+        apply(!next)
+        toast(await apiMessage(res, 'No se pudo cambiar el estado del producto.'), 'error')
+      }
     } catch {
-      // Keep current state on error
+      apply(!next)
+      toast('Sin conexión con el servidor. Intenta de nuevo.', 'error')
     }
-  }, [])
+  }, [toast])
 
   const openEdit = useCallback((product: Product) => {
     setEditProduct({
@@ -1015,7 +1046,8 @@ export default function ProductosPage() {
                 displayProducts.map((product) => {
                   const isInactive  = product.is_available === false
                   const stockLevel  = product.sale_mode === 'service' ? null : getStockLevel(product.stock_quantity, product.min_stock)
-                  const utility     = product.cost_per_unit_usd !== null ? product.price_per_unit_usd - product.cost_per_unit_usd : null
+                  const price       = listPrice(product)
+                  const utility     = product.cost_per_unit_usd !== null ? price - product.cost_per_unit_usd : null
                   const divisa      = product.sale_mode === 'weight' ? product.wholesale_price_per_kg_usd : product.wholesale_price_usd
                   const catBadgeClass = product.category ? CAT_BADGE[product.category.color] ?? styles.catGray : null
                   const thumbSrc    = product.image_path ?? product.images?.[0] ?? null
@@ -1057,11 +1089,19 @@ export default function ProductosPage() {
 
                       {/* DIVISA */}
                       <td className={`${styles.td} ${styles.tdHidden}`} data-label="Divisa">
-                        {divisa ? <span className={styles.priceRef}>{fmtUsd(divisa)}</span> : <span className={styles.stockNone}>—</span>}
+                        {divisa ? (
+                          <>
+                            <span className={styles.priceRef}>{fmtUsd(divisa)}</span>
+                            <span className={styles.priceBs}>{fmtBs(divisa, bcvRate)}</span>
+                          </>
+                        ) : <span className={styles.stockNone}>—</span>}
                       </td>
 
                       {/* FULL / CASHEA */}
-                      <td className={styles.td} data-label="Full / Cashea"><span className={styles.priceRef}>{fmtUsd(product.price_per_unit_usd)}</span></td>
+                      <td className={styles.td} data-label="Full / Cashea">
+                        <span className={styles.priceRef}>{fmtUsd(price)}{product.sale_mode === 'weight' ? ' /kg' : ''}</span>
+                        <span className={styles.priceBs}>{fmtBs(price, bcvRate)}</span>
+                      </td>
 
                       {/* STOCK */}
                       <td className={styles.td} data-label="Stock">
@@ -1079,9 +1119,12 @@ export default function ProductosPage() {
                       {/* UTILIDAD */}
                       <td className={`${styles.td} ${styles.tdHidden}`} data-label="Utilidad">
                         {utility === null ? <span className={styles.utilityZero}>—</span> : (
-                          <span className={utility > 0 ? styles.utilityPos : utility < 0 ? styles.utilityNeg : styles.utilityZero}>
-                            {fmtUsd(utility)}
-                          </span>
+                          <>
+                            <span className={utility > 0 ? styles.utilityPos : utility < 0 ? styles.utilityNeg : styles.utilityZero}>
+                              {fmtUsd(utility)}
+                            </span>
+                            <span className={styles.priceBs}>{fmtBs(utility, bcvRate)}</span>
+                          </>
                         )}
                       </td>
 

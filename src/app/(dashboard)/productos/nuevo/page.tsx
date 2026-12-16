@@ -121,6 +121,9 @@ function NuevoProductoForm() {
               color_hex:       v.color_hex ?? null,
               cost_usd:        v.cost_usd ?? null,
               combination_key: v.combination_key ?? null,
+              // Precio propio de la talla: va en el mismo alta (atómico), no en PATCH sueltos después.
+              price_usd:        v.price_usd ?? null,
+              divisa_price_usd: v.divisa_price_usd ?? null,
             }))
           : undefined,
         variant_dimensions:   data.variantDimensions,
@@ -142,20 +145,6 @@ function NuevoProductoForm() {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
       throw new Error(err?.error ?? `Error ${res.status}`)
-    }
-    // El alta de producto no acepta precio propio por variante: se aplica con el endpoint de variantes.
-    const own = data.variants.filter(v => v.price_usd != null || v.divisa_price_usd != null)
-    if (data.hasVariants && own.length) {
-      const created = await res.json() as { product?: { id: number; variants: Array<{ id: number; valor: string }> } }
-      const pid = created.product?.id
-      for (const v of own) {
-        const vid = created.product?.variants.find(x => x.valor === v.name)?.id
-        if (!pid || !vid) continue
-        await fetch(`/api/products/${pid}/variants/${vid}`, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ price_usd: v.price_usd ?? null, divisa_price_usd: v.divisa_price_usd ?? null }),
-        })
-      }
     }
     router.push('/productos')
   }, [router, guardedFetch, extras])

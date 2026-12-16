@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
+import { stockRestoreTargets } from '@/lib/stock-restore'
 
 const voidSchema = z.object({
   reason: z.string().min(10, 'El motivo debe tener al menos 10 caracteres'),
@@ -62,20 +63,28 @@ export async function PATCH(
         // Reversal de net_inventory para TODOS los items (variante y simples).
         // Dual-mechanism: mantiene net_inventory (que lee el dashboard) sincronizado
         // con variant.stock. Simétrico al registro de venta en pay/route.ts.
+        // Combo / fabricable: vuelven sus componentes (lo que la venta descontó), no el combo (lib/stock-restore.ts).
         if (sale.items.length > 0) {
-          await tx.inventoryEntry.createMany({
-            data: sale.items.map(item => ({
-              business_id: session.businessId,
-              product_id: item.product_id,
-              quantity: Number(item.quantity),
-              waste: 0,
-              entry_type: item.variant_id != null ? 'return' : 'void_reversal',
-              notes: item.variant_id != null
-                ? `Anulación variante ${item.variant_id}`
-                : `ANULACION #${sale.ticket_number}`,
-              created_by: session.userId,
-            })),
-          })
+          const data = []
+          for (const item of sale.items) {
+            const targets = item.variant_id != null
+              ? [{ product_id: item.product_id, quantity: Number(item.quantity), component: false }]
+              : await stockRestoreTargets(tx, session.businessId, [{ product_id: item.product_id, qty: Number(item.quantity), recipe_snapshot: item.recipe_snapshot }])
+            for (const t of targets) {
+              data.push({
+                business_id: session.businessId,
+                product_id: t.product_id,
+                quantity: t.quantity,
+                waste: 0,
+                entry_type: item.variant_id != null ? 'return' : 'void_reversal',
+                notes: item.variant_id != null
+                  ? `Anulación variante ${item.variant_id}`
+                  : t.component ? `ANULACION #${sale.ticket_number} (componente)` : `ANULACION #${sale.ticket_number}`,
+                created_by: session.userId,
+              })
+            }
+          }
+          await tx.inventoryEntry.createMany({ data })
         }
       }
 

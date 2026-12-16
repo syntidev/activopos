@@ -586,6 +586,55 @@ async function main(): Promise<void> {
     check('e14 caja: ventas netas del turno +$50', r2(cajaPostM.turnoStats.totalVentasUsd - cajaPreM.turnoStats.totalVentasUsd), 50)
     // Efectivo esperado: las 2 ventas se cobraron en efectivo ($50) + la propina en efectivo ($5); la de tarjeta ($4) no entra al cajón.
     checkNear('e14 caja: efectivo esperado = ventas en efectivo + propina en efectivo (no la de tarjeta)', cajaPostM.turnoStats.efectivoEsperado - cajaPreM.turnoStats.efectivoEsperado, 55 * RATE)
+
+    // -- Escenario 15 (P1-4 productos): devolver y ANULAR un COMBO repone sus COMPONENTES, no el combo --
+    // La venta de un combo descuenta los componentes según la receta congelada en la línea (recipe_snapshot). La devolución con
+    // reposición y la anulación deben reponer esos mismos componentes; antes reponían el combo (stock fantasma) y el componente
+    // quedaba faltante para siempre.
+    const stockDe = async (pid: number): Promise<number> => {
+      const a = await prisma.inventoryEntry.aggregate({ where: { business_id: BID, product_id: pid, entry_type: { not: 'reservation' } }, _sum: { quantity: true, waste: true } })
+      return Number(a._sum.quantity ?? 0) - Number(a._sum.waste ?? 0)
+    }
+    const compA = await prisma.product.create({ data: { business_id: BID, name: 'Test Consistencia Componente', price_per_unit_usd: 3, cost_per_unit_usd: 1, active: true }, select: { id: true } })
+    created.products.push(compA.id)
+    const combo = await prisma.product.create({
+      data: { business_id: BID, name: 'Test Consistencia Combo', price_per_unit_usd: 10, cost_per_unit_usd: 2, active: true, product_type: 'combo',
+              components: { create: [{ business_id: BID, component_id: compA.id, quantity: 2 }] } },
+      select: { id: true },
+    })
+    created.products.push(combo.id)
+    await prisma.inventoryEntry.create({ data: { business_id: BID, product_id: compA.id, quantity: 10, waste: 0, entry_type: 'adjustment', notes: 'T-CONS stock inicial', created_by: ctx.userId } })
+    /** Venta pagada de 1 combo, con la misma deducción que hace POST /api/sales (componentes × receta). */
+    const mkComboSale = async (ticket: string) => {
+      const sale = await prisma.sale.create({
+        data: {
+          business_id: BID, cashier_id: ctx.userId, ticket_number: ticket, status: 'paid',
+          total_usd: 10, total_bs: 10 * RATE, rate_used: RATE, sold_at: today,
+          items: { create: [{
+            product_id: combo.id, product_name: 'Test Consistencia Combo', sale_mode: 'unit', unit_label: 'und',
+            quantity: 1, price_per_unit_usd: 10, cost_per_unit_usd: 2, subtotal_usd: 10, subtotal_bs: 10 * RATE, rate_used: RATE,
+            recipe_snapshot: JSON.stringify([{ component_id: compA.id, component_name: 'Test Consistencia Componente', quantity: 2 }]),
+          }] },
+          payments: { create: [{ payment_method_id: ctx.cashMethodId, amount_bs: 10 * RATE, amount_usd: 10, rate_used: RATE }] },
+        },
+        select: { id: true, items: { select: { id: true } } },
+      })
+      created.sales.push(sale.id)
+      await prisma.inventoryEntry.create({ data: { business_id: BID, product_id: compA.id, quantity: -2, waste: 0, entry_type: 'sale', notes: `VENTA #${ticket} (componente)`, created_by: ctx.userId } })
+      return sale
+    }
+    const saleCombo = await mkComboSale('T-CONS-COMBO')
+    check('e15 la venta del combo descuenta el componente (10 → 8)', await stockDe(compA.id), 8)
+    const retCombo = await doReturn(saleCombo.id, [{ product_id: combo.id, qty: 1, sale_item_id: saleCombo.items[0].id }], ctx.cashMethodId, { restoresStock: true })
+    check('e15 devolución del combo aceptada', retCombo.status, 201)
+    check('e15 devolver el combo repone el componente (8 → 10)', await stockDe(compA.id), 10)
+    check('e15 el combo no gana stock fantasma', await stockDe(combo.id), 0)
+
+    const saleVoid = await mkComboSale('T-CONS-COMBO-V')
+    const voidRes = await fetch(`${BASE}/api/sales/${saleVoid.id}/void`, { method: 'PATCH', headers, body: JSON.stringify({ reason: 'test:consistency combo anulado' }) })
+    check('e15 anulación del combo aceptada', voidRes.status, 200)
+    check('e15 anular el combo repone el componente (8 → 10)', await stockDe(compA.id), 10)
+    check('e15 anular el combo no le da stock al combo', await stockDe(combo.id), 0)
   } finally {
     // ── Restaurar: borra SOLO lo que creó esta prueba ──
     if (created.returns.length) {
@@ -620,6 +669,7 @@ async function main(): Promise<void> {
     }
     if (created.products.length) {
       await prisma.inventoryEntry.deleteMany({ where: { business_id: BID, product_id: { in: created.products } } })
+      await prisma.productComponent.deleteMany({ where: { OR: [{ parent_id: { in: created.products } }, { component_id: { in: created.products } }] } })
       await prisma.product.deleteMany({ where: { id: { in: created.products } } })
     }
   }

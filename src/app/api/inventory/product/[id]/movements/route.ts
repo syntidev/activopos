@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
+import { canSeeCosts } from '@/lib/redact'
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const DEFAULT_LIMIT = 20
@@ -16,7 +17,9 @@ function entryType(quantity: number, notes: string | null): 'entry' | 'adjust' |
 
 export async function GET(req: NextRequest, { params }: RouteContext) {
   try {
-    const { db } = await getAuthenticatedTenant()
+    const { session, db } = await getAuthenticatedTenant()
+    // Movimientos traen costo y proveedor de cada entrada: solo admin (la pantalla /inventario ya es ADMIN_ONLY).
+    if (!canSeeCosts(session.role)) return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
 
     const productId = parseInt(params.id, 10)
     if (isNaN(productId)) return NextResponse.json({ error: 'ID inválido' }, { status: 400 })

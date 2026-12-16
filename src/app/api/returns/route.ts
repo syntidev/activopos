@@ -8,6 +8,7 @@ import {
   type ReturnableSaleStatus,
 } from '@/lib/returns'
 import { prisma } from '@/lib/prisma'
+import { stockRestoreTargets } from '@/lib/stock-restore'
 import { financingDebtOfSale } from '@/lib/financing-debt'
 
 const ItemSchema = z.object({
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
         items: {
           select: {
             id: true, product_id: true, variant_id: true, quantity: true,
-            price_per_unit_usd: true, cost_per_unit_usd: true, subtotal_usd: true,
+            price_per_unit_usd: true, cost_per_unit_usd: true, subtotal_usd: true, recipe_snapshot: true,
           },
         },
       },
@@ -138,7 +139,7 @@ export async function POST(req: NextRequest) {
       linesByProduct.set(si.product_id, list)
     }
 
-    const resolved: { product_id: number; qty: number; sale_item_id: number; variant_id: number | null; price_usd: number; cost_per_unit_usd: number | null }[] = []
+    const resolved: { product_id: number; qty: number; sale_item_id: number; variant_id: number | null; price_usd: number; cost_per_unit_usd: number | null; recipe_snapshot: string | null }[] = []
     for (const item of body.items) {
       let line = item.sale_item_id ? itemsById.get(item.sale_item_id) : undefined
       if (item.sale_item_id && !line) {
@@ -180,6 +181,7 @@ export async function POST(req: NextRequest) {
           ? Math.round(Number(line.subtotal_usd) / Number(line.quantity) * 10000) / 10000
           : Number(line.price_per_unit_usd),
         cost_per_unit_usd: line.cost_per_unit_usd === null ? null : Number(line.cost_per_unit_usd),
+        recipe_snapshot:   line.recipe_snapshot,
       })
     }
 
@@ -317,14 +319,16 @@ export async function POST(req: NextRequest) {
       if (body.restores_stock) {
         // Una entrada de inventario por línea devuelta, una sola vez por
         // devolución (va dentro de la misma transacción que crea el Return).
+        // Combo / fabricable: vuelven sus componentes (lo que la venta descontó), no el combo (lib/stock-restore.ts).
+        const targets = await stockRestoreTargets(tx, bid, resolved)
         await tx.inventoryEntry.createMany({
-          data: resolved.map(r => ({
+          data: targets.map(t => ({
             business_id: bid,
-            product_id:  r.product_id,
-            quantity:    r.qty,
+            product_id:  t.product_id,
+            quantity:    t.quantity,
             waste:       0,
             entry_type:  'return',
-            notes:       `DEVOLUCIÓN #${ret.id}`,
+            notes:       t.component ? `DEVOLUCIÓN #${ret.id} (componente)` : `DEVOLUCIÓN #${ret.id}`,
             created_by:  session.userId,
           })),
         })

@@ -8,6 +8,7 @@ import { cleanSubcategory } from '@/lib/subcategory'
 import { GENEROS } from '@/lib/genero'
 import { findBarcodeConflict } from '@/lib/product-barcodes'
 import { matchVariant, parseSearch, productSearchWhere } from '@/lib/product-search'
+import { canSeeCosts, redactFields } from '@/lib/redact'
 
 const productSchema = z.object({
   name:               z.string().min(1).max(120),
@@ -19,7 +20,8 @@ const productSchema = z.object({
   product_type:       z.enum(['simple', 'combo', 'fabricable']).default('simple'),
   unit_type:          z.enum(['unit', 'weight', 'volume', 'length']).default('unit'),
   unit_label:         z.string().max(20).default('und'),
-  unit_step:          z.number().positive().default(1),
+  // Sin valor: 0.1 en productos por peso (se venden fracciones de kg), 1 en el resto. Ver POST.
+  unit_step:          z.number().positive().optional(),
   base_unit_label:    z.string().max(20).default('und'),
   cost_per_unit_usd:  z.number().min(0).nullable().optional(),
   cost_unknown:       z.boolean().default(false),
@@ -34,7 +36,8 @@ const productSchema = z.object({
   location:                   z.string().max(120).nullable().optional(),
   notes:                      z.string().nullable().optional(),
   min_stock:          z.number().min(0).default(0),
-  stock_quantity:     z.number().int().min(0).default(0),
+  // Decimal solo en lo que se mide (kg, m, l); en unidades sigue siendo entero (refine abajo).
+  stock_quantity:     z.number().min(0).default(0),
   images:             z.array(z.string()).nullable().optional(),
   is_available:       z.boolean().default(true),
   has_variants:       z.boolean().default(false),
@@ -66,6 +69,9 @@ const productSchema = z.object({
     color_hex:     z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
     cost_usd:      z.number().min(0).max(99999999.99).nullable().optional(),
     combination_key: z.string().min(1).max(50).nullable().optional(),
+    // Precio propio de la talla (Full y Divisa), mismas reglas que PATCH /variants/[id]: se guarda en la MISMA transacción que el alta.
+    price_usd:        z.number().min(0).nullable().optional(),
+    divisa_price_usd: z.number().min(0).nullable().optional(),
   })).optional(),
   // Variantes combinadas (multi-dimensión). variant_dimensions define los ejes
   // (talla, color…); variant_combinations trae el producto cartesiano ya resuelto
@@ -108,6 +114,9 @@ function computeAvailability(
   if (netStock <= minStock) return 'low_stock'
   return 'in_stock'
 }
+
+/** Modos que se miden (kg, m, l): su stock admite decimales. */
+const DECIMAL_STOCK_MODES: ReadonlySet<string> = new Set(['weight', 'length', 'volume'])
 
 export async function GET(req: NextRequest) {
   try {
@@ -174,7 +183,8 @@ export async function GET(req: NextRequest) {
     // Cajero: nunca ve costo ni utilidad — el GET lo usa tanto el buscador del
     // POS (cashier lo necesita para vender) como la página admin de Productos,
     // así que se redacta el campo en vez de bloquear el endpoint entero.
-    const isCashier = session.role === 'cashier'
+    // Variantes incluidas: su cost_usd pasa por el mismo helper (lib/redact.ts).
+    const isCashier = !canSeeCosts(session.role)
 
     const result = products
       .map(p => {
@@ -184,7 +194,7 @@ export async function GET(req: NextRequest) {
         return {
           ...p,
           images:             parseImages(p.images),
-          variants:           p.variants.map(v => ({ ...v, precio_extra: Number(v.precio_extra) })),
+          variants:           p.variants.map(v => redactFields({ ...v, precio_extra: Number(v.precio_extra) }, ['cost_usd'], session.role)),
           // Talla que coincidió (barcode exacto o SKU único): matched_variant_id / matched_variant_value / matched_by.
           ...matchVariant(p.variants, parsedSearch),
           price_per_unit_usd: p.price_per_unit_usd ? Number(p.price_per_unit_usd) : null,
@@ -229,6 +239,9 @@ export async function POST(req: NextRequest) {
 
     const body                = await req.json()
     const { margin, ...data } = productSchema.parse(body)
+    if (!DECIMAL_STOCK_MODES.has(data.sale_mode) && !Number.isInteger(data.stock_quantity)) {
+      return NextResponse.json({ error: 'El stock inicial de un producto por unidad debe ser entero', field: 'stock_quantity' }, { status: 400 })
+    }
 
     // service sale_mode always available in_stock
     if (data.sale_mode === 'service') {
@@ -250,7 +263,7 @@ export async function POST(req: NextRequest) {
     const variantRows: {
       tipo: string; valor: string; precio_extra: number; stock: number
       combination_key: string | null; variant_group: string | null; sku: string | null; barcode: string | null
-      color_hex: string | null; cost_usd: number | null
+      color_hex: string | null; cost_usd: number | null; price_usd: number | null; divisa_price_usd: number | null
     }[] =
       data.variant_combinations?.length
         ? data.variant_combinations.map(c => ({
@@ -264,6 +277,8 @@ export async function POST(req: NextRequest) {
             barcode:         null,
             color_hex:       null,
             cost_usd:        null,
+            price_usd:       null,
+            divisa_price_usd: null,
           }))
         : (data.variants?.map(v => ({
             tipo:            v.tipo,
@@ -276,6 +291,8 @@ export async function POST(req: NextRequest) {
             barcode:         v.barcode?.trim() || null,
             color_hex:       v.color_hex ?? null,
             cost_usd:        v.cost_usd ?? null,
+            price_usd:       v.price_usd ?? null,
+            divisa_price_usd: v.divisa_price_usd ?? null,
           })) ?? [])
 
     // Barcodes de variante: únicos entre sí y frente al resto del negocio (productos y variantes).
@@ -313,7 +330,7 @@ export async function POST(req: NextRequest) {
         product_type:       data.product_type,
         unit_type:          data.unit_type,
         unit_label:         data.unit_label,
-        unit_step:          data.unit_step,
+        unit_step:          data.unit_step ?? (data.sale_mode === 'weight' ? 0.1 : 1),
         base_unit_label:    data.base_unit_label,
         cost_per_unit_usd:  data.cost_unknown ? null : (data.cost_per_unit_usd ?? null),
         cost_unknown:       data.cost_unknown,
@@ -353,6 +370,8 @@ export async function POST(req: NextRequest) {
               barcode:         v.barcode,
               color_hex:       v.color_hex,
               cost_usd:        v.cost_usd,
+              price_usd:       v.price_usd,
+              divisa_price_usd: v.divisa_price_usd,
             })) }
           : undefined,
       },

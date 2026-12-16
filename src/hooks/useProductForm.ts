@@ -5,6 +5,7 @@ import { useScanner } from '@/hooks/useScanner'
 import type { VariantRow, SizeType } from '@/types/variantForm'
 import { sizeTypeForGroup } from '@/lib/variantPresets'
 import { canonParaTipo, esTallaCanonica } from '@/lib/talla-canonica'
+import { useBcvRate } from '@/hooks/useBcvRate'
 import type {
   ProductFormData,
   EditableProduct,
@@ -710,7 +711,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
         location: location.trim(),
         notes:    productNotes.trim(),
         // En edición la existencia puede ser decimal (peso): parseInt truncaría y generaría un delta falso.
-        stockInitial:        hasVariants ? 0 : Math.max((isEdit ? parseFloat(stockInitial) : parseInt(stockInitial)) || 0, 0),
+        stockInitial:        hasVariants ? 0 : Math.max((isEdit || productKind === 'weight' ? parseFloat(stockInitial) : parseInt(stockInitial)) || 0, 0),
         stockChanged:        !isEdit || stockInitial !== String(editProduct?.stock_quantity ?? 0),
         stockAlertThreshold: Math.max(parseInt(stockAlertThreshold) || 0, 0),
         isAvailable,
@@ -753,6 +754,9 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
       setIsSaving(false)
     }
   }
+
+  // Equivalente en Bs de cada monto del editor (regla sellada: USD y Bs juntos).
+  const { fmtBs } = useBcvRate()
 
   const fmtUsd = (n: number) =>
     (n < 0 ? '-$' : '$') +
@@ -819,6 +823,7 @@ export function useProductForm({ editProduct, seedProduct, hasCatalogPlan = fals
     combineVariants, setCombineVariants,
     dim1Values, dim1Input, setDim1Input, addDim1Value, removeDim1Value,
     dim2Values, dim2Input, setDim2Input, addDim2Value, removeDim2Value,
+    fmtBs,
     combinations, generateCombinations, updateCombinationStock, updateCombinationExtra,
     // components (combo)
     components, compSearch, compResults, compQty, setCompQty, selectedComp, setSelectedComp,

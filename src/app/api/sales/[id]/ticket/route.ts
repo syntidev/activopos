@@ -60,7 +60,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
               // Descripción viva del producto, no un snapshot de la venta:
               // SaleItem no la persiste. Un ticket reimpreso muestra la
               // descripción de hoy, no la del día de la venta.
-              product: { select: { description: true } },
+              product: { select: { description: true, sale_mode: true, unit_label: true } },
               variant: { select: { valor: true } },
             },
             orderBy: { id: 'asc' },
@@ -178,7 +178,14 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
       const discLine = disc > 0
         ? `<div class="row" style="font-size:0.9em"><span>  Desc.:</span><span>-${fForeign(disc)}</span></div>`
         : ''
-      return `<div class="row"><span>${qty}&times; ${name}</span><span>${amount}</span></div>${descLine}${discLine}`
+      // Por peso / medida: "0,5 kg × nombre" (la cantidad sola no dice si son kilos); por unidad sigue "2× nombre".
+      const measured = item.product.sale_mode === 'weight' || item.product.sale_mode === 'length' || item.product.sale_mode === 'volume'
+      const lbl      = item.product.unit_label
+      const unit     = item.product.sale_mode === 'weight' && (!lbl || lbl === 'und') ? 'kg' : lbl
+      const qtyLabel = measured
+        ? `${qty.toLocaleString('es-VE', { maximumFractionDigits: 3 })} ${esc(unit)} &times;`
+        : `${qty}&times;`
+      return `<div class="row"><span>${qtyLabel} ${name}</span><span>${amount}</span></div>${descLine}${discLine}`
     }).join('')
 
     const paymentsHtml = business.ticket_show_payment_method

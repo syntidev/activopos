@@ -1270,3 +1270,12 @@
   .tabsBar[data-reordenando='false'] .catEditBtn { display: none; }
   .catEditBtn { min-width: var(--touch-min); min-height: var(--touch-min); }
 }
+
+/* Equivalente en Bs bajo cada monto (regla sellada: USD y Bs siempre juntos) */
+.priceBs {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

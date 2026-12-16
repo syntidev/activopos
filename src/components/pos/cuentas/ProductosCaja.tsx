@@ -137,7 +137,7 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
 
   return (
     <>
-      <div className={s.productosCabecera}>
+      <div className={`${s.cabezaColumna} ${s.productosCabecera}`}>
         <h2 className={s.columnaTitulo}>Productos</h2>
         <div className={s.buscadorGrande}>
           <Input
@@ -202,13 +202,16 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
                 const variantes = resumenVariantes(p)
                 return (
                   // ui-ok: tarjeta de producto tocable (misma regla de stock que ProductCard); agotada se ve atenuada, no se esconde
-                  <button key={p.id} type="button" className={s.tarjeta} onClick={() => agregar(p)} disabled={sinStock} data-testid="caja-producto" aria-label={`Agregar ${p.name}`} {...fijar.gesto(p)}>
-                    <span className={s.tarjetaNombre}>
-                      {fijar.esFijado(p) && <Star size={14} className={s.tarjetaEstrella} aria-label="Favorito" />}
-                      {p.name}
+                  <button key={p.id} type="button" className={s.tarjeta} onClick={() => agregar(p)} disabled={sinStock} data-testid="caja-producto" data-foto={p.image_path ? '1' : '0'} aria-label={`Agregar ${p.name}`} {...fijar.gesto(p)}>
+                    {/* Con foto: miniatura de proporción fija. Sin foto: tarjeta compacta de texto, sin ícono de relleno. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {p.image_path && <img src={p.image_path} alt="" className={s.tarjetaFoto} loading="lazy" decoding="async" draggable={false} />}
+                    {fijar.esFijado(p) && <Star size={14} className={s.tarjetaEstrella} aria-label="Favorito" />}
+                    <span className={s.tarjetaTexto}>
+                      <span className={s.tarjetaNombre}>{p.name}</span>
+                      {variantes && <span className={s.tarjetaVariantes}>· {variantes}</span>}
+                      {sinStock && <span className={s.tarjetaAgotado}>Agotado</span>}
                     </span>
-                    {sinStock && <span className={s.tarjetaAgotado}>Agotado</span>}
-                    {variantes && <span className={s.tarjetaVariantes}>· {variantes}</span>}
                     <span className={s.tarjetaPrecio}>
                       <span className={s.tarjetaUsd}>{formatUsd(price)}</span>
                       <span className={s.tarjetaBs}>{formatBs(price * rate)}</span>

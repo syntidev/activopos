@@ -78,7 +78,7 @@ export function CuentaPanel(props: CuentaPanelProps) {
 
   return (
     <>
-      <div className={s.cuentaCabecera}>
+      <div className={`${s.cabezaColumna} ${s.cuentaCabecera}`}>
         <div className={s.cuentaTituloFila}>
           {editando ? (
             <form className={s.etiquetaForm} onSubmit={guardar} aria-label="Etiqueta de la cuenta">

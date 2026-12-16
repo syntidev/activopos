@@ -296,7 +296,7 @@ export function PrintPanel({ businessId, businessName, config }: Props) {
             id="thermal-printer"
             className={styles.select}
             value={thermal.printer ?? ''}
-            onChange={(e) => updateThermal({ printer: e.target.value || null })}
+            onChange={(e) => updateThermal(e.target.value ? { printer: e.target.value, enabled: true } : { printer: null })}
           >
             <option value="">{printerOptions.length > 0 ? 'Elige una impresora' : 'Aún no hay impresoras detectadas'}</option>
             {printerOptions.map(name => <option key={name} value={name}>{name}</option>)}

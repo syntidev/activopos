@@ -340,14 +340,14 @@
   display:         flex;
   align-items:     center;
   justify-content: center;
-  padding:         var(--space-4);
+  padding:         var(--space-2);
 }
 
 .popupModal {
   position:      relative;
   width:         100%;
-  max-width:     380px;
-  max-height:    85vh;
+  max-width:     var(--popup-max-w);
+  max-height:    var(--popup-max-h);
   overflow-y:    auto;
   background:    var(--color-white);
   border-radius: 20px;
@@ -359,8 +359,8 @@
   top:             var(--space-2);
   right:           var(--space-2);
   z-index:         1;
-  width:           32px;
-  height:          32px;
+  width:           var(--touch-min);
+  height:          var(--touch-min);
   border:          none;
   border-radius:   50%;
   background:      rgba(255, 255, 255, 0.85);
@@ -375,10 +375,13 @@
 .popupClose:hover { background: var(--color-white); }
 
 .popupImg {
+  /* Imagen completa, a su proporción real (antes se recortaba a 4:3 en una caja de 380 px). */
   width:      100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
+  height:     auto;
+  max-height: var(--popup-img-max-h);
+  object-fit: contain;
   display:    block;
+  background: var(--color-white);
 }
 
 .popupImgPlaceholder {

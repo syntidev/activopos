@@ -7,6 +7,11 @@
 
 /* ─── INVARIANT — BRAND + SEMÁNTICO + ESTRUCTURA ────────────── */
 :root {
+  /* Popup de anuncio del catálogo (Carlos 2026-12-16: el doble de 380 px en escritorio; en móvil ocupa la pantalla). */
+  --popup-max-w: 760px;
+  --popup-max-h: 92vh;
+  --popup-img-max-h: 72vh;
+
   /* ── Marketing — Landing page specifics ── */
   --navy:               #1E3A5F;
   --sand:               #FBF3E7;

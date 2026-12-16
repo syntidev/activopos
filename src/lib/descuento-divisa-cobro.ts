@@ -37,7 +37,7 @@ export async function autorizarDescuentoDivisa(
   }
   const methods = await prisma.paymentMethod.findMany({
     where:  { id: { in: [...paymentMethodIds] }, business_id: session.businessId },
-    select: { id: true, type: true, name: true },
+    select: { id: true, type: true, name: true, currency: true },
   })
   const divisaIds = readDivisaMethodIds(biz?.settings)
   const divisa = methods.filter(m => esMetodoDivisa(m, divisaIds))

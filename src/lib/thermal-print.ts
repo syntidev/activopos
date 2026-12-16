@@ -36,7 +36,10 @@ export async function printSaleThermal(saleId: number, opts: { auto?: boolean; r
     if (!settings.printer) return fail('No hay una impresora elegida en Configuración → Impresión.')
 
     const paper      = ticket.business.paper ?? settings.paper
-    const catalogUrl = ticket.business.catalog_slug ? `${window.location.origin}/catalogo/${ticket.business.catalog_slug}` : null
+    // Dominio propio del negocio (lib/marca-ticket) si lo tiene; si no, el catálogo en este mismo origen (como antes).
+    const catalogUrl = ticket.business.site_custom && ticket.business.site
+      ? `https://${ticket.business.site}`
+      : ticket.business.catalog_slug ? `${window.location.origin}/catalogo/${ticket.business.catalog_slug}` : null
     const logo = ticket.print.show_logo && ticket.business.logo_url
       ? await loadLogoRaster(ticket.business.logo_url, LOGO_WIDTH[paper])
       : null

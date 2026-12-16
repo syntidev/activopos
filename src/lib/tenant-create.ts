@@ -56,17 +56,19 @@ export type CreateTenantResult =
 interface PmMeta {
   name:   string
   dbType: Prisma.PaymentMethodCreateManyInput['type']
+  /** Moneda en que se recibe (PaymentMethod.currency): el tipo no la dice ("Efectivo USD" y "Efectivo Bs" son cash). */
+  currency: 'VES' | 'USD'
   seeded: boolean // ya lo crea el seed PAYMENT_METHODS de abajo — no duplicar
 }
 
 // Map (no object literal) — evita que claves como '__proto__'/'constructor' resuelvan a miembros heredados
 const PM_META = new Map<string, PmMeta>([
-  ['pago_movil',    { name: 'Pago Móvil',              dbType: 'transfer', seeded: true }],
-  ['zelle',         { name: 'Zelle',                    dbType: 'zelle',    seeded: true }],
-  ['efectivo_usd',  { name: 'Efectivo USD',             dbType: 'cash',     seeded: true }],
-  ['efectivo_bs',   { name: 'Efectivo Bs',              dbType: 'cash',     seeded: true }],
-  ['binance',       { name: 'Binance Pay / USDT',       dbType: 'binance',  seeded: false }],
-  ['transferencia', { name: 'Transferencia Bancaria',   dbType: 'transfer', seeded: false }],
+  ['pago_movil',    { name: 'Pago Móvil',              dbType: 'transfer', currency: 'VES', seeded: true }],
+  ['zelle',         { name: 'Zelle',                    dbType: 'zelle',    currency: 'USD', seeded: true }],
+  ['efectivo_usd',  { name: 'Efectivo USD',             dbType: 'cash',     currency: 'USD', seeded: true }],
+  ['efectivo_bs',   { name: 'Efectivo Bs',              dbType: 'cash',     currency: 'VES', seeded: true }],
+  ['binance',       { name: 'Binance Pay / USDT',       dbType: 'binance',  currency: 'USD', seeded: false }],
+  ['transferencia', { name: 'Transferencia Bancaria',   dbType: 'transfer', currency: 'VES', seeded: false }],
 ])
 
 // Detalle bancario sin columnas propias en PaymentMethod — se guarda en Business.cobro_data (mismo patrón que PATCH /api/config/payment-methods)
@@ -108,10 +110,10 @@ const EFECTIVO_BS = 'Efectivo Bs'
 const DIVISA_PM_TYPES = ['efectivo_usd', 'zelle', 'binance'] as const
 
 const PAYMENT_METHODS = [
-  { name: 'Efectivo Bs',  type: 'cash'     as const, sort_order: 1 },
-  { name: 'Efectivo USD', type: 'cash'     as const, sort_order: 2 },
-  { name: 'Pago Móvil',  type: 'transfer' as const, sort_order: 3 },
-  { name: 'Zelle',        type: 'zelle'    as const, sort_order: 4 },
+  { name: 'Efectivo Bs',  type: 'cash'     as const, currency: 'VES' as const, sort_order: 1 },
+  { name: 'Efectivo USD', type: 'cash'     as const, currency: 'USD' as const, sort_order: 2 },
+  { name: 'Pago Móvil',  type: 'transfer' as const, currency: 'VES' as const, sort_order: 3 },
+  { name: 'Zelle',        type: 'zelle'    as const, currency: 'USD' as const, sort_order: 4 },
 ]
 
 function getSampleProduct(businessType: string): { name: string; price_per_unit_usd: number } {
@@ -224,6 +226,7 @@ export async function createTenant(input: CreateTenantInput): Promise<CreateTena
               business_id: biz.id,
               name:        meta?.name ?? pm.type,
               type:        meta?.dbType ?? 'other',
+              currency:    meta?.currency ?? 'VES',
               sort_order:  PAYMENT_METHODS.length + i + 1,
             }
           }),

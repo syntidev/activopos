@@ -104,6 +104,13 @@ enum PmType {
   other
 }
 
+// Moneda en que se RECIBE el método (Configuración › Métodos de pago). El tipo no la dice: "Efectivo USD" y
+// "Efectivo Bs" son ambos `cash`. Fuente única para el cobro: lib/payment-currency.ts (esMetodoUsd).
+enum PmCurrency {
+  VES
+  USD
+}
+
 enum Availability {
   in_stock
   low_stock
@@ -828,6 +835,7 @@ model PaymentMethod {
   business_id  Int
   name         String  @db.VarChar(60)
   type         PmType  @default(cash)
+  currency     PmCurrency @default(VES)
   is_active    Boolean @default(true)
   // Financiadora (ej. Cashea): exige cédula de persona natural al cobrar. Lo
   // marca el admin en Configuración; nunca se infiere del nombre.

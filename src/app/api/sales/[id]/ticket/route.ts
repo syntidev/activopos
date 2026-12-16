@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
+import { marcaTicket } from '@/lib/marca-ticket'
 
 type RouteContext = { params: { id: string } }
 
@@ -85,6 +86,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
           ticket_footer: true,
           catalog_slug:  true,
           catalog_active: true,
+          logo_path:     true,
           iva_enabled:   true,
           iva_pct:       true,
           ticket_format:              true,
@@ -196,8 +198,13 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         ].join('')
       : ''
 
-    const catalogUrl = business.catalog_active && business.catalog_slug
-      ? `<div class="c" style="margin-top:4px;font-size:9px">activopos.com/c/${esc(business.catalog_slug)}</div>`
+    // Marca del NEGOCIO (lib/marca-ticket): su logo (/uploads/) y su dominio propio si lo tiene; nunca el logo de ActivoPOS.
+    const marca = marcaTicket(business)
+    const catalogUrl = marca.sitio
+      ? `<div class="c" style="margin-top:4px;font-size:9px" data-ticket-sitio>${esc(marca.sitio)}</div>`
+      : ''
+    const logoHtml = marca.logoUrl
+      ? `<div class="c" style="margin-bottom:2px"><img src="${esc(marca.logoUrl)}" alt="" class="logo" data-ticket-logo></div>`
       : ''
 
     const footerMsg = business.ticket_footer
@@ -224,6 +231,7 @@ body  {
 .c   { text-align: center; }
 .b   { font-weight: bold; }
 .biz { font-size: 12px; font-weight: bold; margin-bottom: 2px; }
+.logo { max-width: 60%; max-height: 64px; object-fit: contain; filter: grayscale(1); }
 .hr  { border: none; border-top: 1px dashed #000; margin: 3px 0; }
 .row { display: flex; justify-content: space-between; margin: 1px 0; }
 @media print {
@@ -233,7 +241,7 @@ body  {
 <script>window.onload = () => window.print()</script>
 </head>
 <body>
-<div class="c" style="margin-bottom:2px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="20" height="20" style="vertical-align:middle"><defs><clipPath id="lc"><polygon points="235,270 600,-600 600,500 0,500"/></clipPath></defs><path d="M200,40 L360,340 L40,340 Z" fill="#0038BD"/><path d="M200,40 L360,340 L40,340 Z" fill="#EF8E01" clip-path="url(#lc)"/></svg></div>
+${logoHtml}
 <div class="c biz">${esc(business.name)}</div>
 ${business.ticket_show_rif     && business.rif     ? `<div class="c">RIF: ${esc(business.rif)}</div>` : ''}
 ${business.ticket_show_address && business.address ? `<div class="c">${esc(business.address)}</div>` : ''}

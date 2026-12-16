@@ -38,6 +38,8 @@ export interface PaymentMethod {
   id: number
   name: string
   type: string
+  /** Moneda en que se recibe ('VES' | 'USD'): fuente única lib/payment-currency (esMetodoUsd). */
+  currency?: string
   /** Financiadora: exige cédula (V/E) antes de cobrar. */
   is_financing?: boolean
 }

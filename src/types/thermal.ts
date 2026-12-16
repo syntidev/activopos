@@ -64,6 +64,10 @@ export interface ThermalTicketData {
     footer:  string | null
     logo_url:     string | null
     catalog_slug: string | null
+    /** Sitio del negocio para imprimir (lib/marca-ticket): su dominio propio o activopos.com/c/<slug>. null = no se imprime. */
+    site?:        string | null
+    /** true si `site` es dominio propio del negocio (el QR apunta a https://<site>). */
+    site_custom?: boolean
     paper:        ThermalPaper | null
   }
   print: PrintSettings

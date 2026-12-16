@@ -81,8 +81,23 @@ function bs(n: number): string {
   return `Bs. ${i.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${d}`
 }
 
-/** Dibuja el comprobante en un canvas y lo devuelve como PNG. */
-export function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob> {
+const LOGO_MAX_W = 240
+const LOGO_MAX_H = 96
+
+/** Logo del negocio (ruta /uploads/ del mismo origen, ya validada en ticket-data). Si no carga, el comprobante sale sin él. */
+function cargarLogo(url: string | null): Promise<HTMLImageElement | null> {
+  if (!url) return Promise.resolve(null)
+  return new Promise(resolve => {
+    const img = new Image()
+    img.onload = () => resolve(img.naturalWidth > 0 ? img : null)
+    img.onerror = () => resolve(null)
+    img.src = url
+  })
+}
+
+/** Dibuja el comprobante en un canvas y lo devuelve como PNG. Marca del NEGOCIO: su logo arriba y su sitio al pie. */
+export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob> {
+  const logo = await cargarLogo(t.business.logo_url)
   const s = t.sale
   const rows: { left: string; right?: string; bold?: boolean; muted?: boolean; gap?: number }[] = [
     { left: t.business.name, bold: true },
@@ -108,17 +123,27 @@ export function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob> {
     rows.push({ left: '', right: bs(tbs), muted: true })
   }
   if (t.business.footer) rows.push({ left: t.business.footer, muted: true })
+  if (t.business.site) rows.push({ left: t.business.site, muted: true, gap: 4 })
 
-  const height = PAD * 2 + rows.reduce((a, r) => a + LINE + (r.gap ?? 0), 0)
+  const escala = logo ? Math.min(1, LOGO_MAX_W / logo.naturalWidth, LOGO_MAX_H / logo.naturalHeight) : 0
+  const logoW = logo ? Math.round(logo.naturalWidth * escala) : 0
+  const logoH = logo ? Math.round(logo.naturalHeight * escala) : 0
+  const logoBloque = logo ? logoH + 12 : 0
+
+  const height = PAD * 2 + logoBloque + rows.reduce((a, r) => a + LINE + (r.gap ?? 0), 0)
   const canvas = document.createElement('canvas')
   canvas.width = IMG_W
   canvas.height = height
   const ctx = canvas.getContext('2d')
-  if (!ctx) return Promise.reject(new Error('El navegador no permite generar la imagen.'))
+  if (!ctx) throw new Error('El navegador no permite generar la imagen.')
 
   ctx.fillStyle = PAPER
   ctx.fillRect(0, 0, IMG_W, height)
   let y = PAD
+  if (logo) {
+    ctx.drawImage(logo, Math.round((IMG_W - logoW) / 2), y, logoW, logoH)
+    y += logoBloque
+  }
   for (const r of rows) {
     y += LINE + (r.gap ?? 0)
     ctx.font = `${r.bold ? '700' : '400'} 20px ${FONT}`
@@ -136,12 +161,35 @@ export function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob> {
   })
 }
 
+export const comprobanteFileName = (t: ComprobanteTicket): string => `comprobante-${t.sale.ticket_number}.png`
+
+/**
+ * Comparte el PNG con Web Share (en el móvil sale directo a WhatsApp u otra app). Devuelve:
+ *   'shared'      → se compartió
+ *   'cancelled'   → el usuario cerró la hoja de compartir (no es error)
+ *   'unsupported' → el navegador no comparte archivos: el llamador descarga la imagen
+ */
+export async function shareComprobanteImage(t: ComprobanteTicket, pngListo?: Blob | null): Promise<'shared' | 'cancelled' | 'unsupported'> {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return 'unsupported'
+    // Con el PNG ya dibujado, share() sale dentro del mismo toque (Safari exige el gesto del usuario sin esperas largas).
+    const blob = pngListo ?? await renderComprobanteImage(t)
+    const file = new File([blob], comprobanteFileName(t), { type: 'image/png' })
+    if (!navigator.canShare({ files: [file] })) return 'unsupported'
+    await navigator.share({ files: [file], title: `Comprobante ${t.sale.ticket_number}`, text: `${t.business.name} · ${t.sale.ticket_number}` })
+    return 'shared'
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
+    return 'unsupported'
+  }
+}
+
 export async function downloadComprobanteImage(t: ComprobanteTicket): Promise<void> {
   const blob = await renderComprobanteImage(t)
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `comprobante-${t.sale.ticket_number}.png`
+  a.download = comprobanteFileName(t)
   document.body.appendChild(a)
   a.click()
   a.remove()

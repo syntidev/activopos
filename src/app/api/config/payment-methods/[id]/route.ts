@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { PmType } from '@prisma/client'
+import { PmCurrency, PmType } from '@prisma/client'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 
 type RouteContext = { params: { id: string } }
@@ -28,6 +28,9 @@ const PatchSchema = z.object({
   is_active: z.boolean().optional(),
   // Marca de financiadora (exige cédula al cobrar). Solo admin: cashier ya no pasa el guard.
   is_financing: z.boolean().optional(),
+  // Moneda en que se recibe (Bs o $): la decide el dueño y SÍ se puede cambiar. Solo afecta cómo el cobro pide el monto
+  // (lib/payment-currency); los SalePayment ya guardados tienen amount_usd y amount_bs propios y no se recalculan.
+  currency: z.nativeEnum(PmCurrency).optional(),
   sort_order: z.number().int().min(0).optional(),
 })
 

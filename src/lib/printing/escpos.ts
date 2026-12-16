@@ -195,6 +195,8 @@ export function layoutSaleTicket(
     L.push({ kind: 'qr', data: opts.catalogUrl })
   }
   L.push(txt('Gracias por su compra!', false, 'center'))
+  // Sitio del NEGOCIO en texto (lib/marca-ticket): su dominio propio o activopos.com/c/<slug>.
+  if (b.site) L.push(txt(sanitize(b.site), false, 'center'))
 
   return L
 }

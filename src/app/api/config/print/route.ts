@@ -10,7 +10,7 @@ const PatchSchema = z.object({
   header:          z.string().max(120).optional(),
   auto_print:      z.boolean().optional(),
   open_drawer:     z.boolean().optional(),
-  codepage:        z.enum(['cp858', 'cp850']).optional(),
+  codepage:        z.enum(['ascii', 'cp858', 'cp850']).optional(),
   show_logo:       z.boolean().optional(),
   show_catalog_qr: z.boolean().optional(),
   cuenta_con_comanda: z.boolean().optional(),

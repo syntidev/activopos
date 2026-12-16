@@ -3,7 +3,7 @@
 
 import { DEFAULT_PRINT_SETTINGS, type PrintSettings, type ThermalCodepage } from '@/types/thermal'
 
-const isCodepage = (v: unknown): v is ThermalCodepage => v === 'cp858' || v === 'cp850'
+const isCodepage = (v: unknown): v is ThermalCodepage => v === 'ascii' || v === 'cp858' || v === 'cp850'
 
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback)
 

@@ -1,7 +1,8 @@
 // Contrato de datos de la impresión térmica (QZ Tray + ESC/POS).
 
 export type ThermalPaper = '58mm' | '80mm'
-export type ThermalCodepage = 'cp858' | 'cp850'
+/** 'ascii' = sin acentos (á→a, ñ→n): sale legible en CUALQUIER térmica. Las baratas ignoran ESC t 19 y la é sale en blanco. */
+export type ThermalCodepage = 'ascii' | 'cp858' | 'cp850'
 
 // Ajustes del NEGOCIO (business.settings.print). El ancho NO vive acá: sale de ticket_format.
 export interface PrintSettings {
@@ -20,7 +21,7 @@ export interface PrintSettings {
 }
 
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
-  header: '', auto_print: true, open_drawer: false, codepage: 'cp858', show_logo: false, show_catalog_qr: false, cuenta_con_comanda: false, ticket_simple: false, show_instagram: true,
+  header: '', auto_print: true, open_drawer: false, codepage: 'ascii', show_logo: false, show_catalog_qr: false, cuenta_con_comanda: false, ticket_simple: false, show_instagram: true,
 }
 
 // Config POR EQUIPO (localStorage): la impresora está físicamente en una

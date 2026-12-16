@@ -1,6 +1,7 @@
 // Papeles del Modo Caja para la impresora térmica: COMANDA (cocina, sin precios), ANULADO y CUENTA (cliente, con
 // total en $ y Bs). Funciones puras: PrintLine[] -> encodeTicket() (bytes) o renderPreview() (texto plano).
 
+import { PIE_ACTIVOPOS } from '@/lib/print-settings'
 import {
   colsForPaper, encodeTicket, fmtBs, fmtDate, fmtQty, REIMPRESION, row, sanitize, txt, wrap,
   type PrintLine,
@@ -98,6 +99,7 @@ export function layoutCuenta(c: CuentaImpresion, negocio: string, encabezado: st
   }
   L.push(txt(hr))
   L.push(txt('Documento no fiscal', true, 'center'))
+  L.push(txt(PIE_ACTIVOPOS, false, 'center'))
   return L
 }
 

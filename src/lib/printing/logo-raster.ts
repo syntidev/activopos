@@ -4,7 +4,7 @@
 import type { RasterImage } from '@/lib/printing/escpos'
 
 const MAX_HEIGHT = 160
-const BLACK_BELOW = 140   // luminancia (0-255) bajo la cual el punto se imprime
+const BLACK_BELOW = 128   // luminancia (0-255) bajo la cual el punto se imprime (con difusión de error)
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -33,13 +33,23 @@ export async function loadLogoRaster(url: string, maxWidth: number): Promise<Ras
     ctx.drawImage(img, 0, 0, width, height)
     const { data } = ctx.getImageData(0, 0, width, height)
 
+    // Difusión de error (Floyd–Steinberg): los grises del logo salen como trama en vez de desaparecer con un
+    // umbral fijo (el logo de Café ConBike salía a medias en la térmica).
+    const lum = new Float32Array(width * height)
+    for (let p = 0; p < width * height; p++) lum[p] = 0.299 * data[p * 4] + 0.587 * data[p * 4 + 1] + 0.114 * data[p * 4 + 2]
     const wBytes = width / 8
     const bytes  = new Uint8Array(wBytes * height)
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const i = (y * width + x) * 4
-        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
-        if (lum < BLACK_BELOW) bytes[y * wBytes + (x >> 3)] |= 0x80 >> (x & 7)
+        const p   = y * width + x
+        const old = lum[p]
+        const ink = old < BLACK_BELOW
+        if (ink) bytes[y * wBytes + (x >> 3)] |= 0x80 >> (x & 7)
+        const err = old - (ink ? 0 : 255)
+        if (x + 1 < width)                   lum[p + 1]         += err * 7 / 16
+        if (y + 1 < height && x > 0)         lum[p + width - 1] += err * 3 / 16
+        if (y + 1 < height)                  lum[p + width]     += err * 5 / 16
+        if (y + 1 < height && x + 1 < width) lum[p + width + 1] += err * 1 / 16
       }
     }
     return { width, height, bytes }

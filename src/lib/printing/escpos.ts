@@ -133,7 +133,7 @@ export function layoutSaleTicket(
 
   L.push(txt(`Ticket: ${sanitize(s.ticket_number)}`))
   L.push(txt(`Fecha: ${fmtDate(s.sold_at)}`))
-  if (f.show_cashier_name) for (const l of wrap(sanitize(`Cajero: ${s.cashier_name}`), cols)) L.push(txt(l))
+  if (f.show_cashier_name) for (const l of wrap(sanitize(`Atendió: ${s.cashier_name}`), cols)) L.push(txt(l))
   if (s.table) {
     L.push(txt(sanitize(`Mesa: ${s.table.label}`)))
     if (s.table.waiter_name) for (const l of wrap(sanitize(`Mesonero: ${s.table.waiter_name}`), cols)) L.push(txt(l))
@@ -148,17 +148,14 @@ export function layoutSaleTicket(
   // Ticket simple (Configuración › Impresión): sin el desglose, solo totales.
   for (const item of p.ticket_simple ? [] : s.items) {
     const label = item.variant_label ? `${item.name} (${item.variant_label})` : item.name
-    for (const l of wrap(sanitize(label), cols)) L.push(txt(l))
+    // Mismo formato que la cuenta de Modo Caja: "2 x Blue Cheese      $24.00" en una línea (coherencia entre papeles).
+    // Monto por línea: sigue al mismo interruptor que los totales -- si el negocio apagó divisas, sale en Bs.
+    const amount = showForeign ? foreign(item.subtotal_usd) : fmtBs(item.subtotal_bs)
+    const partes = wrap(sanitize(`${fmtQty(item.quantity)} x ${label}`), cols - amount.length - 1)
+    partes.forEach((pt, i) => L.push(txt(i === partes.length - 1 ? row(pt, amount, cols) : pt)))
     if (f.show_description && item.description) {
       for (const l of wrap(sanitize(item.description).slice(0, 60), cols - 2)) L.push(txt(`  ${l}`))
     }
-    // Monto por línea: sigue al mismo interruptor que los totales -- si el
-    // negocio apagó divisas, el ítem sale en Bs, no desaparece.
-    const unit = showForeign
-      ? foreign(item.price_per_unit_usd)
-      : fmtBs(item.quantity > 0 ? item.subtotal_bs / item.quantity : item.subtotal_bs)
-    const amount = showForeign ? foreign(item.subtotal_usd) : fmtBs(item.subtotal_bs)
-    L.push(txt(row(`  ${fmtQty(item.quantity)} x ${unit}`, amount, cols)))
     if (item.discount_usd > 0) {
       const disc = showForeign ? foreign(item.discount_usd) : fmtBs(item.discount_usd * s.rate)
       L.push(txt(row('  Desc.:', `-${disc}`, cols)))
@@ -170,7 +167,7 @@ export function layoutSaleTicket(
     const dd = showForeign ? foreign(s.descuento_divisa.usd) : fmtBs(s.descuento_divisa.usd * s.rate)
     L.push(txt(row('Desc. pago en divisa:', `-${dd}`, cols)))
   }
-  if (showForeign) L.push(txt(row(`TOTAL ${isRef ? 'REF' : 'USD'}:`, foreign(s.total_usd), cols), true))
+  if (showForeign) L.push(txt(row(`TOTAL ${isRef ? 'REF' : '$'}:`, foreign(s.total_usd), cols), true))
   if (showBs)      L.push(txt(row('TOTAL Bs:', fmtBs(s.total_bs), cols), true))
   if (f.show_bcv_rate) L.push(txt(row('Tasa BCV:', s.rate.toFixed(2), cols)))
 
@@ -197,6 +194,7 @@ export function layoutSaleTicket(
     L.push(txt('Nuestro catalogo:', false, 'center'))
     L.push({ kind: 'qr', data: opts.catalogUrl })
   }
+  L.push(txt('Documento no fiscal', true, 'center'))
   L.push(txt('Gracias por su compra!', false, 'center'))
   // Sitio del NEGOCIO en texto (lib/marca-ticket): su dominio propio o activopos.com/c/<slug>.
   if (b.site) L.push(txt(sanitize(b.site), false, 'center'))
@@ -291,14 +289,27 @@ const CP850_HIGH: Record<string, number> = {
 const CP858_HIGH: Record<string, number> = { ...CP850_HIGH, '€': 0xD5 }
 
 const CODEPAGES: Record<ThermalCodepage, { escT: number; map: Record<string, number> }> = {
+  ascii: { escT: 0,  map: {} },
   cp858: { escT: 19, map: CP858_HIGH },
   cp850: { escT: 2,  map: CP850_HIGH },
+}
+
+const ASCII_EXTRA: Record<string, string> = { 'ñ': 'n', 'Ñ': 'N', '¡': '', '¿': '', '€': 'EUR', '°': 'o', 'º': 'o', 'ª': 'a', '·': '-', '–': '-', '—': '-', '“': '"', '”': '"', '‘': "'", '’': "'", '−': '-' }
+
+/** Quita acentos y signos fuera de ASCII: "Café Atendió ¡Gracias!" → "Cafe Atendio Gracias!". */
+export function aAscii(text: string): string {
+  let out = ''
+  for (const ch of text.normalize('NFC')) {
+    if (ch in ASCII_EXTRA) { out += ASCII_EXTRA[ch]; continue }
+    out += ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  }
+  return out
 }
 
 export function encodeText(text: string, codepage: ThermalCodepage): number[] {
   const { map } = CODEPAGES[codepage]
   const out: number[] = []
-  for (const ch of text) {
+  for (const ch of codepage === 'ascii' ? aAscii(text) : text) {
     const code = ch.codePointAt(0) ?? 0x3F
     if (code >= 0x20 && code <= 0x7E) out.push(code)
     else out.push(map[ch] ?? 0x3F)   // '?'

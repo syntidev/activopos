@@ -357,9 +357,10 @@ export function PrintPanel({ businessId, businessName, config }: Props) {
             id="print-codepage"
             className={styles.select}
             value={print.codepage}
-            onChange={(e) => void savePrint({ codepage: e.target.value === 'cp850' ? 'cp850' : 'cp858' })}
+            onChange={(e) => void savePrint({ codepage: e.target.value === 'cp850' ? 'cp850' : e.target.value === 'cp858' ? 'cp858' : 'ascii' })}
           >
-            <option value="cp858">CP858 (recomendada: ñ, acentos y €)</option>
+            <option value="ascii">Sin acentos (recomendada: sale bien en cualquier impresora)</option>
+            <option value="cp858">CP858 (ñ, acentos y €, solo si tu impresora los soporta)</option>
             <option value="cp850">CP850 (si tu impresora imprime símbolos raros)</option>
           </select>
         </div>

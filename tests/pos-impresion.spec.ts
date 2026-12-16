@@ -112,7 +112,7 @@ test('F03 — cuenta: total $ y Bs con la tasa, subtotal por línea, "Documento 
     expect(texto).toMatch(/ {2}\+ Huevo +\$1\.00/)
     expect(texto).toMatch(/TOTAL \$: +\$21\.00/)
     expect(texto).toMatch(/TOTAL Bs: +Bs\. 8,662\.50/) // 21 × 412.50
-    expect(texto).toMatch(/Tasa BCV: +412\.5000 - 21:11/)
+    expect(texto).toMatch(/Tasa BCV: +412\.50$/m)   // 2 decimales, sin hora (Carlos, 2026-12-16)
     expect(texto).toContain('Documento no fiscal')
     for (const linea of texto.split('\n')) expect(linea.length).toBeLessThanOrEqual(paper === '58mm' ? 32 : 48)
   }
@@ -133,8 +133,9 @@ test('F04 — interruptor "cuenta junto con la comanda": dos trabajos; apagado, 
   expect(ascii(con.caja[0])).toContain('Documento no fiscal')
 })
 
-test('F05 — acentos y ñ codificados en CP858 (default) y CP850, en 58 y 80 mm', () => {
-  expect(DEFAULT_PRINT_SETTINGS.codepage).toBe('cp858')
+test('F05 — acentos y ñ codificados en CP858 y CP850; por defecto sin acentos (ascii), en 58 y 80 mm', () => {
+  expect(DEFAULT_PRINT_SETTINGS.codepage).toBe('ascii')
+  expect(Array.from(encodeText('Café Atendió ñ ¡Hola!', 'ascii')).map(c => String.fromCharCode(c)).join('')).toBe('Cafe Atendio n Hola!')
   const esperado = [0xA4, 0xA0, 0x82, 0xA1, 0xA2, 0xA3, 0xA5, 0xE0, 0xB5, 0x90]
   expect(encodeText('ñáéíóúÑÓÁÉ', 'cp858')).toEqual(esperado)
   expect(encodeText('ñáéíóúÑÓÁÉ', 'cp850')).toEqual(esperado)

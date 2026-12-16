@@ -49,7 +49,7 @@ for (const paper of PAPELES) {
 
       // Ticket simple: nunca productos; siempre los DOS totales.
       for (const p of PRODUCTOS) expect(txt.includes(p), `${caso} producto ${p}`).toBe(!ticket_simple)
-      expect(txt, caso).toContain('TOTAL USD:')
+      expect(txt, caso).toContain('TOTAL $:')
       if (ticket_simple || show_bs) expect(txt, caso).toContain('TOTAL Bs:')
       else expect(txt, caso).not.toContain('TOTAL Bs:')
       // Cada interruptor apagado = no aparece.
@@ -60,6 +60,7 @@ for (const paper of PAPELES) {
       // Fijos.
       expect(txt, caso).toContain('Powered by ActivoPOS.com')
       expect(txt, caso).not.toContain('939.7554')
+      expect(txt, caso).toContain('Documento no fiscal')
       // Nada se sale del papel.
       for (const l of txt.split('\n')) expect(l.length, `${caso} línea larga: «${l}»`).toBeLessThanOrEqual(cols)
     }
@@ -84,6 +85,7 @@ for (const paper of PAPELES) {
       expect(txt.includes('Cajera Uno'), caso).toBe(atendio)
       expect(txt.includes('$10.20'), caso).toBe(conDivisa)
       expect(txt, caso).not.toContain('939.7554')
+      expect(txt, caso).toContain('Powered by ActivoPOS.com')
       for (const l of txt.split('\n')) expect(l.length, `${caso} línea larga: «${l}»`).toBeLessThanOrEqual(cols)
     }
   })

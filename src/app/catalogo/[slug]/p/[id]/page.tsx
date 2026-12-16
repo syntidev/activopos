@@ -11,9 +11,13 @@ import { ProductoDetalle } from '../../ProductoDetalle'
 import type { PaymentMethod } from '../../CatalogoGrid'
 import { CatalogFooter } from '../../CatalogFooter'
 import styles from '../../catalogo.module.css'
+import { getSession } from '@/lib/auth'
+import { catalogoV2Activo } from '@/lib/catalog/v2'
+import { FichaV2 } from '../../v2/FichaV2'
 
 interface PageProps {
   params: { slug: string; id: string }
+  searchParams?: { vista?: string }
 }
 
 function parseImages(raw: string | null): string[] {
@@ -53,7 +57,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 const RELATED_MAX = 4
 
-export default async function ProductoPage({ params }: PageProps) {
+export default async function ProductoPage({ params, searchParams }: PageProps) {
   const productId = parseInt(params.id, 10)
   if (isNaN(productId)) notFound()
 
@@ -68,6 +72,15 @@ export default async function ProductoPage({ params }: PageProps) {
     },
   })
   if (!business || !isCatalogLive(business)) notFound()
+
+  // Catálogo estándar 360: mismo interruptor que la portada. La vista previa (?vista=v2) solo para el dueño o super_admin.
+  const v2 = catalogoV2Activo(business.settings)
+  if (v2 || searchParams?.vista === 'v2') {
+    const session = v2 ? null : await getSession()
+    if (v2 || session?.role === 'super_admin' || (session?.role === 'admin' && session.businessId === business.id)) {
+      return <FichaV2 slug={params.slug} businessId={business.id} productId={productId} vista={!v2} />
+    }
+  }
 
   const [product, rate, paymentMethods] = await Promise.all([
     prisma.product.findFirst({

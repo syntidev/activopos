@@ -64,5 +64,16 @@ export const NAV: NavLink[] = [
 export const navPara = (donde: NavDonde, n: NavNegocio, grupo?: NavGrupo): NavLink[] =>
   NAV.filter(l => l.mostrarEn.includes(donde) && (!grupo || l.grupo === grupo) && l.visible(n, donde))
 
+/** Rutas con parámetro (no van en menú/pie/barra): ficha de un producto y listado filtrado. Sufijo nativo, como `ruta`. */
+export const rutaFicha = (id: number): string => `/p/${id}`
+export const rutaListado = (filtro: { categoria?: string | null; buscar?: string | null } = {}): string => {
+  const base = NAV.find(l => l.id === 'tienda')!.ruta
+  const q = [
+    filtro.categoria ? `categoria=${encodeURIComponent(filtro.categoria)}` : null,
+    filtro.buscar?.trim() ? `buscar=${encodeURIComponent(filtro.buscar.trim())}` : null,
+  ].filter(Boolean).join('&')
+  return q ? `${base}?${q}` : base
+}
+
 /** Negocio sin datos: lo que ve el catálogo antes de cargar o fuera del layout (p. ej. /kit-200k). */
 export const NAV_NEGOCIO_BASE: NavNegocio = { deportes: [], hayMarcas: true, kit: false, kitMenu: false, paginas: [], tienda: true, garmin: false }

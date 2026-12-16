@@ -1,0 +1,3 @@
+2026-12-15T23:22:18.692Z
+390 px, CPU x4, 1,6 Mbps / 150 ms, next start local
+FICHA LCP 1.35 s · CLS 0.000 · elemento img[alt=ZZG Queso Blanco Duro] · img 7 KB · corridas 1.37 / 1.35 / 1.34 s

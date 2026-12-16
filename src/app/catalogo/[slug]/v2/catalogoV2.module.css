@@ -80,6 +80,8 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   line-height: 1.3;
+  white-space: nowrap; /* una línea aunque el encabezado lleve el botón del pedido (ficha) */
+  overflow: hidden;
 }
 
 .estadoAbierto { color: var(--gen-ok); }
@@ -216,6 +218,36 @@
   cursor: pointer;
 }
 
+/* ── Orden del listado (mismas opciones que el listado anterior) ── */
+.orden {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-4)) var(--space-1);
+  padding: 0 var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.orden::-webkit-scrollbar { display: none; }
+
+.ordenChip {
+  flex: none;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3-5);
+  border: 1px solid var(--gen-line);
+  border-radius: var(--radius-full);
+  background: var(--gen-bg);
+  color: var(--gen-ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ordenActivo { border-color: var(--gen-brand-ink); background: var(--gen-brand-soft); color: var(--gen-brand-ink); }
+.ordenChip:focus-visible { outline: 3px solid var(--gen-brand-ink); outline-offset: 2px; }
+
 /* ── Barra inferior del pedido (teléfono) ───────────────────── */
 .barra {
   position: fixed;
@@ -329,6 +361,9 @@
 
 .pieNombre { margin: 0; color: var(--gen-ink); font-size: var(--gen-text-nombre); font-weight: var(--weight-bold); }
 
+.pieContacto { display: flex; justify-content: center; gap: var(--space-2); margin: var(--space-2) 0 0; }
+.pieContacto .pieEnlace { gap: var(--space-1-5); color: var(--gen-wa); font-weight: var(--weight-semibold); }
+
 .pieLista {
   display: flex;
   flex-wrap: wrap;
@@ -386,6 +421,7 @@
     padding: 0 var(--space-6) var(--space-8);
   }
   .principal { padding: 0; }
+  .orden { margin: 0 0 var(--space-1); padding: 0; flex-wrap: wrap; }
   .seccion { padding-top: var(--space-6); }
   .seccion .gridFilas, .seccion .gridTarjetas { --ag-gap: var(--space-4); }
   .lateral {
@@ -403,3 +439,30 @@
 .pestana:hover { color: var(--gen-ink); }
 .pestanaActiva:hover { color: var(--gen-brand-ink); }
 .pieEnlace:hover, .infoBtn:hover { color: var(--gen-ink); }
+
+/* ── Ficha (teléfono): botón del pedido en el encabezado, porque la barra inferior es la del producto ── */
+.pedidoBtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--gen-brand-ink);
+  color: var(--gen-on-brand);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pedidoCant { white-space: nowrap; }
+.pedidoBtn:focus-visible { outline: 3px solid var(--gen-brand-ink); outline-offset: 2px; }
+
+@media (min-width: 1024px) {
+  .pedidoBtn { display: none; }
+}

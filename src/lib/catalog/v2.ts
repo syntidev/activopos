@@ -10,8 +10,16 @@ export function catalogoV2Activo(settings: unknown): boolean {
   return ((settings ?? {}) as Record<string, unknown>).catalogo_v2 === true
 }
 
-/** Paso de la venta por peso en el catálogo 360 (kg): 5 pasos del POS (WEIGHT_STEP = 0,1 kg). El primer "+" agrega este paso. */
-export const KG_PASO = 0.5
+/**
+ * Paso de la venta por peso en el catálogo 360 (kg) — UNA sola constante para portada, listado y ficha v2.
+ * Hoy 0,5 kg (5 pasos del POS, WEIGHT_STEP = 0,1) para que el cliente no toque cinco veces el "+". DECISIÓN PENDIENTE DE CARLOS:
+ * si se elige el paso del POS, cambiar solo este valor (0.1); los controles, la barra y el pedido lo leen de aquí.
+ * El primer "+" agrega este paso; el servidor valida la cantidad decimal al crear el pedido.
+ */
+export const WEIGHT_STEP_CATALOGO_V2 = 0.5
+
+/** Anchos (px) de las fotos de la ficha 360 (srcset). GET /api/catalog/[slug]/foto/[id] solo sirve estos. */
+export const FOTO_ANCHOS = [400, 720, 1080] as const
 
 /** Redondeo a gramos: evita 0.30000000000000004 al sumar pasos. */
 export const redondearKg = (n: number): number => Math.round(n * 1000) / 1000

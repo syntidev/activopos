@@ -10,10 +10,12 @@ import type { CatalogProduct, PaymentMethod } from '../CatalogoGrid'
 import { CatalogFooter } from '../CatalogFooter'
 import { CATALOG_WHERE_FILTER, computeAvailability, effectiveStock, isOutOfStock, isCatalogLive , stockDisplayOf } from '@/lib/catalog'
 import styles from '../catalogo.module.css'
+import { catalogoV2Activo } from '@/lib/catalog/v2'
+import { ListadoV2 } from '../v2/ListadoV2'
 
 interface PageProps {
   params: { slug: string }
-  searchParams: { categoria?: string; sub?: string }
+  searchParams: { categoria?: string; sub?: string; buscar?: string; q?: string; pagina?: string; orden?: string; vista?: string }
 }
 
 function parseImages(raw: string | null): string[] {
@@ -69,6 +71,11 @@ export default async function CatalogoProductosPage({ params, searchParams }: Pa
     session?.role === 'super_admin' ||
     (session?.role === 'admin' && session.businessId === business.id)
   if (!isOwnerPreview && !isCatalogLive(business)) notFound()
+
+  // Catálogo estándar 360: mismo interruptor que la portada (o la vista previa del dueño con ?vista=v2).
+  if (catalogoV2Activo(business.settings) || (isOwnerPreview && searchParams.vista === 'v2')) {
+    return <ListadoV2 slug={params.slug} businessId={business.id} vista={!catalogoV2Activo(business.settings)} params={searchParams} />
+  }
 
   const [products, rate, stockEntries, paymentMethods, dbCategories] = await Promise.all([
     prisma.product.findMany({

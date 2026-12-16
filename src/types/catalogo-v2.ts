@@ -78,3 +78,33 @@ export interface PedidoRecibidoV2 {
   /** ISO. Pasadas 24 h el pedido sin pago vence (ver pedido_vence_horas) y la tarjeta se descarta. */
   creado:     string
 }
+
+/** Foto de la ficha: original + srcset redimensionado (GET /api/catalog/[slug]/foto/[id]). */
+export interface FotoV2 {
+  src:    string
+  srcSet: string
+}
+
+/** Talla/color/opción de la ficha. Las agotadas se muestran tachadas y no se pueden elegir. */
+export interface VarianteV2 {
+  id:          number
+  tipo:        string
+  valor:       string
+  /** Recargo sobre el precio base (USD). */
+  extraUsd:    number
+  agotada:     boolean
+  /** Tope de cantidad (existencia o tope fijo si el negocio oculta existencias). */
+  tope:        number
+  /** "S-Azul" en variantes combinadas (talla+color); null en las simples. */
+  combinacion: string | null
+  grupo:       string | null
+  sku:         string | null
+}
+
+/** Ficha de producto del catálogo 360: lo de la lista + descripción, galería y variantes. */
+export interface FichaProductoV2 extends ProductoV2 {
+  descripcion:  string | null
+  subcategoria: string | null
+  fotos:        FotoV2[]
+  variantes:    VarianteV2[]
+}

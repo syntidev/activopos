@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { AlertTriangle, ImageOff, Loader2, MapPin, MessageCircle, Minus, Plus, X } from 'lucide-react'
 import { useCart, WEIGHT_STEP } from '../CartContext'
 import { CheckoutPaymentKind } from '@/components/catalog/CheckoutPaymentKind'
-import { KG_PASO, fmtBs, fmtKg, fmtUsd } from '@/lib/catalog/v2'
+import { WEIGHT_STEP_CATALOGO_V2, fmtBs, fmtKg, fmtUsd } from '@/lib/catalog/v2'
 import type { NegocioV2, PedidoRecibidoV2, TasaV2 } from '@/types/catalogo-v2'
 import { usePedido } from './usePedido'
 import styles from './pedido.module.css'
@@ -12,7 +12,7 @@ import styles from './pedido.module.css'
 interface Props {
   negocio:    NegocioV2
   tasa:       TasaV2
-  /** Productos que se venden por peso (cantidad en kg, paso KG_PASO). */
+  /** Productos que se venden por peso (cantidad en kg, paso WEIGHT_STEP_CATALOGO_V2). */
   porPeso:    ReadonlySet<number>
   /** Teléfono: pantalla completa abierta. En computador el pedido vive en el panel lateral y esto no aplica. */
   abierto:    boolean
@@ -94,7 +94,7 @@ export function PedidoUnaPantalla({ negocio, tasa, porPeso, abierto, escritorio,
           <ul className={styles.lineas} aria-label="Productos del pedido">
             {cart.map(i => {
               const kg = i.by_weight === true || (porPeso.has(i.product_id) && i.variant_id === undefined)
-              const paso = kg ? KG_PASO : 1
+              const paso = kg ? WEIGHT_STEP_CATALOGO_V2 : 1
               // CartContext: las líneas marcadas by_weight se mueven en pasos del POS (0,1 kg); las demás, en la cantidad dada.
               const mover = (kgOUnidades: number): void => updateCartQty(i.product_id, i.variant_id, i.by_weight ? Math.round(kgOUnidades / WEIGHT_STEP) : kgOUnidades)
               const cant = kg ? fmtKg(i.qty) : String(i.qty)

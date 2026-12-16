@@ -1640,4 +1640,11 @@
   --gen-text-bs:       0.875rem;   /* 14 px */
   --gen-text-titulo:   1.125rem;   /* 18 px */
   --gen-text-total:    1.25rem;    /* 20 px */
+  /* Ficha 360 (/p/[id]): $ y Bs con el MISMO tamaño y peso; miniaturas de la galería en computador. */
+  --gen-text-precio-ficha: 1.375rem; /* 22 px */
+  --gen-text-nombre-ficha: 1.375rem; /* 22 px teléfono */
+  --gen-text-nombre-ficha-lg: 1.75rem; /* 28 px computador */
+  --gen-mini-w:        64px;
+  --gen-mini-h:        80px;
+  --gen-punto:         6px;
 }

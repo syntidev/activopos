@@ -41,6 +41,9 @@ function limpiar(): void {
   if (!id) return
   sql(`UPDATE orders SET sale_id=NULL WHERE business_id=${id}`)
   sql(`DELETE sp FROM sale_payments sp JOIN sales s ON s.id=sp.sale_id WHERE s.business_id=${id}`)
+  // Devoluciones (caso 6 cancela un cobrado tras devolverlo): antes que las ventas y sus líneas.
+  sql(`DELETE ri FROM return_items ri JOIN returns r ON r.id=ri.return_id WHERE r.business_id=${id}`)
+  sql(`DELETE FROM returns WHERE business_id=${id}`)
   sql(`DELETE si FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.business_id=${id}`)
   sql(`DELETE FROM sales WHERE business_id=${id}`)
   sql(`DELETE FROM activity_logs WHERE business_id=${id}`)

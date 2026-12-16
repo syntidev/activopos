@@ -56,3 +56,7 @@ SELECT 267, 'ZZ D General', 0, 1 WHERE NOT EXISTS (SELECT 1 FROM categories WHER
 -- Alta rápida (alta-rapida, alta-rapida-camara) elige la categoría "Accesorios" del 267 por etiqueta.
 INSERT INTO categories (business_id, name, sort_order, active)
 SELECT 267, 'Accesorios', 1, 1 WHERE NOT EXISTS (SELECT 1 FROM categories WHERE business_id = 267 AND name = 'Accesorios');
+
+-- "Efectivo Bs" en el 267: pos-core (T05) cobra con ese medio, como el negocio demo de prisma/seed.ts.
+INSERT INTO payment_methods (business_id, name, type, is_active, is_financing, sort_order)
+SELECT 267, 'Efectivo Bs', 'cash', 1, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM payment_methods WHERE business_id = 267 AND name = 'Efectivo Bs');

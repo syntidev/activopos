@@ -33,7 +33,7 @@ export function ensureDemoZz(): DemoZz {
   const adminId = idDe(`SELECT id FROM users WHERE business_id=${bid} AND role='admin' ORDER BY id LIMIT 1`)
   const cashierId = idDe(`SELECT id FROM users WHERE business_id=${bid} AND role='cashier' ORDER BY id LIMIT 1`)
 
-  // Los mismos medios que prisma/seed.ts (pos-core cobra con "Efectivo Bs"); se agrega solo el que falte, por nombre.
+  // Los mismos medios que prisma/seed.ts; se agrega solo el que falte, por nombre.
   const metodos: [string, string][] = [['Efectivo Bs', 'cash'], ['Efectivo USD', 'cash'], ['Pago Móvil', 'transfer'], ['Zelle', 'zelle']]
   metodos.forEach(([nombre, tipo], i) => {
     if (!idDe(`SELECT COUNT(*) FROM payment_methods WHERE business_id=${bid} AND name='${nombre}'`)) {

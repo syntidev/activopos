@@ -1637,7 +1637,6 @@
   --gen-logo-cabecera: 56px;
   --gen-text-cabecera: 1.5rem;     /* 24 px: nombre en la cabecera simple (sin portada) */
   --gen-text-cabecera-lg: 1.875rem; /* 30 px */
-  --gen-text-pedido-enc: 0.75rem;  /* 12 px: $ y Bs (mismo tamaño) del pedido en el encabezado del teléfono; el total grande va en la barra */
   --gen-foto-fila:     76px;
   --gen-logo:          36px;
   --gen-radius:        12px;
@@ -1657,4 +1656,12 @@
   --gen-mini-w:        64px;
   --gen-mini-h:        80px;
   --gen-punto:         6px;
+  /* Fase 4 (impeccable) ─ contador de la bolsa (badge en línea: nunca sobre el ícono), precio de la fila ($ protagonista,
+     Bs secundario, siempre en dos líneas), filete de las fotos, desvanecido de los chips y espaciado de palabras de la display. */
+  --gen-badge:         20px;
+  --gen-text-badge:    0.75rem;    /* 12 px, negrita */
+  --gen-text-usd:      1rem;       /* 16 px: $ de la fila y la tarjeta (protagonista) */
+  --gen-foto-filete:   rgba(17, 24, 39, 0.08);
+  --gen-fade-w:        32px;
+  --gen-display-word:  0.08em;
 }

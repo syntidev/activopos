@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import { ImageOff, Share2 } from 'lucide-react'
 import type { FotoV2 } from '@/types/catalogo-v2'
 import f from './ficha.module.css'
+import { desplazamiento } from './hooks'
 
 interface Props {
   fotos:  FotoV2[]
@@ -31,7 +32,7 @@ export function Galeria({ fotos, nombre }: Props) {
   const ir = useCallback((i: number): void => {
     const el = pista.current
     if (!el) return
-    el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' })
+    el.scrollTo({ left: i * el.clientWidth, behavior: desplazamiento() })
     setActual(i)
   }, [])
 

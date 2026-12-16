@@ -16,7 +16,7 @@ import { Franja } from './Franja'
 import { Portada } from './Portada'
 import { type EnlacePie } from './Pie'
 import { useEnlaceV2 } from './enlaces'
-import { useCoincidencia } from './hooks'
+import { desplazamiento, useCoincidencia } from './hooks'
 import styles from './catalogoV2.module.css'
 
 interface Props {
@@ -62,19 +62,37 @@ export function CatalogoV2({ datos, pie, razonSocial, sinonimos = NO_SYNONYMS }:
     ...visibles.map(s => ({ id: s.id, nombre: s.nombre })),
   ], [masPedidos.length, filtrando, visibles])
 
-  // Scroll-spy: la pestaña activa es la sección que cruza la franja bajo el encabezado y las pestañas.
+  // Scroll-spy: la pestaña activa es la ÚLTIMA sección cuyo inicio ya pasó bajo el encabezado y las pestañas; al llegar al final
+  // de la página, la última sección (una sección corta al final nunca alcanza la franja superior). Un cálculo por cuadro.
   const refs = useRef<Map<string, HTMLElement>>(new Map())
   const registrar = (id: string) => (el: HTMLElement | null): void => { if (el) refs.current.set(id, el); else refs.current.delete(id) }
   const saltando = useRef(false)
   useEffect(() => {
-    const obs = new IntersectionObserver(entradas => {
+    let cuadro = 0
+    const calcular = (): void => {
+      cuadro = 0
       if (saltando.current) return
-      const vis = entradas.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
-      const id = vis?.target.getAttribute('data-seccion')
-      if (id) setActiva(id)
-    }, { rootMargin: '-120px 0px -60% 0px', threshold: 0 })
-    refs.current.forEach(el => obs.observe(el))
-    return () => obs.disconnect()
+      const secciones = Array.from(refs.current.values()).sort((a, b) => a.offsetTop - b.offsetTop)
+      if (secciones.length === 0) return
+      const raiz = document.documentElement
+      const alFinal = window.scrollY + window.innerHeight >= raiz.scrollHeight - 2
+      // La franja es la misma a la que salta una pestaña: el scroll-margin-top de las secciones (encabezado + pestañas).
+      const linea = parseFloat(getComputedStyle(secciones[0]).scrollMarginTop || '0') + 1
+      let actual: HTMLElement | null = null
+      for (const el of secciones) if (el.getBoundingClientRect().top <= linea) actual = el
+      if (alFinal) actual = secciones[secciones.length - 1]
+      // Por encima de la primera sección (portada, franja) ninguna pestaña queda marcada.
+      setActiva(actual?.getAttribute('data-seccion') ?? null)
+    }
+    const alMover = (): void => { if (!cuadro) cuadro = window.requestAnimationFrame(calcular) }
+    calcular()
+    window.addEventListener('scroll', alMover, { passive: true })
+    window.addEventListener('resize', alMover)
+    return () => {
+      window.removeEventListener('scroll', alMover)
+      window.removeEventListener('resize', alMover)
+      if (cuadro) window.cancelAnimationFrame(cuadro)
+    }
   }, [pestanas])
 
   const irA = useCallback((id: string): void => {
@@ -82,7 +100,7 @@ export function CatalogoV2({ datos, pie, razonSocial, sinonimos = NO_SYNONYMS }:
     if (!el) return
     setActiva(id)
     saltando.current = true
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.scrollIntoView({ behavior: desplazamiento(), block: 'start' })
     window.setTimeout(() => { saltando.current = false }, 700)
     history.replaceState(null, '', `#${id}`)
   }, [])

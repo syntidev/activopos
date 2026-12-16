@@ -22,7 +22,7 @@ const waTexto = (telefono: string, texto: string): string =>
 /**
  * Control de la fila/tarjeta: "+" (44 px, borde del color de marca) que pasa a "− N +" relleno.
  * Por peso: "− 0,5 kg +" (paso WEIGHT_STEP_CATALOGO_V2, cantidad decimal; el pedido la valida en el servidor). Con tallas/colores, "+" abre la ficha.
- * Agotado: "Agotado hoy" + "Avísame" (WhatsApp). Sin precio o "bajo pedido": "Consultar" (WhatsApp).
+ * Agotado: "Avísame" (WhatsApp); el "Agotado hoy" va en la fila, bajo el precio. Sin precio o "bajo pedido": "Consultar" (WhatsApp).
  */
 export function ControlCantidad({ producto: p, telefono }: Props) {
   const { cart, addToCart, updateCartQty } = useCart()
@@ -39,17 +39,13 @@ export function ControlCantidad({ producto: p, telefono }: Props) {
   }
 
   if (p.estado === 'agotado') {
-    return (
-      <div className={styles.agotado}>
-        <span className={styles.agotadoTexto}>Agotado hoy</span>
-        {telefono && (
-          <a className={styles.avisame} href={waTexto(telefono, `Hola, avísame cuando vuelva a haber: ${p.nombre}`)}
-            target="_blank" rel="noopener noreferrer" aria-label={`Avísame cuando vuelva ${p.nombre}`}>
-            <Bell size={16} aria-hidden="true" />Avísame
-          </a>
-        )}
-      </div>
-    )
+    // "Agotado hoy" lo muestra la fila bajo el precio; aquí queda solo la acción.
+    return telefono ? (
+      <a className={styles.avisame} href={waTexto(telefono, `Hola, avísame cuando vuelva a haber: ${p.nombre}`)}
+        target="_blank" rel="noopener noreferrer" aria-label={`Avísame cuando vuelva ${p.nombre}`}>
+        <Bell size={16} aria-hidden="true" />Avísame
+      </a>
+    ) : null
   }
 
   if (p.estado === 'consultar') {

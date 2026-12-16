@@ -47,8 +47,10 @@ for (const [ancho, alto] of [[390, 844], [768, 1024], [1280, 800], [1568, 900]] 
       await articulo(page, 'ZZF Lápiz Mongol').getByRole('button', { name: /^Agregar uno más/ }).click()
       const total = 2.4 + 1.1 + 0.35 * 2
       await expect(enc.getByTestId('encabezado-pedido-cant')).toHaveText('4')
-      await expect(btn).toContainText(usd(total))
-      await expect(btn).toContainText(bs(total))
+      // F4: los montos van en la bolsa solo en computador; en teléfono el acceso con montos es la barra inferior.
+      const conMontos = telefonoUi ? page.getByTestId('barra-pedido') : btn
+      await expect(conMontos).toContainText(usd(total))
+      await expect(conMontos).toContainText(bs(total))
       // El contador es la suma del carrito guardado (no un número aparte).
       const suma = await page.evaluate(() => {
         const k = Object.keys(localStorage).find(x => /cart/i.test(x))

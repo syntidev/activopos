@@ -33,7 +33,10 @@ const INICIO = NAV.find(l => l.id === 'inicio')!.ruta
 
 const iniciales = (n: string): string => n.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('')
 
-/** Encabezado de una fila: logo (o iniciales sobre el color de marca), nombre, estado REAL, búsqueda, información y el pedido. */
+/**
+ * Encabezado de una fila: logo (o iniciales sobre el color de marca), nombre (una línea, con elipsis), estado REAL, búsqueda,
+ * información y la bolsa del pedido con su contador. Los montos van en la bolsa solo desde 1024 px.
+ */
 export function Encabezado({ negocio, onBuscar, onInfo, barra, pedido }: Props) {
   const href = useEnlaceV2()
   const lleva = [pedido.unidades > 0 ? String(pedido.unidades) : null, pedido.kg > 0 ? fmtKg(pedido.kg) : null].filter(Boolean).join(' · ')
@@ -67,13 +70,13 @@ export function Encabezado({ negocio, onBuscar, onInfo, barra, pedido }: Props) 
       </button>
       <button type="button" className={`${styles.pedidoBtn} ${hay ? styles.pedidoLleno : ''}`} onClick={pedido.onAbrir}
         aria-label={hay ? `Ver pedido: ${lleva} · ${usd} · ${bs}` : 'Ver pedido (vacío)'} data-testid="encabezado-pedido">
-        <span className={styles.pedidoIcono}>
-          <ShoppingBag size={20} aria-hidden="true" />
-          {hay && <span className={styles.pedidoCant} aria-hidden="true" data-testid="encabezado-pedido-cant">{pedido.unidades + pedido.lineasKg}</span>}
-        </span>
+        <ShoppingBag size={22} aria-hidden="true" className={styles.pedidoIcono} data-testid="encabezado-pedido-icono" />
+        {/* Contador en línea junto a la bolsa (nunca encima): no tapa el ícono y no se sale del botón. */}
+        {hay && <span className={styles.pedidoCant} aria-hidden="true" data-testid="encabezado-pedido-cant">{pedido.unidades + pedido.lineasKg}</span>}
         {hay && <span className="sr-only">{lleva}</span>}
+        {/* Montos solo en computador: en teléfono el acceso con montos es la barra inferior (uno solo). */}
         {hay && (
-          <span className={styles.pedidoMontos}>
+          <span className={styles.pedidoMontos} data-testid="encabezado-pedido-montos">
             <b>{usd}</b>
             <span>{bs}</span>
           </span>

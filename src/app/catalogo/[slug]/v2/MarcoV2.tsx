@@ -10,7 +10,7 @@ import { PedidoUnaPantalla } from './PedidoUnaPantalla'
 import { PedidoRecibido } from './PedidoRecibido'
 import { InfoNegocio } from './InfoNegocio'
 import { Pie, type EnlacePie } from './Pie'
-import { useEscritorio, useResumenPedido } from './hooks'
+import { desplazamiento, useEscritorio, useResumenPedido } from './hooks'
 import styles from './catalogoV2.module.css'
 
 interface Props {
@@ -65,7 +65,7 @@ export function MarcoV2({ negocio, tasa, pie, razonSocial, porPeso, barraBusqued
     setRecibido(p)
     setPendientes(leerPedidosRecibidos(negocio.slug).length)
     setPedidoAbierto(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: desplazamiento() })
   }, [negocio.slug])
   const cerrarPedido = useCallback(() => setPedidoAbierto(false), [])
   const lateral = useRef<HTMLElement>(null)
@@ -75,7 +75,7 @@ export function MarcoV2({ negocio, tasa, pie, razonSocial, porPeso, barraBusqued
     const panel = lateral.current
     if (!panel) return
     const r = panel.getBoundingClientRect()
-    if (r.top < 0 || r.bottom > window.innerHeight) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    if (r.top < 0 || r.bottom > window.innerHeight) panel.scrollIntoView({ behavior: desplazamiento(), block: 'nearest' })
     panel.querySelector<HTMLElement>('[data-testid="pedido"]')?.focus({ preventScroll: true })
   }, [escritorio])
   const cerrarInfo = useCallback(() => setInfo(false), [])
@@ -122,7 +122,7 @@ export function MarcoV2({ negocio, tasa, pie, razonSocial, porPeso, barraBusqued
         </div>
 
         <Pie slug={negocio.slug} nombre={negocio.nombre} razonSocial={razonSocial} enlaces={pie} telefono={negocio.telefono}
-          onBuscar={() => (escritorio ? window.scrollTo({ top: 0, behavior: 'smooth' }) : onBuscar())} onInfo={() => setInfo(true)} />
+          onBuscar={() => (escritorio ? window.scrollTo({ top: 0, behavior: desplazamiento() }) : onBuscar())} onInfo={() => setInfo(true)} />
 
         {!escritorio && !pedidoAbierto && !barraPropia && (
           <BarraPedido unidades={unidades} kg={kg} totalUsd={subtotalUsd} tasa={tasa.valor} onVer={abrirPedido} />

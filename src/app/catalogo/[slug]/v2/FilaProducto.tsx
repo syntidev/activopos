@@ -23,7 +23,9 @@ export interface FilaProductoProps {
 }
 
 /**
- * Fila de producto (B · Mostrador rápido): foto 76 px, nombre a 2 líneas, "$X · Bs. Y" en una línea y el control a la derecha.
+ * Fila de producto (B · Mostrador rápido): foto 76 px; arriba el nombre (2 líneas) a todo el ancho; abajo el precio —$ protagonista
+ * y Bs secundario, SIEMPRE en dos líneas, el mismo patrón en todas las filas— y el control a su derecha. Como el control vive
+ * en la fila del precio, "+" y "− N +" nunca le quitan ancho al nombre.
  * El nombre es el enlace a la ficha y cubre toda la fila (el control queda por encima). Sin estrellas ni sellos inventados.
  */
 export function FilaProducto({ producto: p, tasa, telefono, bsSoloTotal, forma = 'fila', prioridad = false }: FilaProductoProps) {
@@ -31,7 +33,8 @@ export function FilaProducto({ producto: p, tasa, telefono, bsSoloTotal, forma =
   const conPrecio = p.precioUsd > 0 && p.estado !== 'consultar'
   const unidad = p.porPeso ? '/kg' : ''
   return (
-    <article className={`${forma === 'tarjeta' ? styles.tarjeta : styles.fila} ${p.estado === 'agotado' ? styles.apagado : ''}`}>
+    <article className={`${forma === 'tarjeta' ? styles.tarjeta : styles.fila} ${p.estado === 'agotado' ? styles.apagado : ''}`}
+      data-peso={p.porPeso ? '' : undefined}>
       <div className={styles.foto}>
         {p.foto ? (
           <FotoProducto src={p.foto} prioridad={prioridad} />
@@ -43,20 +46,18 @@ export function FilaProducto({ producto: p, tasa, telefono, bsSoloTotal, forma =
         <h3 className={styles.nombre}>
           <Link href={href(rutaFicha(p.id))} prefetch={false} className={styles.enlace} data-catalog-card>{p.nombre}</Link>
         </h3>
-        {conPrecio ? (
-          <p className={styles.precio}>
-            <span className={styles.usd}>{fmtUsd(p.precioUsd)}{unidad}</span>
-            {!bsSoloTotal && (
-              <>
-                <span className={styles.sep} aria-hidden="true"> · </span>
-                <span className={styles.bs}>{fmtBs(p.precioUsd, tasa)}{unidad}</span>
-              </>
-            )}
-          </p>
-        ) : (
-          <p className={styles.precioNota}>Precio a consultar</p>
-        )}
-        {p.pocas && p.estado === 'disponible' && <p className={styles.pocas}>Quedan pocas</p>}
+        <div className={styles.precioBloque}>
+          {conPrecio ? (
+            <p className={styles.precio} data-testid="precio-fila">
+              <span className={styles.usd}>{fmtUsd(p.precioUsd)}{unidad}</span>
+              {!bsSoloTotal && <span className={styles.bs}>{fmtBs(p.precioUsd, tasa)}{unidad}</span>}
+            </p>
+          ) : (
+            <p className={styles.precioNota}>Precio a consultar</p>
+          )}
+          {p.pocas && p.estado === 'disponible' && <p className={styles.pocas}>Quedan pocas</p>}
+          {p.estado === 'agotado' && <p className={styles.agotadoTexto}>Agotado hoy</p>}
+        </div>
       </div>
       <div className={styles.control}>
         <ControlCantidad producto={p} telefono={telefono} />

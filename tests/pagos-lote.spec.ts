@@ -2,6 +2,7 @@ import { test, expect, request as pwRequest, type APIRequestContext } from '@pla
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
 import { ownBusiness } from './helpers/own-business'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Lote de pagos: (a) cash/movement valida el método (tenant + activo), (b) sales y sales/[id]/pay rechazan métodos inactivos,
@@ -64,8 +65,8 @@ test.beforeAll(async () => {
   sql(`INSERT INTO products (business_id,name,images,price_per_unit_usd,sale_mode,product_type,active,available_in_pos,show_in_catalog,catalog_visibility,is_available,availability,updated_at)
        VALUES (${BID},'${PRODUCTO}','[]',5,'service','simple',1,1,1,'visible',1,'in_stock',NOW(3))`)
   productId = Number(sql(`SELECT id FROM products WHERE business_id=${BID} AND name='${PRODUCTO}'`))
-  ajeno = Number(sql(`SELECT id FROM payment_methods WHERE business_id=217 ORDER BY id LIMIT 1`)) // solo lectura: método del negocio B
-  expect(ajeno, 'hace falta un método del negocio 217 (ZZB)').toBeGreaterThan(0)
+  ajeno = Number(sql(`SELECT id FROM payment_methods WHERE business_id=${zzbId()} ORDER BY id LIMIT 1`)) // solo lectura: método del negocio B (zzb-pruebas, antes 217 fijo)
+  expect(ajeno, 'hace falta un método del negocio zzb-pruebas (ZZB)').toBeGreaterThan(0)
 
   admin = await ctx(ADMIN, BID, 'admin')
   const superRow = sql("SELECT CONCAT(id,'|',business_id) FROM users WHERE role='super_admin' ORDER BY id LIMIT 1").split('|').map(Number)

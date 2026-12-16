@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Corrección visual del pie premium: crédito completo que no se cruza con el aviso de cookies, enlaces sin el azul por defecto,
@@ -9,7 +10,7 @@ import { sql } from './alta-helpers'
  */
 const BASE = process.env.E2E_BASE_URL ?? ''
 const HOME = '/catalogo-premium/zzb-pruebas'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const AZULES_POR_DEFECTO = ['rgb(37, 99, 235)', 'rgb(0, 0, 238)']
 
 interface Rect { top: number; bottom: number; left: number; right: number }

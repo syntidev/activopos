@@ -2,13 +2,12 @@
  * Certificación: Servicios siempre disponibles + Stock visible en catálogo
  * Sprint 10 | CLI-D
  *
- * Pre-condiciones:
- *   - Servidor en localhost:3000
- *   - Producto "Corte de Cabello" (sale_mode=service) en DB
- *   - Catálogo activo en slug "demo"
- *   - Producto "Arepa con Pollo" con stock > 0 en catálogo
+ * Pre-condiciones: las siembra auth.setup.ts en el negocio propio "ZZ Demo Pruebas" (tests/helpers/demo-zz.ts):
+ *   "Corte de Cabello" (sale_mode=service), "Audífonos Bluetooth" (stock 0), "Arepa con Pollo" (stock > 0),
+ *   catálogo activo en DEMO_SLUG. Servidor: E2E_BASE_URL (por defecto localhost:3000).
  */
 import { test, expect } from '@playwright/test'
+import { DEMO_SLUG } from './helpers/demo-zz'
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 
@@ -67,7 +66,7 @@ test.describe('Servicios sin restricción de stock — POS', () => {
 
 test.describe('Stock visible en catálogo público', () => {
   test('C01 — catálogo carga y muestra productos', async ({ page }) => {
-    const resp = await page.goto(`${BASE_URL}/catalogo/demo`)
+    const resp = await page.goto(`${BASE_URL}/catalogo/${DEMO_SLUG}`)
     await page.waitForLoadState('networkidle')
     expect(resp?.status()).toBe(200)
     // Al menos un producto visible
@@ -75,7 +74,7 @@ test.describe('Stock visible en catálogo público', () => {
   })
 
   test('C02 — producto con stock muestra cantidad disponible', async ({ page }) => {
-    await page.goto(`${BASE_URL}/catalogo/demo`)
+    await page.goto(`${BASE_URL}/catalogo/${DEMO_SLUG}`)
     await page.waitForLoadState('networkidle')
 
     // "Arepa con Pollo" tiene stock ~47 — debe mostrar "47 disponibles" o "X disponibles"
@@ -87,7 +86,7 @@ test.describe('Stock visible en catálogo público', () => {
   })
 
   test('C03 — servicio en catálogo muestra "Disponible" (sin stock)', async ({ page }) => {
-    await page.goto(`${BASE_URL}/catalogo/demo`)
+    await page.goto(`${BASE_URL}/catalogo/${DEMO_SLUG}`)
     await page.waitForLoadState('networkidle')
 
     // Servicios (Corte de Cabello, Manicure, Delivery) deben mostrar badge "Disponible"
@@ -103,7 +102,7 @@ test.describe('Stock visible en catálogo público', () => {
   })
 
   test('C04 — producto sin stock muestra "Sin stock" en catálogo', async ({ page }) => {
-    await page.goto(`${BASE_URL}/catalogo/demo`)
+    await page.goto(`${BASE_URL}/catalogo/${DEMO_SLUG}`)
     await page.waitForLoadState('networkidle')
     // Debe existir al menos un badge de "Sin stock" para productos físicos sin inventario
     // (Audífonos, Cable USB-C, etc.)

@@ -1,11 +1,12 @@
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Datos de la Tienda premium para el negocio de pruebas 217, SOLO en una base temporal (TEST_DB=..._tmp).
  * 38 productos: Running 16 (solo Hombre/Mujer), Ciclismo 12, Natación 8, Ecuestre 2 (menos de 3: no debe salir);
  * 13 marcas con productos (una sin logo) y una marca sin productos.
  */
-export const BIZ = 217
+export const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 export const SLUG = 'zzb-pruebas'
 
 export const MARCAS = ['Garmin', 'Shimano', 'Giro', 'Oakley', 'Kask', 'Zafeti', 'Saucony', 'Asics', 'Speedo', 'Arena', 'Trek', 'Scott', 'Sin Logo']
@@ -29,7 +30,7 @@ export function sembrarTienda(): void {
   const [calzado, cascos, bicis] = categorias.map(n => ids(`SELECT id FROM categories WHERE business_id=${BIZ} AND name='${n}'`)[0])
   const marcas = MARCAS.map(n => ids(`SELECT id FROM brands WHERE business_id=${BIZ} AND name='${n}'`)[0])
   const productos = ids(`SELECT id FROM products WHERE business_id=${BIZ} ORDER BY id`)
-  if (productos.length < 38) throw new Error('El negocio 217 necesita al menos 38 productos')
+  if (productos.length < 38) throw new Error(`El negocio ${BIZ} (zzb-pruebas) necesita al menos 38 productos`)
 
   sql(`UPDATE products SET active=0 WHERE business_id=${BIZ}`)
   productos.slice(0, 38).forEach((id, i) => {

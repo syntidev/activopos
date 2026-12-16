@@ -15,14 +15,17 @@ test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
 
 const IMG = ['/brand/cashea.png', '/activopos-logo-flat-positive.svg', '/activopos-logo-negative.svg']
-const MOVIL = '/storage/tenants/217/zzb-movil.webp' // la API solo acepta rutas propias (/storage/tenants/…)
+// Rutas del negocio propio (antes con el 217 fijo): se fijan en beforeAll, cuando ya se conoce su id.
+let MOVIL = '' // la API solo acepta rutas propias (/storage/tenants/…)
 let bid = 0
 const q = (query: string): string => sql(query.replace(/@BID/g, String(bid)))
 
-const ARCHIVO_MOVIL = path.join(__dirname, '..', 'storage', 'tenants', '217', 'zzb-movil.webp')
+let ARCHIVO_MOVIL = ''
 
 test.beforeAll(() => {
   bid = ensureOwnBusiness()
+  MOVIL = `/storage/tenants/${bid}/zzb-movil.webp`
+  ARCHIVO_MOVIL = path.join(__dirname, '..', 'storage', 'tenants', String(bid), 'zzb-movil.webp')
   fs.mkdirSync(path.dirname(ARCHIVO_MOVIL), { recursive: true })
   fs.copyFileSync(path.join(__dirname, '..', 'public', 'activopos-logo-flat-positive.png'), ARCHIVO_MOVIL) // existe de verdad: un 404 haría que la imagen se retire
   q("UPDATE businesses SET catalog_cover_path='" + IMG[0] + "', catalog_cover_path_2='" + IMG[1] + "', catalog_cover_path_3='" + IMG[2] + "', settings=JSON_SET(settings,'$.carta_cover_meta',JSON_OBJECT('1',JSON_OBJECT('mobile_path','" + MOVIL + "','focus_x',20,'focus_y',70,'show_on','all'),'2',JSON_OBJECT('mobile_path',NULL,'focus_x',50,'focus_y',50,'show_on','desktop'),'3',JSON_OBJECT('mobile_path',NULL,'focus_x',50,'focus_y',50,'show_on','mobile'))) WHERE id=@BID")
@@ -77,7 +80,7 @@ test('panel: clic en la miniatura marca el enfoque (cruz), vista previa teléfon
 test('slider premium: "Mostrar en" filtra slides y puntos; sin imagen móvil conserva su proporción (no 4:5)', async ({ page }) => {
   const slide = (n: number, show: string, img: string) => "JSON_OBJECT('title','S" + n + "','subtitle','x','cta_text','Ver','cta_link','/catalogo-premium/" + OWN_SLUG + "','image_url','" + img + "','show_on','" + show + "')"
   q("DELETE FROM landing_sections WHERE business_id=@BID AND type='event_slider'")
-  q("INSERT INTO landing_sections (business_id,type,`order`,visible,config,created_at,updated_at) VALUES (@BID,'event_slider',1,1,JSON_OBJECT('slides',JSON_ARRAY(" + [slide(1, 'all', '/storage/tenants/217/x.webp'), slide(2, 'desktop', '/storage/tenants/217/y.webp'), slide(3, 'mobile', '/storage/tenants/217/z.webp')].join(',') + ")),NOW(3),NOW(3))")
+  q("INSERT INTO landing_sections (business_id,type,`order`,visible,config,created_at,updated_at) VALUES (@BID,'event_slider',1,1,JSON_OBJECT('slides',JSON_ARRAY(" + [slide(1, 'all', '/storage/tenants/' + bid + '/x.webp'), slide(2, 'desktop', '/storage/tenants/' + bid + '/y.webp'), slide(3, 'mobile', '/storage/tenants/' + bid + '/z.webp')].join(',') + ")),NOW(3),NOW(3))")
   q("UPDATE businesses SET catalog_template='premium' WHERE id=@BID")
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/catalogo-premium/' + OWN_SLUG)

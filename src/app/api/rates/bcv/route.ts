@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getBcvRate, readCachedBcvRate, getOtherRate, getRateStatus, getParallelRate } from '@/lib/bcv'
 import { getSession, type SessionPayload } from '@/lib/auth'
-import { ratesLimiter, getClientIp } from '@/lib/rate-limit'
+import { ratesLimiter, ratesLimiterExentoE2E, getClientIp } from '@/lib/rate-limit'
 
 export async function GET(req: NextRequest) {
   try {
-    await ratesLimiter.consume(getClientIp(req))
+    if (!ratesLimiterExentoE2E) await ratesLimiter.consume(getClientIp(req))
   } catch {
     return NextResponse.json({ error: 'Too many requests', ok: false }, { status: 429 })
   }

@@ -22,14 +22,15 @@ export default defineConfig({
     },
   },
   projects: [
+    // auth.setup.ts siembra "ZZ Demo Pruebas" y escribe AUTH_FILE (JWT firmado, sin login por clave) antes de cada corrida.
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
     {
       name: 'chromium',
+      dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome'],
         storageState: AUTH_FILE,
       },
-      // auth.setup.ts generates the AUTH_FILE — run "npx playwright test auth.setup.ts" to refresh it
-      // when rate limiter clears or on fresh env
     },
   ],
 })

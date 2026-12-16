@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process'
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import type { Page } from '@playwright/test'
 import { SignJWT } from 'jose'
@@ -12,10 +12,16 @@ export const BASE = 'http://localhost:3101'
 export const BUSINESS_ID = 267
 export const USER_ID = 212
 
+/** Mismo orden que Next.js: entorno del proceso → .env.local → .env (en la nube solo existe .env.local). */
 export function envValue(key: string): string {
-  const line = readFileSync(path.join(__dirname, '..', '.env'), 'utf8').split(/\r?\n/).find(l => l.startsWith(`${key}=`))
-  if (!line) throw new Error(`${key} no está en .env`)
-  return line.slice(key.length + 1).trim().replace(/^["']|["']$/g, '')
+  if (process.env[key]) return process.env[key] as string
+  for (const file of ['.env.local', '.env']) {
+    const full = path.join(__dirname, '..', file)
+    if (!existsSync(full)) continue
+    const line = readFileSync(full, 'utf8').split(/\r?\n/).find(l => l.startsWith(`${key}=`))
+    if (line) return line.slice(key.length + 1).trim().replace(/^["']|["']$/g, '')
+  }
+  throw new Error(`${key} no está en el entorno, .env.local ni .env`)
 }
 
 /** DB de los specs. Por defecto `activopos` (como siempre); TEST_DB=activopos_kds los corre contra la copia local de una rama. */

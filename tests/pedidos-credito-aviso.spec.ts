@@ -3,6 +3,7 @@ import { SignJWT } from 'jose'
 import fs from 'fs'
 import path from 'path'
 import { envValue, sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Cerrar a crédito: aviso (sin bloquear) cuando el nombre escrito en el pedido difiere del cliente enlazado, y casilla "Verifiqué que es el
@@ -10,7 +11,7 @@ import { envValue, sql } from './alta-helpers'
  * Negocio propio 217 ("ZZ B Pruebas", carpeta B): datos con prefijo ZZB Aviso, se borran al terminar. Capturas en .doc/pedidos-credito/.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const USER = 162
 const OUT = path.join(__dirname, '..', '.doc', 'pedidos-credito')
 const P = 'ZZB Aviso'

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Catálogo premium · estado en la URL, regreso sin perder contexto, búsqueda visible. Tenant 217 (prefijo ZZB U): pasa
@@ -9,7 +10,7 @@ import { sql } from './alta-helpers'
  */
 const BASE = process.env.E2E_BASE_URL ?? ''
 if (!BASE) throw new Error('catalogo-estado-url.spec: falta E2E_BASE_URL (servidor de ESTA carpeta).')
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const SLUG = 'zzb-pruebas'
 const CAT_A = 'ZZB U Calzado'
 const CAT_B = 'ZZB U Ropa'

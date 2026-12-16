@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@playwright/test'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Catálogo premium · filtro de TALLA (calzado EU con US equivalente, ropa XS→3XL). Negocio de prueba 217 (prefijo ZZB):
  * pasa temporalmente a plantilla premium y se restaura; siembra y limpia solo sus filas.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const SLUG = 'zzb-pruebas'
 const CALZADO = 'ZZB Calzado'
 const ROPA = 'ZZB Ropa'

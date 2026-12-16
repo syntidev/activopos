@@ -2,13 +2,14 @@ import { test, expect } from '@playwright/test'
 import path from 'path'
 import fs from 'fs'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Búsqueda inteligente (parte B, interfaz) + aviso de cookies + textos legales. SOLO contra base temporal (TEST_DB=..._tmp):
  * negocio de pruebas 217 (zzb-pruebas) en plantilla premium; siembra y borra solo "ZZB B %".
  */
 const BASE = process.env.E2E_BASE_URL ?? ''
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const HOME = '/catalogo-premium/zzb-pruebas'
 const OUT = path.join(__dirname, '..', '.doc', 'capturas', 'busqueda-b-sin-resultados')
 const MOVIL = { width: 390, height: 844 }

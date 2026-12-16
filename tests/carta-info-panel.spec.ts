@@ -2,13 +2,14 @@ import { test, expect, type Page } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import { sql } from './alta-helpers'
+import { zzbId } from './helpers/own-business-carta'
 
 /**
  * Carta > panel ⓘ "Información del negocio". Negocio propio 217 (zzb-pruebas, plantilla carta):
  * se respaldan y restauran sus campos de contacto, horario y métodos de pago. Capturas en .doc/carta/info/.
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
-const BIZ = 217
+const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const SLUG = 'zzb-pruebas'
 const OUT = path.join(__dirname, '..', '.doc', 'carta', 'info')
 const CARTA = `/catalogo-carta/${SLUG}`

@@ -20,5 +20,20 @@ export function parsePrintSettings(settings: unknown): PrintSettings {
     show_logo:       bool(p.show_logo, d.show_logo),
     show_catalog_qr: bool(p.show_catalog_qr, d.show_catalog_qr),
     cuenta_con_comanda: bool(p.cuenta_con_comanda, d.cuenta_con_comanda),
+    ticket_simple:   bool(p.ticket_simple, d.ticket_simple),
+    show_instagram:  bool(p.show_instagram, d.show_instagram),
   }
+}
+
+/** Pie fijo de todo comprobante (regla de Carlos, 2026-12-16): no es configurable. */
+export const PIE_ACTIVOPOS = 'Powered by ActivoPOS.com'
+
+/** "@usuario" a partir de lo que el dueño escribió en Empresa (usuario, @usuario o URL de instagram.com). null si no es válido. */
+export function instagramHandle(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  let v = raw.trim()
+  const m = v.match(/instagram\.com\/([^/?#\s]+)/i)
+  if (m) v = m[1]
+  v = v.replace(/^@+/, '')
+  return /^[A-Za-z0-9._]{1,30}$/.test(v) ? `@${v}` : null
 }

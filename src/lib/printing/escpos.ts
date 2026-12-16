@@ -13,6 +13,7 @@
 //   show_foreign mandan, y si ambos vinieran apagados cae a divisas antes que
 //   imprimir un ticket sin un solo monto.
 
+import { PIE_ACTIVOPOS } from '@/lib/print-settings'
 import type { ThermalCodepage, ThermalPaper, ThermalTicketData } from '@/types/thermal'
 
 export type PrintLine =
@@ -143,7 +144,8 @@ export function layoutSaleTicket(
   }
   L.push(txt(hr))
 
-  for (const item of s.items) {
+  // Ticket simple (Configuración › Impresión): sin el desglose, solo totales.
+  for (const item of p.ticket_simple ? [] : s.items) {
     const label = item.variant_label ? `${item.name} (${item.variant_label})` : item.name
     for (const l of wrap(sanitize(label), cols)) L.push(txt(l))
     if (f.show_description && item.description) {
@@ -161,9 +163,9 @@ export function layoutSaleTicket(
       L.push(txt(row('  Desc.:', `-${disc}`, cols)))
     }
   }
-  L.push(txt(hr))
+  if (!p.ticket_simple) L.push(txt(hr))
 
-  if (s.descuento_divisa && s.descuento_divisa.usd > 0) {
+  if (!p.ticket_simple && s.descuento_divisa && s.descuento_divisa.usd > 0) {
     const dd = showForeign ? foreign(s.descuento_divisa.usd) : fmtBs(s.descuento_divisa.usd * s.rate)
     L.push(txt(row('Desc. pago en divisa:', `-${dd}`, cols)))
   }
@@ -197,6 +199,8 @@ export function layoutSaleTicket(
   L.push(txt('Gracias por su compra!', false, 'center'))
   // Sitio del NEGOCIO en texto (lib/marca-ticket): su dominio propio o activopos.com/c/<slug>.
   if (b.site) L.push(txt(sanitize(b.site), false, 'center'))
+  if (b.instagram) L.push(txt(sanitize(`Instagram: ${b.instagram}`), false, 'center'))
+  L.push(txt(PIE_ACTIVOPOS, false, 'center'))
 
   return L
 }

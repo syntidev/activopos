@@ -14,6 +14,8 @@ const PatchSchema = z.object({
   show_logo:       z.boolean().optional(),
   show_catalog_qr: z.boolean().optional(),
   cuenta_con_comanda: z.boolean().optional(),
+  ticket_simple:   z.boolean().optional(),
+  show_instagram:  z.boolean().optional(),
 }).refine(d => Object.keys(d).length > 0, { message: 'Nada que guardar' })
 
 async function requireAdmin() {

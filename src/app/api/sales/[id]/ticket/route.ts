@@ -1,3 +1,4 @@
+import { parsePrintSettings, instagramHandle, PIE_ACTIVOPOS } from '@/lib/print-settings'
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
@@ -14,7 +15,8 @@ function esc(s: string): string {
 }
 
 function fmt2(n: number): string {
-  return n.toFixed(2)
+  // Separador de miles del panel: 42,289.00 (no 42289.00).
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 function fmtDate(d: Date): string {
@@ -27,8 +29,9 @@ function fmtDate(d: Date): string {
 /* Medidas por formato EN mm/pt (no px): el driver de la térmica escala los px y la Courier fina sale cortada y
    desvaída. Patrón probado en Kredix con la Xprinter XP-58: ancho = papel, padding 3mm, Arial en negrita, solo negro. */
 const FORMATS = {
-  '58mm':  { page: '58mm auto', width: '58mm',  font: '9pt',  pad: '3mm'  },
-  '80mm':  { page: '80mm auto', width: '80mm',  font: '10pt', pad: '3mm'  },
+  // Ancho = área IMPRIMIBLE del cabezal (58mm → 48mm, 80mm → 72mm): con el ancho del papel el último carácter se cortaba.
+  '58mm':  { page: '58mm auto', width: '48mm',  font: '9pt',  pad: '0 1mm'  },
+  '80mm':  { page: '80mm auto', width: '72mm',  font: '10pt', pad: '0 1.5mm' },
   'carta': { page: 'letter',    width: '700px', font: '12px', pad: '12px' },
 } as const
 
@@ -87,6 +90,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
           catalog_slug:  true,
           catalog_active: true,
           logo_path:     true,
+          settings:      true,
+          catalog_instagram: true,
           iva_enabled:   true,
           iva_pct:       true,
           ticket_format:              true,
@@ -207,6 +212,11 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
       ? `<div class="c" style="margin-bottom:2px"><img src="${esc(marca.logoUrl)}" alt="" class="logo" data-ticket-logo></div>`
       : ''
 
+    // Ajustes de impresión del negocio: ticket simple (solo totales) e Instagram al pie.
+    const printCfg  = parsePrintSettings(business.settings)
+    const simple    = printCfg.ticket_simple
+    const instagram = printCfg.show_instagram ? instagramHandle(business.catalog_instagram) : null
+
     const footerMsg = business.ticket_footer
       ? `<div class="c" style="margin:4px 0">${esc(business.ticket_footer)}</div>`
       : ''
@@ -259,11 +269,11 @@ ${business.ticket_show_cashier_name ? `<div>Cajero: ${esc(sale.cashier.name)}</d
 ${sale.table_order ? `<div>Mesa: ${esc(sale.table_order.table?.label ?? '')}</div>${sale.table_order.waiter ? `<div>Mesonero: ${esc(sale.table_order.waiter.name)}</div>` : ''}` : ''}
 <div class="hr"></div>
 ${customerHtml}
-${itemsHtml}
+${simple ? '' : `${itemsHtml}
 <div class="hr"></div>
 ${showForeign ? `<div class="row"><span>SUBTOTAL:</span><span>${fForeign(subtotalUsd)}</span></div>` : ''}
-${ivaLineHtml}
-${dd ? `<div class="row"><span>Desc. pago en divisa:</span><span>-${showForeign ? fForeign(dd.usd) : fBs(dd.usd * Number(sale.rate_used))}</span></div>` : ''}
+${ivaLineHtml}`}
+${!simple && dd ? `<div class="row"><span>Desc. pago en divisa:</span><span>-${showForeign ? fForeign(dd.usd) : fBs(dd.usd * Number(sale.rate_used))}</span></div>` : ''}
 ${showForeign ? `<div class="row b"><span>TOTAL ${foreignLabel}:</span><span>${fForeign(totalUsd)}</span></div>` : ''}
 ${showBs      ? `<div class="row b"><span>TOTAL Bs:</span><span>${fBs(totalBs)}</span></div>` : ''}
 ${business.ticket_show_bcv_rate ? `<div class="row"><span>Tasa BCV:</span><span>${fmt2(rate)}</span></div>` : ''}
@@ -275,7 +285,8 @@ ${footerMsg}
 <div class="c">&#161;Gracias por su compra!</div>
 <div class="hr"></div>
 ${catalogUrl}
-<div class="c" style="font-size:0.8em;margin-top:4px">Powered by ActivoPOS</div>
+${instagram ? `<div class="c">Instagram: ${esc(instagram)}</div>` : ''}
+<div class="c" style="font-size:0.8em;margin-top:4px">${PIE_ACTIVOPOS}</div>
 </body>
 </html>`
 

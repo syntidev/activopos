@@ -13,10 +13,14 @@ export interface PrintSettings {
   show_catalog_qr: boolean
   /** Modo Caja: al marchar sale también la cuenta para el cliente (dos papeles seguidos). */
   cuenta_con_comanda: boolean
+  /** Ticket simple: sin el desglose de productos, solo los totales en $ y Bs (Carlos, 2026-12-16). */
+  ticket_simple:   boolean
+  /** Imprime el Instagram del negocio (Configuración › Empresa) al pie. */
+  show_instagram:  boolean
 }
 
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
-  header: '', auto_print: true, open_drawer: false, codepage: 'cp858', show_logo: false, show_catalog_qr: false, cuenta_con_comanda: false,
+  header: '', auto_print: true, open_drawer: false, codepage: 'cp858', show_logo: false, show_catalog_qr: false, cuenta_con_comanda: false, ticket_simple: false, show_instagram: true,
 }
 
 // Config POR EQUIPO (localStorage): la impresora está físicamente en una
@@ -66,6 +70,8 @@ export interface ThermalTicketData {
     catalog_slug: string | null
     /** Sitio del negocio para imprimir (lib/marca-ticket): su dominio propio o activopos.com/c/<slug>. null = no se imprime. */
     site?:        string | null
+    /** Instagram del negocio ya normalizado ("@usuario"); null = no tiene o el ajuste está apagado. */
+    instagram?:   string | null
     /** true si `site` es dominio propio del negocio (el QR apunta a https://<site>). */
     site_custom?: boolean
     paper:        ThermalPaper | null

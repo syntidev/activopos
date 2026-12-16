@@ -1,6 +1,7 @@
 // Comprobante de venta: acciones compartidas por Pedidos→Cobrar y por el
 // Historial (imprimir, WhatsApp, imagen). Solo cliente (usa fetch/canvas).
 
+import { PIE_ACTIVOPOS } from '@/lib/print-settings'
 import { printSaleThermal } from '@/lib/thermal-print'
 import { buildWhatsAppMessage, isValidWaPhone, whatsappUrl } from '@/lib/whatsapp-message'
 import type { ThermalTicketData } from '@/types/thermal'
@@ -141,6 +142,8 @@ export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob
   }
   if (t.business.footer) rows.push({ left: t.business.footer, muted: true })
   if (t.business.site) rows.push({ left: t.business.site, muted: true, gap: 4 })
+  if (t.business.instagram) rows.push({ left: `Instagram: ${t.business.instagram}`, muted: true })
+  rows.push({ left: PIE_ACTIVOPOS, muted: true })
 
   const escala = logo ? Math.min(1, LOGO_MAX_W / logo.naturalWidth, LOGO_MAX_H / logo.naturalHeight) : 0
   const logoW = logo ? Math.round(logo.naturalWidth * escala) : 0

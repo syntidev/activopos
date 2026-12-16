@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
-import { parsePrintSettings } from '@/lib/print-settings'
+import { parsePrintSettings, instagramHandle } from '@/lib/print-settings'
 import type { ThermalTicketData } from '@/types/thermal'
 import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 import { marcaTicket } from '@/lib/marca-ticket'
@@ -52,7 +52,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         where:  { id: session.businessId },
         select: {
           name: true, address: true, phone: true, rif: true, ticket_footer: true,
-          settings: true, logo_path: true, catalog_slug: true, catalog_active: true, ticket_format: true,
+          settings: true, logo_path: true, catalog_slug: true, catalog_active: true, ticket_format: true, catalog_instagram: true,
           ticket_show_description:    true,
           ticket_show_bs:             true,
           ticket_show_foreign:        true,
@@ -88,6 +88,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         catalog_slug: business.catalog_slug,
         site:         marca.sitio,
         site_custom:  marca.sitioPropio,
+        instagram:    parsePrintSettings(business.settings).show_instagram ? instagramHandle(business.catalog_instagram) : null,
         paper:        business.ticket_format === '58mm' || business.ticket_format === '80mm' ? business.ticket_format : null,
       },
       print: parsePrintSettings(business.settings),

@@ -1563,6 +1563,7 @@
   --pos-bottom-bar-h:    64px;
   --pos-drawer-w:        min(360px, 88vw);
   --pos-enter-ms:        180ms;
+  --pos-resalte-ms:      1600ms;  /* Modo Caja: pulso de la cuenta recién creada (igual a RESALTE_MS en ModoCaja.tsx) */
   --pos-ease-out:        cubic-bezier(0.23, 1, 0.32, 1);
 }
 

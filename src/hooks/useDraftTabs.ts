@@ -132,12 +132,12 @@ export function ticketToApiItems(ticket: TicketState) {
 
 function isLocalId(id: string) { return id.startsWith('local-') }
 
-async function postDraft(items: ReturnType<typeof ticketToApiItems> = [], notes?: string): Promise<ApiDraft | null> {
+async function postDraft(items: ReturnType<typeof ticketToApiItems> = [], notes?: string, label?: string): Promise<ApiDraft | null> {
   try {
     const res = await fetch('/api/pos/drafts', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ items, notes }),
+      body:    JSON.stringify({ items, notes, ...(label ? { label } : {}) }),
     })
     if (!res.ok) return null
     const data = await res.json() as { draft: ApiDraft }
@@ -174,7 +174,8 @@ interface UseDraftTabsResult {
   activeId:        string
   loading:         boolean
   switchTo:        (targetId: string, current: TicketState) => TicketState
-  addTab:          (current: TicketState) => Promise<TicketState | null>
+  /** `label`: Modo Caja "+ Nueva" — la cuenta nace ya etiquetada (se guarda en el mismo POST). */
+  addTab:          (current: TicketState, label?: string) => Promise<TicketState | null>
   closeTab:        (id: string, current: TicketState) => CloseTabResult | null
   renameTab:       (id: string, label: string) => void
   /** Modo Caja: guarda etiqueta y líneas de la cuenta en UN solo PATCH (renameTab usa el snapshot, que en la activa va atrasado). */
@@ -268,7 +269,7 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
 
   // ── addTab — create new draft in DB ────────────────────────────────────
 
-  const addTab = useCallback(async (current: TicketState): Promise<TicketState | null> => {
+  const addTab = useCallback(async (current: TicketState, rawLabel?: string): Promise<TicketState | null> => {
     if (tabs.length >= maxTickets) return null
 
     // Persist current tab before creating new one
@@ -276,7 +277,8 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
     patchDraft(activeId, current)
 
     const fresh   = limpiarTicket(rate, ivaPct)
-    const created = await postDraft()
+    const label   = rawLabel?.trim().slice(0, 20) || undefined
+    const created = await postDraft([], undefined, label)
     if (!created && !isLocalId(activeId)) {
       // Server returned MAX_DRAFTS or error
       return null
@@ -284,7 +286,7 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
 
     const newId  = created ? String(created.id) : `local-${Date.now()}`
     const num    = tabs.length + 1
-    setTabs(prev => [...prev, { id: newId, label: `Ticket ${num}`, snapshot: fresh, named: false, createdAt: created?.created_at ?? new Date().toISOString() }])
+    setTabs(prev => [...prev, { id: newId, label: label ?? `Ticket ${num}`, snapshot: fresh, named: !!label, createdAt: created?.created_at ?? new Date().toISOString() }])
     setActiveId(newId)
     return fresh
   }, [tabs, activeId, rate, ivaPct, maxTickets])

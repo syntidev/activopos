@@ -181,7 +181,7 @@ test('Manual: marcar 3 ⭐ en Productos, ordenarlos en Configuración y verlos p
   await expect(cards.nth(1)).toContainText('ZZ Agotado')
   await expect(cards.nth(2)).toContainText('ZZ Jugo')
   await expect(cards.nth(1)).toBeDisabled()
-  await expect(cards.nth(1)).toContainText('Sin stock')
+  await expect(cards.nth(1).getByText('Agotado', { exact: true })).toBeVisible() // el badge (no el nombre "ZZ Agotado"): mismo texto que el Modo Caja
   await expect(page.getByTestId('product-card').filter({ hasText: 'ZZ Oculto' })).toHaveCount(0)
 
   // Modo Caja: el chip Favoritos va primero, presionado, mismo orden; el agotado dice "Agotado".

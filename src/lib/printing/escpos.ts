@@ -111,8 +111,9 @@ export function layoutSaleTicket(
   const cols = colsForPaper(paper)
   const { business: b, flags: f, sale: s, print: p } = t
 
-  const showBs      = f.show_bs
-  const showForeign = f.show_foreign || !showBs
+  // Ticket simple: siempre los dos totales ($ y Bs), sin importar las columnas.
+  const showBs      = f.show_bs || p.ticket_simple
+  const showForeign = f.show_foreign || !showBs || p.ticket_simple
   const isRef       = f.foreign_format === 'ref'
   const foreign     = (n: number): string => (isRef ? `REF ${fmt2(n)}` : `$${fmt2(n)}`)
   const hr          = '-'.repeat(cols)
@@ -171,7 +172,7 @@ export function layoutSaleTicket(
   }
   if (showForeign) L.push(txt(row(`TOTAL ${isRef ? 'REF' : 'USD'}:`, foreign(s.total_usd), cols), true))
   if (showBs)      L.push(txt(row('TOTAL Bs:', fmtBs(s.total_bs), cols), true))
-  if (f.show_bcv_rate) L.push(txt(row('Tasa BCV:', s.rate.toFixed(4), cols)))
+  if (f.show_bcv_rate) L.push(txt(row('Tasa BCV:', s.rate.toFixed(2), cols)))
 
   if (f.show_payment_method && s.payments.length > 0) {
     L.push(txt(hr))

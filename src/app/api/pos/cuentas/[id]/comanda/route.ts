@@ -60,7 +60,7 @@ async function contexto(params: Ctx['params']) {
 
   const business = await prisma.business.findUnique({
     where:  { id: session.businessId },
-    select: { name: true, settings: true, ticket_format: true },
+    select: { name: true, settings: true, ticket_format: true, ticket_show_bcv_rate: true, ticket_show_cashier_name: true },
   })
   if (!business || !readModoCuentas(business.settings)) return { ok: false as const, res: NextResponse.json({ error: 'Modo Caja no activo' }, { status: 404 }) }
 
@@ -84,6 +84,7 @@ async function contexto(params: Ctx['params']) {
     paper:            fmt === '58mm' || fmt === '80mm' ? fmt : null,
     print:            parsePrintSettings(business.settings),
     impresora_cocina: estacion?.printer_name?.trim() || null,
+    ticket:           { show_bcv_rate: business.ticket_show_bcv_rate, show_cashier_name: business.ticket_show_cashier_name },
   }
   // Descuento por pago en divisa: la cuenta impresa lleva una línea informativa (no cambia el total oficial).
   const dd = readDescuentoDivisa(business.settings)

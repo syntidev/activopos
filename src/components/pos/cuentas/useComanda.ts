@@ -139,6 +139,10 @@ export function useComanda({ draftId, ticket, totals, rate, etiqueta, usuario, o
       subtotal_usd: totals.subtotal_usd, descuento_usd: totals.discount_usd, cargo_usd: totals.cargo_usd, iva_usd: totals.iva_usd,
       total_usd: totals.total_usd, total_bs: totals.total_bs, rate,
       divisa: lineaPagandoEnDivisa(totals.total_usd, body.divisa_pct),
+      // Los interruptores de Configuración › Impresión mandan también en la cuenta.
+      simple:  body.meta.print.ticket_simple,
+      tasa:    body.meta.ticket?.show_bcv_rate ?? true,
+      atendio: body.meta.ticket?.show_cashier_name ?? true,
     }
     return { cuenta, reimpresion: body.reimpresion, meta: body.meta }
   }, [draftId, ticket, etiqueta, usuario, totals, rate])

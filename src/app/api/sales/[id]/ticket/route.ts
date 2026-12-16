@@ -117,11 +117,13 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 
     const fmt = FORMATS[business.ticket_format as keyof typeof FORMATS] ?? FORMATS['58mm']
 
-    const showBs = business.ticket_show_bs
+    // Ticket simple (Configuración › Impresión): siempre los dos totales, $ y Bs, sin importar las columnas.
+    const simpleCfg = parsePrintSettings(business.settings).ticket_simple
+    const showBs = business.ticket_show_bs || simpleCfg
     /* La API impide guardar ambos en false, pero un UPDATE manual contra la DB
        sí podría dejarlos así. Si pasa, cae a divisas antes que imprimir un
        ticket sin un solo monto. */
-    const showForeign = business.ticket_show_foreign || !showBs
+    const showForeign = business.ticket_show_foreign || !showBs || simpleCfg
 
     const isRef = business.ticket_foreign_format === 'ref'
     const fForeign = (n: number): string => (isRef ? `REF ${fmt2(n)}` : `$${fmt2(n)}`)

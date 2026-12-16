@@ -70,10 +70,11 @@ export function layoutCuenta(c: CuentaImpresion, negocio: string, encabezado: st
   L.push(txt(hr))
   L.push(txt('CUENTA', true, 'center'))
   grande(L, c.etiqueta, cols, 'center')
-  for (const l of wrap(sanitize(`Atendió: ${c.usuario}`), cols)) L.push(txt(l))
+  if (c.atendio !== false) for (const l of wrap(sanitize(`Atendió: ${c.usuario}`), cols)) L.push(txt(l))
   L.push(txt(`Fecha: ${fmtDate(c.at)}`))
   L.push(txt(hr))
-  for (const r of c.lineas) {
+  // Ticket simple: sin productos ni subtotales, solo los totales en $ y Bs.
+  for (const r of c.simple ? [] : c.lineas) {
     const monto = fmtUsd(r.subtotal_usd)
     // wrap() no conserva espacios iniciales: la sangría del extra se pone después.
     const sangria = r.extra ? '  ' : ''
@@ -81,17 +82,20 @@ export function layoutCuenta(c: CuentaImpresion, negocio: string, encabezado: st
     const partes = wrap(sanitize(izq), cols - monto.length - 1 - sangria.length).map(p => sangria + p)
     partes.forEach((p, i) => L.push(txt(i === partes.length - 1 ? row(p, monto, cols) : p)))
   }
-  L.push(txt(hr))
-  const hayAjustes = c.descuento_usd > 0 || c.cargo_usd > 0 || c.iva_usd > 0
+  if (!c.simple) L.push(txt(hr))
+  const hayAjustes = !c.simple && (c.descuento_usd > 0 || c.cargo_usd > 0 || c.iva_usd > 0)
   if (hayAjustes) L.push(txt(row('Subtotal:', fmtUsd(c.subtotal_usd), cols)))
-  if (c.descuento_usd > 0) L.push(txt(row('Descuento:', `-${fmtUsd(c.descuento_usd)}`, cols)))
-  if (c.cargo_usd > 0) L.push(txt(row('Cargo de servicio:', fmtUsd(c.cargo_usd), cols)))
-  if (c.iva_usd > 0) L.push(txt(row('IVA:', fmtUsd(c.iva_usd), cols)))
+  if (hayAjustes && c.descuento_usd > 0) L.push(txt(row('Descuento:', `-${fmtUsd(c.descuento_usd)}`, cols)))
+  if (hayAjustes && c.cargo_usd > 0) L.push(txt(row('Cargo de servicio:', fmtUsd(c.cargo_usd), cols)))
+  if (hayAjustes && c.iva_usd > 0) L.push(txt(row('IVA:', fmtUsd(c.iva_usd), cols)))
   L.push(txt(row('TOTAL $:', fmtUsd(c.total_usd), cols), true))
   L.push(txt(row('TOTAL Bs:', fmtBs(c.total_bs), cols), true))
-  L.push(txt(row('Tasa BCV:', `${c.rate.toFixed(4)} - ${hora(c.at)}`, cols)))
+  if (c.tasa !== false) L.push(txt(row('Tasa BCV:', c.rate.toFixed(2), cols)))
   // Solo informa el precio pagando en divisa (lib/descuento-divisa › lineaPagandoEnDivisa); el TOTAL oficial no cambia.
-  if (c.divisa) for (const l of wrap(sanitize(c.divisa.texto), cols)) L.push(txt(l, false, 'center'))
+  if (c.divisa) {
+    const pct = c.divisa.texto.match(/(\d+(?:[.,]\d+)?)\s*%/)?.[1]
+    L.push(txt(row(pct ? `En divisa (-${pct}%):` : 'En divisa:', fmtUsd(c.divisa.total_usd), cols), true))
+  }
   L.push(txt(hr))
   L.push(txt('Documento no fiscal', true, 'center'))
   return L

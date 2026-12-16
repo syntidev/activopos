@@ -62,6 +62,8 @@ export interface ImpresionMeta {
   print:              PrintSettings
   /** PrepStation.printer_name de la estación por defecto (o la primera con impresora). Null = la impresora de caja. */
   impresora_cocina:   string | null
+  /** Interruptores de Configuración › Impresión que también aplican a la cuenta impresa. */
+  ticket?:            { show_bcv_rate: boolean; show_cashier_name: boolean }
 }
 
 export interface ComandaEstado {
@@ -98,4 +100,10 @@ export interface CuentaImpresion {
   rate:         number
   /** Descuento por pago en divisa activo: línea informativa al pie ("Pagando en divisa: $X (−N %)"). No cambia el total. */
   divisa?:      { texto: string; total_usd: number } | null
+  /** Ticket simple (Configuración › Impresión): sin productos, solo totales en $ y Bs. */
+  simple?:      boolean
+  /** Tasa BCV visible (interruptor "Tasa BCV"). Ausente = sí. */
+  tasa?:        boolean
+  /** Nombre de quien atendió (interruptor "Nombre del cajero"). Ausente = sí. */
+  atendio?:     boolean
 }

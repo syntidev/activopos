@@ -14,6 +14,7 @@ import { canonizarTalla, canonParaTipo, esTallaCanonica } from '@/lib/talla-cano
 import { CatalogUpgradeModal } from './CatalogUpgradeModal'
 import mStyles from './modals.module.css'
 import styles from './ProductModal.module.css'
+import { useBcvRate } from '@/hooks/useBcvRate'
 
 /* ── Exported types ── */
 
@@ -694,7 +695,7 @@ export function ProductModal({
         location: location.trim(),
         notes:    productNotes.trim(),
         // En edición la existencia puede ser decimal (peso): parseInt truncaría y generaría un delta falso.
-        stockInitial:         Math.max((isEdit ? parseFloat(stockInitial) : parseInt(stockInitial)) || 0, 0),
+        stockInitial:         Math.max((isEdit || productKind === 'weight' ? parseFloat(stockInitial) : parseInt(stockInitial)) || 0, 0),
         stockChanged:         !isEdit || stockInitial !== String(editProduct?.stock_quantity ?? 0),
         stockAlertThreshold:  Math.max(parseInt(stockAlertThreshold) || 0, 0),
         isAvailable,
@@ -714,6 +715,9 @@ export function ProductModal({
       setIsSaving(false)
     }
   }
+
+  // Equivalente en Bs de cada monto del editor (regla sellada: USD y Bs juntos).
+  const { fmtBs } = useBcvRate()
 
   const fmtUsd = (n: number) =>
     (n < 0 ? '-$' : '$') +
@@ -1229,7 +1233,7 @@ export function ProductModal({
                       {computed.costPerUnit > 0 && (
                         <p className={styles.bulkHint}>
                           Costo unitario equivalente:{' '}
-                          <strong>{fmtUsd(computed.costPerUnit)}</strong>
+                          <strong>{fmtUsd(computed.costPerUnit)}</strong> {fmtBs(computed.costPerUnit)}
                         </p>
                       )}
                     </div>
@@ -1255,6 +1259,7 @@ export function ProductModal({
                         step="0.01"
                       />
                     </div>
+                    {(parseFloat(cost) || 0) > 0 && <p className={styles.bsHint}>{fmtBs(parseFloat(cost) || 0)}</p>}
                     {errors.cost && <p className={mStyles.errorMsg}>{errors.cost}</p>}
                   </div>
 
@@ -1336,6 +1341,7 @@ export function ProductModal({
                           min="0" step="0.01"
                         />
                       </div>
+                      {computed.displayPrice > 0 && <p className={styles.bsHint}>{fmtBs(computed.displayPrice)}</p>}
                       {errors.price && <p className={mStyles.errorMsg}>{errors.price}</p>}
                     </div>
                   </div>
@@ -1348,8 +1354,11 @@ export function ProductModal({
                       </span>
                       <span className={styles.utilitySub}>por unidad</span>
                     </div>
-                    <span className={`${styles.utilityAmount} ${computed.utility < 0 ? styles.utilityAmountNegative : ''}`}>
-                      {fmtUsd(computed.utility)}
+                    <span className={styles.utilityAmounts}>
+                      <span className={`${styles.utilityAmount} ${computed.utility < 0 ? styles.utilityAmountNegative : ''}`}>
+                        {fmtUsd(computed.utility)}
+                      </span>
+                      <span className={styles.utilityBs}>{fmtBs(computed.utility)}</span>
                     </span>
                   </div>
 
@@ -1411,6 +1420,9 @@ export function ProductModal({
                           />
                         )}
                       </div>
+                      {(parseFloat(saleMode === 'weight' ? wholesalePricePerKgUsd : wholesalePriceUsd) || 0) > 0 && (
+                        <p className={styles.bsHint}>{fmtBs(parseFloat(saleMode === 'weight' ? wholesalePricePerKgUsd : wholesalePriceUsd) || 0)}</p>
+                      )}
                       <p className={styles.fixedPriceSub}>
                         Vacío = sin precio Divisa, se cobra el precio de venta normal.
                       </p>

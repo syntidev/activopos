@@ -31,3 +31,23 @@ export function redactSaleForRole<T extends { items: { cost_per_unit_usd: unknow
   const { items, ...rest } = sale
   return { ...rest, items: redactItemCosts(items) }
 }
+
+/**
+ * Productos e inventario: solo admin y super_admin ven costo, utilidad y proveedor.
+ * Cualquier otro rol (cajero y los restringidos) los recibe en null; el resto del payload no cambia,
+ * porque el POS sí necesita el producto para vender.
+ */
+export function canSeeCosts(role: string): boolean {
+  return role === 'admin' || role === 'super_admin'
+}
+
+/** Claves de T que admiten null (solo esas se pueden redactar sin mentir en el tipo). */
+type NullableKeys<T> = { [P in keyof T]: null extends T[P] ? P : never }[keyof T]
+
+/** Pone en null las claves indicadas (costo, proveedor…) si el rol no puede verlas. Conserva la forma del objeto. */
+export function redactFields<T extends object, K extends NullableKeys<T>>(obj: T, keys: readonly K[], role: string): T {
+  if (canSeeCosts(role)) return obj
+  const out: T = { ...obj }
+  for (const k of keys) (out as Record<K, null>)[k] = null
+  return out
+}

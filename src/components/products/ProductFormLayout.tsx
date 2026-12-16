@@ -596,6 +596,7 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
                   min="0" step="0.01"
                 />
               </div>
+              {f.computed.displayPrice > 0 && <p className={c.bsHint} data-testid="precio-bs">{f.fmtBs(f.computed.displayPrice)}</p>}
               {f.errors.price && <p className={m.errorMsg}>{f.errors.price}</p>}
             </div>
 
@@ -617,6 +618,7 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
                   step="0.01"
                 />
               </div>
+              {(parseFloat(wholesaleRaw) || 0) > 0 && <p className={c.bsHint} data-testid="divisa-input-bs">{f.fmtBs(parseFloat(wholesaleRaw) || 0)}</p>}
             </div>
           </div>
 
@@ -695,7 +697,7 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
                   />
                   {f.computed.costPerUnit > 0 && (
                     <p className={c.bulkHint}>
-                      Costo unitario equivalente: <strong>{f.fmtUsd(f.computed.costPerUnit)}</strong>
+                      Costo unitario equivalente: <strong>{f.fmtUsd(f.computed.costPerUnit)}</strong> {f.fmtBs(f.computed.costPerUnit)}
                     </p>
                   )}
                 </div>
@@ -720,6 +722,7 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
                     step="0.01"
                   />
                 </div>
+                {(parseFloat(f.cost) || 0) > 0 && <p className={c.bsHint} data-testid="costo-bs">{f.fmtBs(parseFloat(f.cost) || 0)}</p>}
                 {f.errors.cost && <p className={m.errorMsg}>{f.errors.cost}</p>}
               </div>
             </>
@@ -771,8 +774,11 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
                 </span>
                 <span className={c.utilitySub}>por unidad</span>
               </div>
-              <span className={`${c.utilityAmount} ${f.computed.utility < 0 ? c.utilityAmountNegative : ''}`}>
-                {f.fmtUsd(f.computed.utility)}
+              <span className={c.utilityAmounts}>
+                <span className={`${c.utilityAmount} ${f.computed.utility < 0 ? c.utilityAmountNegative : ''}`}>
+                  {f.fmtUsd(f.computed.utility)}
+                </span>
+                <span className={c.utilityBs} data-testid="utilidad-bs">{f.fmtBs(f.computed.utility)}</span>
               </span>
             </div>
           )}
@@ -849,7 +855,7 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
                   <p className={c.fixedPriceSub}>
                     Precio normal {f.fmtUsd(normalPrice)} − {wholesaleMode === 'percent'
                       ? `${wholesalePct || 0}%`
-                      : f.fmtUsd(parseFloat(wholesaleAmt) || 0)} = {f.fmtUsd(wholesaleValue)} Divisa
+                      : f.fmtUsd(parseFloat(wholesaleAmt) || 0)} = {f.fmtUsd(wholesaleValue)} Divisa <span data-testid="divisa-bs">{f.fmtBs(wholesaleValue)}</span>
                   </p>
                 )}
 
@@ -862,8 +868,11 @@ export function ProductFormLayout({ f, categories, onNewCategory }: ProductFormL
                       </span>
                       <span className={c.utilitySub}>por unidad</span>
                     </div>
-                    <span className={`${c.utilityAmount} ${wholesaleUtility < 0 ? c.utilityAmountNegative : ''}`}>
-                      {f.fmtUsd(wholesaleUtility)}
+                    <span className={c.utilityAmounts}>
+                      <span className={`${c.utilityAmount} ${wholesaleUtility < 0 ? c.utilityAmountNegative : ''}`}>
+                        {f.fmtUsd(wholesaleUtility)}
+                      </span>
+                      <span className={c.utilityBs}>{f.fmtBs(wholesaleUtility)}</span>
                     </span>
                   </div>
                 )}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { getActiveRate } from '@/lib/bcv'
+import { canSeeCosts } from '@/lib/redact'
 
 export async function GET(): Promise<NextResponse> {
   try {
@@ -89,7 +90,7 @@ export async function GET(): Promise<NextResponse> {
           base_unit_label: p.base_unit_label,
           price_per_unit_usd: p.price_per_unit_usd ? Number(p.price_per_unit_usd) : null,
           price_per_kg_usd: p.price_per_kg_usd ? Number(p.price_per_kg_usd) : null,
-          cost_per_unit_usd: p.cost_per_unit_usd ? Number(p.cost_per_unit_usd) : null,
+          cost_per_unit_usd: canSeeCosts(session.role) && p.cost_per_unit_usd ? Number(p.cost_per_unit_usd) : null,
           wholesale_price_usd: p.wholesale_price_usd != null ? Number(p.wholesale_price_usd) : null,
           wholesale_price_per_kg_usd: p.wholesale_price_per_kg_usd != null ? Number(p.wholesale_price_per_kg_usd) : null,
           images: parsedImages,

@@ -56,12 +56,12 @@ export function useCoincidencia(slug: string, query: string, sinonimos: SynonymG
   }, [query, serverHits, sinonimos])
 }
 
-/** Unidades y kg del pedido por separado (venta por peso): "2 artículos · 0,5 kg". */
-export function useResumenPedido(porPeso: ReadonlySet<number>): { unidades: number; kg: number } {
+/** Unidades y kg del pedido por separado (venta por peso): "2 artículos · 0,5 kg". `lineasKg` = productos por peso distintos. */
+export function useResumenPedido(porPeso: ReadonlySet<number>): { unidades: number; kg: number; lineasKg: number } {
   const { cart } = useCart()
   return useMemo(() => cart.reduce((acc, i) => (
     i.by_weight === true || (porPeso.has(i.product_id) && i.variant_id === undefined)
-      ? { ...acc, kg: redondearKg(acc.kg + i.qty) }
+      ? { ...acc, kg: redondearKg(acc.kg + i.qty), lineasKg: acc.lineasKg + 1 }
       : { ...acc, unidades: acc.unidades + i.qty }
-  ), { unidades: 0, kg: 0 }), [cart, porPeso])
+  ), { unidades: 0, kg: 0, lineasKg: 0 }), [cart, porPeso])
 }

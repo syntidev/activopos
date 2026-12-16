@@ -1,8 +1,11 @@
 import type { Prisma } from '@prisma/client'
+import sharp from 'sharp'
 import { prisma } from '@/lib/prisma'
+import { loadImageBytes } from '@/lib/og/images'
+import { esPortadaPropia } from '@/lib/catalog/portada'
 import { getActiveRate } from '@/lib/bcv'
 import { netByProduct } from '@/lib/sales-returns'
-import { catalogOpenState } from '@/lib/carta/settings'
+import { catalogOpenState, readCoverMeta } from '@/lib/carta/settings'
 import {
   CATALOG_WHERE_FILTER, STATUS_QTY_CAP, computeAvailability, effectiveStock, isOutOfStock, stockDisplayOf,
 } from '@/lib/catalog'
@@ -62,8 +65,28 @@ export interface DatosV2 {
 
 const MAS_PEDIDOS_MAX = 4
 const MAS_PEDIDOS_DIAS = 30
-/** Anchos de la banda de portada (px). El navegador elige con `sizes="100vw"`. */
+/** Anchos de la banda de portada (px). El navegador elige con `sizes`. */
 const PORTADA_ANCHOS = [480, 800, 1200, 1600]
+
+/** Medidas reales de la portada (para mostrarla entera y sin salto de diseño). Caché por ruta + versión: se lee una vez. */
+const medidas = new Map<string, { ancho: number; alto: number } | null>()
+async function medidasPortada(ruta: string, businessId: number, version: number): Promise<{ ancho: number; alto: number } | null> {
+  const clave = `${businessId}:${ruta}:${version}`
+  if (medidas.has(clave)) return medidas.get(clave)!
+  const bytes = await loadImageBytes(ruta, businessId)
+  let m: { ancho: number; alto: number } | null = null
+  if (bytes) {
+    try {
+      const meta = await sharp(bytes).rotate().metadata()
+      // rotate() no cambia metadata(): con orientación EXIF 5-8 la imagen se ve girada (ancho ↔ alto).
+      const girada = (meta.orientation ?? 1) >= 5
+      if (meta.width && meta.height) m = girada ? { ancho: meta.height, alto: meta.width } : { ancho: meta.width, alto: meta.height }
+    } catch { m = null }
+  }
+  if (medidas.size > 500) medidas.clear()
+  medidas.set(clave, m)
+  return m
+}
 
 function primeraFoto(raw: string | null): string | null {
   if (!raw) return null
@@ -103,6 +126,11 @@ export async function cargarMarcoV2(b: NegocioFila, slug: string, portadaVersion
   const zonas = Array.isArray(delivery?.delivery_zones) ? delivery!.delivery_zones.length : 0
   const tarifa = Number(delivery?.delivery_fee_default ?? 0)
   const portadaUrl = (w: number): string => `/api/catalog/${slug}/portada?w=${w}&v=${portadaVersion}`
+  // Solo la portada PROPIA del negocio (subida a sus carpetas). Sin ella → cabecera simple (nombre, logo, horario), nunca una
+  // imagen genérica o de marketing. El enfoque es el de Configuración (settings.carta_cover_meta['1']) si existe.
+  const propia = esPortadaPropia(b.catalog_cover_path, b.id) ? b.catalog_cover_path! : null
+  const medida = propia ? await medidasPortada(propia, b.id, portadaVersion) : null
+  const foco = readCoverMeta(b.settings)[0]
 
   return {
     negocio: {
@@ -115,8 +143,14 @@ export async function cargarMarcoV2(b: NegocioFila, slug: string, portadaVersion
       instagram:    b.catalog_instagram,
       horarioTexto: b.catalog_hours,
       estado:       estado ? { abierto: estado.open, texto: estado.label } : null,
-      portada:      b.catalog_cover_path
-        ? { src: portadaUrl(800), srcSet: PORTADA_ANCHOS.map(w => `${portadaUrl(w)} ${w}w`).join(', ') }
+      portada:      medida
+        ? {
+          src:    portadaUrl(800),
+          srcSet: PORTADA_ANCHOS.map(w => `${portadaUrl(w)} ${w}w`).join(', '),
+          ancho:  medida.ancho,
+          alto:   medida.alto,
+          foco:   `${foco?.focus_x ?? 50}% ${foco?.focus_y ?? 50}%`,
+        }
         : null,
       metodosPago:  metodos.map(m => m.name),
       financiadora: metodos.find(m => m.is_financing)?.name ?? null,

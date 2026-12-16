@@ -95,6 +95,8 @@ for (const [ancho, alto] of [[390, 844], [360, 780]] as const) {
       const pedido = page.getByRole('dialog', { name: 'Tu pedido' })
       await expect(pedido.getByTestId('pedido-total')).toContainText(usd(total))
       const nombre = `ZZG Cliente F2 ${ancho} ${Date.now()}`
+      // F3: de entrada solo el resumen; los datos se despliegan con "Hacer pedido" (misma pantalla).
+      await pedido.getByTestId('hacer-pedido').click()
       await pedido.getByLabel(/^Nombre/).fill(nombre)
       await pedido.getByLabel(/^WhatsApp/).fill(telefono())
       await pedido.getByRole('radio', { name: 'Retiro en tienda' }).click()
@@ -128,7 +130,8 @@ for (const [ancho, alto] of [[390, 844], [360, 780]] as const) {
       const compra = page.getByTestId('ficha-compra')
       await compra.getByRole('button', { name: /^Agregar/ }).click()
       await expect(page.getByRole('alert').filter({ hasText: 'Elige talla' })).toBeVisible()
-      await expect(page.getByTestId('encabezado-pedido')).toHaveCount(0)
+      // F3: el pedido del encabezado es fijo (todos los anchos); sin nada agregado no lleva contador.
+      await expect(page.getByTestId('encabezado-pedido-cant')).toHaveCount(0)
       await captura(page, `${ancho}-04-ficha-variantes`)
       await page.getByRole('button', { name: 'Talla: M' }).click()
       await expect(page.getByRole('button', { name: 'Talla: M' })).toHaveAttribute('aria-pressed', 'true')
@@ -257,10 +260,10 @@ test.describe('computador 1280px', () => {
     await page.goto(ficha('ZZG Aceite Vatel 1 L'))
     await captura(page, '1280-05-ficha-sin-foto')
 
-    // Listado: tarjeta A (foto 4:5) en AdaptiveGrid, el mismo pedido en el panel.
+    // Listado: tarjeta A (F3: foto en marco cuadrado) en AdaptiveGrid, el mismo pedido en el panel.
     await page.goto(LISTADO)
     const foto = await page.getByRole('article').first().locator('div').first().boundingBox()
-    expect(Math.abs(foto!.height / foto!.width - 1.25)).toBeLessThan(0.02)
+    expect(Math.abs(foto!.height / foto!.width - 1)).toBeLessThan(0.02)
     await expect(panel.getByTestId('pedido-total')).toContainText(usd(3))
     await captura(page, '1280-06-listado-resultados')
     await page.goto(`${LISTADO}?buscar=zzqxw`)

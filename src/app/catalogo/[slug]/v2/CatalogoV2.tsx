@@ -13,6 +13,7 @@ import { FilaProducto } from './FilaProducto'
 import { TarjetaA } from './TarjetaA'
 import { MarcoV2 } from './MarcoV2'
 import { Franja } from './Franja'
+import { Portada } from './Portada'
 import { type EnlacePie } from './Pie'
 import { useEnlaceV2 } from './enlaces'
 import { useCoincidencia } from './hooks'
@@ -29,7 +30,7 @@ const MAS_PEDIDOS_ID = 'mas-pedidos'
 
 /**
  * Catálogo estándar 360 — B (Mostrador rápido) en teléfono, tarjeta A en computador. Una sola página larga: encabezado de una
- * fila, banda de portada, franja con la tasa, pestañas con scroll-spy, "Los más pedidos" y una sección por categoría.
+ * fila, portada (o cabecera simple sin portada propia), franja con la tasa, pestañas con scroll-spy, "Los más pedidos" y una sección por categoría.
  * Encabezado, pedido, barra y pie vienen del marco común (MarcoV2), el mismo del listado y la ficha.
  */
 export function CatalogoV2({ datos, pie, razonSocial, sinonimos = NO_SYNONYMS }: Props) {
@@ -105,21 +106,7 @@ export function CatalogoV2({ datos, pie, razonSocial, sinonimos = NO_SYNONYMS }:
       )}
       cabecera={(
         <>
-          {negocio.portada && (
-            <div className={styles.banda}>
-              <img
-                src={negocio.portada.src}
-                srcSet={negocio.portada.srcSet}
-                sizes="100vw"
-                alt={`Portada de ${negocio.nombre}`}
-                fetchPriority="high"
-                loading="eager"
-                decoding="async"
-                width={1200}
-                height={400}
-              />
-            </div>
-          )}
+          <Portada negocio={negocio} />
 
           <Franja negocio={negocio} tasa={tasa} />
 

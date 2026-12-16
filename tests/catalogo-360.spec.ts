@@ -121,6 +121,8 @@ for (const [ancho, alto] of [[390, 844], [360, 780]] as const) {
       await expect(pedido.getByTestId('pedido-total')).toContainText(bs(total))
       await expect(pedido.getByText(/Tasa BCV 100,00 · \d{2}\/\d{2}\/\d{4}/)).toBeVisible()
       const nombre = `ZZG Cliente ${ancho} ${Date.now()}`
+      // F3: de entrada solo el resumen; los datos se despliegan con "Hacer pedido" (misma pantalla).
+      await pedido.getByTestId('hacer-pedido').click()
       await pedido.getByLabel(/^Nombre/).fill(nombre)
       await pedido.getByLabel(/^WhatsApp/).fill(telefono())
       await pedido.getByRole('radio', { name: 'Retiro en tienda' }).click()
@@ -203,6 +205,8 @@ test.describe('computador 1280px', () => {
     await expect(page.getByTestId('barra-pedido')).toHaveCount(0)
     await captura(page, '1280-05-barra-y-panel')
     const nombre = `ZZG Cliente 1280 ${Date.now()}`
+    // F3: de entrada solo el resumen; los datos se despliegan con "Hacer pedido" (misma pantalla).
+    await panel.getByTestId('hacer-pedido').click()
     await panel.getByLabel(/^Nombre/).fill(nombre)
     await panel.getByLabel(/^WhatsApp/).fill(telefono())
     await panel.getByRole('radiogroup', { name: 'Forma de pago' }).getByRole('radio', { name: 'Bolívares' }).click()

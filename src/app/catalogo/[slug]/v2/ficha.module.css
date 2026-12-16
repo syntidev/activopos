@@ -39,6 +39,9 @@
   background: var(--gen-foto-bg);
 }
 
+/* Con foto, la ficha muestra el producto entero (contain) sobre el fondo de la página: sin franjas grises. */
+.marcoFoto:has(img) { background: var(--gen-bg); }
+
 .pista {
   display: flex;
   width: 100%;
@@ -131,6 +134,7 @@
 .nombre {
   margin: 0;
   color: var(--gen-ink);
+  font-family: var(--gen-font-display);
   font-size: var(--gen-text-nombre-ficha);
   font-weight: var(--weight-bold);
   line-height: 1.25;
@@ -334,7 +338,7 @@
 }
 
 .avisame { border: 1px solid var(--gen-line-strong); background: var(--gen-bg); color: var(--gen-ink); }
-.consultar { width: 100%; background: var(--gen-wa); color: var(--gen-on-brand); }
+.consultar { width: 100%; background: var(--gen-brand-ink); color: var(--gen-on-brand); }
 .nota { margin: 0; color: var(--gen-muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); text-align: center; }
 
 .dudas {
@@ -343,7 +347,7 @@
   gap: var(--space-1-5);
   min-height: var(--touch-min);
   margin-top: var(--space-3);
-  color: var(--gen-wa);
+  color: var(--gen-brand-ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   text-decoration: none;
@@ -429,6 +433,6 @@
 /* globals.css pinta a:hover con el azul del panel: los enlaces del catálogo conservan su color. */
 .volver:hover { color: var(--gen-ink); }
 .miga:hover, .verTodos:hover { color: var(--gen-brand-ink); }
-.dudas:hover { color: var(--gen-wa); }
+.dudas:hover { color: var(--gen-brand-ink); }
 .avisame:hover { color: var(--gen-ink); }
 .consultar:hover { color: var(--gen-on-brand); }

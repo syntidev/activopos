@@ -62,11 +62,15 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
 
   return (
     <>
+      <div className={s.cabezaColumna}>
       <div className={s.columnaCabecera}>
         <h2 className={s.columnaTitulo}>Cuentas de hoy</h2>
+        {/* Con el campo abierto, "+ Nueva" queda activo (no abre un segundo campo: lleva al que ya está). */}
         <Button
           variant="primary" size="sm" leftIcon={<Plus size={16} aria-hidden="true" />} onClick={onNueva}
-          title="Nueva cuenta (tecla N)" aria-keyshortcuts="N" aria-expanded={formNueva !== null} data-testid="cuentas-nueva"
+          className={formNueva !== null ? s.nuevaActiva : undefined}
+          title="Nueva cuenta (tecla N)" aria-keyshortcuts="N" aria-expanded={formNueva !== null}
+          data-activo={formNueva !== null ? '1' : undefined} data-testid="cuentas-nueva"
         >
           Nueva
         </Button>
@@ -82,14 +86,16 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
           leftIcon={<Search size={18} aria-hidden="true" />}
           maxLength={60}
         />
-        <div className={s.chips} role="group" aria-label="Filtrar cuentas">
+        <div className={s.segmentos} role="group" aria-label="Filtrar cuentas">
           {chips.map(c => (
-            // ui-ok: chip de filtro con conteo (la librería no tiene chip conmutable)
-            <button key={c.id} type="button" className={s.chip} aria-pressed={filtro === c.id} onClick={() => setFiltro(f => (f === c.id ? 'todas' : c.id))}>
-              {c.texto} <span className={s.chipConteo}>{c.n}</span>
+            // ui-ok: segmento de filtro con conteo (la librería no tiene control segmentado conmutable)
+            <button key={c.id} type="button" className={s.segmento} aria-pressed={filtro === c.id} onClick={() => setFiltro(f => (f === c.id ? 'todas' : c.id))}>
+              <span className={s.segmentoNum}>{c.n}</span>
+              <span className={s.segmentoTexto}>{c.texto}</span>
             </button>
           ))}
         </div>
+      </div>
       </div>
 
       <div className={s.scroll} data-testid="cuentas-scroll">
@@ -113,12 +119,15 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
                       aria-current={seleccion.tipo === 'cuenta' && seleccion.id === c.id ? 'true' : undefined}
                       onClick={() => onCuenta(c.id)}
                     >
-                      <span className={s.filaEtiqueta}>{c.etiqueta}</span>
-                      <span className={s.filaTotal}>{formatUsd(c.total_usd)}<span className={s.lineaBs}>{formatBs(c.total_bs)}</span></span>
-                      <span className={s.filaDetalle}>{c.platos} {c.platos === 1 ? 'plato' : 'platos'} · {c.usuario}</span>
-                      <span className={s.filaMinutos}><Clock size={14} aria-hidden="true" />{formatoMinutos(c.minutos)}</span>
+                      <span className={s.filaEtiqueta} data-parte="nombre">{c.etiqueta}</span>
+                      <span className={s.filaTotal}>{formatUsd(c.total_usd)}</span>
+                      <span className={s.filaDetalle} data-parte="detalle" title={c.usuario}>
+                        {c.platos} {c.platos === 1 ? 'plato' : 'platos'} ·
+                        <span className={s.filaTiempo}><Clock size={14} aria-hidden="true" />{formatoMinutos(c.minutos)}</span>
+                      </span>
+                      <span className={s.filaBs}>{formatBs(c.total_bs)}</span>
                       {c.edad === 'rojo' && (
-                        <span className={s.alertaVieja}><AlertTriangle size={14} aria-hidden="true" />Sin cobrar hace más de 1 h</span>
+                        <span className={s.alertaVieja} data-testid="cuenta-alerta"><AlertTriangle size={12} aria-hidden="true" />Sin cobrar hace más de 1 h</span>
                       )}
                     </button>
                   </li>
@@ -143,9 +152,9 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
                       onClick={() => onPedido(p.id)}
                     >
                       <span className={s.filaEtiqueta}>#{p.order_number}{p.cliente ? ` · ${p.cliente}` : ''}</span>
-                      <span className={s.filaTotal}>{formatUsd(p.total_usd)}<span className={s.lineaBs}>{formatBs(p.total_bs)}</span></span>
-                      <span className={s.filaDetalle}><Globe size={13} aria-hidden="true" /> Validar pago móvil</span>
-                      <span className={s.filaMinutos}>{p.platos} {p.platos === 1 ? 'plato' : 'platos'}</span>
+                      <span className={s.filaTotal}>{formatUsd(p.total_usd)}</span>
+                      <span className={s.filaDetalle}><Globe size={13} aria-hidden="true" /> Validar pago móvil · {p.platos} {p.platos === 1 ? 'plato' : 'platos'}</span>
+                      <span className={s.filaBs}>{formatBs(p.total_bs)}</span>
                     </button>
                   </li>
                 ))}

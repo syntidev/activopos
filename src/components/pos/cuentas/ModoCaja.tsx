@@ -263,7 +263,8 @@ export function ModoCaja(props: ModoCajaProps) {
   /** "+ Nueva" (o tecla N): abre «Mesa o nombre…» en la columna de cuentas, donde el cajero ya está mirando. */
   const abrirNueva = (): void => {
     if (ocupado) return
-    if (creando) { cerrarNueva(); return }
+    // Ya abierto: no se abre dos veces ni se cierra por un segundo toque (perdería el texto); se vuelve al campo.
+    if (creando) { nuevaCampoRef.current?.focus(); return }
     setPedidoSel(null)
     if (exigirEtiqueta({ tipo: 'nueva' })) return
     setEditando(false); setErrorEtiqueta(null)
@@ -299,6 +300,7 @@ export function ModoCaja(props: ModoCajaProps) {
     requestAnimationFrame(() => buscarRef.current?.focus())
   }
 
+  const nuevaCampoRef = useRef<HTMLInputElement>(null)
   const abrirNuevaRef = useRef(abrirNueva)
   abrirNuevaRef.current = abrirNueva
   useEffect(() => {
@@ -418,6 +420,7 @@ export function ModoCaja(props: ModoCajaProps) {
                 onCrear={e => { void crearNueva(e) }}
                 onAbrir={abrirCuenta}
                 onCerrar={cerrarNueva}
+                campoRef={nuevaCampoRef}
               />
             ) : null}
             resaltada={resaltar ? drafts.activeId : null}

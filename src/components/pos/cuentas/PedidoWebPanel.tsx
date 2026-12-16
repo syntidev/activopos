@@ -61,7 +61,7 @@ export function PedidoWebPanel({ id, onCobrado }: PedidoWebPanelProps) {
   const total = Number(pedido.total_usd)
   return (
     <>
-      <div className={s.cuentaCabecera}>
+      <div className={`${s.cabezaColumna} ${s.cuentaCabecera}`}>
         <h2 className={s.cuentaTitulo}>Pedido web #{pedido.order_number}</h2>
         <span className={s.cuentaMeta}>{pedido.client_name ?? 'Cliente sin nombre'}{pedido.client_phone ? ` · ${pedido.client_phone}` : ''}</span>
       </div>

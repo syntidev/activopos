@@ -1599,6 +1599,63 @@
   --pos-col-cuenta-min:  340px;
 }
 
+/* Modo Caja — jerarquía visual (2026-12-16, "se ve muy flat"): columnas elevadas con cabecera tintada, cuentas como
+   protagonistas (fila blanca sobre superficie tintada, seleccionada en navy), productos con foto, total con fondo. */
+:root {
+  --pos-col-shadow:      0 4px 16px rgba(47, 43, 61, 0.10), 0 0 1px rgba(47, 43, 61, 0.10);
+  --pos-col-head-bg:     #F6F6FA;                     /* cabecera de columna: un escalón bajo el blanco */
+  --pos-col-head-line:   #E6E5EF;
+  --pos-cuentas-bg:      #F3F2F8;                     /* superficie de la lista de cuentas: las filas blancas resaltan */
+  --pos-fila-bg:         #FFFFFF;
+  --pos-fila-shadow:     0 1px 3px rgba(47, 43, 61, 0.10), 0 0 1px rgba(47, 43, 61, 0.12);
+  --pos-fila-shadow-hover: 0 4px 12px rgba(47, 43, 61, 0.14), 0 0 1px rgba(47, 43, 61, 0.12);
+  --pos-sel-bg:          var(--pos-navy);             /* cuenta seleccionada: el navy de la barra de modos */
+  --pos-sel-text:        #FFFFFF;
+  --pos-sel-text-muted:  rgba(255, 255, 255, 0.78);   /* 10.2:1 sobre --pos-navy */
+  --pos-sel-shadow:      0 6px 16px rgba(var(--pos-navy-rgb), 0.30);
+  --pos-badge-rojo-bg:   #FEE2E2;
+  --pos-badge-rojo-text: #B91C1C;                     /* 5.9:1 sobre --pos-badge-rojo-bg */
+  --pos-seg-bg:          #EAE9F2;                     /* contadores Abiertas / Por cobrar / Cobradas */
+  --pos-seg-on-bg:       #FFFFFF;
+  --pos-seg-on-text:     var(--brand);
+  --pos-seg-num-font:    1.25rem;                     /* 20px: el número manda sobre el rótulo */
+  --pos-chip-bg:         #F1F1F6;                     /* chip de categoría inactivo: liviano, sin borde */
+  --pos-chip-on-bg:      var(--brand-soft);
+  --pos-chip-on-text:    var(--brand);
+  --pos-chip-on-ring:    rgba(var(--brand-rgb), 0.35);
+  --pos-tile-bg:         #F7F7FB;                     /* tarjeta de producto: sin borde, tinte sobre la card blanca */
+  --pos-tile-foto-ratio: 4 / 3;
+  --pos-tile-foto-bg:    #ECEBF3;
+  --pos-tile-price-font: 1.125rem;                    /* 18px: precio $ protagonista */
+  --pos-total-bg:        #F3F2F8;                     /* pie de la cuenta: el total con fondo propio */
+  --pos-linea-sep:       #EEEDF4;
+  --pos-fila-nombre-font: 1.125rem;                   /* 18px nombre de la mesa */
+  --pos-cuenta-titulo-font: 1.75rem;                  /* 28px nombre de la mesa en el panel */
+  --pos-rotulo:          #475569;                     /* texto secundario sobre superficies tintadas: 7.2:1 sobre #F3F2F8 */
+}
+[data-theme="dark"] {
+  --pos-col-shadow:      0 4px 16px rgba(0, 0, 0, 0.45), 0 0 1px rgba(0, 0, 0, 0.35);
+  --pos-col-head-bg:     rgba(255, 255, 255, 0.03);
+  --pos-col-head-line:   var(--border-card);
+  --pos-cuentas-bg:      rgba(0, 0, 0, 0.18);
+  --pos-fila-bg:         var(--bg-card);
+  --pos-fila-shadow:     0 1px 3px rgba(0, 0, 0, 0.45);
+  --pos-fila-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.55);
+  --pos-sel-bg:          #1D4ED8;                     /* el navy no se distingue sobre el fondo oscuro */
+  --pos-sel-shadow:      0 6px 16px rgba(0, 0, 0, 0.5);
+  --pos-seg-bg:          rgba(255, 255, 255, 0.06);
+  --pos-seg-on-bg:       var(--bg-card);
+  --pos-seg-on-text:     var(--text-primary);
+  --pos-chip-bg:         rgba(255, 255, 255, 0.06);
+  --pos-chip-on-bg:      rgba(var(--brand-rgb), 0.22);
+  --pos-chip-on-text:    var(--text-primary);
+  --pos-tile-bg:         rgba(255, 255, 255, 0.04);
+  --pos-tile-foto-bg:    rgba(255, 255, 255, 0.06);
+  --pos-total-bg:        rgba(255, 255, 255, 0.04);
+  --pos-linea-sep:       var(--border-card);
+  --pos-rotulo:          var(--text-secondary);
+}
+
 /* ── Catálogo estándar 360 (v2, catalog_template='generic' + settings.catalogo_v2) ─────────────────────────────
    Ley: claude/SISTEMA_Diseno_Generico.md. Siempre claro (catálogo público). Un solo color del negocio (--biz-color) es todo el
    tema; --gen-brand-ink lo oscurece para texto/íconos sobre blanco y relleno con texto blanco (contraste AA con colores claros). */

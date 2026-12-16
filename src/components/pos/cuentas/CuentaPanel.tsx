@@ -234,7 +234,7 @@ export function CuentaPanel(props: CuentaPanelProps) {
           >
             {formatUsd(totals.total_usd)}
           </motion.span>
-          <span className={s.totalBs}>En bolívares {formatBs(totals.total_bs)}</span>
+          <span className={s.totalBs}>{rate > 0 ? `En bolívares ${formatBs(totals.total_bs)}` : 'Cargando tasa…'}</span>
         </div>
         <div className={s.acciones}>
           <Button variant="secondary" size="lg" className={s.botonEspera} onClick={props.onEnEspera} disabled={vacia && etiqueta === null}>En espera</Button>

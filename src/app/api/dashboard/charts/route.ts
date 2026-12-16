@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { netByProduct, netSales, returnedBySeries } from '@/lib/sales-returns'
 import { prisma } from '@/lib/prisma'
+import { readActiveRate } from '@/lib/bcv'
 import { saleClientName } from '@/lib/sale-client'
 import {
   businessDateKey, businessDayStart, businessMonthKey, businessMonthRange, businessOffsetHours,
@@ -25,7 +26,6 @@ type DailyRow  = { date_label: string; total_usd: string; total_bs: string; prof
 type MethodRow = { type: string; name: string; total_usd: string }
 type TopRow    = { product_id: number; product_name: string; qty: string | number; total_usd: string | number }
 type LowRow    = { cnt: string | number }
-type RateRow   = { rate: string | number }
 
 export async function GET(req: NextRequest) {
   try {
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
   const fromIso = from.toISOString().slice(0, 19).replace('T', ' ')
   const toIso   = tomorrowStart.toISOString().slice(0, 19).replace('T', ' ')
 
-  const [salesRows, methodRows, topRows, lowStockRow, opsToday, creditosAbiertos, cxcSales, rateRows, devueltoSerie, netoProd] =
+  const [salesRows, methodRows, topRows, lowStockRow, opsToday, creditosAbiertos, cxcSales, activeRate, devueltoSerie, netoProd] =
     await Promise.all([
 
       // Subquery interna agrupa por s.id — evita only_full_group_by en MariaDB
@@ -149,7 +149,7 @@ export async function GET(req: NextRequest) {
         take: 10,
       }),
 
-      prisma.$queryRaw<RateRow[]>`SELECT rate FROM dollar_rates ORDER BY created_at DESC LIMIT 1`,
+      readActiveRate(bid),
 
       // Devuelto por bucket (con la MISMA expresión de agrupación) y neto por
       // producto -- fuente única (src/lib/sales-returns.ts).
@@ -168,7 +168,7 @@ export async function GET(req: NextRequest) {
     return parts.length === 3 ? `${parts[2]}/${parts[1]}` : label
   }
 
-  const bcvRate = parseFloat(String(rateRows[0]?.rate ?? '36.50')) || 36.50
+  const bcvRate = activeRate // tasa activa del negocio (manual vigente hoy o última BCV); 0 = sin tasa
 
   const cxcPendientes = cxcSales.map(s => {
     const abonado = s.abonos.reduce((acc, a) => acc + Number(a.amount_usd), 0)

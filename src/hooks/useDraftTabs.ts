@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useCallback, useEffect, useRef } from 'react'
-import { limpiarTicket } from '@/lib/pos'
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
+import { limpiarTicket, conTasa } from '@/lib/pos'
 import type { TicketState, TicketItem, PriceMode, PriceSource } from '@/lib/pos'
 import type { SaleMode } from '@/types/products'
 import type { FinancingColumns } from '@/types/financing'
@@ -195,7 +195,7 @@ export interface PaymentCompleteOptions {
 // del lado cliente para evitar el viaje de red; el servidor (POST
 // /api/pos/drafts) vuelve a validar el mismo tope de forma autoritativa.
 export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string | null, maxTickets = 5): UseDraftTabsResult {
-  const [tabs,     setTabs]     = useState<DraftTab[]>([])
+  const [rawTabs,  setTabs]     = useState<DraftTab[]>([])
   const [activeId, setActiveId] = useState('')
   const [loading,  setLoading]  = useState(true)
   const initRef = useRef(false)
@@ -246,13 +246,14 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
   }, [])
 
   // ── Tasa reactiva ────────────────────────────────────────────────────────
-  // init() captura `rate` en su primer render (aún FALLBACK_RATE, la tasa BCV
-  // llega async) y ese valor queda fijo en cada draft restaurado. Mantener
-  // snapshot.rate sincronizado con la tasa activa evita pestañas congeladas
-  // en 36.50 al cambiar de tab — la tasa nunca es un valor propio del draft.
-  useEffect(() => {
-    setTabs(prev => prev.map(t => ({ ...t, snapshot: { ...t.snapshot, rate } })))
-  }, [rate])
+  // La tasa nunca es un valor propio de una cuenta. Antes un efecto copiaba la tasa a las pestañas cuando CAMBIABA; si la
+  // restauración (init) terminaba DESPUÉS de llegar la tasa, las cuentas quedaban congeladas con la del primer render
+  // (36,50) y el cobro mostraba Bs. 1.642,50 por $45 con tasa 939,56. Ahora toda pestaña se entrega derivada con la tasa
+  // activa, por cualquier camino (restaurar, crear, Modo Caja, Separar cuenta, cobrar y abrir otra).
+  const tabs = useMemo(
+    () => rawTabs.map(t => { const snapshot = conTasa(t.snapshot, rate); return snapshot === t.snapshot ? t : { ...t, snapshot } }),
+    [rawTabs, rate],
+  )
 
   // ── switchTo — save current to DB before switching ─────────────────────
 

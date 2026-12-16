@@ -88,6 +88,7 @@ export async function PATCH(req: NextRequest) {
       ...(patch.divisa_enabled !== undefined ? { divisa_enabled: patch.divisa_enabled } : {}),
       ...(patch.cashea_enabled !== undefined ? { cashea_enabled: patch.cashea_enabled } : {}),
       ...(patch.catalog_price_display === 'usd_total_bs' ? { catalog_price_display: 'usd_total_bs' } : {}),
+      ...(patch.descuento_divisa !== undefined ? { descuento_divisa: patch.descuento_divisa } : {}),
     }
     // 'both' es el comportamiento de siempre: se guarda como clave AUSENTE (un negocio sin tocar queda idéntico a antes).
     if (patch.catalog_price_display === 'both') delete (cobro as Record<string, unknown>).catalog_price_display

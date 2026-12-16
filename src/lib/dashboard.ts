@@ -1,4 +1,5 @@
 import { prisma } from './prisma'
+import { readActiveRate } from './bcv'
 import { netCogs, netSales } from './sales-returns'
 import { businessDateKey, businessDayStart, businessMonthKey, businessMonthRange, shiftDateKey } from './business-day'
 
@@ -41,12 +42,10 @@ export async function getKpiData(businessId: number): Promise<KpiData> {
   const monthStart     = businessMonthRange(businessMonthKey()).start
   const prevMonthStart = businessMonthRange(businessMonthKey(new Date(), 1)).start
 
-  type RateRow   = { rate: string | number }
-
   const [
     todayAgg, yesterdayAgg, monthAgg, prevMonthAgg,
     todayP, yesterdayP, monthP, prevMonthP,
-    rateRows,
+    activeRate,
   ] = await Promise.all([
     // Ingreso y COGS netos -- fuente única (src/lib/sales-returns.ts).
     netSales(businessId, todayStart, tomorrowStart),
@@ -57,10 +56,10 @@ export async function getKpiData(businessId: number): Promise<KpiData> {
     netCogs(businessId, yesterdayStart, todayStart),
     netCogs(businessId, monthStart),
     netCogs(businessId, prevMonthStart, monthStart),
-    prisma.$queryRaw<RateRow[]>`SELECT rate FROM dollar_rates ORDER BY created_at DESC LIMIT 1`,
+    readActiveRate(businessId),
   ])
 
-  const bcvRate = parseFloat(String(rateRows[0]?.rate ?? '36.50')) || 36.50
+  const bcvRate = activeRate // tasa activa del negocio (manual vigente hoy o última BCV); 0 = sin tasa
 
   const r2 = (x: number) => Math.round(x * 100) / 100
   const vHoy    = todayAgg.net.usd

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { readActiveRate } from '@/lib/bcv'
 import { businessDateKey, businessDayRange, businessOffsetHours } from '@/lib/business-day'
 import { REALIZED_SALE_STATUSES, netByCategory, netByProduct, netSales, returnedUsdBySeries } from '@/lib/sales-returns'
 
@@ -29,8 +30,6 @@ type HourRow = {
   count:     string | number
 }
 
-type RateRow = { rate: string | number }
-
 // P2: sin rate limit explícito — si se agrega, usar Redis (ioredis + rate-limiter-flexible)
 // para cluster-safety con PM2 multi-worker. RateLimiterMemory no comparte estado entre workers.
 export async function GET(req: NextRequest) {
@@ -56,7 +55,7 @@ export async function GET(req: NextRequest) {
     byCategoryRaw,
     hourlyRaw,
     cashRegister,
-    rateRows,
+    activeRate,
     ventas,
     netoProd,
     netoCat,
@@ -167,7 +166,7 @@ export async function GET(req: NextRequest) {
       },
     }),
 
-    prisma.$queryRaw<RateRow[]>`SELECT rate FROM dollar_rates ORDER BY created_at DESC LIMIT 1`,
+    readActiveRate(session.businessId),
 
     // Todo lo monetario sale de la fuente única (src/lib/sales-returns.ts).
     netSales(session.businessId, dayStart, dayEnd),
@@ -213,7 +212,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const rate = parseFloat(String(rateRows[0]?.rate ?? '36.50')) || 36.50
+  const rate = activeRate // tasa activa del negocio (manual vigente hoy o última BCV); 0 = sin tasa
   const r2   = (x: number) => Math.round(x * 100) / 100
 
   return NextResponse.json({

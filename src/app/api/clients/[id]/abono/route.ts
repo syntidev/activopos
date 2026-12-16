@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
+import { getActiveRate } from '@/lib/bcv'
 import { z } from 'zod'
 
 type RouteContext = { params: { id: string } }
@@ -50,12 +51,9 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ error: 'No hay turno de caja abierto' }, { status: 400 })
     }
 
-    /* Current BCV rate — $queryRaw global (sin business_id), NO pasa por el tenant layer */
-    type RateRow = { rate: string | number }
-    const rateRows = await prisma.$queryRaw<RateRow[]>`
-      SELECT rate FROM dollar_rates ORDER BY created_at DESC LIMIT 1
-    `
-    const rateUsed = parseFloat(String(rateRows[0]?.rate ?? '36.50')) || 36.50
+    /* Tasa activa DEL NEGOCIO (manual vigente hoy o BCV), la misma que usa una venta. Antes leía la última fila global de
+       dollar_rates (podía ser la manual de OTRO negocio) y caía a un 36,50 fijo. */
+    const { rate: rateUsed } = await getActiveRate(session.businessId)
     const amountBs = data.amount_usd * rateUsed
 
     // SaleAbono no tiene business_id — aislado vía sale ya validada arriba

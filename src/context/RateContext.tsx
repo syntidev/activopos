@@ -8,6 +8,11 @@ interface RateState {
   manualActive: boolean
   bcvRate: number | null
   parallelRate: number | null
+  /** Manual vigente hoy: desde cuándo (ISO). La manual vale solo el día en que se fijó. */
+  manualSince: string | null
+  /** Última BCV guardada (ISO) y si es de hoy (hora de Caracas). */
+  bcvFetchedAt: string | null
+  bcvIsToday: boolean
 }
 
 interface RateContextValue extends RateState {
@@ -17,6 +22,7 @@ interface RateContextValue extends RateState {
 const RateContext = createContext<RateContextValue | null>(null)
 
 const POLL_INTERVAL = 60_000
+const RETRY_SIN_TASA_MS = 5_000
 
 /**
  * Fuente única de la tasa activa para todo el dashboard. Reemplaza las 3 copias
@@ -27,6 +33,7 @@ const POLL_INTERVAL = 60_000
 export function RateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<RateState>({
     rate: null, source: null, manualActive: false, bcvRate: null, parallelRate: null,
+    manualSince: null, bcvFetchedAt: null, bcvIsToday: true,
   })
 
   const refreshRate = useCallback(async () => {
@@ -36,6 +43,7 @@ export function RateProvider({ children }: { children: ReactNode }) {
       const j = await res.json() as {
         ok?: boolean; rate?: number; source?: string; manual_active?: boolean; bcv_rate?: number
         parallel_rate?: number | null
+        manual_since?: string | null; bcv_fetched_at?: string | null; bcv_is_today?: boolean
       }
       if (j.ok && typeof j.rate === 'number') {
         setState({
@@ -44,10 +52,20 @@ export function RateProvider({ children }: { children: ReactNode }) {
           manualActive: !!j.manual_active,
           bcvRate:      typeof j.bcv_rate === 'number' ? j.bcv_rate : j.rate,
           parallelRate: typeof j.parallel_rate === 'number' ? j.parallel_rate : null,
+          manualSince:  j.manual_since ?? null,
+          bcvFetchedAt: j.bcv_fetched_at ?? null,
+          bcvIsToday:   j.bcv_is_today !== false,
         })
       }
     } catch { /* mantiene el último valor conocido */ }
   }, [])
+
+  // Sin tasa todavía (red caída, 429): reintento corto hasta tenerla. El POS muestra "cargando tasa…" mientras tanto.
+  useEffect(() => {
+    if (state.rate !== null) return
+    const t = setInterval(() => { void refreshRate() }, RETRY_SIN_TASA_MS)
+    return () => clearInterval(t)
+  }, [state.rate, refreshRate])
 
   useEffect(() => {
     void refreshRate()

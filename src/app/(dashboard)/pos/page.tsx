@@ -58,12 +58,16 @@ function POSView() {
   // Modo Caja restaurante (settings.pos_modo_cuentas): null mientras carga la configuración, para no pintar las pestañas y cambiar.
   const [modoCuentas, setModoCuentas]     = useState<boolean | null>(null)
   const [cobrosVersion, setCobrosVersion] = useState(0)
+  // Descuento por pago en divisa (Configuración › Cobro y precios): null = apagado.
+  const [ddConfig, setDdConfig] = useState<{ pct: number; divisaMethodIds: number[] } | null>(null)
 
   useEffect(() => {
     fetch('/api/config/business')
       .then(r => r.json())
-      .then((j: { business?: { name?: string; max_open_tickets?: number; pos_modo_cuentas?: boolean; cobro?: { divisaActive?: boolean } } }) => {
+      .then((j: { business?: { name?: string; max_open_tickets?: number; pos_modo_cuentas?: boolean; cobro?: { divisaActive?: boolean }; descuento_divisa?: { activo?: boolean; pct?: number | null }; divisa_method_ids?: number[] } }) => {
         if (j.business?.cobro?.divisaActive === false) setDivisaActive(false)
+        const dd = j.business?.descuento_divisa
+        if (dd?.activo && typeof dd.pct === 'number') setDdConfig({ pct: dd.pct, divisaMethodIds: j.business?.divisa_method_ids ?? [] })
         if (j.business?.name) setBusinessName(j.business.name)
         if (j.business?.max_open_tickets) setMaxOpenTickets(j.business.max_open_tickets)
         // Con el modo activo el servidor ya admite 50 cuentas por cajero (lib/pos-modo-cuentas): el tope del cliente lo acompaña.
@@ -277,11 +281,13 @@ function POSView() {
         onClose={() => pos.setShowCobro(false)}
         totals={totals}
         paymentMethods={cobroMethods}
-        onConfirm={async (payments, cedula) => {
+        // Descuento en divisa: solo al crear la venta en el cobro (no sobre una venta ya guardada por PIN ni con Cashea).
+        descuentoDivisa={ddConfig && !pos.pendingSaleId && !pos.ticket.financing ? { ...ddConfig, esCajero: userRole === 'cashier' } : null}
+        onConfirm={async (payments, cedula, dd) => {
           // Con Cashea vivo se guardan los ítems y se cobra la venta del borrador (PATCH /pay); si dejó de estar aprobado, lanza.
           const financingSaleId = await financing.prepareCobro()
           const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
-          const result = await pos.procesarPago(payments, cedula, financingSaleId)
+          const result = await pos.procesarPago(payments, cedula, financingSaleId, dd)
           if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
           // Impresión térmica automática (QZ Tray, config por equipo). Sin await
           // y sin lanzar: una falla de impresión nunca debe demorar ni afectar

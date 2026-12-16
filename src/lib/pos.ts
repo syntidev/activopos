@@ -306,6 +306,20 @@ export const limpiarTicket = (rate: number, ivaPct = 0): TicketState => ({
   rate,
 })
 
+/**
+ * El ticket SIEMPRE lleva la tasa activa del momento (la tasa nunca es un valor propio de una cuenta): cabecera, líneas y
+ * total en Bs se recalculan con ella. Devuelve el mismo objeto si ya está al día (no provoca renders de más).
+ * rate <= 0 = la tasa aún no llegó: el ticket queda en 0 y la UI muestra "cargando tasa…" (nunca un número inventado).
+ */
+export const conTasa = (ticket: TicketState, rate: number): TicketState => {
+  if (ticket.rate === rate && ticket.items.every(i => i.rate_used === rate)) return ticket
+  return {
+    ...ticket,
+    rate,
+    items: ticket.items.map(i => i.rate_used === rate ? i : { ...i, rate_used: rate, subtotal_bs: round2(i.subtotal_usd * rate) }),
+  }
+}
+
 export const ticketVacio = (ticket: TicketState): boolean => ticket.items.length === 0
 
 export const overridePrecioItem = (

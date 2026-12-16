@@ -15,6 +15,10 @@ import { priceModeSchema } from '@/lib/price-mode'
 import { FinancingError, DIVISA_BLOCKS_FINANCING_MESSAGE, assertFinancingEligible, assertPaymentMatchesFinancing } from '@/lib/ticket-financing'
 import { fromBound, toBoundExclusive } from '@/lib/business-day'
 import { checkCedula } from '@/lib/cedula'
+import { readDivisaMethodIds } from '@/lib/catalog-divisa'
+import {
+  DESCUENTO_DIVISA_MAX_PCT, DESCUENTO_DIVISA_MOTIVO, calcDescuentoDivisa, esMetodoDivisa, readDescuentoDivisa, repartirDescuento,
+} from '@/lib/descuento-divisa'
 
 const saleItemSchema = z.object({
   product_id:          z.number().int().positive(),
@@ -55,6 +59,12 @@ const saleSchema = z.object({
   cargo_pct:         z.number().min(0).max(100).optional(),
   // Declara financiamiento (Cashea) al crear la venta: solo con status 'pending'; luego se aprueba y se cobra con PATCH /pay.
   financing:         z.literal('cashea').optional(),
+  // Descuento por pago en divisa real (lib/descuento-divisa). El servidor recalcula el monto: del cliente solo llega el %.
+  // Hasta el % sugerido del negocio no pide PIN; por encima, el cajero manda auth_pin (como authorize-discount).
+  descuento_divisa:  z.strictObject({
+    pct:      z.number().min(0.01).max(DESCUENTO_DIVISA_MAX_PCT),
+    auth_pin: z.string().min(1).max(20).optional(),
+  }).optional(),
 })
 
 export async function GET(req: NextRequest) {
@@ -335,6 +345,46 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // ── Descuento por pago en divisa: se valida TODO antes de la transacción (ajuste, método, permiso) ──
+    let descuentoDivisa: { pct: number; divisaMethodIds: Set<number>; authBy: number; methodNames: string[] } | null = null
+    if (body.descuento_divisa) {
+      if (body.status !== 'paid' || !body.payments?.length || body.financing) {
+        return NextResponse.json({ error: 'El descuento por pago en divisa solo se aplica al cobrar.' }, { status: 422 })
+      }
+      const biz = await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true, max_discount_pct: true } })
+      const cfg = readDescuentoDivisa(biz?.settings)
+      if (!cfg.activo || cfg.pct === null) {
+        return NextResponse.json({ error: 'El descuento por pago en divisa está apagado en Configuración › Cobro y precios.' }, { status: 422 })
+      }
+      const methods = await prisma.paymentMethod.findMany({
+        where:  { id: { in: body.payments.map(p => p.payment_method_id) }, business_id: session.businessId },
+        select: { id: true, type: true, name: true },
+      })
+      const divisaIds = readDivisaMethodIds(biz?.settings)
+      const divisa = methods.filter(m => esMetodoDivisa(m, divisaIds))
+      if (divisa.length === 0) {
+        return NextResponse.json({ error: 'El descuento por pago en divisa requiere un método de pago en divisa.' }, { status: 422 })
+      }
+      let authBy = session.userId
+      // Hasta el sugerido: pre-autorizado para el cajero. Por encima: PIN (admin sin PIN, igual que el descuento con PIN).
+      if (body.descuento_divisa.pct > cfg.pct + 1e-9 && session.role === 'cashier') {
+        if (!body.descuento_divisa.auth_pin) {
+          return NextResponse.json({ error: `Más de ${cfg.pct} % requiere PIN de autorización.`, code: 'pin_requerido' }, { status: 403 })
+        }
+        const limited = await checkAndIncrementPinAttempts(session.businessId, session.userId)
+        if (limited) return NextResponse.json({ error: 'Demasiados intentos. Espere 5 minutos.' }, { status: 429 })
+        const authorizer = await verifyPin(session.businessId, body.descuento_divisa.auth_pin)
+        if (!authorizer) return NextResponse.json({ error: 'PIN incorrecto' }, { status: 401 })
+        const maxPct = biz?.max_discount_pct ?? 0
+        if (authorizer.role === 'cashier' && body.descuento_divisa.pct > maxPct) {
+          return NextResponse.json({ error: `Descuento ${body.descuento_divisa.pct}% supera el máximo permitido (${maxPct}%). Se requiere PIN de administrador.` }, { status: 403 })
+        }
+        await clearPinAttempts(session.businessId, session.userId)
+        authBy = authorizer.id
+      }
+      descuentoDivisa = { pct: body.descuento_divisa.pct, divisaMethodIds: new Set(divisa.map(m => m.id)), authBy, methodNames: divisa.map(m => m.name) }
+    }
+
     const { rate } = await getActiveRate(session.businessId)
 
     const { sale, componentAlertIds } = await prisma.$transaction(async (tx) => {
@@ -424,7 +474,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const saleItems = body.items.map(item => {
+      let saleItems = body.items.map(item => {
         const product = productMap.get(item.product_id)!
         const variant = item.variant_id != null ? variantMap.get(item.variant_id) : undefined
 
@@ -488,8 +538,27 @@ export async function POST(req: NextRequest) {
       // Sin esto el cajero cobraba el total con cargo y la venta guardaba el total sin cargo.
       const cargoPct = body.cargo_pct ?? 0
       const cargoUsd = cargoPct > 0 ? Math.round(itemsUsd * cargoPct) / 100 : 0
-      const total_usd = Math.round((itemsUsd + cargoUsd) * 100) / 100
-      const total_bs  = cargoPct > 0 ? Math.round(total_usd * rate * 100) / 100 : itemsBs
+      let total_usd = Math.round((itemsUsd + cargoUsd) * 100) / 100
+      let total_bs  = cargoPct > 0 ? Math.round(total_usd * rate * 100) / 100 : itemsBs
+
+      // Descuento por pago en divisa: base = total − lo pagado con métodos que NO son divisa. Se reparte en discount_usd de
+      // las líneas (COGS intacto, ventas netas vía lib/sales-returns). Con cargo, las líneas bajan descuento/(1+cargo%).
+      let ddRegistro: { pct: number; base_usd: number; descuento_usd: number; total_antes_usd: number; shares: number[] } | null = null
+      if (descuentoDivisa && body.payments) {
+        const dd = descuentoDivisa
+        const noDivisaUsd = body.payments.filter(p => !dd.divisaMethodIds.has(p.payment_method_id)).reduce((a, p) => a + p.amount_usd, 0)
+        const calc = calcDescuentoDivisa(total_usd, noDivisaUsd, dd.pct)
+        if (calc.descuentoUsd > 0) {
+          const shares = repartirDescuento(saleItems.map(i => i.subtotal_usd), calc.descuentoUsd / (1 + cargoPct / 100))
+          saleItems = saleItems.map((i, idx) => {
+            const sub = Math.round((i.subtotal_usd - shares[idx]) * 10000) / 10000
+            return { ...i, discount_usd: Math.round((i.discount_usd + shares[idx]) * 10000) / 10000, subtotal_usd: sub, subtotal_bs: Math.round(sub * rate * 100) / 100 }
+          })
+          ddRegistro = { pct: dd.pct, base_usd: calc.baseUsd, descuento_usd: calc.descuentoUsd, total_antes_usd: total_usd, shares }
+          total_usd = calc.totalUsd
+          total_bs  = Math.round(total_usd * rate * 100) / 100
+        }
+      }
 
       let montoRecibidoUsd: number | null = null
       let vueltoUsd: number | null = null
@@ -522,6 +591,9 @@ export async function POST(req: NextRequest) {
           total_usd,
           total_bs,
           cargo_pct:          cargoPct,
+          ...(ddRegistro && descuentoDivisa
+            ? { discount_pct: Math.round(ddRegistro.descuento_usd / ddRegistro.total_antes_usd * 10000) / 100, discount_auth_by: descuentoDivisa.authBy }
+            : {}),
           rate_used:          rate,
           client_id:          clientId,
           client_name:        body.client_name,
@@ -558,6 +630,23 @@ export async function POST(req: NextRequest) {
           client: { select: { id: true, name: true } },
         },
       })
+
+      // Bitácora del descuento en divisa: quién, %, método, monto y cuánto tocó a cada línea (el ticket lo muestra aparte).
+      if (ddRegistro && descuentoDivisa) {
+        const lineas = [...newSale.items].sort((a, b) => a.id - b.id)
+        await tx.activityLog.create({
+          data: {
+            business_id: session.businessId, user_id: session.userId, action: 'descuento_divisa',
+            model_type: 'Sale', model_id: newSale.id, reason: DESCUENTO_DIVISA_MOTIVO,
+            new_values: {
+              pct: ddRegistro.pct, base_usd: ddRegistro.base_usd, descuento_usd: ddRegistro.descuento_usd,
+              total_antes_usd: ddRegistro.total_antes_usd, total_usd, metodos: descuentoDivisa.methodNames,
+              autorizado_por: descuentoDivisa.authBy,
+              lineas: lineas.map((l, idx) => ({ sale_item_id: l.id, usd: ddRegistro?.shares[idx] ?? 0 })),
+            },
+          },
+        })
+      }
 
       if (financingSnapshot) {
         await tx.activityLog.create({

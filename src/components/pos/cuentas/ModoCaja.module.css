@@ -101,6 +101,13 @@
 .barraDato { display: inline-flex; align-items: center; gap: var(--space-2); }
 .barraDatoCorto { min-width: 0; }
 .barraDatoCorto > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.barraTasaAlerta {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-subtle);
+  color: var(--color-warning-text);
+}
+.barraDato.barraTasaAlerta strong { color: var(--color-warning-text); }
 .barraDato strong { color: var(--pos-on-navy); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
 .puntoCaja {
   width: var(--pos-dot);

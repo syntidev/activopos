@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ChefHat, ClipboardList, Wallet } from 'lucide-react'
 import { formatBs } from '@/lib/restaurante'
+import { useRate } from '@/context/RateContext'
+import { describeRate } from '@/lib/rate-badge'
 import s from './ModoCaja.module.css'
 
 /**
@@ -55,6 +57,8 @@ export function BarraModos({ kdsActivo, rate, onCaja, inicio, fin, suelta }: Bar
   const router = useRouter()
   const ruta = usePathname() ?? ''
   const actual = modoDe(ruta)
+  const ctx = useRate()
+  const badge = describeRate({ rate: ctx.rate, manualActive: ctx.manualActive, bcvRate: ctx.bcvRate, bcvFetchedAt: ctx.bcvFetchedAt, bcvIsToday: ctx.bcvIsToday })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -96,7 +100,13 @@ export function BarraModos({ kdsActivo, rate, onCaja, inicio, fin, suelta }: Bar
         )}
       </nav>
       <div className={s.barraDerecha}>
-        {rate !== null && <span className={s.barraDato}><span className={s.ocultableMovil}>Tasa BCV</span> <strong>{formatBs(rate)}</strong></span>}
+        {rate !== null && (rate > 0 ? (
+          <span className={`${s.barraDato} ${badge.alerta ? s.barraTasaAlerta : ''}`} data-testid="barra-tasa" data-alerta={badge.alerta ? 'true' : 'false'}>
+            {badge.detalle
+              ? <strong>{badge.detalle}</strong>
+              : <><span className={s.ocultableMovil}>Tasa {badge.etiqueta}</span> <strong>{formatBs(rate)}</strong></>}
+          </span>
+        ) : <span className={s.barraDato}>Cargando tasa…</span>)}
         {fin}
       </div>
     </header>

@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
         items: {
           select: {
             id: true, product_id: true, variant_id: true, quantity: true,
-            price_per_unit_usd: true, cost_per_unit_usd: true,
+            price_per_unit_usd: true, cost_per_unit_usd: true, subtotal_usd: true,
           },
         },
       },
@@ -174,7 +174,11 @@ export async function POST(req: NextRequest) {
         qty:               item.qty,
         sale_item_id:      line.id,
         variant_id:        line.variant_id,
-        price_usd:         Number(line.price_per_unit_usd),
+        // Lo COBRADO por unidad (neto de descuentos de la línea: global, PIN o pago en divisa), no el precio de lista:
+        // el reembolso devuelve lo que el cliente pagó de verdad. Sin descuento es idéntico a price_per_unit_usd.
+        price_usd:         Number(line.quantity) > 0
+          ? Math.round(Number(line.subtotal_usd) / Number(line.quantity) * 10000) / 10000
+          : Number(line.price_per_unit_usd),
         cost_per_unit_usd: line.cost_per_unit_usd === null ? null : Number(line.cost_per_unit_usd),
       })
     }

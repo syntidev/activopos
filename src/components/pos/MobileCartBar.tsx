@@ -48,7 +48,7 @@ export function MobileCartBar({ itemCount, totalUsd, totalBs, cobroBlocked, open
         <span className={styles.totals}>
           <span className={styles.usd} data-testid="pos-cart-usd">${totalUsd.toFixed(2)}</span>
           <span className={styles.bs}>
-            Bs.&nbsp;{totalBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+            {totalUsd > 0 && totalBs <= 0 ? 'Cargando tasa…' : <>Bs.&nbsp;{totalBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</>}
           </span>
         </span>
       </button>

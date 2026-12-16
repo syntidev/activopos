@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { parsePrintSettings } from '@/lib/print-settings'
 import type { ThermalTicketData } from '@/types/thermal'
+import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 
 type RouteContext = { params: { id: string } }
 
@@ -22,6 +23,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         include: {
           items: {
             select: {
+              id:                 true,
               product_name:       true,
               quantity:           true,
               price_per_unit_usd: true,
@@ -70,6 +72,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     const methodName = new Map(tipMethods.map(m => [m.id, m.name]))
     if (!business) return NextResponse.json({ error: 'Negocio no encontrado' }, { status: 404 })
 
+    const dd = await readDescuentoDivisaVenta(session.businessId, sale.id)
     const ticket: ThermalTicketData = {
       business: {
         name:    business.name,
@@ -105,16 +108,21 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         total_usd:     Number(sale.total_usd),
         total_bs:      Number(sale.total_bs),
         rate:          Number(sale.rate_used),
-        items: sale.items.map(item => ({
-          name:               item.product_name,
-          variant_label:      item.variant?.valor ?? null,
-          description:        item.product.description,
-          quantity:           Number(item.quantity),
-          price_per_unit_usd: Number(item.price_per_unit_usd),
-          subtotal_usd:       Number(item.subtotal_usd),
-          subtotal_bs:        Number(item.subtotal_bs),
-          discount_usd:       Number(item.discount_usd),
-        })),
+        // Descuento por pago en divisa: una línea aparte; cada producto se imprime sin su parte (no se cuenta dos veces).
+        descuento_divisa: dd ? { usd: dd.usd, pct: dd.pct } : null,
+        items: sale.items.map(item => {
+          const share = dd?.lineas.get(item.id) ?? 0
+          return {
+            name:               item.product_name,
+            variant_label:      item.variant?.valor ?? null,
+            description:        item.product.description,
+            quantity:           Number(item.quantity),
+            price_per_unit_usd: Number(item.price_per_unit_usd),
+            subtotal_usd:       Math.round((Number(item.subtotal_usd) + share) * 10000) / 10000,
+            subtotal_bs:        Math.round((Number(item.subtotal_bs) + share * Number(sale.rate_used)) * 100) / 100,
+            discount_usd:       Math.max(0, Math.round((Number(item.discount_usd) - share) * 10000) / 10000),
+          }
+        }),
         payments: sale.payments.map(p => ({ method: p.payment_method.name, amount_usd: Number(p.amount_usd) })),
         table: sale.table_order ? { label: sale.table_order.table?.label ?? '', waiter_name: sale.table_order.waiter?.name ?? null } : null,
         tips:  sale.tips.map(t => ({ method: methodName.get(t.payment_method_id) ?? '', amount_usd: Number(t.amount_usd), amount_bs: Number(t.amount_bs) })),

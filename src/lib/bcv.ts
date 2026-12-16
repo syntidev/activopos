@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
+import { businessToday } from './business-day'
 
 const BCV_API      = process.env.BCV_API_URL ?? 'https://ve.dolarapi.com/v1/dolares/oficial'
 const BRECHA_API   = 'https://brecha-cambiaria.com/api/prices' // fuente secundaria de BCV
@@ -192,21 +193,68 @@ export async function releaseManualRate(businessId: number): Promise<void> {
   })
 }
 
-// Tasa efectiva del sistema: manual override del negocio tiene prioridad; si no,
-// BCV (global, fetch con fallback dual + fallback a DB). Nunca lanza. Sin businessId
-// (contexto público) no hay manual posible → BCV.
+// ── Vigencia de la tasa manual (regla de Carlos, 2026-12-15) ─────────────────
+// La tasa manual vale SOLO el día (hora de Caracas) en que se fijó. Desde las 00:00 del día siguiente se ignora y vuelve
+// la BCV, sin acción de nadie ni SQL: antes una manual quedaba activa semanas (OnBike cobraba con 919,82 y la BCV era
+// 939,56). La fila no se borra ni se toca (queda como historia); simplemente deja de contar.
+async function findManualVigente(businessId: number, now: Date = new Date()): Promise<{ rate: number; since: Date } | null> {
+  const manual = await prisma.dollarRate.findFirst({
+    where: { source: 'manual', is_active: true, business_id: businessId, fetched_at: { gte: businessToday(now).start } },
+    orderBy: { fetched_at: 'desc' },
+    select: { rate: true, fetched_at: true },
+  })
+  return manual ? { rate: parseFloat(manual.rate.toString()), since: manual.fetched_at } : null
+}
+
+// Tasa efectiva del sistema: manual del negocio VIGENTE HOY tiene prioridad; si no, BCV (global, fetch con fallback dual
+// + fallback a DB). Nunca lanza. Sin businessId (contexto público) no hay manual posible → BCV.
 export async function getActiveRate(businessId?: number): Promise<{ rate: number; source: string }> {
   if (businessId !== undefined) {
-    const manual = await prisma.dollarRate.findFirst({
-      where: { source: 'manual', is_active: true, business_id: businessId },
-      orderBy: { fetched_at: 'desc' },
-      select: { rate: true },
-    })
-    if (manual) return { rate: parseFloat(manual.rate.toString()), source: 'manual' }
+    const manual = await findManualVigente(businessId)
+    if (manual) return { rate: manual.rate, source: 'manual' }
   }
 
   const rate = await getBcvRate(businessId)
   return { rate, source: 'bcv' }
+}
+
+/**
+ * Tasa activa SIN salir a internet ni escribir (reportes, escritorio, configuración): manual vigente hoy del negocio o la
+ * última BCV guardada. 0 = de verdad no hay ninguna tasa registrada (la UI muestra "sin tasa"; nunca un número inventado).
+ */
+export async function readActiveRate(businessId: number): Promise<number> {
+  const manual = await findManualVigente(businessId)
+  if (manual) return manual.rate
+  const last = await prisma.dollarRate.findFirst({
+    where: { source: 'bcv' },
+    orderBy: { fetched_at: 'desc' },
+    select: { rate: true },
+  })
+  return last ? parseFloat(last.rate.toString()) : 0
+}
+
+export interface RateStatus {
+  rate:   number
+  source: 'manual' | 'bcv'
+  /** Manual vigente hoy (null = no hay). */
+  manual: { rate: number; since: Date } | null
+  /** Última BCV guardada y si es de hoy (hora de Caracas). null = no hay ninguna en la DB. */
+  bcv:    { rate: number; fetched_at: Date; is_today: boolean } | null
+}
+
+/** Todo lo que la píldora de tasa necesita para avisar sin inventar: manual vigente, BCV y si la BCV es de hoy. */
+export async function getRateStatus(businessId?: number): Promise<RateStatus> {
+  const active = await getActiveRate(businessId) // refresca la BCV si toca (misma caché de 1 h)
+  const [manual, lastBcv] = await Promise.all([
+    businessId !== undefined ? findManualVigente(businessId) : Promise.resolve(null),
+    prisma.dollarRate.findFirst({ where: { source: 'bcv' }, orderBy: { fetched_at: 'desc' }, select: { rate: true, fetched_at: true } }),
+  ])
+  const bcv = lastBcv
+    ? { rate: parseFloat(lastBcv.rate.toString()), fetched_at: lastBcv.fetched_at, is_today: lastBcv.fetched_at >= businessToday().start }
+    : null
+  // Coherente aunque la manual cambie entre las dos lecturas: la fuente y la tasa salen de la misma consulta.
+  const rate = manual ? manual.rate : active.source === 'manual' ? (bcv?.rate ?? active.rate) : active.rate
+  return { rate, source: manual ? 'manual' : 'bcv', manual, bcv }
 }
 
 export function formatBs(usd: number, rate: number): string {

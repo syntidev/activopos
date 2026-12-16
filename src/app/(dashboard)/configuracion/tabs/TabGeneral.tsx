@@ -7,6 +7,7 @@ import { Input }    from '@/components/ui/Input'
 import { FilaSwitch } from '@/components/ui/Seccion'
 import { useToast } from '@/components/ui/Toast'
 import { useRate }  from '@/context/RateContext'
+import { fmtTasa } from '@/lib/rate-badge'
 import type { BusinessConfig, IvaConfig } from '@/types'
 import type { FavoritosModo } from '@/types/pos-favoritos'
 import { FAVORITOS_MODO_DEFAULT, ordenarFijados } from '@/lib/pos-favoritos'
@@ -74,7 +75,8 @@ function PwField({
 export function TabGeneral({ businessId: _businessId }: Props) {
   const { toast } = useToast()
 
-  const { rate: liveRate, refreshRate } = useRate()
+  const { rate: liveRate, refreshRate, manualActive, manualSince, bcvRate } = useRate()
+  const [volviendoBcv, setVolviendoBcv] = useState(false)
   const [config, setConfig]         = useState<BusinessConfig | null>(null)
   const [loading, setLoading]       = useState(true)
   const [rateSource, setRateSource] = useState<'bcv' | 'manual'>('bcv')
@@ -181,6 +183,25 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       toast('Error al guardar el IVA.', 'error')
     } finally {
       setSavingIva(false)
+    }
+  }
+
+  // La manual vale solo hoy: este botón la suelta ya (mismo PATCH que elegir "BCV" y guardar).
+  const handleVolverBcv = async () => {
+    setVolviendoBcv(true)
+    try {
+      const res = await fetch('/api/config/business', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rate_source: 'bcv' }),
+      })
+      if (!res.ok) throw new Error()
+      setRateSource('bcv')
+      toast('Listo: se usa la tasa BCV.', 'success')
+      await fetchConfig()
+      void refreshRate()
+    } catch {
+      toast('No se pudo volver a BCV.', 'error')
+    } finally {
+      setVolviendoBcv(false)
     }
   }
 
@@ -501,6 +522,25 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           <span className={styles.rateCurrency}>Bs / USD</span>
         </div>
 
+        {manualActive && (
+          <div className={styles.rateManualVigente} data-testid="rate-manual-vigente">
+            <p className={styles.toggleHint}>
+              Tasa manual vigente hoy
+              {manualSince && ` · desde ${new Date(manualSince).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas', hour: '2-digit', minute: '2-digit', hour12: false })}`}
+              {' · mañana vuelve a BCV'}
+              {bcvRate != null && ` (${fmtTasa(bcvRate)} hoy)`}
+            </p>
+            <Button variant="secondary" size="sm" onClick={handleVolverBcv} loading={volviendoBcv}>
+              Volver a BCV ahora
+            </Button>
+          </div>
+        )}
+        {!manualActive && rateSource === 'manual' && config?.rate_source === 'manual' && (
+          <p className={styles.toggleHint} data-testid="rate-manual-vencida">
+            La tasa manual de un día anterior ya venció: se está usando la BCV. Si hoy necesitas otra, guárdala de nuevo.
+          </p>
+        )}
+
         <div className={styles.formDivider} />
 
         <div className={styles.toggleRow}>
@@ -508,7 +548,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
             <p className={styles.toggleLabel}>Fuente de la tasa</p>
             <p className={styles.toggleHint}>
               {rateSource === 'bcv' && 'Consulta ve.dolarapi.com (oficial BCV) cada hora automáticamente'}
-              {rateSource === 'manual' && 'Ingresa la tasa manualmente, sin actualización automática'}
+              {rateSource === 'manual' && 'Vale solo hoy (hora de Caracas): mañana vuelve sola a la BCV'}
             </p>
           </div>
           <select
@@ -536,7 +576,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
             type="number"
             step="0.01"
             min="0"
-            placeholder="Ej: 36.50"
+            placeholder="Ej: 939.56"
             value={manualRate}
             onChange={(e) => setManualRate(e.target.value)}
             hint="Tasa de referencia de mercado. Puedes ajustarla."

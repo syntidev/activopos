@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
+import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 
 type RouteContext = { params: { id: string } }
 
@@ -45,6 +46,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         include: {
           items: {
             select: {
+              id:           true,
               product_name: true,
               quantity:     true,
               price_per_unit_usd: true,
@@ -102,6 +104,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     ])
 
     if (!sale)     return new Response('Venta no encontrada', { status: 404 })
+    // Descuento por pago en divisa: una línea aparte; cada producto se imprime sin su parte (no se cuenta dos veces).
+    const dd = await readDescuentoDivisaVenta(bid, sale.id)
     if (!business) return new Response('Negocio no encontrado', { status: 404 })
 
     const fmt = FORMATS[business.ticket_format as keyof typeof FORMATS] ?? FORMATS['58mm']
@@ -133,7 +137,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
       subtotalUsd = totalUsd / (1 + ivaPct / 100)
       ivaAmount   = totalUsd - subtotalUsd
     } else {
-      subtotalUsd = totalUsd
+      subtotalUsd = totalUsd + (dd?.usd ?? 0) // antes del descuento por pago en divisa (que va en su línea)
       ivaAmount   = 0
     }
 
@@ -152,12 +156,13 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
       const name  = talla
         ? `${esc(item.product_name.slice(0, Math.max(0, 19 - talla.length)))} ${esc(talla)}`
         : esc(item.product_name).slice(0, 20)
-      const disc = Number(item.discount_usd)
+      const share = dd?.lineas.get(item.id) ?? 0
+      const disc = Math.max(0, Number(item.discount_usd) - share)
       // El monto por línea sigue al mismo interruptor que los totales: si el
       // negocio apagó divisas, el ítem se imprime en Bs, no desaparece.
       const amount = showForeign
-        ? fForeign(Number(item.subtotal_usd))
-        : fBs(Number(item.subtotal_bs))
+        ? fForeign(Number(item.subtotal_usd) + share)
+        : fBs(Number(item.subtotal_bs) + share * Number(sale.rate_used))
       const descLine = business.ticket_show_description && item.product.description
         ? `<div style="font-size:8px;color:#555;margin-left:6px">${esc(item.product.description).slice(0, 60)}</div>`
         : ''
@@ -244,6 +249,7 @@ ${itemsHtml}
 <div class="hr"></div>
 ${showForeign ? `<div class="row"><span>SUBTOTAL:</span><span>${fForeign(subtotalUsd)}</span></div>` : ''}
 ${ivaLineHtml}
+${dd ? `<div class="row"><span>Desc. pago en divisa:</span><span>-${showForeign ? fForeign(dd.usd) : fBs(dd.usd * Number(sale.rate_used))}</span></div>` : ''}
 ${showForeign ? `<div class="row b"><span>TOTAL ${foreignLabel}:</span><span>${fForeign(totalUsd)}</span></div>` : ''}
 ${showBs      ? `<div class="row b"><span>TOTAL Bs:</span><span>${fBs(totalBs)}</span></div>` : ''}
 ${business.ticket_show_bcv_rate ? `<div class="row"><span>Tasa BCV:</span><span>${rate.toFixed(4)}</span></div>` : ''}

@@ -1,6 +1,6 @@
 import path from 'path'
-import { expect, test, type Page } from '@playwright/test'
-import { BASE, CAPTURAS, businessId, ensureBusiness, login, sql } from './helpers/restaurante-kds'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { BASE, CAPTURAS, businessId, ensureBusiness, ensureUser, login as loginJwt, sql, type TestRole } from './helpers/restaurante-kds'
 
 /**
  * Restaurante R1.1 — activación asistida (Configuración › Módulos), pestaña Restaurante y grupo del menú.
@@ -13,6 +13,10 @@ test.describe.configure({ mode: 'serial' })
 
 const SHOTS = path.join(CAPTURAS, 'r1-1')
 let B = 0, C = 0, D = 0, E = 0
+
+// Sesión de un usuario REAL del negocio: la activación deja bitácora (activity_logs.user_id con FK a users). Un userId que no
+// existe en la base daba 500 por la FK (no es un caso posible en producción: la sesión siempre sale de un usuario real).
+const login = (context: BrowserContext, bid: number, role: TestRole): Promise<void> => loginJwt(context, bid, role, ensureUser(bid, role, `Activacion ${role}`))
 
 const flag = (id: number): string => sql(`SELECT restaurante_enabled FROM businesses WHERE id=${id}`)
 const modules = (id: number): string => sql(`SELECT modules_enabled FROM businesses WHERE id=${id}`)

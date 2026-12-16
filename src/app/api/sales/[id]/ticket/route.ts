@@ -198,8 +198,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         ].join('')
       : ''
 
-    // Marca del NEGOCIO (lib/marca-ticket): su logo (/uploads/) y su dominio propio si lo tiene; nunca el logo de ActivoPOS.
-    const marca = marcaTicket(business)
+    // Marca del NEGOCIO (lib/marca-ticket): su logo (/uploads/ o /storage/tenants/<id>/) y su dominio propio si lo tiene; nunca el logo de ActivoPOS.
+    const marca = marcaTicket(business, bid)
     const catalogUrl = marca.sitio
       ? `<div class="c" style="margin-top:4px;font-size:9px" data-ticket-sitio>${esc(marca.sitio)}</div>`
       : ''

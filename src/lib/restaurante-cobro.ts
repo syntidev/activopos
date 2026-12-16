@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { generateTicketNumber } from '@/lib/ticket'
 import { pendingSaleTotals } from '@/lib/sale-totals'
 import type { TenantPrisma } from '@/lib/prisma-tenant'
-import { assertNotBilled, lockOpenOrder, type Tx } from '@/lib/restaurante-cuenta'
+import { assertNotBilled, lockOpenOrder, openAccountTx, type Tx } from '@/lib/restaurante-cuenta'
 import { AccountError, OPEN_ACCOUNT_STATUSES } from '@/lib/restaurante-server'
 import { equalParts } from '@/lib/restaurante'
 
@@ -30,6 +30,14 @@ export const chargeSchema = z.union([
   z.object({ kind: z.literal('equal'), parts: z.number().int().min(2).max(MAX_SPLIT_PARTS) }),
 ])
 export const mergeSchema = z.object({ source_id: z.number().int().positive() })
+/** "Pasar a otra cuenta": platos (y cuánto de cada uno) que salen hacia otra cuenta abierta o una cuenta nueva en una mesa libre. */
+export const moveSchema = z.object({
+  lineas:  z.array(z.object({ item_id: z.number().int().positive(), quantity: z.number().positive().max(99999) })).min(1).max(100),
+  destino: z.union([
+    z.object({ account_id: z.number().int().positive() }),
+    z.object({ table_id: z.number().int().positive() }),
+  ]),
+})
 export const transferSchema = z.object({ table_id: z.number().int().positive().optional(), waiter_id: z.number().int().positive().optional(), confirm: z.boolean().optional() })
   .refine(o => o.table_id !== undefined || o.waiter_id !== undefined, { message: 'Indica la mesa o el mesonero' })
 export const tipSchema = z.object({
@@ -332,6 +340,104 @@ export async function mergeAccounts(db: TenantPrisma, businessId: number, userId
     await tx.orderTable.createMany({ data: moved.map(table_id => ({ order_id: target.id, table_id })), skipDuplicates: true })
     await tx.order.update({ where: { id: source.id }, data: { account_status: 'void', status: 'cancelled', total_usd: 0, total_bs: 0, closed_at: new Date() } })
     await tx.tableEvent.create({ data: { business_id: businessId, order_id: target.id, table_id: target.table_id, type: 'merge', from_value: String(source.id), to_value: String(target.id), user_id: userId } })
+  })
+}
+
+/**
+ * "Pasar a otra cuenta": mueve platos de la cuenta `sourceId` a otra cuenta abierta (`account_id`) o a una cuenta NUEVA en una
+ * mesa libre (`table_id`). Una línea entera cambia de cuenta; una parte la parte en dos (mismo plato, estado de cocina, estación,
+ * modificadores y nota). Ninguna de las dos cuentas puede tener cobros (no se toca nada cobrado) y debe quedar algo en el origen
+ * (pasar todo es Juntar o Transferir). Bitácora: TableEvent 'move_items' en las dos cuentas. Devuelve la cuenta destino.
+ */
+export async function moveItems(
+  db: TenantPrisma, businessId: number, userId: number, role: string, sourceId: number, input: z.infer<typeof moveSchema>, rate: number,
+): Promise<{ targetId: number }> {
+  if ('account_id' in input.destino && input.destino.account_id === sourceId) throw new AccountError(422, 'Elige otra cuenta')
+  const ids = input.lineas.map(l => l.item_id)
+  if (new Set(ids).size !== ids.length) throw new AccountError(422, 'Plato repetido en la selección')
+  return db.$transaction(async (tx: Tx) => {
+    const existing = 'account_id' in input.destino ? input.destino.account_id : null
+    // Orden fijo de bloqueo (id menor primero): dos "pasar" cruzados no se bloquean entre sí.
+    const [first, second] = existing === null ? [sourceId, null] : existing < sourceId ? [existing, sourceId] : [sourceId, existing]
+    const locked = [await lock(tx, businessId, first, OPEN_ACCOUNT_STATUSES)]
+    if (second !== null) locked.push(await lock(tx, businessId, second, OPEN_ACCOUNT_STATUSES))
+    const cuenta = (id: number): LockedOrder => {
+      const o = locked.find(x => x.id === id)
+      if (!o) throw new AccountError(404, 'Cuenta no encontrada')
+      return o
+    }
+    const source = cuenta(sourceId)
+    await assertNotBilled(tx, sourceId)
+    if (role === 'waiter' && source.waiter_id !== userId) throw new AccountError(403, 'Solo puedes pasar platos de cuentas que atiendes tú')
+
+    let targetId: number
+    if (existing !== null) {
+      const target = cuenta(existing)
+      await assertNotBilled(tx, existing)
+      if (role === 'waiter' && target.waiter_id !== userId) throw new AccountError(403, 'Solo puedes pasar platos a cuentas que atiendes tú')
+      if (target.price_mode !== source.price_mode) throw new AccountError(422, 'Las cuentas usan modo de precio distinto: no se pueden pasar platos')
+      targetId = existing
+    } else {
+      const tableId = (input.destino as { table_id: number }).table_id
+      // Una mesa unida a otra cuenta ("juntar") también está ocupada (openAccountTx solo mira la mesa principal).
+      const joined = await tx.orderTable.findFirst({ where: { table_id: tableId, order: { business_id: businessId, account_status: { in: [...OPEN_ACCOUNT_STATUSES] } } }, select: { order_id: true } })
+      if (joined) throw new AccountError(409, 'La mesa destino ya tiene una cuenta abierta', { account_id: joined.order_id })
+      targetId = await openAccountTx(tx, businessId, userId, { tableId, guests: 1, waiterId: source.waiter_id ?? userId, clientName: null, confirmClean: false }, rate)
+      if (source.price_mode !== 'bcv') await tx.order.update({ where: { id: targetId }, data: { price_mode: source.price_mode } })
+    }
+
+    const items = await tx.orderItem.findMany({ where: { id: { in: ids }, order_id: sourceId, OR: LIVE } })
+    if (items.length !== ids.length) throw new AccountError(404, 'Ese plato ya no está en la cuenta')
+    const byId = new Map(items.map(i => [i.id, i]))
+    const liveAll = await tx.orderItem.findMany({ where: { order_id: sourceId, OR: LIVE }, select: { id: true, quantity: true } })
+    const sale = new Map(input.lineas.map(l => [l.item_id, r3(l.quantity)]))
+    const queda = liveAll.reduce((a, i) => a + Math.max(0, r3(Number(i.quantity) - (sale.get(i.id) ?? 0))), 0)
+    if (queda <= EPS) throw new AccountError(422, 'Si pasa todo, usa «Juntar cuentas» o «Transferir mesa»')
+
+    const now = new Date()
+    const resumen: string[] = []
+    for (const l of input.lineas) {
+      const it = byId.get(l.item_id)
+      if (!it) throw new AccountError(404, 'Ese plato ya no está en la cuenta')
+      const total = Number(it.quantity)
+      const q = r3(l.quantity)
+      if (q > total + EPS) throw new AccountError(422, `No hay tanto de ${it.product_name} en la cuenta`)
+      resumen.push(`${q}× ${it.product_name}`)
+      if (q >= total - EPS) {
+        await tx.orderItem.update({ where: { id: it.id }, data: { order_id: targetId, kds_updated_at: now } })
+        continue
+      }
+      const unit = Number(it.price_per_unit_usd)
+      await tx.orderItem.update({ where: { id: it.id }, data: { quantity: r3(total - q), subtotal_usd: r2((total - q) * unit), kds_updated_at: now } })
+      await tx.orderItem.create({
+        data: {
+          order_id: targetId, quantity: q, subtotal_usd: r2(q * unit), kds_updated_at: now,
+          product_id: it.product_id, product_name: it.product_name, variant_id: it.variant_id, variant_label: it.variant_label,
+          price_per_unit_usd: it.price_per_unit_usd, price_source: it.price_source, note: it.note,
+          modifiers: it.modifiers === null ? Prisma.DbNull : (it.modifiers as Prisma.InputJsonValue),
+          station_id: it.station_id, kds_status: it.kds_status, course: it.course, seat: it.seat,
+          sent_at: it.sent_at, started_at: it.started_at, ready_at: it.ready_at, served_at: it.served_at, started_by: it.started_by,
+        },
+      })
+    }
+
+    for (const id of [sourceId, targetId]) {
+      const o = await tx.order.findFirstOrThrow({ where: { id, business_id: businessId }, select: { rate_used: true, account_status: true } })
+      const agg = await tx.orderItem.aggregate({ where: { order_id: id, OR: LIVE }, _sum: { subtotal_usd: true } })
+      const total = r2(Number(agg._sum.subtotal_usd ?? 0))
+      // Recibir platos después de pedir la cuenta la reabre (igual que agregar un ítem); el origen conserva su estado.
+      const reabre = id === targetId && o.account_status === 'bill_requested'
+      await tx.order.update({ where: { id }, data: { total_usd: total, total_bs: r2(total * Number(o.rate_used)), ...(reabre ? { account_status: 'open', bill_requested_at: null } : {}) } })
+    }
+    const detalle = resumen.join(', ').slice(0, 255)
+    const target = await tx.order.findFirstOrThrow({ where: { id: targetId, business_id: businessId }, select: { table_id: true } })
+    await tx.tableEvent.createMany({
+      data: [
+        { business_id: businessId, order_id: sourceId, table_id: source.table_id, type: 'move_items', from_value: String(sourceId), to_value: String(targetId), reason: detalle, user_id: userId },
+        { business_id: businessId, order_id: targetId, table_id: target.table_id, type: 'move_items', from_value: String(sourceId), to_value: String(targetId), reason: detalle, user_id: userId },
+      ],
+    })
+    return { targetId }
   })
 }
 

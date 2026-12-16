@@ -46,7 +46,11 @@ export const addItemSchema = z.object({
   course:       z.number().int().min(1).max(3).optional(),
 })
 
-export const voidItemSchema = z.object({ reason: z.string().trim().max(120).optional() })
+export const voidItemSchema = z.object({
+  reason: z.string().trim().max(120).optional(),
+  /** "¿Se preparó? Registrar como merma" (solo un plato que ya llegó a cocina): sale del inventario como merma (lib/merma). */
+  merma:  z.boolean().optional(),
+})
 
 const modifierBase = z.object({
   product_id:  z.number().int().positive().nullish(),
@@ -181,47 +185,50 @@ export async function openAccount(db: TenantPrisma, businessId: number, userId: 
 
   for (let attempt = 0; ; attempt++) {
     try {
-      return await db.$transaction(async (tx: Tx) => {
-        const locked = await tx.$queryRaw<Array<{ id: number }>>`SELECT id FROM dining_tables WHERE id = ${input.tableId} AND business_id = ${businessId} FOR UPDATE`
-        if (locked.length === 0) throw new AccountError(404, 'Mesa no encontrada')
-        const table = await tx.diningTable.findFirst({ where: { id: input.tableId, business_id: businessId, active: true }, include: { area: { select: { active: true } } } })
-        if (!table || !table.area.active) throw new AccountError(404, 'Mesa no encontrada')
-
-        const existing = await tx.order.findFirst({
-          where: { business_id: businessId, table_id: table.id, account_status: { in: [...OPEN_ACCOUNT_STATUSES] } }, select: { id: true },
-        })
-        if (existing) throw new AccountError(409, 'La mesa ya tiene una cuenta abierta', { code: 'TABLE_OCCUPIED', account_id: existing.id })
-        if (table.cleaning_pending && !input.confirmClean) {
-          throw new AccountError(409, 'La mesa está marcada por limpiar. ¿Ya está limpia?', { code: 'NEEDS_CLEAN_CONFIRM' })
-        }
-        if (input.guests > table.capacity + 4) {
-          throw new AccountError(422, `Máximo ${table.capacity + 4} comensales en esta mesa (capacidad ${table.capacity} + 4)`)
-        }
-        const waiter = await tx.user.findFirst({
-          where: { id: input.waiterId, business_id: businessId, is_active: true, role: { in: [...ROLES_PUEDEN_ATENDER] } }, select: { id: true },
-        })
-        if (!waiter) throw new AccountError(422, 'Mesonero no válido')
-
-        const last = await tx.order.findFirst({ where: { business_id: businessId }, orderBy: { id: 'desc' }, select: { id: true } })
-        const order = await tx.order.create({
-          data: {
-            business_id: businessId, order_number: `PED-${String((last?.id ?? 0) + 1 + attempt).padStart(5, '0')}`,
-            status: 'received', origin: 'table', client_name: input.clientName, price_mode: 'bcv',
-            total_usd: 0, total_bs: 0, rate_used: rate, send_to_kds: false,
-            table_id: table.id, guests: input.guests, waiter_id: waiter.id, account_status: 'open', opened_at: new Date(),
-          },
-        })
-        // Al sentarse, la mesa deja de estar reservada o por limpiar.
-        await tx.diningTable.update({ where: { id: table.id }, data: { cleaning_pending: false, reserved_for: null, reserved_phone: null, reserved_at: null } })
-        await tx.tableEvent.create({ data: { business_id: businessId, order_id: order.id, table_id: table.id, type: 'open', to_value: String(input.guests), user_id: userId } })
-        return order.id
-      })
+      return await db.$transaction((tx: Tx) => openAccountTx(tx, businessId, userId, input, rate, attempt))
     } catch (err) {
       // Dos aperturas distintas pueden pedir el mismo número de pedido: se reintenta con el siguiente.
       if ((err as { code?: string } | null)?.code === 'P2002' && attempt < 3) continue
       throw err
     }
   }
+}
+
+/** La apertura dentro de una transacción ajena: la usan `openAccount` y "Pasar a otra cuenta" (cuenta nueva en una mesa libre). */
+export async function openAccountTx(tx: Tx, businessId: number, userId: number, input: OpenAccountInput, rate: number, attempt = 0): Promise<number> {
+  const locked = await tx.$queryRaw<Array<{ id: number }>>`SELECT id FROM dining_tables WHERE id = ${input.tableId} AND business_id = ${businessId} FOR UPDATE`
+  if (locked.length === 0) throw new AccountError(404, 'Mesa no encontrada')
+  const table = await tx.diningTable.findFirst({ where: { id: input.tableId, business_id: businessId, active: true }, include: { area: { select: { active: true } } } })
+  if (!table || !table.area.active) throw new AccountError(404, 'Mesa no encontrada')
+
+  const existing = await tx.order.findFirst({
+    where: { business_id: businessId, table_id: table.id, account_status: { in: [...OPEN_ACCOUNT_STATUSES] } }, select: { id: true },
+  })
+  if (existing) throw new AccountError(409, 'La mesa ya tiene una cuenta abierta', { code: 'TABLE_OCCUPIED', account_id: existing.id })
+  if (table.cleaning_pending && !input.confirmClean) {
+    throw new AccountError(409, 'La mesa está marcada por limpiar. ¿Ya está limpia?', { code: 'NEEDS_CLEAN_CONFIRM' })
+  }
+  if (input.guests > table.capacity + 4) {
+    throw new AccountError(422, `Máximo ${table.capacity + 4} comensales en esta mesa (capacidad ${table.capacity} + 4)`)
+  }
+  const waiter = await tx.user.findFirst({
+    where: { id: input.waiterId, business_id: businessId, is_active: true, role: { in: [...ROLES_PUEDEN_ATENDER] } }, select: { id: true },
+  })
+  if (!waiter) throw new AccountError(422, 'Mesonero no válido')
+
+  const last = await tx.order.findFirst({ where: { business_id: businessId }, orderBy: { id: 'desc' }, select: { id: true } })
+  const order = await tx.order.create({
+    data: {
+      business_id: businessId, order_number: `PED-${String((last?.id ?? 0) + 1 + attempt).padStart(5, '0')}`,
+      status: 'received', origin: 'table', client_name: input.clientName, price_mode: 'bcv',
+      total_usd: 0, total_bs: 0, rate_used: rate, send_to_kds: false,
+      table_id: table.id, guests: input.guests, waiter_id: waiter.id, account_status: 'open', opened_at: new Date(),
+    },
+  })
+  // Al sentarse, la mesa deja de estar reservada o por limpiar.
+  await tx.diningTable.update({ where: { id: table.id }, data: { cleaning_pending: false, reserved_for: null, reserved_phone: null, reserved_at: null } })
+  await tx.tableEvent.create({ data: { business_id: businessId, order_id: order.id, table_id: table.id, type: 'open', to_value: String(input.guests), user_id: userId } })
+  return order.id
 }
 
 /* ── Totales ── */
@@ -325,11 +332,15 @@ export async function addItem(db: TenantPrisma, businessId: number, orderId: num
 
 /* ── Anular ítem: un borrador lo quita cualquiera; uno ya enviado a cocina solo un administrador; uno servido no se anula ── */
 
+/**
+ * Con `merma` y un plato que llegó a una estación (station_id, ya no borrador), lo anulado sale del inventario como merma en la
+ * misma transacción (lib/merma, la misma regla que cancelar la mesa). Devuelve los movimientos de merma creados.
+ */
 export async function voidDraftItem(
-  db: TenantPrisma, businessId: number, orderId: number, itemId: number, user: { id: number; role: string }, reason: string | undefined,
-): Promise<void> {
+  db: TenantPrisma, businessId: number, orderId: number, itemId: number, user: { id: number; role: string }, reason: string | undefined, merma = false,
+): Promise<{ merma: number }> {
   const userId = user.id
-  await db.$transaction(async (tx: Tx) => {
+  return db.$transaction(async (tx: Tx) => {
     const order = await lockOpenOrder(tx, businessId, orderId)
     await assertNotBilled(tx, order.id)
     // OrderItem no tiene business_id: se aísla por la cuenta (ya validada contra el negocio de la sesión).
@@ -347,6 +358,15 @@ export async function voidDraftItem(
     })
     await recalcTotals(tx, order.id, Number(order.rate_used))
     await tx.tableEvent.create({ data: { business_id: businessId, order_id: order.id, table_id: order.table_id, type: 'void_item', from_value: item.product_name.slice(0, 60), reason: reason ?? null, user_id: userId } })
+    const llegoACocina = item.station_id !== null && st !== 'draft'
+    const movimientos = merma && llegoACocina
+      ? await registrarMermaTx(tx, {
+          businessId, userId, motivo: `Plato anulado ya enviado a cocina${reason ? `: ${reason}` : ''}`,
+          referencia: `Plato anulado · cuenta ${order.id}`, modelType: 'OrderItem', modelId: item.id,
+          lineas: [{ product_id: item.product_id, variant_id: item.variant_id, quantity: Number(item.quantity) }],
+        })
+      : 0
+    return { merma: movimientos }
   })
 }
 

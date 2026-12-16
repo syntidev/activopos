@@ -13,6 +13,7 @@ import { Input }    from '@/components/ui/Input'
 import { Modal }    from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import type { PaymentMethodRecord } from '@/types'
+import type { PmType } from '@prisma/client'
 import styles from './TabCobros.module.css'
 
 /* ═══════════════════════════════════════════════════════════
@@ -49,16 +50,20 @@ const BANCOS_VE = [
   { code: '0601', name: 'Instituto Municipal de Crédito Popular' },
 ] as const
 
-const TYPE_CONFIG: Record<string, { label: string; badgeClass: string; Icon: React.ElementType }> = {
-  cash:     { label: 'Efectivo',      badgeClass: styles.badgeCash,     Icon: Banknote       },
-  movil:    { label: 'Pago Móvil',    badgeClass: styles.badgeMovil,    Icon: Smartphone     },
-  biopago:  { label: 'BioPago',       badgeClass: styles.badgeBiopago,  Icon: CreditCard     },
-  transfer: { label: 'Transferencia', badgeClass: styles.badgeTransfer, Icon: ArrowLeftRight },
-  zelle:    { label: 'Zelle',         badgeClass: styles.badgeZelle,    Icon: Smartphone     },
-  binance:  { label: 'Binance',       badgeClass: styles.badgeBinance,  Icon: Coins          },
-  card:     { label: 'Tarjeta',       badgeClass: styles.badgeCard,     Icon: CreditCard     },
-  other:    { label: 'Otro',          badgeClass: styles.badgeOther,    Icon: Package        },
+/**
+ * Solo los valores reales del enum PmType (prisma/schema.prisma): ofrecer otro tipo hace que POST devuelva 400.
+ * Pago Móvil se guarda como `transfer` (así lo crea el registro); BioPago es un punto de venta: va en "Puntos de venta".
+ */
+const TYPE_CONFIG: Record<PmType, { label: string; badgeClass: string; Icon: React.ElementType }> = {
+  cash:     { label: 'Efectivo',                   badgeClass: styles.badgeCash,     Icon: Banknote       },
+  transfer: { label: 'Pago Móvil / Transferencia', badgeClass: styles.badgeTransfer, Icon: ArrowLeftRight },
+  zelle:    { label: 'Zelle',                      badgeClass: styles.badgeZelle,    Icon: Smartphone     },
+  binance:  { label: 'Binance',                    badgeClass: styles.badgeBinance,  Icon: Coins          },
+  card:     { label: 'Tarjeta',                    badgeClass: styles.badgeCard,     Icon: CreditCard     },
+  other:    { label: 'Otro',                       badgeClass: styles.badgeOther,    Icon: Package        },
 }
+const TIPOS_METODO = Object.keys(TYPE_CONFIG) as PmType[]
+const configTipo = (type: string) => TYPE_CONFIG[type as PmType] ?? TYPE_CONFIG.other
 
 /**
  * Moneda en que se recibe el método (PaymentMethod.currency): decide si el cobro pide el monto en Bs. o en $.
@@ -600,7 +605,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
         ) : (
           <div className={styles.methodsList}>
             {methods.map(method => {
-              const config = TYPE_CONFIG[method.type] ?? TYPE_CONFIG.other
+              const config = configTipo(method.type)
               const Icon   = config.Icon
               return (
                 <div
@@ -1110,14 +1115,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
               value={newMethod.type}
               onChange={e => setNewMethod(p => ({ ...p, type: e.target.value, currency: monedaPorTipo(e.target.value) }))}
             >
-              <option value="cash">Efectivo</option>
-              <option value="movil">Pago Móvil</option>
-              <option value="biopago">BioPago</option>
-              <option value="transfer">Transferencia</option>
-              <option value="zelle">Zelle</option>
-              <option value="binance">Binance</option>
-              <option value="card">Tarjeta</option>
-              <option value="other">Otro</option>
+              {TIPOS_METODO.map(t => <option key={t} value={t}>{TYPE_CONFIG[t].label}</option>)}
             </select>
           </div>
           <SelectorMoneda id="nuevo-metodo-moneda" valor={newMethod.currency} onChange={v => setNewMethod(p => ({ ...p, currency: v }))} />
@@ -1153,7 +1151,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
             <Input
               id="edit-method-type"
               label="Tipo"
-              value={(TYPE_CONFIG[editMethodData.type] ?? TYPE_CONFIG.other).label}
+              value={configTipo(editMethodData.type).label}
               disabled
               readOnly
               hint="El tipo no se puede cambiar en un método ya creado. Si necesitas otro tipo, crea un método nuevo y desactiva este."

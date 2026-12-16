@@ -5,6 +5,7 @@ import { Modal, useToast } from '@/components/ui'
 import { confirmAction } from '@/context/ConfirmContext'
 import { callApi } from '@/lib/restaurante-client'
 import type { AccountDTO, AccountSummaryDTO, DiningTableDTO } from '@/types/restaurante'
+import { PasarCuenta } from './PasarCuenta'
 import styles from './cobro.module.css'
 
 type Dialog = 'transferir' | 'juntar' | null
@@ -18,12 +19,15 @@ export function AccionesCuenta({ account, isAdmin, canCharge, canCancel, onCharg
   const [tables, setTables] = useState<DiningTableDTO[]>([])
   const [accounts, setAccounts] = useState<AccountSummaryDTO[]>([])
   const [pick, setPick] = useState(0)
+  const [pasando, setPasando] = useState(false)
 
   const open = account.status === 'open' || account.status === 'bill_requested'
   const live = account.items.filter(i => i.kds_status !== 'void')
   const hasDraft = live.some(i => i.kds_status === 'draft')
   const hasSales = account.sales.length > 0
   const hasPending = account.sales.some(s => s.status === 'pending')
+  // "Pasar a otra cuenta" exige que algo se quede: más de una unidad viva en la cuenta.
+  const unidades = live.reduce((a, i) => a + i.quantity, 0)
 
   async function run(url: string, body?: Record<string, unknown>, ok?: string): Promise<boolean> {
     setBusy(true)
@@ -79,8 +83,12 @@ export function AccionesCuenta({ account, isAdmin, canCharge, canCancel, onCharg
       {canCharge && canBill && <button type="button" className={`${styles.act} ${styles.actPay}`} onClick={onCharge}>Cobrar</button>}
       {open && !hasSales && <button type="button" className={styles.act} onClick={() => { void show('transferir') }}>Transferir mesa</button>}
       {open && !hasSales && <button type="button" className={styles.act} onClick={() => { void show('juntar') }}>Juntar cuentas</button>}
+      {/* ui-ok: misma acción de cuenta que Transferir y Juntar (cobro.module.css) */}
+      {open && !hasSales && unidades > 1 && <button type="button" className={styles.act} onClick={() => setPasando(true)} data-testid="accion-pasar">Pasar a otra cuenta</button>}
       {open && !hasSales && canCancel && <button type="button" className={`${styles.act} ${styles.actDanger}`} disabled={busy} onClick={onCancel}>Cancelar mesa</button>}
       {isAdmin && (account.status === 'closed' || (open && hasPending)) && <button type="button" className={`${styles.act} ${styles.actDanger}`} disabled={busy} onClick={() => { void reopen() }}>Reabrir cuenta</button>}
+
+      <PasarCuenta open={pasando} account={account} onClose={() => setPasando(false)} onAccount={onAccount} />
 
       <Modal open={dialog !== null} onClose={() => setDialog(null)} title={dialog === 'transferir' ? 'Transferir a otra mesa' : 'Juntar con otra cuenta'} size="sm">
         <div className={styles.body} data-restaurante="">

@@ -17,6 +17,15 @@ export type SplitChoice =
 
 interface Props { account: AccountDTO; busy: boolean; onConfirm: (choice: SplitChoice) => void }
 
+/** Líneas de la cuenta (lo que falta por cobrar de cada una) en el formato de "Separar cuenta". También la usa "Pasar a otra cuenta". */
+export function lineasSeparables(rows: AccountDTO['items']): LineaSeparable[] {
+  return rows.map(i => {
+    const cantidad = Number((i.quantity - i.billed_quantity).toFixed(3))
+    const detalle = [...i.modifiers.map(m => `+ ${m.option}`), ...(i.note ? [`Nota: ${i.note}`] : [])].join(' · ')
+    return { id: String(i.id), nombre: itemLabel(i), detalle: detalle || undefined, cantidad, precio_usd: i.price_per_unit_usd, por_peso: false, entera: !Number.isInteger(cantidad) }
+  })
+}
+
 /**
  * Dividir la cuenta: por ítems con "Separar cuenta" (lo que sale se cobra ahora en una venta; lo que se queda sigue en la mesa;
  * cantidades parciales con stepper) o en partes iguales (1 venta y N pagos, hasta 10).
@@ -28,11 +37,7 @@ export function DividirCuenta({ account, busy, onConfirm }: Props) {
   const total = pendingUsd(account)
   const per = r2(total / parts)
 
-  const lineas: LineaSeparable[] = rows.map(i => {
-    const cantidad = Number((i.quantity - i.billed_quantity).toFixed(3))
-    const detalle = [...i.modifiers.map(m => `+ ${m.option}`), ...(i.note ? [`Nota: ${i.note}`] : [])].join(' · ')
-    return { id: String(i.id), nombre: itemLabel(i), detalle: detalle || undefined, cantidad, precio_usd: i.price_per_unit_usd, por_peso: false, entera: !Number.isInteger(cantidad) }
-  })
+  const lineas = lineasSeparables(rows)
 
   return (
     <div className={styles.split}>

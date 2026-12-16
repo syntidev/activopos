@@ -89,7 +89,7 @@ test('A2 · /api/kds/orders no lista cuentas de mesa pero sí los pedidos normal
 })
 
 test('A3 · gratis y negocio_activo no activan el módulo (403 PLAN_LIMIT); operacion sí; desactivar sigue permitido', async ({ page, context }) => {
-  await login(context, E, 'admin', 1)
+  await login(context, E, 'admin', ensureUser(E, 'admin', 'Admin Guardas E'))
   sql(`UPDATE businesses SET catalog_plan='gratis', restaurante_enabled=0 WHERE id=${E}`)
   const res = await call(page, 'POST', '/api/restaurante/activacion', { enabled: true })
   expect(res.status()).toBe(403)
@@ -114,7 +114,7 @@ test('A3 · gratis y negocio_activo no activan el módulo (403 PLAN_LIMIT); oper
 })
 
 test('uso sin derecho · flag encendido pero plan bajado o suscripción vencida: 403 PLAN_LIMIT; flag apagado: 404', async ({ page, context }) => {
-  await login(context, E, 'admin', 1)
+  await login(context, E, 'admin', ensureUser(E, 'admin', 'Admin Guardas E'))
   sql(`UPDATE businesses SET catalog_plan='operacion', restaurante_enabled=1, subscription_active=1, subscription_expires_at=NULL WHERE id=${E}`)
   expect((await call(page, 'GET', '/api/restaurante/areas')).status()).toBe(200)
 

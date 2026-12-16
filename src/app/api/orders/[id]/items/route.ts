@@ -63,18 +63,20 @@ export async function PATCH(req: NextRequest, { params }: Context) {
   const orderId = Number(params.id)
   if (!Number.isFinite(orderId)) return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
 
-  let data: z.infer<typeof patchSchema>
-  try {
-    data = patchSchema.parse(await req.json())
-  } catch {
-    return NextResponse.json({ error: 'Datos inválidos' }, { status: 400 })
-  }
-
   try {
     const { session } = await getAuthenticatedTenant()
     if (!EDIT_ROLES.includes(session.role)) return NextResponse.json({ error: 'Sin permiso para editar pedidos' }, { status: 403 })
+    // El guard de cuenta de mesa va ANTES de validar el cuerpo: una cuenta de mesa responde 422 TABLE_ORDER_USE_ACCOUNT
+    // aunque el cuerpo venga incompleto (como las demás rutas de Pedidos), nunca un 400 que esconda el motivo real.
     const blocked = await rejectIfTableOrder(orderId)
     if (blocked) return blocked
+
+    let data: z.infer<typeof patchSchema>
+    try {
+      data = patchSchema.parse(await req.json())
+    } catch {
+      return NextResponse.json({ error: 'Datos inválidos' }, { status: 400 })
+    }
     const ctx = { businessId: session.businessId, userId: session.userId }
 
     const updated = await prisma.$transaction(async (tx) => {

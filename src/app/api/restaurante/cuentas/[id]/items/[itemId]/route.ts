@@ -4,7 +4,8 @@ import { badRequest, handleRestauranteError, readJson, requireRestauranteAccess 
 
 interface Ctx { params: { id: string; itemId: string } }
 
-// DELETE /api/restaurante/cuentas/[id]/items/[itemId] — quita un ítem que aún no se envió (queda anulado, con motivo y quién)
+// DELETE /api/restaurante/cuentas/[id]/items/[itemId] — anula un ítem (queda tachado, con motivo y quién). Uno ya enviado solo un admin;
+// con { merma: true } y un plato que llegó a cocina, lo preparado sale del inventario como merma.
 export async function DELETE(req: NextRequest, { params }: Ctx) {
   try {
     const access = await requireRestauranteAccess()
@@ -18,8 +19,8 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
     const parsed = voidItemSchema.safeParse(raw ?? {})
     if (!parsed.success) return badRequest(parsed.error)
 
-    await voidDraftItem(db, session.businessId, orderId, itemId, { id: session.userId, role: session.role }, parsed.data.reason)
-    return NextResponse.json({ ok: true, account: await loadAccount(db, orderId) })
+    const r = await voidDraftItem(db, session.businessId, orderId, itemId, { id: session.userId, role: session.role }, parsed.data.reason, parsed.data.merma === true)
+    return NextResponse.json({ ok: true, merma: r.merma, account: await loadAccount(db, orderId) })
   } catch (err) {
     return handleRestauranteError(err, 'DELETE /api/restaurante/cuentas/[id]/items/[itemId]')
   }

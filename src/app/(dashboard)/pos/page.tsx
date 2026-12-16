@@ -17,6 +17,7 @@ import { DraftTabs } from '@/components/pos/DraftTabs'
 import { CajaAperturaScreen } from '@/components/pos/CajaAperturaScreen'
 import { MobileCartBar } from '@/components/pos/MobileCartBar'
 import { CobroModal, type DescuentoDivisaPedido } from '@/components/pos/CobroModal'
+import { SuccessTicketPanel, type SaleSummary } from '@/components/pos/SuccessTicketPanel'
 import { printSaleThermal } from '@/lib/thermal-print'
 import { ScannerModal } from '@/components/pos/ScannerModal'
 import { ClienteModal } from '@/components/pos/ClienteModal'
@@ -63,6 +64,8 @@ function POSView() {
   const [cobrosVersion, setCobrosVersion] = useState(0)
   // Descuento por pago en divisa (Configuración › Cobro y precios): null = apagado.
   const [ddConfig, setDdConfig] = useState<{ pct: number; divisaMethodIds: number[] } | null>(null)
+  // Modo Caja › Partes iguales: la venta cobrada (UNA venta con N pagos) para el mismo panel de éxito del cobro normal.
+  const [exitoPartes, setExitoPartes] = useState<SaleSummary | null>(null)
 
   useEffect(() => {
     fetch('/api/config/business')
@@ -208,14 +211,15 @@ function POSView() {
     if (result.switched) pos.setTicketDirect(result.newTicket)
   }
 
-  // Modo Caja: "Anular cuenta" = cerrar la pestaña (borra el borrador, con confirmación si tiene platos); si es la única, se vacía.
+  // Modo Caja: "Anular cuenta" = cerrar la pestaña (borra el borrador, con confirmación si tiene platos). Si es la única, también
+  // se borra y se abre un borrador NUEVO: reutilizar el mismo id arrastraba "Marchado N veces" y el número de comanda.
   // Con platos marchados, `antesDeBorrar` imprime el ANULADO para cocina (solo si se confirmó).
   const handleAnularCuenta = async (antesDeBorrar?: AntesDeBorrar): Promise<void> => {
     if (drafts.tabs.length > 1) await handleCloseTab(drafts.activeId, antesDeBorrar)
-    else await handleClearTicket(antesDeBorrar)
+    else await handleClearTicket(antesDeBorrar, true)
   }
 
-  const handleClearTicket = async (antesDeBorrar?: AntesDeBorrar) => {
+  const handleClearTicket = async (antesDeBorrar?: AntesDeBorrar, nuevoBorrador = false) => {
     if (isEmpty) return
     const label = drafts.tabs.find(t => t.id === drafts.activeId)?.label ?? 'Ticket'
     const merma = { activo: true }
@@ -226,7 +230,8 @@ function POSView() {
     })
     if (!ok) return
     if (antesDeBorrar) await antesDeBorrar({ merma: merma.activo })
-    pos.clearTicket()
+    if (nuevoBorrador) pos.setTicketDirect(await drafts.descartarActiva())
+    else pos.clearTicket()
   }
 
   /** Cobro de la cuenta activa (CobroModal y "Partes iguales" del Modo Caja): una venta, impresión y siguiente cuenta. */
@@ -257,13 +262,22 @@ function POSView() {
     return result
   }
 
-  /** Separar cuenta › Partes iguales: la misma venta del cobro de siempre, con un pago por parte. */
+  /** Separar cuenta › Partes iguales: la misma venta del cobro de siempre, con un pago por parte. Termina en el MISMO panel de
+   *  éxito que el cobro normal (un solo comprobante: es una sola venta), con la lista de partes en la línea del método. */
   const cobrarPartes = async (pagos: PaymentInput[]): Promise<boolean> => {
     if (isEmpty) { toast('Agrega productos antes de cobrar', 'warning'); return false }
     if (pos.ticket.financing?.status === 'requested') { toast('Cashea solicitado: falta la aprobación para cobrar', 'warning'); return false }
+    // El cobro vacía la cuenta: las líneas y la tasa del panel se toman antes.
+    const items = pos.ticket.items.map(i => ({ name: i.product_name, variant_label: i.variant_label, qty: i.quantity, price_usd: i.price_per_unit_usd }))
+    const rate = pos.rate
+    const nombre = (id: number): string => pos.paymentMethods.find(m => m.id === id)?.name ?? 'Pago'
+    const metodos = `${pagos.length} partes: ${pagos.map(p => nombre(p.payment_method_id)).join(' · ')}`
     try {
       const r = await confirmarCobro(pagos, pos.ticket.client_cedula ?? null)
-      toast(`Cobrada ${r.ticket_number} en ${pagos.length} partes`, 'success')
+      setExitoPartes({
+        id: r.id, ticket_number: r.ticket_number, status: r.status, total_usd: r.total_usd, total_bs: r.total_bs,
+        due_date: null, payment_method: metodos, rate, items, price_mode: r.price_mode,
+      })
       return true
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Error al procesar el pago', 'error')
@@ -328,6 +342,8 @@ function POSView() {
           onClose={() => setWeightProduct(null)}
         />
       )}
+
+      {exitoPartes && <SuccessTicketPanel sale={exitoPartes} businessName={businessName} onClose={() => setExitoPartes(null)} />}
 
       <CobroModal
         open={pos.showCobro}

@@ -20,6 +20,9 @@ test.describe.configure({ mode: 'serial', timeout: 90_000 })
 test.beforeEach(async ({ page }) => { await login(page) })
 
 let abriCaja = false
+// T05 cobra con un método de efectivo en Bs. (moneda VES). El tenant 267 de la nube solo trae Efectivo USD, Pago Móvil y Zelle:
+// si no existe, el spec crea el suyo (Configuración › Medios de cobro, la misma API del panel) y lo borra al final.
+let metodoPropio = 0
 let cashBefore: CashSnapshot = { register: 0, log: 0, sale: 0 }
 
 function cleanup(): void {
@@ -46,6 +49,11 @@ test.beforeAll(async () => {
   cashBefore = cashSnapshot()
   const api = await apiAs()
   abriCaja = await openOwnCashRegister(api) // si el tenant ya tenía una abierta no es nuestra y no se toca
+  if (sql(`SELECT COUNT(*) FROM payment_methods WHERE business_id=${BUSINESS_ID} AND name='Efectivo Bs' AND is_active=1`) === '0') {
+    const m = await api.post('/api/config/payment-methods', { data: { name: 'Efectivo Bs', type: 'cash', currency: 'VES' } })
+    expect(m.status(), await m.text()).toBeLessThan(300)
+    metodoPropio = Number(sql(`SELECT id FROM payment_methods WHERE business_id=${BUSINESS_ID} AND name='Efectivo Bs' ORDER BY id DESC LIMIT 1`))
+  }
   const p = await api.post('/api/products', {
     data: { name: PRODUCT, cost_per_unit_usd: 1.5, price_per_unit_usd: PRICE_USD, is_fixed_price: true, stock_quantity: 50 },
   })
@@ -62,6 +70,7 @@ test.afterAll(async () => {
     await api.dispose()
   }
   cleanup()
+  if (metodoPropio) sql(`DELETE FROM payment_methods WHERE id=${metodoPropio} AND business_id=${BUSINESS_ID} AND NOT EXISTS (SELECT 1 FROM sale_payments WHERE payment_method_id=${metodoPropio})`)
   // Borradores DRF que el POS crea al abrirse, caja propia con sus movimientos y la bitácora de la ventana.
   purgeCashSince(cashBefore)
 })

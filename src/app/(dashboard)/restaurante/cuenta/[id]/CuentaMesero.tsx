@@ -10,6 +10,7 @@ import { callApi } from '@/lib/restaurante-client'
 import { canCancelAccount, elapsedLabel, formatBs, formatUsd, itemLabel, salonHref } from '@/lib/restaurante'
 import type { AccountDTO, AccountItemDTO, ItemKdsStatus } from '@/types/restaurante'
 import { AccionesCuenta } from './AccionesCuenta'
+import { AnularPlato } from './AnularPlato'
 import { CancelarMesa } from './CancelarMesa'
 import { CobroMesa } from './CobroMesa'
 import { SelectorProducto } from './SelectorProducto'
@@ -32,6 +33,7 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin, hasStations 
   const [sending, setSending] = useState(false)
   const [charging, setCharging] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [anulando, setAnulando] = useState<AccountItemDTO | null>(null)
   const canCancel = canCancelAccount(account, { id: userId, isAdmin })
 
   // El estado de cocina (preparando, listo) llega por sondeo; sin polling el mesonero no se enteraría de que un plato salió.
@@ -142,6 +144,14 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin, hasStations 
                           <button type="button" className={styles.remove} disabled={busyItem === item.id} onClick={() => { void serve(item) }}>Marcar servido</button>
                         </div>
                       )}
+                      {isAdmin && !closed && account.sales.length === 0 && (item.kds_status === 'sent' || item.kds_status === 'preparing' || item.kds_status === 'ready') && (
+                        <div>
+                          {/* ui-ok: mismo botón de línea que «Quitar» (cuenta.module.css) */}
+                          <button type="button" className={styles.remove} disabled={busyItem === item.id} onClick={() => setAnulando(item)} aria-label={`Anular ${itemLabel(item)}`} data-testid="anular-plato-abrir">
+                            <Trash2 size={16} aria-hidden="true" />Anular
+                          </button>
+                        </div>
+                      )}
                       {item.kds_status === 'draft' && (
                         <div>
                           <button type="button" className={styles.remove} disabled={busyItem === item.id} onClick={() => { void remove(item) }} aria-label={`Quitar ${itemLabel(item)}`}>
@@ -194,6 +204,8 @@ export function CuentaMesero({ initial, userId, canCharge, isAdmin, hasStations 
       <HelpButton module="restaurante" lifted />
 
       <CancelarMesa open={cancelling} account={account} onClose={() => setCancelling(false)} />
+
+      <AnularPlato item={anulando} accountId={account.id} onClose={() => setAnulando(null)} onAccount={setAccount} />
 
       <SelectorProducto open={adding} accountId={account.id} onClose={() => setAdding(false)} onAdded={acc => { setAccount(acc); setAdding(false) }} />
     </div>

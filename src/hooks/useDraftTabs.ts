@@ -180,6 +180,9 @@ interface UseDraftTabsResult {
   /** Modo Caja: guarda etiqueta y líneas de la cuenta en UN solo PATCH (renameTab usa el snapshot, que en la activa va atrasado). */
   holdTab:         (id: string, label: string, current: TicketState) => void
   paymentComplete: (opts?: PaymentCompleteOptions) => Promise<TicketState>
+  /** Modo Caja: anular la ÚNICA cuenta borra su borrador y abre uno nuevo (id nuevo): lo marchado y el número de comanda
+   *  viven en la bitácora por id de borrador, así que la cuenta nueva empieza en cero. */
+  descartarActiva: () => Promise<TicketState>
   /** Separar cuenta: guarda la cuenta activa y ESPERA la respuesta (trae los id de línea que pide el servidor). */
   sincronizar:     (id: string, current: TicketState) => Promise<{ draft: ApiDraft | null; error: string | null }>
   /** Separar cuenta: aplica las dos cuentas que devolvió el servidor y deja activa la que se pide. Devuelve su ticket. */
@@ -378,6 +381,16 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
     return newActive.snapshot
   }, [tabs, activeId, rate, ivaPct])
 
+  const descartarActiva = useCallback(async (): Promise<TicketState> => {
+    deleteDraft(activeId)
+    const fresh   = limpiarTicket(rate, ivaPct)
+    const created = await postDraft()
+    const newId   = created ? String(created.id) : `local-${Date.now()}`
+    setTabs(prev => [...prev.filter(t => t.id !== activeId), { id: newId, label: 'Ticket 1', snapshot: fresh, named: false, createdAt: created?.created_at ?? new Date().toISOString() }])
+    setActiveId(newId)
+    return fresh
+  }, [activeId, rate, ivaPct])
+
   const sincronizar = useCallback(async (id: string, current: TicketState): Promise<{ draft: ApiDraft | null; error: string | null }> => {
     if (isLocalId(id)) return { draft: null, error: 'La cuenta no está guardada todavía' }
     try {
@@ -422,5 +435,5 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
     return activo === origenId ? snapOrigen : snapDestino
   }, [tabs, rate, ivaPct])
 
-  return { tabs, activeId, loading, switchTo, addTab, closeTab, renameTab, holdTab, paymentComplete, sincronizar, aplicarSeparacion }
+  return { tabs, activeId, loading, switchTo, addTab, closeTab, renameTab, holdTab, paymentComplete, descartarActiva, sincronizar, aplicarSeparacion }
 }

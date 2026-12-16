@@ -434,7 +434,7 @@ model TableEvent {
   business_id Int
   order_id    Int?
   table_id    Int?
-  // open | transfer_table | transfer_waiter | merge | split | void_item | void_order | reopen | clean
+  // open | transfer_table | transfer_waiter | merge | split | void_item | void_order | reopen | clean | move_items
   type        String   @db.VarChar(24)
   from_value  String?  @db.VarChar(60)
   to_value    String?  @db.VarChar(60)

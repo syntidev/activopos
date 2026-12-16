@@ -181,15 +181,15 @@ test('L — esMetodoUsd lee la moneda (no el tipo); esMetodoDivisa respeta los m
   const prev = process.env.CUSTOM_DOMAINS
   process.env.CUSTOM_DOMAINS = `${HOST}=${SLUG}:premium,200k.${HOST}=zz-otro-slug:evento`
   try {
-    expect(marcaTicket({ name: 'ZZ', logo_path: LOGO, catalog_slug: SLUG, catalog_active: true }))
+    expect(marcaTicket({ name: 'ZZ', logo_path: LOGO, catalog_slug: SLUG, catalog_active: true }, BID))
       .toEqual({ nombre: 'ZZ', logoUrl: LOGO, sitio: HOST, sitioPropio: true })
-    expect(marcaTicket({ name: 'ZZ', logo_path: null, catalog_slug: 'zz-sin-dominio', catalog_active: true }))
+    expect(marcaTicket({ name: 'ZZ', logo_path: null, catalog_slug: 'zz-sin-dominio', catalog_active: true }, BID))
       .toEqual({ nombre: 'ZZ', logoUrl: null, sitio: 'activopos.com/c/zz-sin-dominio', sitioPropio: false })
     // Catálogo apagado y sin dominio: no se imprime URL (como antes).
-    expect(marcaTicket({ name: 'ZZ', logo_path: null, catalog_slug: 'zz-sin-dominio', catalog_active: false }).sitio).toBeNull()
+    expect(marcaTicket({ name: 'ZZ', logo_path: null, catalog_slug: 'zz-sin-dominio', catalog_active: false }, BID).sitio).toBeNull()
     // Solo rutas /uploads/: una URL externa o un "..": sin logo.
-    expect(marcaTicket({ name: 'ZZ', logo_path: 'https://evil.example/x.png', catalog_slug: null }).logoUrl).toBeNull()
-    expect(marcaTicket({ name: 'ZZ', logo_path: '/uploads/../../etc/passwd', catalog_slug: null }).logoUrl).toBeNull()
+    expect(marcaTicket({ name: 'ZZ', logo_path: 'https://evil.example/x.png', catalog_slug: null }, BID).logoUrl).toBeNull()
+    expect(marcaTicket({ name: 'ZZ', logo_path: '/uploads/../../etc/passwd', catalog_slug: null }, BID).logoUrl).toBeNull()
   } finally {
     if (prev === undefined) delete process.env.CUSTOM_DOMAINS
     else process.env.CUSTOM_DOMAINS = prev

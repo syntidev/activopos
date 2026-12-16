@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql, BUSINESS_ID, USER_ID } from './alta-helpers'
+import { apiAs } from './d-tenant'
+import { closeOwnCashRegister, openOwnCashRegister } from './cash-helpers'
 
 /**
  * Punto 2: la cabecera del POS ya no muestra un badge "Divisa" por el tipo de cliente (el modo lo dice el selector junto al total).
@@ -28,7 +30,21 @@ async function login(page: Page): Promise<void> {
   await page.context().addCookies([{ name: 'activopos_session', value: token, url: BASE }])
 }
 
-test.afterAll(() => {
+// /pos con la caja cerrada muestra "Caja Cerrada" (sin ticket ni botón de cliente): el spec abre su propia caja si hace falta
+// y la cierra al final; una caja que ya estaba abierta no es suya y no se toca.
+let abriCaja = false
+test.beforeAll(async () => {
+  const api = await apiAs()
+  abriCaja = await openOwnCashRegister(api)
+  await api.dispose()
+})
+
+test.afterAll(async () => {
+  if (abriCaja) {
+    const api = await apiAs()
+    await closeOwnCashRegister(api)
+    await api.dispose()
+  }
   const ids = [idA, idB].filter(Boolean).join(',')
   if (ids) {
     const drafts = sql(`SELECT DISTINCT sale_id FROM sale_items WHERE product_id IN (${ids})`).split('\n').filter(Boolean).join(',')

@@ -75,7 +75,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 
     const dd = await readDescuentoDivisaVenta(session.businessId, sale.id)
     // Marca del negocio (lib/marca-ticket): la misma para la térmica, la imagen PNG y el ticket HTML.
-    const marca = marcaTicket(business)
+    const marca = marcaTicket(business, session.businessId)
     const ticket: ThermalTicketData = {
       business: {
         name:    business.name,
@@ -83,7 +83,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         address: business.address,
         phone:   business.phone,
         footer:  business.ticket_footer,
-        // logo_path solo acepta rutas /uploads/ (regla sellada, validada en marcaTicket); catalog_slug arma el QR en el cliente.
+        // logo_path solo rutas internas: /uploads/ o /storage/tenants/<id de sesión>/ (validadas en marcaTicket); catalog_slug arma el QR en el cliente.
         logo_url:     marca.logoUrl,
         catalog_slug: business.catalog_slug,
         site:         marca.sitio,

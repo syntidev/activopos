@@ -1,6 +1,7 @@
 import { test, expect, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
+import { closeOwnCashRegister, openOwnCashRegister } from './cash-helpers'
 
 /**
  * Pie del modal "Generar Cotización": sin desborde a 375 / 414 / 1280 px y con los tres botones dentro del modal.
@@ -14,6 +15,8 @@ test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
 
 let api: APIRequestContext
+// /pos con la caja cerrada muestra "Caja Cerrada" (sin buscador): se abre la caja propia si hace falta y se cierra al final.
+let abriCaja = false
 
 const token = async (): Promise<string> =>
   new SignJWT({ userId: 79, businessId: BID, role: 'admin', name: 'Admin Demo' })
@@ -33,9 +36,11 @@ test.beforeAll(async () => {
   api = await pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { cookie: `activopos_session=${await token()}` } })
   const p = await api.post('/api/products', { data: { name: NAME, cost_per_unit_usd: 5, price_per_unit_usd: 20, is_fixed_price: true, stock_quantity: 10 } })
   expect(p.status(), await p.text()).toBe(201)
+  abriCaja = await openOwnCashRegister(api)
 })
 
 test.afterAll(async () => {
+  if (abriCaja && api) await closeOwnCashRegister(api)
   cleanup()
   await api?.dispose()
   expect(Number(sql(`SELECT COUNT(*) FROM products WHERE business_id=${BID} AND name LIKE 'ZZ CotPie%'`))).toBe(0)

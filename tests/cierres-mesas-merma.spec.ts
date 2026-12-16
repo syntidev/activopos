@@ -106,7 +106,7 @@ test.beforeAll(async () => {
   sql(`INSERT INTO users (business_id, name, email, role, is_active, password, updated_at) VALUES (${BID}, 'ZZ cashier', 'zz-cashier-${BID}@zz-cierres.invalid', 'cashier', 1, '${bcrypt.hashSync('9999', 4)}', NOW(3))`)
   users.admin = Number(one(`SELECT id FROM users WHERE business_id=${BID} AND role='admin'`))
   users.cashier = Number(one(`SELECT id FROM users WHERE business_id=${BID} AND role='cashier'`))
-  sql(`INSERT INTO payment_methods (business_id, name, type, is_financing, sort_order, is_active) VALUES (${BID}, 'Efectivo USD', 'cash', 0, 1, 1), (${BID}, 'Pago Móvil', 'transfer', 0, 2, 1), (${BID}, 'Zelle', 'zelle', 0, 3, 1)`)
+  sql(`INSERT INTO payment_methods (business_id, name, type, currency, is_financing, sort_order, is_active) VALUES (${BID}, 'Efectivo USD', 'cash', 'USD', 0, 1, 1), (${BID}, 'Pago Móvil', 'transfer', 'VES', 0, 2, 1), (${BID}, 'Zelle', 'zelle', 'USD', 0, 3, 1)`)  // moneda explícita: el candado de divisa exige USD
   pm.efectivoUsd = Number(one(`SELECT id FROM payment_methods WHERE business_id=${BID} AND name='Efectivo USD'`))
   pm.movil = Number(one(`SELECT id FROM payment_methods WHERE business_id=${BID} AND type='transfer'`))
   pm.zelle = Number(one(`SELECT id FROM payment_methods WHERE business_id=${BID} AND type='zelle'`))

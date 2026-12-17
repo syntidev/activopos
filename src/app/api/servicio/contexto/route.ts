@@ -3,7 +3,7 @@ import { getSession } from '@/lib/auth'
 import { contextoServicio, puedeUsarServicio } from '@/lib/servicio/server'
 
 /**
- * GET /api/servicio/contexto — lo que el motor de tips (Antonio) necesita en /mesero y en el Modo Caja: si sale para este
+ * GET /api/servicio/contexto — lo que el motor de tips (el asistente) necesita en /mesero y en el Modo Caja: si sale para este
  * usuario, los ajustes, los rituales activos del negocio, el tipo de cada producto (plato fuerte, postre, bebida) y los
  * productos REALES que se pueden sugerir (más vendidos, nunca agotados). Solo lectura; business_id de la sesión.
  */

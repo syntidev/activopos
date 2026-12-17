@@ -17,7 +17,7 @@
 @media (max-width: 1024px) { .posContainer { grid-template-columns: 1fr; } }
 
 .leftArea {
-  position: relative; /* ancla de la tarjeta de Antonio (esquina de la columna de productos) */
+  position: relative; /* ancla de la tarjeta del asistente (esquina de la columna de productos) */
   display: flex;
   flex-direction: column;
   overflow: hidden;

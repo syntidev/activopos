@@ -1,11 +1,15 @@
 import { prisma } from '@/lib/prisma'
 import { REALIZED_SALE_STATUSES } from '@/lib/sales-returns'
 import { esOpinionBaja } from '@/lib/opinion'
+import { ASISTENTE_DEFECTO, deQuien, v } from './asistente'
+import type { Asistente } from './asistente'
+import { textoEnTrato } from './momentos'
 
 /**
- * Antonio para el dueño (F5): hasta 3 avisos accionables del día, sacados SOLO de datos reales del negocio. Sin datos que lo
+ * El asistente para el dueño (F5): hasta 3 avisos accionables del día, sacados SOLO de datos reales del negocio. Sin datos que lo
  * justifiquen, el aviso no existe (nunca un relleno). Cada aviso lleva a la pantalla donde se resuelve. Solo lectura; quien
- * llama pasa el business_id de la sesión y ya verificó que es el dueño.
+ * llama pasa el business_id de la sesión y ya verificó que es el dueño. Los textos van en el trato del asistente elegido
+ * (tú o usted).
  *
  * Reglas (umbrales fijos y explicados en el texto del aviso):
  *  - opiniones: opiniones privadas de 1 o 2 estrellas de los últimos 7 días (esOpinionBaja).
@@ -46,7 +50,7 @@ const PRIORIDAD: Record<TipoAviso, number> = { opiniones: 5, cuentas: 4, stock: 
 const cantidad = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(2))
 const lista = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`)
 
-async function avisoOpiniones(businessId: number, ahora: number): Promise<AvisoDueno | null> {
+async function avisoOpiniones(businessId: number, ahora: number, a: Asistente): Promise<AvisoDueno | null> {
   const bajas = await prisma.customerFeedback.findMany({
     where:   { business_id: businessId, rating: { lte: 2 }, created_at: { gte: new Date(ahora - UMBRALES.opinionesDias * DIA_MS) } },
     orderBy: { id: 'desc' },
@@ -57,12 +61,12 @@ async function avisoOpiniones(businessId: number, ahora: number): Promise<AvisoD
   return {
     id: `opiniones:${bajas[0].id}`, tipo: 'opiniones',
     titulo: n === 1 ? '1 opinión baja esta semana' : `${n} opiniones bajas esta semana`,
-    detalle: 'Clientes que calificaron con 1 o 2 estrellas en los últimos 7 días. Léelas y contáctalos si dejaron su número.',
+    detalle: `Clientes que calificaron con 1 o 2 estrellas en los últimos 7 días. ${v(a, 'Léelas y contáctalos', 'Léalas y contáctelos')} si dejaron su número.`,
     href: '/reportes/opiniones', accion: 'Ver opiniones',
   }
 }
 
-async function avisoCuentas(businessId: number, ahora: number): Promise<AvisoDueno | null> {
+async function avisoCuentas(businessId: number, ahora: number, a: Asistente): Promise<AvisoDueno | null> {
   const viejas = await prisma.sale.findMany({
     where:   { business_id: businessId, status: 'draft', created_at: { lt: new Date(ahora - UMBRALES.cuentaHoras * 3_600_000) }, items: { some: {} } },
     orderBy: { created_at: 'asc' },
@@ -75,12 +79,12 @@ async function avisoCuentas(businessId: number, ahora: number): Promise<AvisoDue
   return {
     id: 'cuentas', tipo: 'cuentas',
     titulo: viejas.length === 1 ? '1 cuenta abierta hace más de 3 horas' : `${viejas.length} cuentas abiertas hace más de 3 horas`,
-    detalle: `${nombre} lleva ${horas} h abierta con productos. Cóbrala o ciérrala para que no se quede colgada.`,
+    detalle: `${nombre} lleva ${horas} h abierta con productos. ${v(a, 'Cóbrala o ciérrala', 'Cóbrela o ciérrela')} para que no se quede colgada.`,
     href: '/pos', accion: 'Ir al POS',
   }
 }
 
-async function avisoStock(businessId: number, ahora: number): Promise<AvisoDueno | null> {
+async function avisoStock(businessId: number, ahora: number, a: Asistente): Promise<AvisoDueno | null> {
   const top = await prisma.saleItem.groupBy({
     by:      ['product_id'],
     where:   { sale: { business_id: businessId, status: { in: [...REALIZED_SALE_STATUSES] }, created_at: { gte: new Date(ahora - UMBRALES.stockDias * DIA_MS) } } },
@@ -107,13 +111,13 @@ async function avisoStock(businessId: number, ahora: number): Promise<AvisoDueno
   const nombres = bajos.slice(0, 3).map(p => `${p.name} (quedan ${cantidad(Math.max(0, p.neto))})`)
   return {
     id: `stock:${bajos.map(b => b.id).join('-').slice(0, 80)}`, tipo: 'stock',
-    titulo: bajos.length === 1 ? 'Lo que más vendes se está acabando' : `${bajos.length} de lo que más vendes se están acabando`,
-    detalle: `${lista(nombres)}${bajos.length > 3 ? ' y más' : ''}. Están entre tus 10 más vendidos del mes y en su umbral de alerta.`,
+    titulo: bajos.length === 1 ? `Lo que más ${v(a, 'vendes', 'vende')} se está acabando` : `${bajos.length} de lo que más ${v(a, 'vendes', 'vende')} se están acabando`,
+    detalle: `${lista(nombres)}${bajos.length > 3 ? ' y más' : ''}. Están entre ${v(a, 'tus', 'sus')} 10 más vendidos del mes y en su umbral de alerta.`,
     href: '/inventario', accion: 'Ver inventario',
   }
 }
 
-async function avisoRitual(businessId: number, ahora: number): Promise<AvisoDueno | null> {
+async function avisoRitual(businessId: number, ahora: number, a: Asistente): Promise<AvisoDueno | null> {
   const marcas = await prisma.servicioCheck.groupBy({
     by:    ['ritual_id', 'estado'],
     where: { business_id: businessId, ritual_id: { not: null }, created_at: { gte: new Date(ahora - UMBRALES.ritualDias * DIA_MS) } },
@@ -137,12 +141,12 @@ async function avisoRitual(businessId: number, ahora: number): Promise<AvisoDuen
   return {
     id: `ritual:${ritualId}`, tipo: 'ritual',
     titulo: 'Un ritual que el equipo casi no cumple',
-    detalle: `«${ritual.texto}» se marcó hecho en ${x.hechos} de ${x.total} veces esta semana. Revisa si sigue teniendo sentido o recuérdalo en el turno.`,
+    detalle: `«${textoEnTrato(ritual.texto, a.trato)}» se marcó hecho en ${x.hechos} de ${x.total} veces esta semana. ${v(a, 'Revisa', 'Revise')} si sigue teniendo sentido o ${v(a, 'recuérdalo', 'recuérdelo')} en el turno.`,
     href: '/reportes/equipo', accion: 'Ver desempeño',
   }
 }
 
-async function avisoSugerida(businessId: number, ahora: number): Promise<AvisoDueno | null> {
+async function avisoSugerida(businessId: number, ahora: number, a: Asistente): Promise<AvisoDueno | null> {
   const filas = await prisma.servicioSugerencia.groupBy({
     by:    ['resultado'],
     where: { business_id: businessId, created_at: { gte: new Date(ahora - UMBRALES.sugeridaDias * DIA_MS) } },
@@ -154,16 +158,16 @@ async function avisoSugerida(businessId: number, ahora: number): Promise<AvisoDu
   return {
     id: 'sugerida', tipo: 'sugerida',
     titulo: 'La venta sugerida casi no se acepta',
-    detalle: `De ${mostradas} sugerencias de Antonio esta semana se agregaron ${agregadas}. Mira qué pares sugiere y sube el mínimo de confianza si no convencen.`,
+    detalle: `De ${mostradas} sugerencias ${deQuien(a)} esta semana se agregaron ${agregadas}. ${v(a, 'Mira', 'Mire')} qué pares sugiere y ${v(a, 'sube', 'suba')} el mínimo de confianza si no convencen.`,
     href: '/reportes/venta-sugerida', accion: 'Ver venta sugerida',
   }
 }
 
 /** Los avisos del día (máx. 3), de más a menos importante. Las consultas van en paralelo, sin N+1. */
-export async function avisosDelDueno(businessId: number, ahora: number = Date.now()): Promise<AvisoDueno[]> {
+export async function avisosDelDueno(businessId: number, ahora: number = Date.now(), a: Asistente = ASISTENTE_DEFECTO): Promise<AvisoDueno[]> {
   const todos = await Promise.all([
-    avisoOpiniones(businessId, ahora), avisoCuentas(businessId, ahora), avisoStock(businessId, ahora),
-    avisoRitual(businessId, ahora), avisoSugerida(businessId, ahora),
+    avisoOpiniones(businessId, ahora, a), avisoCuentas(businessId, ahora, a), avisoStock(businessId, ahora, a),
+    avisoRitual(businessId, ahora, a), avisoSugerida(businessId, ahora, a),
   ])
   return todos
     .filter((a): a is AvisoDueno => a !== null)

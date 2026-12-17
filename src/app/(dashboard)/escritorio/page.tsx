@@ -424,7 +424,7 @@ export default function EscritorioPage() {
         </Link>
       </div>
 
-      {/* ── Antonio para el dueño: avisos del día y consejo (la API solo responde al dueño) ── */}
+      {/* ── El asistente para el dueño: avisos del día y consejo (la API solo responde al dueño) ── */}
       <AvisosDueno />
 
       {/* ── Alerta gastos por vencer ── */}

@@ -7,7 +7,7 @@ import { readServicioAjustes } from '@/lib/servicio/momentos'
 import { puedeUsarServicio } from '@/lib/servicio/server'
 
 /**
- * POST /api/servicio/preferencia { activo } — el propio usuario apaga (o vuelve a encender) a Antonio para sí mismo. Solo
+ * POST /api/servicio/preferencia { activo } — el propio usuario apaga (o vuelve a encender) al asistente para sí mismo. Solo
  * toca SU id en settings.servicio_tips.usuarios_off; el resto de los ajustes es del dueño (Configuración › Servicio).
  */
 const bodySchema = z.object({ activo: z.boolean() })

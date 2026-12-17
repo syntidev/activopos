@@ -35,7 +35,7 @@ import { useConfirm } from '@/context/ConfirmContext'
 import { useHardwareScanner } from '@/hooks/useHardwareScanner'
 import type { PaymentInput, ProductForPOS, SaleResult } from '@/lib/pos'
 import { ModoCaja, recordarEtiquetaCobrada } from '@/components/pos/cuentas/ModoCaja'
-import { AntonioPOS, type CobroPOS } from '@/components/pos/servicio/AntonioPOS'
+import { AsistentePOS, type CobroPOS } from '@/components/pos/servicio/AsistentePOS'
 import { MODO_CUENTAS_MAX_TICKETS } from '@/lib/pos-modo-cuentas'
 import styles from './pos.module.css'
 
@@ -71,7 +71,7 @@ function POSView() {
   const [ddConfig, setDdConfig] = useState<{ pct: number; divisaMethodIds: number[] } | null>(null)
   // Modo Caja › Partes iguales: la venta cobrada (UNA venta con N pagos) para el mismo panel de éxito del cobro normal.
   const [exitoPartes, setExitoPartes] = useState<SaleSummary | null>(null)
-  // POS clásico: el último ticket cobrado (o vendido a crédito), para la despedida de Antonio.
+  // POS clásico: el último ticket cobrado (o vendido a crédito), para la despedida del asistente.
   const [cobroPOS, setCobroPOS] = useState<CobroPOS | null>(null)
 
   useEffect(() => {
@@ -517,7 +517,7 @@ function POSView() {
           puedeFijar={userRole !== 'cashier'}
         />
         {!drafts.loading && (
-          <AntonioPOS
+          <AsistentePOS
             tabs={drafts.tabs}
             activeId={drafts.activeId}
             ticket={pos.ticket}

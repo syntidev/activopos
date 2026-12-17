@@ -35,7 +35,7 @@ import { FinancingBadge } from '@/components/financing/FinancingBadge'
 import { financingFromColumns } from '@/lib/financing-ui'
 import type { FinancingColumns } from '@/types/financing'
 import { bs, usd } from './money'
-import { AntonioPedidos } from '@/components/pos/servicio/AntonioPedidos'
+import { AsistentePedidos } from '@/components/pos/servicio/AsistentePedidos'
 import styles from './pedidos.module.css'
 
 /* ── Types ── */
@@ -774,8 +774,8 @@ function PedidosContent() {
         onDone={() => { void fetchOrders() }}
       />
 
-      {/* Antonio (plantilla de pedidos web): confirmar, avisar listo, pedir opinión. Sin rituales de pedidos no sale nada. */}
-      <AntonioPedidos pedidos={orders} rate={Number(orders[0]?.rate_used ?? 0)} />
+      {/* El asistente (plantilla de pedidos web): confirmar, avisar listo, pedir opinión. Sin rituales de pedidos no sale nada. */}
+      <AsistentePedidos pedidos={orders} rate={Number(orders[0]?.rate_used ?? 0)} />
 
       {/* Modal: Detalle de pedido */}
       <OrderDetalleModal

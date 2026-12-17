@@ -166,7 +166,7 @@ export default async function TuDiaPage() {
         })}
       </div>
 
-      {/* ── Antonio para el dueño: avisos del día y consejo (la API solo responde al dueño) ── */}
+      {/* ── El asistente para el dueño: avisos del día y consejo (la API solo responde al dueño) ── */}
       <div className={styles.antonio}><AvisosDueno /></div>
 
       {/* ── Cierre ───────────────────────────────────────────── */}

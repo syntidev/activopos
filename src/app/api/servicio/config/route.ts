@@ -6,8 +6,9 @@ import type { SessionPayload as SessionUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import {
   CHEQUEO_MIN, CONFIANZA_MIN, MIN_OPINIONES, QUIETA_MIN, RITUALES_MAX, SOPORTE_MIN, TEXTO_MAX, TIPOS_CATEGORIA, TOPE_CUENTA, momentoSchema,
-  readServicioAjustes,
+  asistenteDe, readServicioAjustes, textoEnTrato,
 } from '@/lib/servicio/momentos'
+import { VERSIONES_ASISTENTE, nombrePropioSchema } from '@/lib/servicio/asistente'
 import { esDueno, invalidarPares, leerRituales, tiposDeCategoria } from '@/lib/servicio/server'
 import type { ServicioConfigDTO } from '@/types/servicio'
 
@@ -39,6 +40,9 @@ const putSchema = z.object({
     // F5: avisos del día y consejos del sistema para el dueño. Opcionales igual que los del equipo.
     avisos_dueno:           z.boolean().optional(),
     tips_sistema:           z.boolean().optional(),
+    // Versión del asistente y nombre propio opcional (máx. 20). Opcionales: sin ellos se conserva lo guardado.
+    asistente_version:      z.enum(VERSIONES_ASISTENTE).optional(),
+    asistente_nombre:       nombrePropioSchema.optional(),
   }),
   rituales: z.array(z.object({
     id:      z.number().int().positive().optional(),
@@ -61,7 +65,8 @@ async function leer(businessId: number): Promise<ServicioConfigDTO> {
   const b = await prisma.business.findUnique({ where: { id: businessId }, select: { settings: true } })
   const ajustes = readServicioAjustes(b?.settings)
   const [rituales, categorias, usuarios] = await Promise.all([
-    leerRituales(businessId, false),
+    // Los rituales de plantilla se ven en el trato del asistente elegido (lo mismo que ve el equipo); los escritos a mano, tal cual.
+    leerRituales(businessId, false).then(rs => rs.map(r => ({ ...r, texto: textoEnTrato(r.texto, asistenteDe(ajustes).trato) }))),
     tiposDeCategoria(businessId, ajustes),
     prisma.user.findMany({
       where:   { business_id: businessId, is_active: true, role: { in: ['admin', 'cashier', 'mesero'] } },
@@ -110,6 +115,8 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
       equipo_resumen:         ajustes.equipo_resumen ?? previo.equipo_resumen,
       avisos_dueno:           ajustes.avisos_dueno ?? previo.avisos_dueno,
       tips_sistema:           ajustes.tips_sistema ?? previo.tips_sistema,
+      asistente_version:      ajustes.asistente_version ?? previo.asistente_version,
+      asistente_nombre:       ajustes.asistente_nombre ?? previo.asistente_nombre,
     }
     await tx.business.update({
       where: { id: businessId },

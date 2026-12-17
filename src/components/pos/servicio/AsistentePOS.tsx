@@ -7,13 +7,13 @@ import type { DraftTab } from '@/hooks/useDraftTabs'
 import type { ProductForPOS, TicketState } from '@/lib/pos'
 import type { PriceMode } from '@/lib/pricing'
 import type { CuentaServicio } from '@/lib/servicio/motor'
-import { AntonioTarjeta } from './AntonioTarjeta'
+import { AsistenteTarjeta } from './AsistenteTarjeta'
 import { useServicio } from './useServicio'
 
-/** El ticket que se acaba de cobrar en el POS clásico: Antonio puede recordar la despedida (garantía, volver). */
+/** El ticket que se acaba de cobrar en el POS clásico: el asistente puede recordar la despedida (garantía, volver). */
 export interface CobroPOS { id: string; etiqueta: string; at: number }
 
-interface AntonioPOSProps {
+interface AsistentePOSProps {
   tabs:      DraftTab[]
   activeId:  string
   /** El ticket vivo de la pestaña activa (su snapshot puede ir atrasado). */
@@ -26,12 +26,12 @@ interface AntonioPOSProps {
 }
 
 /**
- * Antonio en el POS clásico (tienda, F5): los mismos rituales y topes que en el Modo Caja, sobre los tickets abiertos.
+ * El asistente en el POS clásico (tienda, F5): los mismos rituales y topes que en el Modo Caja, sobre los tickets abiertos.
  * Un ticket entra al motor cuando tiene su primer producto (un ticket vacío esperando al próximo cliente no "abre" nada);
  * su apertura es ese instante. Momentos que aplican: abrir, primer producto, "Combina con…" (accesorio sugerido por los
  * pares reales de F2, nunca agotado) y cobrada. Sin mesa quieta. La tarjeta flota en la columna de productos: nunca tapa Cobrar.
  */
-export function AntonioPOS({ tabs, activeId, ticket, rate, mode, cobro, onAgregar }: AntonioPOSProps) {
+export function AsistentePOS({ tabs, activeId, ticket, rate, mode, cobro, onAgregar }: AsistentePOSProps) {
   const { toast } = useToast()
   const primerProducto = useRef(new Map<string, string>())
 
@@ -51,8 +51,9 @@ export function AntonioPOS({ tabs, activeId, ticket, rate, mode, cobro, onAgrega
   useEffect(() => { if (cobro) registrarCobrada(cobro.id, cobro.etiqueta) }, [cobro, registrarCobrada])
 
   return (
-    <AntonioTarjeta
+    <AsistenteTarjeta
       tip={servicio.tip}
+      asistente={servicio.asistente}
       rate={rate}
       mode={mode}
       donde="pos"

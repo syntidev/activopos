@@ -43,13 +43,13 @@ export const ROLES_INFO: Record<UserRole, RolInfo> = {
   admin: {
     rol: 'admin', nombre: 'Administrador', entra: '/escritorio',
     entraDetalle: 'Escritorio. La primera vez, la guía de inicio (/onboarding).',
-    puede: 'todo el negocio: vender y cobrar, productos, inventario, reportes, finanzas, configuración y usuarios; ve los avisos del día de Antonio en Escritorio y Tu Día',
+    puede: 'todo el negocio: vender y cobrar, productos, inventario, reportes, finanzas, configuración y usuarios; ve los avisos del día del asistente en Escritorio y Tu Día y elige su nombre y tono',
     noPuede: 'ver otros negocios ni encender módulos de pago, el plan o la plantilla del catálogo (lo hace ActivoPOS)',
   },
   cashier: {
     rol: 'cashier', nombre: 'Cajero', entra: '/escritorio', entraPin: '/pos',
     entraDetalle: 'Escritorio con su correo; con PIN en la tableta del local entra directo al POS (/pos).',
-    puede: 'vender y cobrar en el POS (con las tarjetas de Antonio si el dueño lo enciende), abrir y cerrar caja, clientes, pedidos, «Mi turno» y, con el Modo mesero, la pantalla /mesero',
+    puede: 'vender y cobrar en el POS (con las tarjetas del asistente si el dueño lo enciende), abrir y cerrar caja, clientes, pedidos, «Mi turno» y, con el Modo mesero, la pantalla /mesero',
     noPuede: 'productos, inventario, proveedores, reportes, finanzas, cotizaciones, devoluciones, configuración ni usuarios; no ve costos ni utilidad ni los avisos del dueño',
   },
   mesero: {

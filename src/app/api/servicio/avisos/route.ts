@@ -5,13 +5,13 @@ import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { businessDateKey } from '@/lib/business-day'
 import { avisosDelDueno } from '@/lib/servicio/avisos'
-import { readServicioAjustes } from '@/lib/servicio/momentos'
+import { asistenteDe, readServicioAjustes } from '@/lib/servicio/momentos'
 import { esDueno, leerAjustes } from '@/lib/servicio/server'
 import { tipDelDia } from '@/lib/servicio/tips-sistema'
 import type { AvisosDuenoDTO } from '@/types/servicio'
 
 /**
- * Antonio para el dueño (F5), solo admin / super_admin (cajero y mesero: 403).
+ * El asistente para el dueño (F5), solo admin / super_admin (cajero y mesero: 403).
  *   GET  → los avisos del día (máx. 3, datos reales) y el consejo del día, según los ajustes de Configuración › Servicio.
  *   POST → { tips_sistema: false } apaga los consejos desde el propio consejo (el mismo ajuste de Configuración).
  * business_id siempre de la sesión.
@@ -24,10 +24,13 @@ export async function GET(): Promise<NextResponse> {
   const ajustes = await leerAjustes(session.businessId)
   const dia = businessDateKey()
   const t = tipDelDia(dia)
+  const asistente = asistenteDe(ajustes)
   const body: AvisosDuenoDTO = {
     dia,
-    avisos: ajustes.avisos_dueno ? await avisosDelDueno(session.businessId) : [],
-    tip:    ajustes.tips_sistema ? { id: t.id, texto: t.texto, href: t.href, accion: t.accion } : null,
+    asistente,
+    avisos: ajustes.avisos_dueno ? await avisosDelDueno(session.businessId, Date.now(), asistente) : [],
+    // El consejo, en el trato del asistente (tú o usted).
+    tip:    ajustes.tips_sistema ? { id: t.id, texto: asistente.trato === 'usted' ? t.usted : t.texto, href: t.href, accion: t.accion } : null,
   }
   return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } })
 }

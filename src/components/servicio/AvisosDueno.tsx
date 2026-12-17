@@ -6,6 +6,7 @@ import { ArrowRight, BellRing, ConciergeBell, Lightbulb, MessageSquareWarning, P
 import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui'
 import type { TipoAviso } from '@/lib/servicio/avisos'
+import { nombreVisible, v } from '@/lib/servicio/asistente'
 import type { AvisosDuenoDTO } from '@/types/servicio'
 import s from './AvisosDueno.module.css'
 
@@ -26,7 +27,7 @@ function guardarDescartes(dia: string, ids: string[]): void {
 }
 
 /**
- * Antonio para el dueño (F5), en Escritorio y Tu Día: hasta 3 avisos del día sacados de datos reales (cada uno lleva a su
+ * El asistente para el dueño (F5), en Escritorio y Tu Día: hasta 3 avisos del día sacados de datos reales (cada uno lleva a su
  * pantalla) y un consejo de uso de ActivoPOS. Cada uno se descarta por hoy; los consejos se apagan desde aquí o en
  * Configuración › Servicio. A cajero y mesero la API les responde 403 y aquí no se pinta nada.
  */
@@ -64,8 +65,8 @@ export function AvisosDueno() {
       <header className={s.cabeza}>
         <span className={s.avatar} aria-hidden="true"><ConciergeBell size={18} /></span>
         <div className={s.quien}>
-          <h2 id="antonio-dueno-titulo" className={s.titulo}>Antonio</h2>
-          <p className={s.sub}>{avisos.length > 0 ? 'Lo que vale la pena mirar hoy' : 'Un consejo para hoy'}</p>
+          <h2 id="antonio-dueno-titulo" className={s.titulo} data-trato={datos.asistente.trato}>{nombreVisible(datos.asistente)}</h2>
+          <p className={s.sub}>{avisos.length > 0 ? v(datos.asistente, 'Lo que vale la pena mirar hoy', 'Lo que conviene revisar hoy') : v(datos.asistente, 'Un consejo para hoy', 'Un consejo para usted hoy')}</p>
         </div>
       </header>
 

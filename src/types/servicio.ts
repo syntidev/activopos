@@ -3,6 +3,7 @@ import type { Franja, Momento, ServicioAjustes, TipoCategoria } from '@/lib/serv
 import type { ParesPorFranja } from '@/lib/servicio/pares'
 import type { AvisoDueno } from '@/lib/servicio/avisos'
 import type { TipSistema } from '@/lib/servicio/tips-sistema'
+import type { Asistente } from '@/lib/servicio/asistente'
 
 /** Ritual del negocio tal como lo entrega la API (servicio_rituales). */
 export interface RitualDTO {
@@ -15,8 +16,10 @@ export interface RitualDTO {
 
 /** GET /api/servicio/contexto: lo que el motor de tips necesita en la tableta y en la caja. */
 export interface ServicioContexto {
-  /** Antonio sale para este usuario (negocio encendido y el usuario no lo apagó). */
+  /** El asistente sale para este usuario (negocio encendido y el usuario no lo apagó). */
   activo:        boolean
+  /** Quién habla (versión elegida por el dueño, con su nombre, trato y género). */
+  asistente:     Asistente
   /** El negocio lo tiene encendido pero este usuario lo apagó (la tableta ofrece volver a encenderlo). */
   apagadoPorMi:  boolean
   ajustes:       Pick<ServicioAjustes, 'chequeo_min' | 'quieta_min' | 'max_por_cuenta'>
@@ -58,13 +61,13 @@ export interface VentaSugeridaResumen {
   agregadas:   number
   /** 0-1 (agregadas / mostradas). null sin sugerencias. */
   tasa:        number | null
-  /** Lo cobrado de verdad por los productos agregados desde Antonio (1 unidad por sugerencia, cuentas ya cobradas). */
+  /** Lo cobrado de verdad por los productos agregados desde el asistente (1 unidad por sugerencia, cuentas ya cobradas). */
   generado:    { usd: number; bs: number; cobradas: number }
   porTipo:     Array<{ tipo: TipoSugerencia; mostradas: number; agregadas: number; usd: number }>
   porFranja:   Array<{ franja: Franja; mostradas: number; agregadas: number }>
   /** Lo que más se aceptó: origen (si es "Combina con…") → producto sugerido. */
   top:         Array<{ tipo: TipoSugerencia; origen: string | null; producto: string; mostradas: number; agregadas: number; usd: number; bs: number }>
-  /** Los pares que el motor ve hoy (todo el día), con su fuerza: para entender qué va a sugerir Antonio. */
+  /** Los pares que el motor ve hoy (todo el día), con su fuerza: para entender qué va a sugerir el asistente. */
   detectados:  Array<{ origen: string; producto: string; soporte: number; confianza: number; lift: number }>
 }
 
@@ -134,6 +137,8 @@ export interface MiTurnoDTO {
   yo:       MetricasPersona
   /** Reconocimientos de la última semana cerrada (lunes a domingo). Vacío si el dueño no los muestra al equipo. */
   reconocimientos: { semana: string; visibles: boolean; lista: ReconocimientoDTO[] }
+  /** Quién le habla en "Mi turno" (nombre y trato). */
+  asistente: Asistente
 }
 
 /** GET /api/reports/servicio-equipo (solo el dueño). */
@@ -145,11 +150,12 @@ export interface DesempenoEquipoDTO {
   reconocimientos: ReconocimientoDTO[]
 }
 
-/* ── Antonio para el dueño (F5): avisos del día y consejos del sistema ── */
+/* ── El asistente para el dueño (F5): avisos del día y consejos del sistema ── */
 
 /** GET /api/servicio/avisos (solo el dueño). `dia` = día del negocio (AAAA-MM-DD): el descarte vale por ese día. */
 export interface AvisosDuenoDTO {
   dia:    string
   avisos: AvisoDueno[]
-  tip:    Omit<TipSistema, 'archivo' | 'evidencia'> | null
+  asistente: Asistente
+  tip:    Omit<TipSistema, 'archivo' | 'evidencia' | 'usted'> | null
 }

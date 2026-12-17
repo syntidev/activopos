@@ -16,7 +16,7 @@ const ancho = (f: number): CSSProperties => ({ '--w': `${Math.round(f * 100)}%` 
 const pct = (x: number | null): string => (x === null ? '—' : `${Math.round(x * 100)} %`)
 
 /**
- * Panel del dueño: cuánto de lo que sugiere Antonio se agrega, cuánto se cobra por eso y qué pares funcionan. Es dato
+ * Panel del dueño: cuánto de lo que sugiere el asistente se agrega, cuánto se cobra por eso y qué pares funcionan. Es dato
  * interno para afinar el servicio (no un ranking del equipo).
  */
 export function VentaSugeridaPanel() {
@@ -54,7 +54,7 @@ export function VentaSugeridaPanel() {
       <header className={s.cabecera}>
         <div>
           <h1 className={s.titulo}>Venta sugerida</h1>
-          <p className={s.sub}>Lo que Antonio ofrece en la mesa (lo que combina, el postre, la bebida) y lo que de verdad se cobra por eso.</p>
+          <p className={s.sub}>Lo que el asistente ofrece en la mesa (lo que combina, el postre, la bebida) y lo que de verdad se cobra por eso.</p>
         </div>
         <Link href="/configuracion?tab=servicio" className={s.ajustes}>
           <Settings2 size={16} aria-hidden="true" />Ajustes
@@ -87,7 +87,7 @@ export function VentaSugeridaPanel() {
               <EmptyState
                 icon={Sparkles}
                 title="Todavía no hay sugerencias en este rango"
-                description="Enciende a Antonio en Configuración › Servicio. Cuando una mesa pida algo que suele ir con otro producto, lo sugerirá aquí."
+                description="Enciende el asistente en Configuración › Servicio. Cuando una mesa pida algo que suele ir con otro producto, lo sugerirá aquí."
               />
             </div>
           ) : (
@@ -139,7 +139,7 @@ export function VentaSugeridaPanel() {
           )}
 
           <section className={s.tarjeta} aria-labelledby="vs-pares">
-            <h2 id="vs-pares" className={s.h2}>Pares que Antonio ve hoy</h2>
+            <h2 id="vs-pares" className={s.h2}>Pares que el asistente ve hoy</h2>
             <p className={s.sub}>De tus ventas de los últimos 60 días. Confianza: de cada 100 tickets con el primero, cuántos llevan el segundo. Fuerza (lift): cuántas veces más se pide junto que por separado.</p>
             {datos.detectados.length === 0 ? (
               <p className={s.sub}>Aún no hay pares suficientes. Con más ventas aparecen solos.</p>

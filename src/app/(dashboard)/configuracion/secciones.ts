@@ -121,10 +121,11 @@ export const SECCIONES: readonly Seccion[] = [
     ],
   },
   {
-    id: 'servicio', grupo: 'vender', label: 'Servicio (Antonio)', Icon: ConciergeBell, ayuda: 'servicio',
-    descripcion: 'Antonio, el asistente del mesero, la caja, la tienda y los pedidos web: rituales y plantillas, chequeo de mesa, postre o bebida, «Combina con…», el estímulo al equipo y tus avisos del día.',
+    id: 'servicio', grupo: 'vender', label: 'Servicio (asistente)', Icon: ConciergeBell, ayuda: 'servicio',
+    descripcion: 'El asistente del mesero, la caja, la tienda y los pedidos web: rituales y plantillas, chequeo de mesa, postre o bebida, «Combina con…», el estímulo al equipo y tus avisos del día. Le cambias el nombre y el tono.',
     ajustes: [
-      { texto: 'Activar Antonio', claves: 'tips asistente servicio avisos' },
+      { texto: 'Activar el asistente', claves: 'tips asistente servicio avisos antonio' },
+      { texto: 'Nombre y tono del asistente', claves: 'antonio sofia usted formal tutear nombre propio version personalidad', ancla: 'asistente' },
       { texto: 'Rituales de servicio', claves: 'saludar servilletas salsas limpiar mesa checklist plantilla' },
       { texto: 'Plantillas de rituales: comida, tienda y pedidos web', claves: 'retail accesorio garantia cuidados volver catalogo pedido confirmar listo opinion' },
       { texto: 'Minutos del chequeo de mesa', claves: 'como esta todo tiempo' },

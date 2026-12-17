@@ -3,20 +3,21 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { findBarcodeConflict } from '@/lib/product-barcodes'
 import { z } from 'zod'
+import { priceUsd, sortOrder, stockQty } from '@/lib/product-limits'
 
 const variantSchema = z.object({
   tipo:          z.enum(['talla', 'color', 'personalizado']),
   valor:         z.string().min(1).max(50),
   sku:           z.string().max(50).nullable().optional(),
   barcode:       z.string().trim().max(50).nullable().optional(),
-  precio_extra:  z.number().min(0).default(0),
-  stock:         z.number().int().min(0).default(0),
+  precio_extra:  priceUsd().default(0),
+  stock:         stockQty().int().default(0),
   color_hex:     z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
-  sort_order:    z.number().int().default(0),
-  price_usd:     z.number().min(0).nullable().optional(),
+  sort_order:    sortOrder().default(0),
+  price_usd:     priceUsd().nullable().optional(),
   // Divisa propio de la talla (nulo = usa el Divisa del producto si no tiene Full propio; ver lib/pricing.ts variantBases).
-  divisa_price_usd: z.number().min(0).nullable().optional(),
-  cost_usd:      z.number().min(0).nullable().optional(),
+  divisa_price_usd: priceUsd().nullable().optional(),
+  cost_usd:      priceUsd().nullable().optional(),
   variant_group: z.string().max(30).nullable().optional(),
 }).strict()
 

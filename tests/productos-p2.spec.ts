@@ -91,3 +91,33 @@ test('P2-1) fotos solo del negocio (máx. 6, ≤300) y color de categoría hex',
   expect(imgOk.status(), await imgOk.text()).toBe(200)
   expect(sql(`SELECT CONCAT(color,' ',image_url) FROM categories WHERE id=${catId}`)).toBe(`#AABBCC /storage/tenants/${BID}/categories/c.webp`)
 })
+
+test('P2-2) topes Zod: precio, stock, sort_order y notes fuera de rango → validación, nunca 500', async () => {
+  const id = await crear({ name: N('Topes'), stock_quantity: 3 })
+  const antes = sql(`SELECT COUNT(*) FROM inventory_entries WHERE product_id=${id}`)
+
+  // El caso de la certificación: quantity 1e20 daba 500.
+  const big = await admin.post(`/api/products/${id}/stock`, { data: { type: 'entry', quantity: 1e20 } })
+  expect(big.status()).toBe(422)
+  expect(((await big.json()) as { issues: unknown[] }).issues.length).toBeGreaterThan(0)
+  expect((await admin.post(`/api/products/${id}/stock`, { data: { type: 'adjust', quantity: -1_000_001 } })).status()).toBe(422)
+  expect((await admin.post(`/api/products/${id}/stock`, { data: { type: 'entry', quantity: 1, cost_per_unit: 2e6 } })).status()).toBe(422)
+  expect(sql(`SELECT COUNT(*) FROM inventory_entries WHERE product_id=${id}`), 'ningún movimiento fuera de rango').toBe(antes)
+
+  // Producto: cada campo fuera de rango → 400 (Zod), no 200 ni 500.
+  for (const data of [
+    { price_per_unit_usd: 1_000_001 }, { cost_per_unit_usd: 1e20 }, { wholesale_price_usd: 2e6 },
+    { stock_quantity: 1_000_001 }, { min_stock: 1e9 }, { sort_order: 100_001 }, { sort_order: -1 }, { notes: 'x'.repeat(501) },
+  ]) {
+    const r = await admin.patch(`/api/products/${id}`, { data })
+    expect(r.status(), JSON.stringify(data).slice(0, 60)).toBe(400)
+  }
+  expect((await admin.post('/api/products', { data: { name: N('Topes alta'), price_per_unit_usd: 1e20 } })).status()).toBe(400)
+  expect((await admin.post('/api/products', { data: { name: N('Topes alta'), price_per_unit_usd: 5, notes: 'x'.repeat(501) } })).status()).toBe(400)
+  expect((await admin.post('/api/categories', { data: { name: N('Cat orden'), sort_order: 1e9 } })).status()).toBe(400)
+
+  // Límites exactos sí pasan.
+  const borde = await admin.patch(`/api/products/${id}`, { data: { price_per_unit_usd: 1_000_000, sort_order: 100_000, notes: 'x'.repeat(500) } })
+  expect(borde.status(), await borde.text()).toBe(200)
+  expect(sql(`SELECT CONCAT(CAST(price_per_unit_usd AS UNSIGNED),' ',sort_order) FROM products WHERE id=${id}`)).toBe('1000000 100000')
+})

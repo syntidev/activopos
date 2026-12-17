@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { z } from 'zod'
+import { sortOrder } from '@/lib/product-limits'
 import { releaseInactiveCategoryName } from '@/lib/categories'
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
@@ -11,7 +12,7 @@ const categorySchema = z.object({
   name:                 z.string().min(1).max(80),
   color:                z.string().regex(HEX_COLOR).nullable().optional(),
   // Opcional: sin valor, el servidor asigna MAX(sort_order)+1 del negocio (al final).
-  sort_order:           z.number().int().optional(),
+  sort_order:           sortOrder().optional(),
   requires_preparation: z.boolean().optional(),
 })
 

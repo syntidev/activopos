@@ -3,13 +3,14 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { deletedCategoryName, releaseInactiveCategoryName } from '@/lib/categories'
 import { z } from 'zod'
+import { sortOrder } from '@/lib/product-limits'
 import { tenantImageSchema } from '@/lib/product-images'
 
 const patchSchema = z.object({
   name:                 z.string().min(1).max(80).optional(),
   color:                z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   image_url:            z.string().max(500).nullable().optional(),
-  sort_order:           z.number().int().optional(),
+  sort_order:           sortOrder().optional(),
   requires_preparation: z.boolean().optional(),
 })
 

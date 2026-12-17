@@ -5,6 +5,7 @@ import { revalidateCatalogCache } from '@/lib/catalog'
 import { prisma } from '@/lib/prisma'
 import { createStockAdjustment, getNetStock } from '@/lib/stock-adjust'
 import { z } from 'zod'
+import { priceUsd, sortOrder, stockQty, MAX_NOTES } from '@/lib/product-limits'
 import { cleanSubcategory } from '@/lib/subcategory'
 import { GENEROS } from '@/lib/genero'
 import { Prisma } from '@prisma/client'
@@ -27,15 +28,15 @@ const patchSchema = z.object({
   unit_label:         z.string().max(20).optional(),
   unit_step:          z.number().positive().optional(),
   base_unit_label:    z.string().max(20).optional(),
-  cost_per_unit_usd:  z.number().min(0).nullable().optional(),
+  cost_per_unit_usd:  priceUsd().nullable().optional(),
   margin:             z.number().min(0).max(99.99).optional(),
-  price_per_unit_usd: z.number().min(0).nullable().optional(),
-  price_per_kg_usd:   z.number().min(0).nullable().optional(),
-  wholesale_price_usd:        z.number().min(0).nullable().optional(),
-  wholesale_price_per_kg_usd: z.number().min(0).nullable().optional(),
+  price_per_unit_usd: priceUsd().nullable().optional(),
+  price_per_kg_usd:   priceUsd().nullable().optional(),
+  wholesale_price_usd:        priceUsd().nullable().optional(),
+  wholesale_price_per_kg_usd: priceUsd().nullable().optional(),
   location:                   z.string().max(120).nullable().optional(),
-  notes:                      z.string().nullable().optional(),
-  min_stock:          z.number().min(0).optional(),
+  notes:                      z.string().max(MAX_NOTES).nullable().optional(),
+  min_stock:          stockQty().optional(),
   is_favorite:        z.boolean().optional(),
   is_available:       z.boolean().optional(),
   show_in_catalog:    z.boolean().optional(),
@@ -54,14 +55,14 @@ const patchSchema = z.object({
   cost_unknown:       z.boolean().optional(),
   active:             z.boolean().optional(),
   is_active:          z.boolean().optional(),
-  sort_order:             z.number().int().optional(),
+  sort_order:             sortOrder().optional(),
   availability:           z.enum(['in_stock', 'low_stock', 'out_of_stock', 'discontinued']).optional(),
   catalog_visibility:     z.enum(['visible', 'hidden', 'on_request']).optional(),
-  stock_alert_threshold:  z.number().int().min(0).optional(),
+  stock_alert_threshold:  stockQty().int().optional(),
   financing_eligible:     z.boolean().optional(),
   financing_excluded:     z.boolean().optional(),
   // Existencia objetivo: el servidor calcula delta y lo registra como ajuste (nunca escribe stock directo).
-  stock_quantity:         z.number().min(0).optional(),
+  stock_quantity:         stockQty().optional(),
 })
 
 type RouteContext = { params: { id: string } }

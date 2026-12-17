@@ -4,6 +4,7 @@ import { checkPlanLimit, planDenied } from '@/lib/plan-guard'
 import { getActiveRate } from '@/lib/bcv'
 import { revalidateCatalogCache } from '@/lib/catalog'
 import { z } from 'zod'
+import { priceUsd, sortOrder, stockQty, MAX_NOTES } from '@/lib/product-limits'
 import { cleanSubcategory } from '@/lib/subcategory'
 import { GENEROS } from '@/lib/genero'
 import { findBarcodeConflict } from '@/lib/product-barcodes'
@@ -24,21 +25,21 @@ const productSchema = z.object({
   // Sin valor: 0.1 en productos por peso (se venden fracciones de kg), 1 en el resto. Ver POST.
   unit_step:          z.number().positive().optional(),
   base_unit_label:    z.string().max(20).default('und'),
-  cost_per_unit_usd:  z.number().min(0).nullable().optional(),
+  cost_per_unit_usd:  priceUsd().nullable().optional(),
   cost_unknown:       z.boolean().default(false),
   margin:             z.number().min(0).max(99.99).optional(),
-  price_per_unit_usd: z.number().min(0).nullable().optional(),
-  price_per_kg_usd:   z.number().min(0).nullable().optional(),
-  wholesale_price_usd:        z.number().min(0).nullable().optional(),
-  wholesale_price_per_kg_usd: z.number().min(0).nullable().optional(),
+  price_per_unit_usd: priceUsd().nullable().optional(),
+  price_per_kg_usd:   priceUsd().nullable().optional(),
+  wholesale_price_usd:        priceUsd().nullable().optional(),
+  wholesale_price_per_kg_usd: priceUsd().nullable().optional(),
   // Precios propios (Divisa / Cashea): el formulario no los edita; los trae un duplicado de producto (Duplicar).
-  precio_divisa:              z.number().min(0).max(99999999.99).nullable().optional(),
-  precio_cashea:              z.number().min(0).max(99999999.99).nullable().optional(),
+  precio_divisa:              priceUsd().nullable().optional(),
+  precio_cashea:              priceUsd().nullable().optional(),
   location:                   z.string().max(120).nullable().optional(),
-  notes:                      z.string().nullable().optional(),
-  min_stock:          z.number().min(0).default(0),
+  notes:                      z.string().max(MAX_NOTES).nullable().optional(),
+  min_stock:          stockQty().default(0),
   // Decimal solo en lo que se mide (kg, m, l); en unidades sigue siendo entero (refine abajo).
-  stock_quantity:     z.number().min(0).default(0),
+  stock_quantity:     stockQty().default(0),
   images:             z.array(z.string()).nullable().optional(),
   is_available:       z.boolean().default(true),
   has_variants:       z.boolean().default(false),
@@ -55,24 +56,24 @@ const productSchema = z.object({
   financing_eligible: z.boolean().default(false),
   // true = este producto NO entra al financiamiento aunque el negocio lo tenga activado (por defecto todos entran).
   financing_excluded: z.boolean().default(false),
-  sort_order:         z.number().int().default(0),
+  sort_order:         sortOrder().default(0),
   // Marca (tabla brands) del negocio; se valida que sea suya antes de guardar.
   brand_id:           z.number().int().positive().nullable().optional(),
   variants:           z.array(z.object({
     // Un duplicado de variante combinada conserva su tipo (ejes unidos con "+", como variant_dimensions.tipo) y su combination_key.
     tipo:          z.string().min(1).max(30),
     valor:         z.string().min(1).max(50), // columna VarChar(50)
-    precio_extra:  z.number().min(0).default(0),
-    stock:         z.number().int().min(0).default(0),
+    precio_extra:  priceUsd().default(0),
+    stock:         stockQty().int().default(0),
     variant_group: z.string().max(30).nullable().optional(),
     sku:           z.string().max(50).nullable().optional(),
     barcode:       z.string().trim().max(50).nullable().optional(),
     color_hex:     z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
-    cost_usd:      z.number().min(0).max(99999999.99).nullable().optional(),
+    cost_usd:      priceUsd().nullable().optional(),
     combination_key: z.string().min(1).max(50).nullable().optional(),
     // Precio propio de la talla (Full y Divisa), mismas reglas que PATCH /variants/[id]: se guarda en la MISMA transacción que el alta.
-    price_usd:        z.number().min(0).nullable().optional(),
-    divisa_price_usd: z.number().min(0).nullable().optional(),
+    price_usd:        priceUsd().nullable().optional(),
+    divisa_price_usd: priceUsd().nullable().optional(),
   })).optional(),
   // Variantes combinadas (multi-dimensión). variant_dimensions define los ejes
   // (talla, color…); variant_combinations trae el producto cartesiano ya resuelto
@@ -83,8 +84,8 @@ const productSchema = z.object({
   })).min(1).optional(),
   variant_combinations: z.array(z.object({
     combination_key: z.string().min(1).max(50), // se guarda como valor (VarChar(50))
-    stock:           z.number().int().min(0).default(0),
-    precio_extra:    z.number().min(0).default(0),
+    stock:           stockQty().int().default(0),
+    precio_extra:    priceUsd().default(0),
   })).min(1).optional(),
 })
 

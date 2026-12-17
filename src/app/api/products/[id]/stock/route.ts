@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { priceUsd, stockDelta } from '@/lib/product-limits'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { createStockAdjustment } from '@/lib/stock-adjust'
@@ -8,8 +9,8 @@ type Context = { params: { id: string } }
 
 const stockSchema = z.object({
   type:          z.enum(['adjust', 'entry']),
-  quantity:      z.number().refine(n => n !== 0, { message: 'quantity no puede ser cero' }),
-  cost_per_unit: z.number().min(0).nullable().optional(),
+  quantity:      stockDelta().refine(n => n !== 0, { message: 'quantity no puede ser cero' }),
+  cost_per_unit: priceUsd().nullable().optional(),
   supplier:      z.string().max(120).optional(),
   notes:         z.string().max(500).optional(),
 })
@@ -22,8 +23,9 @@ export async function POST(req: NextRequest, { params }: Context) {
   try {
     body = stockSchema.parse(await req.json())
   } catch (err) {
+    // 422: fuera de rango (p. ej. quantity 1e20) es un dato inválido, no un fallo del servidor.
     if (err instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Datos inválidos', issues: err.issues }, { status: 400 })
+      return NextResponse.json({ error: 'Datos inválidos', issues: err.issues }, { status: 422 })
     }
     return NextResponse.json({ error: 'Error del servidor' }, { status: 500 })
   }

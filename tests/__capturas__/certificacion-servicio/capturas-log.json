@@ -1,0 +1,47 @@
+[
+  {
+    "pantalla": "modo-caja-tarjeta",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "modo-caja-tarjeta",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "modo-caja-tarjeta",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "pos-clasico-combina",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "pos-clasico-combina",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "pos-clasico-combina",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "pedidos-tarjeta",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "pedidos-tarjeta",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "pedidos-tarjeta",
+    "vista": "390",
+    "ok": true
+  }
+]

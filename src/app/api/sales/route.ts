@@ -419,7 +419,8 @@ export async function POST(req: NextRequest) {
         .filter((v): v is number => v !== undefined)
       const variants = variantIds.length > 0
         ? await tx.productVariant.findMany({
-            where: { id: { in: variantIds }, is_active: true },
+            // ProductVariant no tiene business_id: el dueño sale del producto (sin esto, un variant_id ajeno descontaba stock de otro negocio).
+            where: { id: { in: variantIds }, is_active: true, product: { business_id: session.businessId } },
             select: { id: true, product_id: true, stock: true, ...VARIANT_PRICING_SELECT },
           })
         : []
@@ -455,6 +456,8 @@ export async function POST(req: NextRequest) {
         const product = productMap.get(item.product_id)!
         const variant = item.variant_id != null ? variantMap.get(item.variant_id) : undefined
 
+        // variant_id enviado pero no encontrado (inactiva, inexistente o de otro negocio): se rechaza, nunca se cobra al precio del producto.
+        if (item.variant_id != null && !variant) throw new Error(`Variante no encontrada para "${product.name}"`)
         // Validate variant belongs to this product
         if (variant && variant.product_id !== product.id) {
           throw new Error(`Variante no corresponde al producto "${product.name}"`)
@@ -740,6 +743,7 @@ export async function POST(req: NextRequest) {
       if (knownErrors.some(e => err.message.includes(e))) {
         return NextResponse.json({ error: err.message }, { status: 400 })
       }
+      if (err.message.startsWith('Variante no encontrada')) return NextResponse.json({ error: err.message, field: 'variant_id' }, { status: 422 })
     }
     console.error('sales POST error:', err)
     return NextResponse.json({ error: 'Error del servidor' }, { status: 500 })

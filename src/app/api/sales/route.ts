@@ -71,6 +71,13 @@ const saleSchema = z.object({
   }).optional(),
 })
 
+/** Descuento de línea del cajero por encima de max_discount_pct sin PIN de admin (403). */
+class DescuentoLineaError extends Error {
+  constructor(pct: number, max: number) {
+    super(`Descuento ${pct.toFixed(2)}% supera el máximo permitido (${max}%). Se requiere PIN de administrador.`)
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { session, db } = await getAuthenticatedTenant()
@@ -298,6 +305,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Validate price override authorization before the transaction
+    let overridePinEsAdmin = false
     const hasOverride = body.items.some(i => i.unit_price_override != null)
     if (hasOverride) {
       if (session.role === 'cashier') {
@@ -335,9 +343,30 @@ export async function POST(req: NextRequest) {
             )
           }
           await clearPinAttempts(session.businessId, session.userId)
+          overridePinEsAdmin = true
         }
       }
       // admin / super_admin: no PIN required
+    }
+
+    // Descuento por línea (discount_usd del body). Mismo criterio que authorize-discount: el cajero descuenta hasta
+    // max_discount_pct sin PIN; por encima necesita el PIN de un admin (override_auth_pin). El tope por línea se valida en la
+    // transacción, con los precios de la DB. Sin esto el cajero mandaba cualquier monto: producto gratis o total negativo.
+    let maxDescuentoCajeroPct: number | null = null
+    if (session.role === 'cashier' && body.items.some(i => i.discount_usd > 0)) {
+      if (body.override_auth_pin && !overridePinEsAdmin) {
+        if (await checkAndIncrementPinAttempts(session.businessId, session.userId)) {
+          return NextResponse.json({ error: 'Demasiados intentos. Espere 5 minutos.' }, { status: 429 })
+        }
+        const authorizer = await verifyPin(session.businessId, body.override_auth_pin)
+        if (!authorizer) return NextResponse.json({ error: 'PIN incorrecto' }, { status: 401 })
+        await clearPinAttempts(session.businessId, session.userId)
+        overridePinEsAdmin = authorizer.role !== 'cashier'
+      }
+      if (!overridePinEsAdmin) {
+        const biz = await prisma.business.findUnique({ where: { id: session.businessId }, select: { max_discount_pct: true } })
+        maxDescuentoCajeroPct = biz?.max_discount_pct ?? 0
+      }
     }
 
     // SEC: payment_method_id debe pertenecer al mismo tenant — nunca confiar en el id del cliente
@@ -419,7 +448,8 @@ export async function POST(req: NextRequest) {
         .filter((v): v is number => v !== undefined)
       const variants = variantIds.length > 0
         ? await tx.productVariant.findMany({
-            where: { id: { in: variantIds }, is_active: true },
+            // ProductVariant no tiene business_id: el dueño sale del producto (sin esto, un variant_id ajeno descontaba stock de otro negocio).
+            where: { id: { in: variantIds }, is_active: true, product: { business_id: session.businessId } },
             select: { id: true, product_id: true, stock: true, ...VARIANT_PRICING_SELECT },
           })
         : []
@@ -455,6 +485,8 @@ export async function POST(req: NextRequest) {
         const product = productMap.get(item.product_id)!
         const variant = item.variant_id != null ? variantMap.get(item.variant_id) : undefined
 
+        // variant_id enviado pero no encontrado (inactiva, inexistente o de otro negocio): se rechaza, nunca se cobra al precio del producto.
+        if (item.variant_id != null && !variant) throw new Error(`Variante no encontrada para "${product.name}"`)
         // Validate variant belongs to this product
         if (variant && variant.product_id !== product.id) {
           throw new Error(`Variante no corresponde al producto "${product.name}"`)
@@ -472,6 +504,9 @@ export async function POST(req: NextRequest) {
           manualPrice: item.unit_price_override,
         })
         if (priceUsd <= 0) throw new Error(`Precio no configurado para "${product.name}"`)
+        if (item.discount_usd > item.quantity * priceUsd + 0.005) {
+          throw new Error(`Descuento mayor que la línea en "${product.name}"`)
+        }
 
         const subtotal_usd =
           item.quantity * priceUsd - item.discount_usd
@@ -508,6 +543,12 @@ export async function POST(req: NextRequest) {
           price_source:        priceSource,
         }
       })
+
+      if (maxDescuentoCajeroPct !== null) {
+        const bruto = saleItems.reduce((acc, i) => acc + i.quantity * i.price_per_unit_usd, 0)
+        const pct = bruto > 0 ? saleItems.reduce((acc, i) => acc + i.discount_usd, 0) / bruto * 100 : 0
+        if (pct > maxDescuentoCajeroPct + 0.01) throw new DescuentoLineaError(pct, maxDescuentoCajeroPct)
+      }
 
       const itemsUsd = Math.round(saleItems.reduce((acc, i) => acc + i.subtotal_usd, 0) * 100) / 100
       const itemsBs  = Math.round(saleItems.reduce((acc, i) => acc + i.subtotal_bs, 0) * 100) / 100
@@ -740,6 +781,11 @@ export async function POST(req: NextRequest) {
       if (knownErrors.some(e => err.message.includes(e))) {
         return NextResponse.json({ error: err.message }, { status: 400 })
       }
+      if (err.message.startsWith('Variante no encontrada')) return NextResponse.json({ error: err.message, field: 'variant_id' }, { status: 422 })
+      if (err.message.startsWith('Descuento mayor que la línea')) return NextResponse.json({ error: err.message, field: 'discount_usd' }, { status: 422 })
+    }
+    if (err instanceof DescuentoLineaError) {
+      return NextResponse.json({ error: err.message, code: 'pin_requerido' }, { status: 403 })
     }
     console.error('sales POST error:', err)
     return NextResponse.json({ error: 'Error del servidor' }, { status: 500 })

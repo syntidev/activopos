@@ -4,6 +4,7 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
 import { checkCedula } from '@/lib/cedula'
+import { redactSaleForRole } from '@/lib/redact'
 import { marcarReservasPagadas } from '@/lib/reserva-pedido'
 import { FinancingError, assertPaymentMatchesFinancing } from '@/lib/ticket-financing'
 import { DESCUENTO_DIVISA_MAX_PCT } from '@/lib/descuento-divisa'
@@ -367,7 +368,8 @@ export async function PATCH(
       return paidSale
     })
 
-    return NextResponse.json({ ok: true, sale: updated })
+    // El cajero cobra desde el POS: la respuesta no le trae el costo (mismo helper que POST /api/sales y los borradores).
+    return NextResponse.json({ ok: true, sale: redactSaleForRole(updated, session.role) })
   } catch (err) {
     if (err instanceof TenantError) {
       return NextResponse.json({ error: err.message }, { status: err.status })

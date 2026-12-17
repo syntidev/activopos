@@ -40,7 +40,9 @@ export async function PATCH(
       return NextResponse.json({ error: 'La venta ya está anulada' }, { status: 409 })
     }
 
-    const wasPaid = sale.status === 'paid'
+    // Ventas que descontaron stock al cerrarse: pagada y a crédito (POST /api/sales descuenta en ambas). Sin 'credit',
+    // anular un crédito dejaba ese stock perdido. partial_return queda fuera: sus devoluciones ya repusieron una parte.
+    const wasPaid = sale.status === 'paid' || sale.status === 'credit'
 
     // $transaction en prisma base: business_id manual adentro (la extension no se propaga al tx)
     await prisma.$transaction(async (tx) => {

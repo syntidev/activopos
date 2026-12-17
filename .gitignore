@@ -69,3 +69,4 @@ scripts/backups/
 
 # Enlace local solo para dev: sirve /storage como lo hace Nginx en el VPS
 public/storage
+scripts/salida/

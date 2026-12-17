@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BellRing, LayoutList, Plus, Receipt, ShoppingBasket, Tablet, TabletSmartphone, UtensilsCrossed, X } from 'lucide-react'
+import Link from 'next/link'
+import { Award, BellRing, LayoutList, Plus, Receipt, ShoppingBasket, Tablet, TabletSmartphone, UtensilsCrossed, X } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { agregarItem, agregarItemConVariante, calcularTotales, limpiarTicket, removeLine, updateLineQty } from '@/lib/pos'
 import type { ProductForPOS, TicketState } from '@/lib/pos'
@@ -257,6 +258,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
             </button>
           )}
           <span className={m.ocultableVertical}>Tasa {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <Link href="/mi-turno?desde=mesero" className={s.barraTurno} data-testid="mesero-mi-turno" aria-label="Mi turno"><Award size={16} aria-hidden="true" /><span className={m.ocultableVertical}>Mi turno</span></Link>
           <HelpButton module="mesero" variante="barra" />
         </span>
       </header>
@@ -371,7 +373,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
           // Solo en la cuenta de la tarjeta: si el mesero está en otra, primero se abre aquella.
           if (tip.cuentaId !== selId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
           onProducto(p)
-          servicio.hecho(tip)
+          servicio.agregado(tip)
         }}
       />
       {aviso && <div className={m.aviso} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}

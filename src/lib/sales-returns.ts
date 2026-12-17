@@ -510,6 +510,54 @@ export async function tipsByWaiter(businessId: number, from: Date, to?: Date): P
   return Array.from(by.values())
 }
 
+export interface AttendantNet {
+  atendioId: number
+  /** Cuentas cobradas (ventas realizadas) que abrió/atendió esa persona. */
+  count:     number
+  /** Ventas netas de esas cuentas (brutas − devoluciones aprobadas), imputadas a la fecha de la venta. */
+  net:       MoneyTotals
+}
+
+/**
+ * Ventas netas por quien atendió la cuenta (Sale.atendio_id: mesero o cajero que abrió la cuenta del Modo Caja / mesero).
+ * Base de "Mi turno" y del panel de desempeño del servicio (ticket promedio y mesas atendidas). Mismos criterios que
+ * netSales: realizadas, por fecha de la venta, menos devoluciones aprobadas. Ventas sin atendio_id (POS directo) no cuentan.
+ */
+export async function netSalesByAttendant(businessId: number, from: Date, to?: Date, atendioId?: number): Promise<Map<number, AttendantNet>> {
+  const quien = atendioId !== undefined ? { atendio_id: atendioId } : { atendio_id: { not: null } }
+  const [ventas, devoluciones] = await Promise.all([
+    prisma.sale.groupBy({
+      by:     ['atendio_id'],
+      where:  { business_id: businessId, status: { in: [...REALIZED_SALE_STATUSES] }, sold_at: range(from, to), ...quien },
+      _sum:   { total_usd: true, total_bs: true },
+      _count: { id: true },
+    }),
+    prisma.return.findMany({
+      where:  { business_id: businessId, status: 'approved', sale: { status: { in: [...REALIZED_SALE_STATUSES] }, sold_at: range(from, to), ...quien } },
+      select: { total_usd: true, total_bs: true, sale: { select: { atendio_id: true } } },
+      take:   20_000,
+    }),
+  ])
+  const devuelto = new Map<number, MoneyTotals>()
+  for (const d of devoluciones) {
+    if (d.sale.atendio_id === null) continue
+    const x = devuelto.get(d.sale.atendio_id) ?? { usd: 0, bs: 0 }
+    x.usd += num(d.total_usd); x.bs += num(d.total_bs)
+    devuelto.set(d.sale.atendio_id, x)
+  }
+  const out = new Map<number, AttendantNet>()
+  for (const v of ventas) {
+    if (v.atendio_id === null) continue
+    const d = devuelto.get(v.atendio_id) ?? { usd: 0, bs: 0 }
+    out.set(v.atendio_id, {
+      atendioId: v.atendio_id,
+      count:     v._count.id,
+      net:       { usd: r2(num(v._sum.total_usd) - d.usd), bs: r2(num(v._sum.total_bs) - d.bs) },
+    })
+  }
+  return out
+}
+
 export interface ApprovedReturnRow {
   /** Cuándo se reembolsó — para imputarlo al turno de caja correcto. */
   refunded_at: Date

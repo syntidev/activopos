@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
+import { asegurarResumenSemanal, lunesDeClave, TIPO_NOTIF_SEMANA } from '@/lib/servicio/equipo'
 
 interface StockRow {
   product_id: number
@@ -12,7 +13,7 @@ interface StockRow {
 
 interface NotificationItem {
   id:         number
-  type:       'order' | 'stock' | 'cxc' | 'opinion'
+  type:       'order' | 'stock' | 'cxc' | 'opinion' | 'equipo'
   title:      string
   body:       string
   read:       boolean
@@ -27,8 +28,10 @@ export async function GET() {
 
     const bid = session.businessId
     const now = new Date()
+    // Resumen semanal del equipo (servicio F4): se crea una vez, la primera vez que el dueño mira tras cerrar la semana.
+    await asegurarResumenSemanal(bid)
 
-    const [business, orders, overdueCredits, lowStockRows, opinionesBajas] = await Promise.all([
+    const [business, orders, overdueCredits, lowStockRows, opinionesBajas, semanasEquipo] = await Promise.all([
       // Business es la raíz del tenant (no tiene business_id) → no se filtra.
       db.business.findUnique({
         where:  { id: bid },
@@ -86,6 +89,14 @@ export async function GET() {
         orderBy: { created_at: 'desc' },
         take:    20,
       }),
+
+      // Resumen semanal del equipo (lib/servicio/equipo.ts). Últimos 14 días.
+      db.notification.findMany({
+        where:   { type: TIPO_NOTIF_SEMANA, created_at: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, // business_id inyectado por el tenant layer
+        select:  { title: true, body: true, created_at: true, entity_id: true },
+        orderBy: { created_at: 'desc' },
+        take:    2,
+      }),
     ])
 
     const lastRead = business?.notifications_last_read ?? null
@@ -138,6 +149,17 @@ export async function GET() {
         read:       lastRead !== null && n.created_at < lastRead,
         created_at: n.created_at.toISOString(),
         url:        '/reportes/opiniones',
+      })
+    }
+
+    for (const n of semanasEquipo) {
+      items.push({
+        type:       'equipo',
+        title:      n.title,
+        body:       n.body,
+        read:       lastRead !== null && n.created_at < lastRead,
+        created_at: n.created_at.toISOString(),
+        url:        n.entity_id ? `/reportes/equipo?semana=${lunesDeClave(n.entity_id)}` : '/reportes/equipo',
       })
     }
 

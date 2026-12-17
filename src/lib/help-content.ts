@@ -1319,7 +1319,15 @@ export const helpContent = {
       },
       {
         title: 'Responder una tarjeta',
-        body:  'Hecho: lo marca en el checklist de la mesa con tu nombre y la hora.\nAhora no: la aparta.\nAgregar: si Antonio sugiere un postre o una bebida, lo suma a la cuenta con un toque.\nLa campana tachada la apaga solo para ti; se vuelve a encender en la barra de la tableta.',
+        body:  'Hecho: lo marca en el checklist de la mesa con tu nombre y la hora.\nAhora no: la aparta.\nAgregar: si Antonio sugiere un producto (lo que combina, un postre o una bebida), lo suma a la cuenta con un toque.\nLa campana tachada la apaga solo para ti; se vuelve a encender en la barra de la tableta.',
+      },
+      {
+        title: 'Combina con…',
+        body:  'Antonio mira tus ventas de los últimos 60 días. Si la mesa pide algo que casi siempre va con otro producto (la hamburguesa con las papas), te lo recuerda: «Ofrece Papas» y por qué («el 70 % de quienes piden Hamburguesa también lleva Papas»). Distingue mañana, mediodía, tarde y noche. Se ajusta en Configuración › Servicio › Combina con…: mínimo de tickets juntos y confianza.',
+      },
+      {
+        title: 'Cuánto vende lo sugerido',
+        body:  'Reportes › Venta sugerida (solo el dueño): cuántas sugerencias salieron, cuántas se agregaron, lo cobrado por ellas en $ y Bs, lo que más se acepta y los pares que Antonio ve hoy.',
       },
       {
         title: 'El checklist de la mesa',
@@ -1329,11 +1337,19 @@ export const helpContent = {
     faqs: [
       {
         q: '¿Cuándo sale cada tarjeta?',
-        a: 'Al abrir la mesa, al tomar el primer pedido, al marchar, a los minutos que elijas después de marchar, cuando hay plato fuerte sin postre o bebida, al pedir la cuenta, cuando se cobra y si una mesa lleva rato sin movimiento.',
+        a: 'Al abrir la mesa, al tomar el primer pedido, cuando la mesa pide algo que combina con otro producto, al marchar, a los minutos que elijas después de marchar, cuando hay plato fuerte sin postre o bebida, al pedir la cuenta, cuando se cobra y si una mesa lleva rato sin movimiento.',
       },
       {
         q: '¿Puede sugerir algo que no tengo?',
         a: 'No. Solo sugiere productos reales de tu menú, disponibles y con existencia, empezando por los que más vendes. Lo agotado nunca sale.',
+      },
+      {
+        q: '¿De dónde salen los pares de «Combina con…»?',
+        a: 'De tus tickets cobrados: dos productos que salen juntos más de lo normal (no solo lo que más se vende). Sin ventas suficientes no sugiere nada; nunca inventa un par.',
+      },
+      {
+        q: '¿Qué cuenta como «generado» en Venta sugerida?',
+        a: 'Una unidad por cada sugerencia que se agregó con un toque, a su precio cobrado, solo cuando la cuenta ya se cobró y la línea no se devolvió.',
       },
       {
         q: '¿No será demasiado?',
@@ -1344,7 +1360,48 @@ export const helpContent = {
         a: 'En Configuración › Servicio, «Qué es cada categoría». Se deduce del nombre y puedes corregirlo.',
       },
     ],
-    tip: 'Los rituales marcados quedan guardados con quién y a qué hora: es la base para reconocer el buen servicio del equipo.',
+    tip: 'Los rituales marcados quedan guardados con quién y a qué hora: es la base para reconocer el buen servicio del equipo («Mi turno»).',
+  },
+  /* ── Mi turno y estímulo al equipo (servicio F4) ───────── */
+  'mi-turno': {
+    title: 'Mi turno y estímulo al equipo',
+    steps: [
+      {
+        title: 'Abre «Mi turno»',
+        body:  'En la barra del Modo mesero o del Modo Caja, toca «Mi turno». Ves solo tus números, de hoy o de esta semana: nadie más los ve, salvo el dueño.',
+      },
+      {
+        title: 'Qué mide',
+        body:  'Rituales cumplidos (los que marcaste «Hecho» en el checklist de tus mesas), sugerencias de Antonio que agregaste y lo cobrado por ellas en $ y Bs, la opinión privada de tus mesas, tu ticket promedio y las mesas que atendiste.',
+      },
+      {
+        title: 'Reconocimientos de la semana',
+        body:  'Cada semana (lunes a domingo) salen solos: «Mejor servicio» (mejor opinión privada, con un mínimo de opiniones), «Más postres ofrecidos» y «Mesa perfecta» (todos los rituales hechos y opinión de 4 o más). El equipo ve el nombre de quien lo ganó, no sus números.',
+      },
+      {
+        title: 'Para el dueño',
+        body:  'Reportes › Desempeño del servicio: cada persona por semana, sus reconocimientos y «Exportar CSV» para el incentivo del personal. El lunes llega un resumen a Notificaciones. Se ajusta en Configuración › Servicio › Estímulo al equipo.',
+      },
+    ],
+    faqs: [
+      {
+        q: '¿Cuenta lo que el cliente escribe en Google?',
+        a: 'No. Nada de «Mi turno» ni de los reconocimientos usa reseñas de Google ni pide al cliente nombrar a quien lo atendió (Google lo prohíbe). Todo sale de datos internos: checklist, venta sugerida, opinión privada y ventas.',
+      },
+      {
+        q: '¿Un compañero ve mis números?',
+        a: 'No. «Mi turno» solo muestra los tuyos. De los demás solo ves el nombre en un reconocimiento, si el dueño los muestra al equipo.',
+      },
+      {
+        q: '¿Qué es «Ahora no» en los rituales?',
+        a: 'Las tarjetas que apartaste para después. No restan nada: el porcentaje dice cuántos de los rituales que Antonio te recordó marcaste hechos.',
+      },
+      {
+        q: '¿Cómo se calcula el ticket promedio?',
+        a: 'Lo cobrado de las cuentas que abriste (menos devoluciones aprobadas) entre la cantidad de esas cuentas, en $ y Bs.',
+      },
+    ],
+    tip: 'Los reconocimientos son para celebrar, no para comparar: «Mi turno» nunca muestra un ranking.',
   },
   /* ── Opinión del cliente ───────────────────────────────── */
   opinion: {

@@ -31,6 +31,7 @@ interface AntonioTarjetaProps {
 export function AntonioTarjeta({ tip, rate, mode, donde, onHecho, onAhoraNo, onAgregar, onApagar }: AntonioTarjetaProps) {
   const producto = tip?.sugerencia ? toPOSProduct(tip.sugerencia.producto) : null
   const precio = producto ? cardPrice(producto, mode).price : 0
+  const texto = tip ? tip.texto ?? tip.regla.texto : ''
 
   return (
     <div className={`${a.ancla} ${donde === 'caja' ? a.enCaja : a.enMesero}`} aria-live="polite">
@@ -40,10 +41,11 @@ export function AntonioTarjeta({ tip, rate, mode, donde, onHecho, onAhoraNo, onA
             key={tip.clave}
             className={a.tarjeta}
             role="status"
-            aria-label={`Antonio: ${tip.regla.texto}`}
+            aria-label={`Antonio: ${texto}`}
             data-testid="antonio"
             data-regla={tip.regla.id}
             data-momento={tip.regla.momento}
+            data-sugerencia={tip.sugerencia?.tipo}
           >
             <header className={a.cabeza}>
               <span className={a.avatar} aria-hidden="true"><ConciergeBell size={20} /></span>
@@ -60,7 +62,7 @@ export function AntonioTarjeta({ tip, rate, mode, donde, onHecho, onAhoraNo, onA
             </header>
 
             <p className={a.contexto} data-testid="antonio-contexto">{tip.contexto}</p>
-            <p className={a.accion} data-testid="antonio-texto">{tip.regla.texto}</p>
+            <p className={a.accion} data-testid="antonio-texto">{texto}</p>
 
             {producto && onAgregar && (
               <div className={a.sugerencia} data-testid="antonio-sugerencia">

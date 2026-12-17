@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Menu, Sun, Moon, Bell, ShoppingBag, Package, CreditCard, CheckCheck, X, Store, ChevronDown, LogOut, MessageSquareWarning } from 'lucide-react'
+import { Menu, Sun, Moon, Bell, ShoppingBag, Package, CreditCard, CheckCheck, X, Store, ChevronDown, LogOut, MessageSquareWarning, Award } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { useRate } from '@/context/RateContext'
 import { describeRate } from '@/lib/rate-badge'
@@ -48,6 +48,7 @@ const NOTIF_ICONS: Record<string, { Icon: React.ElementType; cls: string }> = {
   stock: { Icon: Package,     cls: styles.notifIconStock },
   debt:  { Icon: CreditCard,  cls: styles.notifIconDebt  },
   opinion: { Icon: MessageSquareWarning, cls: styles.notifIconDebt },
+  equipo:  { Icon: Award, cls: styles.notifIconOrder },
 }
 
 function relativeTime(iso: string): string {
@@ -237,6 +238,9 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/devoluciones',  'Devoluciones'],
   ['/caja',          'Gestión de Caja'],
   ['/reportes/opiniones', 'Opiniones'],
+  ['/reportes/venta-sugerida', 'Venta sugerida'],
+  ['/reportes/equipo', 'Desempeño del servicio'],
+  ['/mi-turno',      'Mi turno'],
   ['/reportes',      'Reportes'],
   ['/finanzas',      'Finanzas'],
   ['/usuarios',      'Usuarios'],

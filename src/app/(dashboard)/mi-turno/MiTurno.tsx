@@ -1,0 +1,151 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import Link from 'next/link'
+import { ArrowLeft, Award, CakeSlice, HandPlatter, ListChecks, MessageSquareHeart, Receipt, Sparkles } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { EmptyState, Pestanas } from '@/components/ui'
+import { formatBs, formatUsd } from '@/lib/restaurante'
+import { etiquetaSemana } from '@/lib/servicio/semana'
+import type { MiTurnoDTO } from '@/types/servicio'
+import s from './MiTurno.module.css'
+
+const PERIODOS = [{ id: 'hoy', label: 'Hoy' }, { id: 'semana', label: 'Esta semana' }]
+const coma = (x: number): string => x.toLocaleString('es-VE', { maximumFractionDigits: 1 })
+
+/** Mensaje de ánimo según lo que ya hizo: siempre en positivo, nunca comparado con nadie. */
+function animo(d: MiTurnoDTO): string {
+  const y = d.yo
+  if (y.mesas_perfectas > 0) return `${y.mesas_perfectas === 1 ? 'Una mesa perfecta' : `${y.mesas_perfectas} mesas perfectas`}: así se hace.`
+  if (y.opinion.promedio !== null && y.opinion.promedio >= 4.5) return 'Tus mesas se van contentas. Sigue así.'
+  if (y.sugerencias.agregadas > 0) return 'Tus sugerencias están sumando a la cuenta.'
+  if (y.rituales.hechos > 0) return 'Cada ritual cuenta: vas construyendo un gran servicio.'
+  return d.periodo === 'hoy' ? 'Tu turno empieza aquí: cada mesa es una oportunidad.' : 'La semana apenas arranca.'
+}
+
+function Dato({ icono: Icono, titulo, valor, sub, testid, children }: {
+  icono: LucideIcon; titulo: string; valor: string; sub?: string; testid: string; children?: ReactNode
+}) {
+  return (
+    <section className={s.dato} data-testid={testid}>
+      <span className={s.datoIcono} aria-hidden="true"><Icono size={20} /></span>
+      <div className={s.datoCuerpo}>
+        <h2 className={s.datoTitulo}>{titulo}</h2>
+        <p className={s.datoValor} data-valor>{valor}</p>
+        {sub && <p className={s.datoSub}>{sub}</p>}
+        {children}
+      </div>
+    </section>
+  )
+}
+
+export function MiTurno({ nombre, volver }: { nombre: string; volver: string }) {
+  const [periodo, setPeriodo] = useState<MiTurnoDTO['periodo']>('hoy')
+  const [datos, setDatos] = useState<MiTurnoDTO | null>(null)
+  const [error, setError] = useState('')
+
+  const cargar = useCallback(async (p: MiTurnoDTO['periodo']): Promise<void> => {
+    try {
+      const r = await fetch(`/api/servicio/mi-turno?periodo=${p}`, { cache: 'no-store' })
+      const j = await r.json() as MiTurnoDTO & { error?: string }
+      if (!r.ok) throw new Error(j.error ?? 'No se pudo cargar tu turno')
+      setDatos(j); setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo cargar tu turno')
+    }
+  }, [])
+
+  useEffect(() => { void cargar(periodo) }, [cargar, periodo])
+
+  const y = datos?.yo
+  const totalRituales = y ? y.rituales.hechos + y.rituales.ahora_no : 0
+  const pctRituales = y && totalRituales > 0 ? Math.round((y.rituales.hechos / totalRituales) * 100) : null
+  const mios = datos?.reconocimientos.lista.filter(r => r.user_id === y?.user_id) ?? []
+
+  return (
+    <div className={s.pagina} data-testid="mi-turno">
+      <header className={s.cabecera}>
+        <Link href={volver} className={s.volver}><ArrowLeft size={18} aria-hidden="true" />Volver</Link>
+        <div className={s.saludo}>
+          <h1 className={s.titulo}>Mi turno</h1>
+          <p className={s.sub}>Hola, {nombre}. {datos ? animo(datos) : 'Así va tu servicio.'}</p>
+        </div>
+      </header>
+
+      <Pestanas items={PERIODOS} valor={periodo} onChange={id => setPeriodo(id === 'semana' ? 'semana' : 'hoy')} ariaLabel="Periodo" />
+
+      {error && <p className={s.error} role="alert">{error}</p>}
+
+      {y && (
+        <div className={s.grid} data-testid="mi-turno-datos" data-user={y.user_id}>
+          <Dato
+            icono={ListChecks} titulo="Rituales cumplidos" testid="mt-rituales"
+            valor={String(y.rituales.hechos)}
+            sub={totalRituales === 0 ? 'Marca los rituales en el checklist de cada mesa.' : `${pctRituales} % de lo que Antonio te recordó${y.rituales.ahora_no > 0 ? ` · ${y.rituales.ahora_no} para después` : ''}`}
+          >
+            {pctRituales !== null && (
+              <span className={s.medidor} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctRituales} aria-label="Rituales cumplidos">
+                <span className={s.medidorLleno} data-pct={pctRituales} style={{ '--pct': `${pctRituales}%` } as CSSProperties} />
+              </span>
+            )}
+          </Dato>
+          <Dato
+            icono={HandPlatter} titulo="Sugerencias aceptadas" testid="mt-sugerencias"
+            valor={String(y.sugerencias.agregadas)}
+            sub={y.sugerencias.mostradas === 0 ? 'Cuando Antonio sugiera algo, agrégalo con un toque.' : `de ${y.sugerencias.mostradas} que te sugirió Antonio`}
+          >
+            <p className={s.monto} data-usd={y.sugerencias.generado.usd}>
+              <span>{formatUsd(y.sugerencias.generado.usd)}</span>
+              <span className={s.bs}>{formatBs(y.sugerencias.generado.bs)}</span>
+              <span className={s.montoNota}>cobrados por tus sugerencias</span>
+            </p>
+          </Dato>
+          <Dato
+            icono={MessageSquareHeart} titulo="Opinión de tus mesas" testid="mt-opinion"
+            valor={y.opinion.promedio === null ? '—' : `${coma(y.opinion.promedio)} de 5`}
+            sub={y.opinion.cantidad === 0 ? 'Aún sin opiniones en este periodo.' : `${y.opinion.cantidad} ${y.opinion.cantidad === 1 ? 'opinión privada' : 'opiniones privadas'} de tus clientes`}
+          />
+          <Dato
+            icono={Receipt} titulo="Ticket promedio" testid="mt-ticket"
+            valor={y.ticket ? formatUsd(y.ticket.usd) : '—'}
+            sub={`${y.mesas} ${y.mesas === 1 ? 'mesa atendida' : 'mesas atendidas'}`}
+          >
+            {y.ticket && <p className={s.bsLinea}>{formatBs(y.ticket.bs)}</p>}
+          </Dato>
+          <Dato
+            icono={CakeSlice} titulo="Postres ofrecidos" testid="mt-postres"
+            valor={String(y.postres)} sub={y.postres === 1 ? 'mesa' : 'mesas'}
+          />
+          <Dato
+            icono={Sparkles} titulo="Mesas perfectas" testid="mt-perfectas"
+            valor={String(y.mesas_perfectas)} sub="Todos los rituales y opinión de 4 o más"
+          />
+        </div>
+      )}
+
+      {datos && datos.reconocimientos.visibles && (
+        <section className={s.logros} aria-labelledby="mt-logros" data-testid="mt-reconocimientos">
+          <h2 id="mt-logros" className={s.logrosTitulo}>
+            <Award size={18} aria-hidden="true" />Reconocimientos · semana del {etiquetaSemana(datos.reconocimientos.semana)}
+          </h2>
+          {mios.length > 0 && (
+            <p className={s.tuyo}>¡Te ganaste {mios.length === 1 ? 'un reconocimiento' : `${mios.length} reconocimientos`}! {mios.map(r => r.detalle).filter(Boolean).join(' · ')}</p>
+          )}
+          {datos.reconocimientos.lista.length === 0 ? (
+            <EmptyState icon={Award} title="Esta semana se definen los próximos" description="Mejor servicio, más postres ofrecidos y mesa perfecta: salen solos de los rituales y la opinión privada de los clientes." />
+          ) : (
+            <ul className={s.logrosLista}>
+              {datos.reconocimientos.lista.map(r => (
+                <li key={`${r.tipo}:${r.user_id}`} className={s.logro} data-mio={r.user_id === y?.user_id ? '1' : '0'} data-tipo={r.tipo}>
+                  <span className={s.logroTitulo}>{r.titulo}</span>
+                  <span className={s.logroNombre}>{r.nombre}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}

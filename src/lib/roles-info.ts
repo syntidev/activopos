@@ -49,13 +49,13 @@ export const ROLES_INFO: Record<UserRole, RolInfo> = {
   cashier: {
     rol: 'cashier', nombre: 'Cajero', entra: '/escritorio', entraPin: '/pos',
     entraDetalle: 'Escritorio con su correo; con PIN en la tableta del local entra directo al POS (/pos).',
-    puede: 'vender y cobrar en el POS, abrir y cerrar caja, clientes, pedidos y, con el Modo mesero, la pantalla /mesero',
+    puede: 'vender y cobrar en el POS, abrir y cerrar caja, clientes, pedidos, «Mi turno» y, con el Modo mesero, la pantalla /mesero',
     noPuede: 'productos, inventario, proveedores, reportes, finanzas, cotizaciones, devoluciones, configuración ni usuarios; no ve costos ni utilidad',
   },
   mesero: {
     rol: 'mesero', nombre: 'Mesero (tableta)', entra: '/mesero', entraPin: '/mesero',
     entraDetalle: 'Solo la pantalla Modo mesero, con su correo y clave o con su PIN en la tableta del local.',
-    puede: 'abrir cuentas con mesa o nombre, agregar productos, nota por plato, marchar a cocina y pedir la cuenta',
+    puede: 'abrir cuentas con mesa o nombre, agregar productos, nota por plato, marchar a cocina, pedir la cuenta y ver «Mi turno» (solo sus números)',
     noPuede: 'cobrar, dar descuentos, cambiar precios, anular cuentas ni lo ya marchado, imprimir la cuenta, ver costos, caja, reportes ni configuración',
     requiere: 'Modo Caja y Modo mesero encendidos (Configuración › Vender y cobrar › Punto de venta)',
   },

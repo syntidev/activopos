@@ -154,6 +154,11 @@ const MESERO_ALLOWED: readonly OperadorRule[] = [
   { path: '/api/servicio/contexto', exact: true, methods: ['GET'] },
   { path: '/api/servicio/checks', exact: true, methods: ['GET', 'POST'] },
   { path: '/api/servicio/preferencia', exact: true, methods: ['POST'] },
+  // Venta sugerida: medir la tarjeta con producto (mostrada / agregada / ignorada). El panel (Reportes) NO.
+  { path: '/api/servicio/sugerencias', exact: true, methods: ['POST'] },
+  // Estímulo al equipo: "Mi turno" (solo sus propios números; la API no acepta pedir a otra persona). El panel del dueño NO.
+  { path: '/mi-turno', exact: true },
+  { path: '/api/servicio/mi-turno', exact: true, methods: ['GET'] },
   // Opinión del cliente: "Pásale la tableta" tras el cobro de una cuenta (solo el token de una venta ya cobrada).
   { path: '/api/opinion/token', exact: true, methods: ['GET'] },
 ]

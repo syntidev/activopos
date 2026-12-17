@@ -1711,6 +1711,10 @@
   --servicio-hecho:      #15803D;                     /* ritual hecho: 5.0:1 sobre blanco */
   --servicio-ahora:      #B45309;                     /* ritual que toca ahora: 5.0:1 sobre blanco */
   --servicio-ahora-bg:   #FFFBEB;
+  /* Estímulo al equipo (F4): reconocimientos de la semana en "Mi turno" y el panel del dueño. */
+  --servicio-logro:      #6D28D9;                     /* 7.1:1 sobre blanco */
+  --servicio-logro-bg:   #F5F3FF;
+  --servicio-medidor:    8px;                         /* alto de la barra de rituales cumplidos */
 }
 [data-theme="dark"] {
   --antonio-shadow:      0 12px 32px rgba(0, 0, 0, 0.55), 0 0 1px rgba(255, 255, 255, 0.10);
@@ -1719,6 +1723,8 @@
   --servicio-hecho:      #4ADE80;
   --servicio-ahora:      #FBBF24;
   --servicio-ahora-bg:   rgba(251, 191, 36, 0.10);
+  --servicio-logro:      #C4B5FD;
+  --servicio-logro-bg:   rgba(196, 181, 253, 0.12);
 }
 
 /* ── Catálogo estándar 360 (v2, catalog_template='generic' + settings.catalogo_v2) ─────────────────────────────

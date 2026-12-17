@@ -5,9 +5,10 @@ import { getSession } from '@/lib/auth'
 import type { SessionPayload as SessionUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import {
-  CHEQUEO_MIN, QUIETA_MIN, RITUALES_MAX, TEXTO_MAX, TIPOS_CATEGORIA, TOPE_CUENTA, momentoSchema, readServicioAjustes,
+  CHEQUEO_MIN, CONFIANZA_MIN, MIN_OPINIONES, QUIETA_MIN, RITUALES_MAX, SOPORTE_MIN, TEXTO_MAX, TIPOS_CATEGORIA, TOPE_CUENTA, momentoSchema,
+  readServicioAjustes,
 } from '@/lib/servicio/momentos'
-import { esDueno, leerRituales, tiposDeCategoria } from '@/lib/servicio/server'
+import { esDueno, invalidarPares, leerRituales, tiposDeCategoria } from '@/lib/servicio/server'
 import type { ServicioConfigDTO } from '@/types/servicio'
 
 /**
@@ -28,6 +29,13 @@ const putSchema = z.object({
     max_por_cuenta:  rango(TOPE_CUENTA),
     usuarios_off:    z.array(z.number().int().positive()).max(500),
     tipos_categoria: z.record(z.string().regex(/^\d+$/), z.enum(TIPOS_CATEGORIA)),
+    combina_activo:  z.boolean(),
+    soporte_min:     rango(SOPORTE_MIN),
+    confianza_min:   rango(CONFIANZA_MIN),
+    // Estímulo al equipo (F4). Opcionales: un cliente que no los manda conserva lo guardado.
+    equipo_reconocimientos: z.boolean().optional(),
+    equipo_min_opiniones:   rango(MIN_OPINIONES).optional(),
+    equipo_resumen:         z.boolean().optional(),
   }),
   rituales: z.array(z.object({
     id:      z.number().int().positive().optional(),
@@ -92,9 +100,15 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
   await prisma.$transaction(async tx => {
     const b = await tx.business.findUnique({ where: { id: businessId }, select: { settings: true } })
     const settings = (b?.settings ?? {}) as Record<string, unknown>
+    const previo = readServicioAjustes(b?.settings)
+    const equipo = {
+      equipo_reconocimientos: ajustes.equipo_reconocimientos ?? previo.equipo_reconocimientos,
+      equipo_min_opiniones:   ajustes.equipo_min_opiniones ?? previo.equipo_min_opiniones,
+      equipo_resumen:         ajustes.equipo_resumen ?? previo.equipo_resumen,
+    }
     await tx.business.update({
       where: { id: businessId },
-      data:  { settings: { ...settings, servicio_tips: { ...ajustes, tipos_categoria, usuarios_off } } as Prisma.InputJsonValue },
+      data:  { settings: { ...settings, servicio_tips: { ...ajustes, ...equipo, tipos_categoria, usuarios_off } } as Prisma.InputJsonValue },
     })
     const borrar = existentes.filter(r => !quedan.has(r.id)).map(r => r.id)
     if (borrar.length > 0) await tx.servicioRitual.deleteMany({ where: { business_id: businessId, id: { in: borrar } } })
@@ -105,5 +119,6 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
       else await tx.servicioRitual.create({ data: { business_id: businessId, ...data } })
     }
   })
+  invalidarPares(businessId) // umbrales nuevos: "Combina con…" se recalcula en el próximo contexto
   return NextResponse.json(await leer(businessId))
 }

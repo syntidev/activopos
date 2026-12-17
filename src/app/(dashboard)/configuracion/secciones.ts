@@ -122,11 +122,16 @@ export const SECCIONES: readonly Seccion[] = [
   },
   {
     id: 'servicio', grupo: 'vender', label: 'Servicio (Antonio)', Icon: ConciergeBell, ayuda: 'servicio',
-    descripcion: 'Antonio, el asistente del mesero y la caja: rituales de servicio, chequeo de mesa y sugerencias de postre o bebida.',
+    descripcion: 'Antonio, el asistente del mesero y la caja: rituales de servicio, chequeo de mesa, postre o bebida, «Combina con…» y el estímulo al equipo.',
     ajustes: [
       { texto: 'Activar Antonio', claves: 'tips asistente servicio avisos' },
       { texto: 'Rituales de servicio', claves: 'saludar servilletas salsas limpiar mesa checklist plantilla' },
       { texto: 'Minutos del chequeo de mesa', claves: 'como esta todo tiempo' },
+      { texto: 'Combina con… (venta sugerida)', claves: 'pares combos acompañante papas sugerir vender mas upselling', ancla: 'combina' },
+      { texto: 'Mínimo de tickets y confianza de los pares', claves: 'soporte confianza venta sugerida', ancla: 'combina' },
+      { texto: 'Reconocimientos al equipo (Mi turno)', claves: 'estimulo mesero premio incentivo mejor servicio mesa perfecta postres', ancla: 'equipo' },
+      { texto: 'Resumen semanal del equipo en Notificaciones', claves: 'aviso semana desempeño', ancla: 'equipo' },
+      { texto: 'Opiniones mínimas para «Mejor servicio»', claves: 'opinion promedio reconocimiento', ancla: 'equipo' },
     ],
   },
   {

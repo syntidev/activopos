@@ -1,0 +1,117 @@
+/* Cobra como cobra Venezuela — fondo base, captura real a la izquierda (escritorio) y 4 puntos sin tarjetas. Solo tokens. */
+
+.section {
+  padding: 96px 0;
+  background: var(--mkt-bg);
+}
+
+.container {
+  max-width: min(1140px, 90vw);
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 5vw, 3rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+}
+
+/* Teléfono: primero el texto, luego la captura. */
+.copy { order: 1; }
+.media { order: 2; }
+
+@media (min-width: 1024px) {
+  .container {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 56px;
+  }
+  .copy { order: 2; }
+  .media { order: 1; }
+}
+
+.media {
+  display: flex;
+  justify-content: center;
+}
+
+.captura {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  border-radius: var(--mkt-shot-radius);
+  box-shadow: var(--mkt-shot-shadow), 0 0 0 1px var(--mkt-shot-ring);
+  background: var(--mkt-card);
+}
+
+/* En teléfono la captura es vertical: se acota el alto y se muestra la parte de arriba (total, descuento y métodos). */
+@media (max-width: 639px) {
+  .captura {
+    max-width: 330px;
+    aspect-ratio: 585 / 900;
+    object-fit: cover;
+    object-position: top;
+  }
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4.5vw, 44px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--mkt-text-1);
+  text-wrap: balance;
+  margin: 0 0 12px;
+}
+
+.subtitle {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--mkt-text-2);
+  max-width: 46ch;
+  margin: 0 0 32px;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 22px;
+}
+
+.punto {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-lg);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.puntoTitulo {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--mkt-text-1);
+  margin: 2px 0 4px;
+}
+
+.puntoTexto {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--mkt-text-2);
+  margin: 0;
+  max-width: 52ch;
+  text-wrap: pretty;
+}

@@ -7,6 +7,7 @@ import type { SegmentData, SegmentMode } from '@/types/marketing'
 import SegmentHero from '@/components/marketing/sections/segment/SegmentHero'
 import SegmentPains from '@/components/marketing/sections/segment/SegmentPains'
 import SegmentFeatures from '@/components/marketing/sections/segment/SegmentFeatures'
+import SegmentNovedades from '@/components/marketing/sections/segment/SegmentNovedades'
 import SegmentPricing from '@/components/marketing/sections/segment/SegmentPricing'
 import SegmentFAQ from '@/components/marketing/sections/segment/SegmentFAQ'
 import SegmentCTA from '@/components/marketing/sections/segment/SegmentCTA'
@@ -131,6 +132,7 @@ export default async function SegmentPage(
       <SegmentHero segment={segment} />
       <SegmentPains segment={segment} />
       <SegmentFeatures mode={segment.mode} pain1={segment.pain_1} />
+      <SegmentNovedades slug={segment.slug} mode={segment.mode} segmentName={segment.name} />
       <SegmentPricing bcvRate={bcvRate} />
       <SegmentFAQ faqs={segment.faqs} segmentName={segment.name} />
       <SegmentCTA segmentName={segment.name} />

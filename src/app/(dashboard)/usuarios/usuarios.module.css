@@ -20,6 +20,8 @@
   gap:             var(--space-4);
 }
 
+.headerAyuda { margin-left: auto; }
+
 .pageTitle {
   font-size:      var(--text-2xl);
   font-weight:    var(--weight-bold);

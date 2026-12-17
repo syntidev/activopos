@@ -9,6 +9,7 @@ import { ConfirmProvider } from '@/context/ConfirmContext'
 import { TabletaSesion } from './TabletaSesion'
 import tabletaStyles from './TabletaSesion.module.css'
 import type { SessionUser } from '@/types'
+import { MODO_MESERO_INFO } from '@/lib/roles-info'
 import styles from './OperadorShell.module.css'
 
 interface MeseroShellProps {
@@ -46,7 +47,7 @@ export function MeseroShell({ session, children, variant = 'waiter', tabletIdle 
           <header className={styles.header}>
             <div className={styles.brand}>
               {variant === 'kitchen' ? <ChefHat size={20} aria-hidden="true" /> : <UtensilsCrossed size={20} aria-hidden="true" />}
-              <span className={styles.title}>{variant === 'kitchen' ? 'Cocina' : 'Salón'}</span>
+              <span className={styles.title}>{variant === 'kitchen' ? 'Cocina' : variant === 'mesero' ? `${MODO_MESERO_INFO.encabezado} — ${MODO_MESERO_INFO.lema}` : 'Salón'}</span>
             </div>
             <div className={styles.user}>
               <span className={styles.userName}>{session.name}</span>

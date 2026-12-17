@@ -7,6 +7,8 @@ import { Input }    from '@/components/ui/Input'
 import { Badge }    from '@/components/ui/Badge'
 import { Modal }    from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
+import { RolResumen } from '@/components/help/RolResumen'
+import { VerAyuda } from '@/components/help/VerAyuda'
 import type { UserRecord, UserRole } from '@/types'
 import styles from '../configuracion.module.css'
 
@@ -308,6 +310,8 @@ export function TabUsuarios({ businessId: _businessId, currentUserId }: Props) {
                 </button>
               )}
             </div>
+            <RolResumen rol={newUser.role} />
+            <VerAyuda module="accesos" texto="Roles y accesos" />
           </div>
 
           {addError && <p className={styles.errorMsg} role="alert">{addError}</p>}

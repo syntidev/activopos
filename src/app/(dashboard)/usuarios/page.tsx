@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { ToastProvider, useToast } from '@/components/ui/Toast'
 import { HelpButton } from '@/components/help/HelpButton'
+import { RolResumen } from '@/components/help/RolResumen'
+import { VerAyuda } from '@/components/help/VerAyuda'
 import type { UserRecord, UserRole } from '@/types'
 import styles from './usuarios.module.css'
 
@@ -257,6 +259,7 @@ function UsuariosContent() {
       {/* ── Header ── */}
       <div className={styles.pageHeader}>
         <h1 className={styles.pageTitle}>Usuarios</h1>
+        <VerAyuda module="accesos" texto="Roles y accesos" className={styles.headerAyuda} />
         <Button
           variant="primary"
           size="sm"
@@ -416,6 +419,7 @@ function UsuariosContent() {
               {restauranteEnabled && <option value="kitchen">Cocinero</option>}
             </select>
           </div>
+          <RolResumen rol={newForm.role} />
           {newError && <p className={styles.formError} role="alert">{newError}</p>}
         </form>
       </Modal>
@@ -483,6 +487,7 @@ function UsuariosContent() {
               {editForm.role === 'mesero' && <option value="mesero">Mesero (tableta)</option>}
             </select>
           </div>
+          <RolResumen rol={editForm.role} />
           <label className={styles.toggleRow}>
             <input
               type="checkbox"

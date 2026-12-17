@@ -197,6 +197,7 @@
   --touch-min:          44px;
   /* Alto de la barra fija de compra de la ficha premium (botón táctil + su padding); el aviso de cookies sube esto para no taparla. */
   --barra-compra-alto:  calc(var(--touch-min) + var(--space-4));
+  --aviso-modos-w:      420px;   /* aviso de modos del POS (components/pos/AvisoModos) */
 
   /* Selector de precio Divisa (catálogo premium): pastillas de pago por tipo, badge Bs y radio del selector */
   --radius-toggle:      10px;

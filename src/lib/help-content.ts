@@ -10,6 +10,7 @@
 
 import { MODULE_DISPLAY, PLAN_LIMITS } from './plan-limits'
 import { KDS_COLA_MAX, KDS_FAQ_PREGUNTA, kdsFaqRespuesta } from './kds-oferta'
+import { LOGIN_UNICO, MODO_CAJA_INFO, MODO_MESERO_INFO, ROLES_INFO, ROLES_ORDEN } from './roles-info'
 
 export interface HelpStep {
   title: string
@@ -31,62 +32,76 @@ export interface HelpContent {
 export const helpContent = {
 
   /* ── POS ──────────────────────────────────────────────── */
+  // Dos formas de trabajar el POS: clásico (pestañas de tickets) y Modo Caja (cuentas en lista). El interruptor vive en
+  // Configuración › General › Punto de venta (settings.pos_modo_cuentas).
   pos: {
     title: 'Punto de Venta',
     steps: [
       {
+        title: 'Dos modos: POS clásico o Modo Caja',
+        body:  `POS clásico: ventas en pestañas (tickets), ideal para tiendas.\nModo Caja: ${MODO_CAJA_INFO.cambia}\nSe elige en Configuración › General › Punto de venta (solo el administrador).`,
+      },
+      {
         title: 'Abre la caja',
-        body:  'Antes de vender debes abrir la caja declarando el efectivo inicial. La tasa BCV se congela en ese momento.',
+        body:  'Antes de cobrar abre la caja declarando el efectivo inicial. La tasa BCV se congela en ese momento.',
       },
       {
         title: 'Busca el producto',
-        body:  'Escribe el nombre, código de barras, o escanea con la cámara del celular o una pistola USB. La búsqueda empieza desde 3 caracteres.',
-      },
-      {
-        title: 'Selecciona variante',
-        body:  'Si el producto tiene tallas, colores o sabores, elige la opción antes de agregar al carrito. El stock es independiente por variante.',
+        body:  'Escribe el nombre o el código, o escanea con la cámara o una pistola USB. La primera pestaña, «Favoritos», trae a un toque lo que más se vende (se fijan con la estrella).',
       },
       {
         title: 'Ajusta la cantidad',
-        body:  'Toca los botones + y − del carrito, o escribe kilos si el producto se vende por peso (carnicería, víveres, charcutería). El precio total se calcula automáticamente en USD y Bs.',
+        body:  'Indica la cantidad (o los kilos si se vende por peso). El sistema calcula el total en USD y en Bs.',
       },
       {
-        title: 'Usa varios tickets en paralelo',
-        body:  'Puedes tener hasta 5 ventas abiertas al mismo tiempo por defecto — configurable en Configuración > General si atiendes mesas (restaurantes, sportbars). Pausa una para atender a otro cliente y retómala después sin perder el carrito. Toca la pestaña de un ticket para renombrarlo, por ejemplo a "Mesa 3".',
+        title: 'POS clásico: varios tickets en paralelo',
+        body:  'Hasta 5 ventas abiertas por defecto (configurable en Configuración › General, entre 1 y 50). Pausa una, atiende a otro cliente y retómala. Toca la pestaña para renombrarla, por ejemplo «Mesa 3».',
       },
       {
-        title: 'Imprime la cuenta sin cobrar',
-        body:  'El ícono de impresora en el ticket genera un corte de consumo (ítems + total) para llevarle la cuenta al cliente, sin cerrar la venta ni descontar stock. Puedes seguir agregando o quitando productos después.',
+        title: 'Modo Caja: abre una cuenta',
+        body:  '1. Toca «+ Nueva» (o la tecla N) y escribe la mesa o el nombre.\n2. Agrega los productos.\n3. Cada cuenta muestra su tiempo abierto; en rojo, si pasó más de 1 hora sin cobrar.\nCon F1, F2 y F3 vas a Caja, Pedidos y Cocina.',
       },
       {
-        title: 'Convierte a cotización si el cliente no decide',
-        body:  'Desde el ticket actual genera una cotización en PDF descargable en vez de cobrar — útil cuando el cliente quiere pensarlo.',
+        title: 'Modo Caja: marcha a cocina',
+        body:  '«Marchar» manda a cocina lo nuevo de la cuenta (la comanda). Desde el menú de la cuenta: «Cuenta para el cliente», «Reimprimir última comanda», «Mover / renombrar», «Dividir cuenta» y «Anular cuenta».',
       },
       {
-        title: 'Procesa el pago',
-        body:  'Elige el método: Pago Móvil, Zelle, Efectivo Bs, Efectivo USD, USDT, Binance. Puedes combinar varios métodos en una sola venta (pago mixto).',
+        title: 'Modo Caja: separa o divide la cuenta',
+        body:  '«Dividir cuenta» pasa platos a otra cuenta o la cobra en partes iguales. Las cuentas que el mesero pidió cobrar salen marcadas «Pide la cuenta».',
       },
       {
-        title: 'Cierra la venta',
-        body:  'El ticket se genera en pantalla, el stock descuenta automáticamente y la venta queda registrada en Reportes.',
+        title: 'Cobra',
+        body:  'Elige el método: Pago Móvil, Zelle, Efectivo Bs, Efectivo USD, USDT, Binance. Puedes combinar varios en la misma venta (pago mixto). Si el negocio ofrece descuento por pago en divisa, al elegir un método en $ aparece «Aplicar»; en pago mixto el descuento toca solo la parte en divisa.',
+      },
+      {
+        title: 'Ticket y comprobante',
+        body:  'Al cobrar, el ticket sale por la impresora térmica de este equipo (si está configurada en Configuración › Impresión) o se abre en el navegador. También puedes mandar el comprobante por WhatsApp o como imagen.',
       },
     ],
     faqs: [
+      {
+        q: '¿Cómo activo el Modo Caja?',
+        a: 'Configuración › General › Punto de venta › «Modo Caja restaurante: cuentas en lista». Solo el administrador. Al apagarlo el POS vuelve a las pestañas.',
+      },
       {
         q: '¿Puedo cobrar en Bs y dólares a la vez?',
         a: 'Sí. El sistema muestra ambos precios con la tasa BCV del día. Puedes recibir pago mixto (varios métodos en la misma venta).',
       },
       {
         q: '¿Cómo aplico un descuento?',
-        a: 'Toca el precio del producto en el carrito para editarlo. Descuentos por encima del límite configurado requieren el PIN de un administrador.',
+        a: 'Con «Descuento (PIN)»: lo autoriza el PIN de un administrador. El descuento por pago en divisa es aparte: se aplica en el cobro con «Aplicar», solo con métodos en $.',
       },
       {
-        q: '¿Puedo cambiar el precio de un producto en el momento de vender?',
-        a: 'Sí, con override de precio protegido por PIN de administrador — útil para negociaciones puntuales sin tocar el precio base del catálogo.',
+        q: '¿Puedo cambiar el precio de un producto al vender?',
+        a: 'Sí, con override de precio protegido por PIN de administrador, sin tocar el precio base del catálogo.',
+      },
+      {
+        q: '¿Por qué imprime en el navegador y no en la térmica?',
+        a: 'Porque este equipo no tiene la impresión térmica encendida. Ve a Configuración › Impresión › «Impresora de este equipo»: instala QZ Tray, elige la impresora y enciéndela. Se guarda por equipo.',
       },
       {
         q: '¿Qué pasa si me equivoco en la venta?',
-        a: 'Puedes anular la venta desde Historial o Devoluciones. El stock se restaura automáticamente.',
+        a: 'Un administrador la revierte desde Devoluciones. En Modo Caja, una cuenta sin cobrar se anula desde su menú; si ya se marchó a cocina, puedes registrar la merma.',
       },
       {
         q: '¿Por qué no aparece el producto en el POS?',
@@ -94,14 +109,10 @@ export const helpContent = {
       },
       {
         q: '¿Cómo vendo a crédito?',
-        a: 'Selecciona el método de pago "Crédito", elige el cliente registrado y el plazo (7, 14, 21 o 30 días). El saldo y la fecha de vencimiento quedan en su ficha.',
-      },
-      {
-        q: '¿Puedo escanear con la cámara del celular?',
-        a: 'Sí. El escáner por cámara funciona en el buscador del POS sin necesidad de una pistola física. También puedes usar una pistola USB o escribir el código a mano.',
+        a: 'Toca «Vender a crédito», elige el cliente registrado y el plazo. El saldo y la fecha de vencimiento quedan en su ficha.',
       },
     ],
-    tip: 'Puedes pausar una venta y atender otra al mismo tiempo — el límite de tickets en paralelo es configurable (5 por defecto).',
+    tip: 'Si el negocio atiende mesas, el Modo Caja junto con el Modo mesero deja que las tabletas tomen pedidos mientras la caja cobra.',
   },
 
   /* ── INVENTARIO ───────────────────────────────────────── */
@@ -268,6 +279,10 @@ export const helpContent = {
         title: 'Comparte tu catálogo',
         body:  'Comparte la URL o el QR por WhatsApp, Instagram, o donde quieras. También puedes compartir la URL directa de cualquier producto.',
       },
+      {
+        title: 'Tu plantilla: genérica, premium o carta',
+        body:  'Cada negocio tiene una plantilla de catálogo. La elige el equipo de ActivoPOS y tu enlace /c/tu-negocio no cambia al cambiarla. Más detalle en la guía «Plantillas del catálogo».',
+      },
     ],
     faqs: [
       {
@@ -292,7 +307,7 @@ export const helpContent = {
       },
       {
         q: '¿El cliente puede ver el precio en bolívares?',
-        a: 'Sí. Todos los precios se muestran en USD y Bs simultáneamente con la tasa BCV del día.',
+        a: 'Sí. Por defecto cada precio sale en USD y en Bs con la tasa BCV del día. Si en Configuración › Cobro y precios enciendes «Precios en dólares, total en Bs», los productos se muestran solo en $ y el Bs aparece en el total del carrito, el checkout y el mensaje de WhatsApp.',
       },
       {
         q: '¿Puedo descargar un código QR de mi catálogo?',
@@ -552,6 +567,10 @@ export const helpContent = {
         title: 'Revisa el historial de aperturas y cierres',
         body:  'Consulta cada sesión de caja pasada con su cuadre, cajero responsable y diferencia registrada.',
       },
+      {
+        title: 'Con el Modo Caja',
+        body:  'En el POS ves arriba «Caja abierta · quién · desde qué hora» y, en la lista, las cuentas abiertas, los pedidos web por cobrar y lo «Cobradas hoy» con su total. La caja es la única que cobra: los meseros solo toman pedidos.',
+      },
     ],
     faqs: [
       {
@@ -569,6 +588,10 @@ export const helpContent = {
       {
         q: '¿Cómo registro un retiro de efectivo que no es una venta?',
         a: 'Con un movimiento manual de salida, con nota — queda reflejado en el cuadre del cierre.',
+      },
+      {
+        q: '¿Un reembolso por devolución baja el efectivo de la caja?',
+        a: 'Solo si se devolvió en efectivo. Un reembolso por Pago Móvil, Zelle u otro método no cambia el efectivo esperado.',
       },
     ],
     tip: 'Haz cortes de caja al mediodía si manejas mucho efectivo.',
@@ -797,12 +820,20 @@ export const helpContent = {
         body:  'Pago Móvil (banco, teléfono, cédula y titular), Zelle (email y titular), Binance/USDT (wallet o ID) y Efectivo USD/Bs. Estos datos se usan automáticamente en Pedidos, Cotizaciones y Clientes al compartir cómo pagarte.',
       },
       {
-        title: 'Configura la impresora térmica',
-        body:  'Elige el ancho de tu impresora: 58mm u 80mm, para que el ticket se ajuste correctamente.',
+        title: 'Punto de venta: Modo Caja y Modo mesero',
+        body:  `General › Punto de venta tiene dos interruptores.\n${MODO_CAJA_INFO.nombre}: ${MODO_CAJA_INFO.cambia}\n${MODO_MESERO_INFO.nombre}: ${MODO_MESERO_INFO.cambia} Necesita el Modo Caja encendido.`,
+      },
+      {
+        title: 'Impresión térmica por equipo',
+        body:  'Impresión › «Impresora de este equipo»: instala QZ Tray (la guía está ahí, incluido el archivo override.crt para que no pregunte cada vez), elige la impresora y enciende «Imprimir ticket térmico en este equipo». Se guarda en cada computadora. Sin esto el ticket se abre en el navegador.',
       },
       {
         title: 'Personaliza el ticket',
-        body:  'Define el encabezado, el pie de página y qué campos se muestran en el ticket impreso.',
+        body:  'Impresión › «Qué imprime el ticket»: imprimir al cobrar, abrir el cajón, logo, QR al catálogo, «Ticket simple» (solo el total en $ y Bs, la tasa y el método), Instagram del negocio y, en Modo Caja, la cuenta junto con la comanda. Si tu impresora saca letras raras, usa la codificación «Sin acentos».',
+      },
+      {
+        title: 'Cobro y precios',
+        body:  'Cómo cobras (Bs, $ o ambos), precio Divisa, descuento por pago en divisa y «Precios en dólares, total en Bs» para el catálogo.',
       },
       {
         title: 'Catálogo Digital',
@@ -810,7 +841,7 @@ export const helpContent = {
       },
       {
         title: 'Usuarios y roles',
-        body:  `Agrega cajeros con acceso limitado al POS y administradores con acceso completo, con permisos granulares por sección. Según tu plan: Gratis ${PLAN_LIMITS.gratis.users} usuario, Negocio Activo hasta ${PLAN_LIMITS.negocio_activo.users}.`,
+        body:  `Agrega administradores, cajeros y, con el Modo mesero, meseros de tableta. Al elegir el rol ves a dónde entra, qué puede y qué no. Según tu plan: Gratis ${PLAN_LIMITS.gratis.users} usuario, Negocio Activo hasta ${PLAN_LIMITS.negocio_activo.users}.`,
       },
     ],
     faqs: [
@@ -824,7 +855,19 @@ export const helpContent = {
       },
       {
         q: '¿Qué impresoras térmicas soporta?',
-        a: 'Impresoras de 58mm y 80mm — lo eliges en Configuración.',
+        a: 'Impresoras de 58mm y 80mm conectadas a la computadora, a través de QZ Tray. Lo configuras en Configuración › Impresión.',
+      },
+      {
+        q: '¿Cómo pongo el ticket simple?',
+        a: 'Configuración › Impresión › «Qué imprime el ticket» › enciende «Ticket simple». Sale sin la lista de productos: solo el total en $ y en Bs, la tasa y el método de pago.',
+      },
+      {
+        q: '¿Por qué imprime en el navegador?',
+        a: 'Porque ese equipo no tiene encendida la impresión térmica. Configuración › Impresión › «Impresora de este equipo»: QZ Tray abierto, impresora elegida e interruptor encendido.',
+      },
+      {
+        q: '¿Puedo cambiar la plantilla de mi catálogo?',
+        a: 'La plantilla (genérica, premium o carta) la cambia el equipo de ActivoPOS desde su panel. Pídelo por soporte; tu enlace /c/tu-negocio no cambia.',
       },
       {
         q: '¿Puedo tener varios usuarios?',
@@ -844,19 +887,19 @@ export const helpContent = {
     steps: [
       {
         title: 'Crea el usuario',
-        body:  'Ve a Configuración → Usuarios → Nuevo Usuario.',
+        body:  'Configuración › Usuarios › «Agregar usuario» (o la página Usuarios). Nombre, correo y contraseña.',
       },
       {
-        title: 'Asigna rol',
-        body:  'Asigna nombre, cédula, contraseña y rol: Cajero o Administrador.',
+        title: 'Elige el rol',
+        body:  'Al elegirlo ves en una línea a dónde entra, qué puede y qué no. Administrador y Cajero siempre; Mesero (tableta) con el Modo mesero encendido; Mesonero y Cocinero con el módulo Restaurante; Operador de reservas con Reservas.',
       },
       {
-        title: 'Configura el PIN',
-        body:  'El PIN se usa para autorizar operaciones sensibles como descuentos grandes u override de precio en el POS.',
+        title: 'Todos entran por la misma puerta',
+        body:  `Cada usuario inicia sesión en ${LOGIN_UNICO} y el sistema lo lleva a su pantalla según el rol. La tabla completa está en la guía «Roles y accesos».`,
       },
       {
-        title: 'Diferencia de acceso',
-        body:  'El cajero solo ve el POS, Caja y Clientes, sin acceso a costos ni configuración; el administrador tiene acceso completo al sistema.',
+        title: 'PIN para la tableta del local',
+        body:  'Con el módulo Restaurante, cajeros, mesoneros y cocineros pueden tener un PIN de 4 números para entrar tocando su nombre en la tableta del local.',
       },
       {
         title: 'Activa o desactiva usuarios',
@@ -869,19 +912,171 @@ export const helpContent = {
         a: `Según tu plan: Gratis ${PLAN_LIMITS.gratis.users} usuario, Negocio Activo hasta ${PLAN_LIMITS.negocio_activo.users}.`,
       },
       {
+        q: '¿Qué ve el cajero?',
+        a: `Entra en ${ROLES_INFO.cashier.entra}. Puede: ${ROLES_INFO.cashier.puede}. No puede: ${ROLES_INFO.cashier.noPuede}.`,
+      },
+      {
+        q: '¿Dónde entra el mesero?',
+        a: `En ${ROLES_INFO.mesero.entra}, y solo ahí. Puede: ${ROLES_INFO.mesero.puede}. No puede: ${ROLES_INFO.mesero.noPuede}.`,
+      },
+      {
+        q: '¿Por qué no me aparece el rol Mesero?',
+        a: 'Porque el Modo mesero está apagado. Enciéndelo en Configuración › General › Punto de venta (necesita el Modo Caja) y vuelve a Configuración › Usuarios.',
+      },
+      {
         q: '¿Puedo desactivar un usuario sin borrarlo?',
         a: 'Sí. Desactívalo desde su ficha para quitarle el acceso sin perder su historial de ventas.',
       },
-      {
-        q: '¿Para qué sirve el PIN de un usuario?',
-        a: 'Autoriza operaciones sensibles: descuentos por encima del límite y override de precio en el POS.',
-      },
-      {
-        q: '¿Qué diferencia hay entre Cajero y Administrador?',
-        a: 'El cajero opera POS, Caja y Clientes sin ver costos ni configuración. El administrador tiene acceso completo, incluida Configuración y Finanzas.',
-      },
     ],
     tip: 'Cambia la contraseña de un cajero desde su perfil si se la olvida.',
+  },
+
+  /* ── MODO MESERO ───────────────────────────────────────── */
+  // settings.pos_modo_mesero sobre el Modo Caja (lib/pos-modo-mesero.ts). Rol `mesero`: MESERO_ALLOWED en middleware.ts.
+  mesero: {
+    title: 'Modo mesero',
+    steps: [
+      {
+        title: 'Qué es',
+        body:  `${MODO_MESERO_INFO.cambia} No hay datos aparte: lo que abre el mesero aparece solo en «Cuentas de hoy» de la caja, y al revés.`,
+      },
+      {
+        title: 'Cómo se activa',
+        body:  '1. Configuración › General › Punto de venta.\n2. Enciende «Modo Caja restaurante».\n3. Enciende «Modo mesero en tableta».\nSin los dos, la pantalla /mesero no existe.',
+      },
+      {
+        title: 'Crea el usuario mesero',
+        body:  'Configuración › Usuarios › «Agregar usuario» › rol «Mesero (tableta)». Entra con su correo y clave y llega directo a /mesero. Administradores y cajeros también pueden usar /mesero.',
+      },
+      {
+        title: 'Toma el pedido',
+        body:  '1. «Nueva» y escribe la mesa o el nombre (es obligatorio).\n2. Toca los productos.\n3. Agrega una nota por plato si hace falta (sin cebolla, término medio).',
+      },
+      {
+        title: 'Marcha a cocina',
+        body:  '«Marchar» manda lo nuevo a cocina. Lo ya marchado queda marcado «en cocina» y no se puede bajar desde la tableta.',
+      },
+      {
+        title: 'Pide la cuenta',
+        body:  '«Pedir la cuenta» avisa a la caja: la cuenta sale marcada para cobrar. La caja cobra; la cuenta cobrada desaparece de la tableta.',
+      },
+      {
+        title: 'Qué NO puede hacer el mesero',
+        body:  `${ROLES_INFO.mesero.noPuede.charAt(0).toUpperCase()}${ROLES_INFO.mesero.noPuede.slice(1)}. Todo eso es de la caja.`,
+      },
+    ],
+    faqs: [
+      {
+        q: '¿Cómo activo el modo mesero?',
+        a: 'Configuración › General › Punto de venta: primero «Modo Caja restaurante» y luego «Modo mesero en tableta». Después crea los meseros en Configuración › Usuarios.',
+      },
+      {
+        q: '¿Dónde entra el mesero?',
+        a: `En ${LOGIN_UNICO} con su correo y clave; el sistema lo lleva a ${ROLES_INFO.mesero.entra}. No ve nada más del negocio.`,
+      },
+      {
+        q: '¿El mesero puede cobrar?',
+        a: 'No. El mesero toma pedidos, marcha y pide la cuenta. Cobrar, descontar, cambiar precios y anular lo marchado es de la caja.',
+      },
+      {
+        q: '¿Es lo mismo que el Mesonero del módulo Restaurante?',
+        a: `No. El Mesonero trabaja el Salón con plano de mesas del módulo Restaurante (${ROLES_INFO.waiter.entra}). El Mesero (tableta) trabaja sobre las cuentas del Modo Caja en /mesero, sin módulo aparte.`,
+      },
+      {
+        q: '¿Puede borrar un plato?',
+        a: 'Solo lo que todavía no marchó. Lo que ya está en cocina lo anula la caja, con la merma si aplica.',
+      },
+    ],
+    tip: `${MODO_MESERO_INFO.encabezado}: ${MODO_MESERO_INFO.lema}.`,
+  },
+
+  /* ── ROLES Y ACCESOS ───────────────────────────────────── */
+  // Generado desde src/lib/roles-info.ts: una sola fuente para esta guía y la línea de rol en Usuarios.
+  accesos: {
+    title: 'Roles y accesos',
+    steps: [
+      {
+        title: 'Una sola puerta de entrada',
+        body:  `Todos inician sesión en ${LOGIN_UNICO}. El sistema lleva a cada uno a su pantalla según su rol, y bloquea lo que su rol no permite. Si tu negocio tiene dominio propio, el panel igual abre en activopos.com.`,
+      },
+      ...ROLES_ORDEN.map(rol => {
+        const r = ROLES_INFO[rol]
+        return {
+          title: r.nombre,
+          body:  `Entra en: ${r.entra}. ${r.entraDetalle}\nPuede: ${r.puede}.\nNo puede: ${r.noPuede}.${r.requiere ? `\nRequiere: ${r.requiere}.` : ''}`,
+        }
+      }),
+    ],
+    faqs: [
+      {
+        q: '¿Qué ve el cajero?',
+        a: `Puede: ${ROLES_INFO.cashier.puede}. No puede: ${ROLES_INFO.cashier.noPuede}.`,
+      },
+      {
+        q: '¿Dónde entra el mesero?',
+        a: `En ${ROLES_INFO.mesero.entra}. ${ROLES_INFO.mesero.entraDetalle}`,
+      },
+      {
+        q: '¿Quién enciende los módulos Restaurante o Reservas?',
+        a: 'El equipo de ActivoPOS, según tu plan. Los interruptores del POS (Modo Caja y Modo mesero) los enciende el administrador del negocio.',
+      },
+      {
+        q: '¿Qué pasa si un usuario abre una página que no le toca?',
+        a: 'El sistema lo devuelve a su pantalla de inicio. Nada se le muestra.',
+      },
+    ],
+    tip: 'Al crear o editar un usuario, la línea bajo el rol te recuerda a dónde entra, qué puede y qué no.',
+  },
+
+  /* ── PLANTILLAS DEL CATÁLOGO ───────────────────────────── */
+  // businesses.catalog_template ('generic' | 'premium' | 'carta', lib/plantillas.ts); dominios propios en lib/custom-domains.ts.
+  plantillas: {
+    title: 'Plantillas del catálogo',
+    steps: [
+      {
+        title: 'Genérica',
+        body:  'La tienda estándar: portada, categorías, productos con foto y carrito que termina en WhatsApp. Se personaliza en Configuración › Tema Visual.',
+      },
+      {
+        title: 'Premium',
+        body:  'Una vitrina más editorial: portada con secciones (Landing), Colecciones y Marcas, que se arman en Configuración.',
+      },
+      {
+        title: 'Carta',
+        body:  'Para restaurantes: un menú. Se configura en la pestaña «Carta» de Configuración (las de Tema, Landing, Colecciones, Marcas y Envíos se ocultan). Los pedidos de la carta no van a cocina solos: entran a Pedidos y van a cocina cuando alguien confirma el pago o autoriza el crédito.',
+      },
+      {
+        title: 'Precios en $ y total en Bs',
+        body:  'Por defecto cada precio muestra $ y Bs. En Configuración › Cobro y precios, «Precios en dólares, total en Bs» deja los productos solo en $ y el Bs en el total del carrito, el checkout y WhatsApp. El POS, la caja y los reportes no cambian.',
+      },
+      {
+        title: 'Un solo enlace',
+        body:  'Tu catálogo vive en activopos.com/c/tu-negocio con cualquier plantilla: cambiar de plantilla no rompe el enlace que ya compartiste.',
+      },
+      {
+        title: 'Dominio propio',
+        body:  'Un negocio puede tener su dominio (tunegocio.com) mostrando la plantilla premium o carta. Lo configura el equipo de ActivoPOS; el panel y el login siguen en activopos.com.',
+      },
+      {
+        title: 'Quién cambia la plantilla',
+        body:  'El equipo de ActivoPOS, desde su panel. El dueño del negocio cambia el contenido (productos, fotos, textos, colores, precios), no la plantilla.',
+      },
+    ],
+    faqs: [
+      {
+        q: '¿Cómo cambio de plantilla?',
+        a: 'Pídelo por soporte: la plantilla la cambia el equipo de ActivoPOS. Tu enlace no cambia.',
+      },
+      {
+        q: '¿Puedo usar mi propio dominio?',
+        a: 'Sí, con la plantilla premium o carta. Lo configura el equipo de ActivoPOS.',
+      },
+      {
+        q: '¿Por qué no veo la pestaña Tema Visual?',
+        a: 'Porque tu negocio usa la plantilla Carta: su vitrina se configura toda en la pestaña «Carta».',
+      },
+    ],
+    tip: 'Cambia el contenido cuando quieras; la plantilla es la forma, tus productos y tu marca son el fondo.',
   },
 
   /* ── Restaurante ──────────────────────────────────────── */

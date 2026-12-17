@@ -1,9 +1,9 @@
-import { test, expect, type APIRequestContext } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { readFileSync } from 'fs'
 import path from 'path'
 import { sql } from './alta-helpers'
 import {
-  BASE, BUSINESS_ID as BID, apiAs, assertOwnTenant, cashSnapshot, ensureOwnCategory, purgeCashSince, removeOwnCategory, type CashSnapshot,
+  BASE, BUSINESS_ID as BID, apiAs, assertOwnTenant, cashSnapshot, ensureOwnCategory, login, purgeCashSince, removeOwnCategory, type CashSnapshot,
 } from './d-tenant'
 import { layoutSaleTicket, renderPreview } from '../src/lib/printing/escpos'
 import type { ThermalTicketData } from '../src/types/thermal'
@@ -216,4 +216,32 @@ test('P2-10) los tipos del listado, editar y ProductModal viven en src/types/pro
   for (const t of ['ProductFormData', 'EditableProduct', 'ModalCategory', 'ProductVariantInput', 'ProductListItem', 'ProductListCategory', 'ProductCollectionOption']) {
     expect(tipos, t).toMatch(new RegExp(`export (interface|type) ${t}\\b`))
   }
+})
+
+test('P2-11) listado, editar y nuevo avisan con Toast cuando una carga falla', async ({ page }) => {
+  await login(page)
+  const falla = (p: Page, url: string | RegExp): Promise<void> =>
+    p.route(url, r => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"ZZ falla"}' }))
+
+  // Listado: productos y categorías.
+  await falla(page, /\/api\/products\?/)
+  await falla(page, '**/api/products/categories')
+  await page.goto('/productos')
+  await expect(page.getByText('No se pudo cargar la lista de productos', { exact: false }).first()).toBeVisible()
+  await expect(page.getByText('No se pudieron cargar las categorías.').first()).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+
+  // Editar: colecciones (antes se veía la sección vacía sin explicación).
+  const id = await crear({ name: N('Editar aviso') })
+  await falla(page, '**/api/collections')
+  await page.goto(`/productos/${id}/editar`)
+  await expect(page.getByText('No se pudieron cargar las colecciones de este producto.').first()).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+
+  // Nuevo: verificación del plan y categorías.
+  await falla(page, '**/api/plan/check')
+  await falla(page, '**/api/products/categories')
+  await page.goto('/productos/nuevo')
+  await expect(page.getByText('No se pudo verificar el plan del catálogo', { exact: false }).first()).toBeVisible()
+  await expect(page.getByText('No se pudieron cargar las categorías.').first()).toBeVisible()
 })

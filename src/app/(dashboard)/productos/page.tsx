@@ -48,7 +48,7 @@ import type {
   ProductFormData, ModalCategory, EditableProduct,
   ProductListCategory as Category, ProductListItem as Product, ProductStatusFilter as StatusFilter,
   ProductCatalogFilter as CatalogFilter, ProductSortKey as ProdSortKey, ProductSortDir as SortDir,
-  ProductDeletePhase as DeletePhase, ProductDeleteModal as DeleteModal,
+  ProductDeleteModal as DeleteModal,
 } from '@/types/products'
 import styles from './productos.module.css'
 import { matchesProductSearch } from './search'
@@ -157,10 +157,10 @@ export default function ProductosPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'access_catalog' }),
     })
-      .then(res => res.json())
+      .then(res => { if (!res.ok) throw new Error(); return res.json() })
       .then(data => setHasCatalogPlan(!!data.allowed))
-      .catch(() => {})
-  }, [])
+      .catch(() => toast('No se pudo verificar el plan del catálogo. Recarga la página para intentarlo de nuevo.', 'warning'))
+  }, [toast])
   const [editProduct, setEditProduct]     = useState<EditableProduct | null>(null)
   const [showCategoryModal, setShowCategoryModal]   = useState(false)
   const [editCategoryData, setEditCategoryData]     = useState<Category | null>(null)
@@ -241,37 +241,38 @@ export default function ProductosPage() {
         if (controller.signal.aborted) return
         setProducts(list)
         setLoadedSearch(debouncedSearch)
+      } else {
+        toast('No se pudo cargar la lista de productos. Intenta de nuevo.', 'error')
       }
     } catch {
-      // Abortada o sin red: se conserva la lista actual
+      // Abortada (llegó otra búsqueda): sin aviso. Sin red: se avisa y se conserva la lista actual.
+      if (!controller.signal.aborted) toast('Sin conexión con el servidor: la lista de productos no se actualizó.', 'error')
     } finally {
       if (fetchAbortRef.current === controller) setIsLoading(false)
     }
-  }, [debouncedSearch, selectedCategory])
+  }, [debouncedSearch, selectedCategory, toast])
 
   const fetchCategories = useCallback(async () => {
     try {
       const res = await fetch('/api/products/categories')
-      if (res.ok) {
-        const data = await res.json()
-        setCategories(data.categories ?? [])
-      }
+      if (!res.ok) { toast('No se pudieron cargar las categorías.', 'error'); return }
+      const data = await res.json()
+      setCategories(data.categories ?? [])
     } catch {
-      // Ignore
+      toast('Sin conexión con el servidor: no se cargaron las categorías.', 'error')
     }
-  }, [])
+  }, [toast])
 
   const fetchBcvRate = useCallback(async () => {
     try {
       const res = await fetch('/api/rates/bcv')
-      if (res.ok) {
-        const data = await res.json()
-        if (data.rate) setBcvRate(Number(data.rate))
-      }
+      if (!res.ok) { toast('No se pudo cargar la tasa BCV: los montos en Bs pueden no mostrarse.', 'warning'); return }
+      const data = await res.json()
+      if (data.rate) setBcvRate(Number(data.rate))
     } catch {
-      // Ignore
+      toast('Sin conexión: no se cargó la tasa BCV y los montos en Bs pueden no mostrarse.', 'warning')
     }
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     fetchCategories()

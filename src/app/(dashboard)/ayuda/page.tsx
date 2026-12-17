@@ -172,8 +172,8 @@ const HELP_CARDS: HelpCard[] = [
   {
     icon: ConciergeBell,
     title: 'Servicio y Antonio',
-    description: 'El asistente que recuerda los rituales de cada mesa, sugiere lo que combina y mide la venta sugerida.',
-    keywords: ['servicio', 'antonio', 'tips', 'ritual', 'rituales', 'mesero', 'postre', 'saludar', 'checklist', 'atencion', 'combina', 'venta sugerida', 'pares'],
+    description: 'El asistente que recuerda los rituales de cada mesa, del ticket de tienda y de los pedidos web, sugiere lo que combina y le da al dueño los avisos del día.',
+    keywords: ['servicio', 'antonio', 'tips', 'ritual', 'rituales', 'mesero', 'postre', 'saludar', 'checklist', 'atencion', 'combina', 'venta sugerida', 'pares', 'tienda', 'accesorio', 'garantia', 'pedidos web', 'avisos', 'consejos', 'plantilla'],
   },
   {
     icon: Award,
@@ -248,6 +248,8 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
 const BOT_RULES: BotRule[] = [
   { keywords: ['mi turno','reconocimiento','reconocimientos','mejor servicio','mesa perfecta','desempeño del servicio','incentivo del personal'], response: '«Mi turno» (en la barra del Modo mesero y del Modo Caja) muestra solo tus números: rituales cumplidos, sugerencias aceptadas y lo cobrado por ellas, la opinión privada de tus mesas, ticket promedio y mesas atendidas. Cada semana salen los reconocimientos «Mejor servicio», «Más postres ofrecidos» y «Mesa perfecta». El dueño ve a cada persona en Reportes › Desempeño del servicio (exportable). Nada usa reseñas de Google.' },
   { keywords: ['combina con','venta sugerida','pares','sugerencias','que se vende junto'], response: 'Antonio sugiere «Combina con…» cuando la mesa pide algo que, según tus ventas cobradas de los últimos 60 días, suele ir con otro producto (por franja: mañana, mediodía, tarde y noche). Nunca ofrece lo agotado y se agrega con un toque. Ajustes en Configuración › Servicio › Combina con…; resultados en Reportes › Venta sugerida (solo el dueño).' },
+  { keywords: ['avisos del dia','avisos de antonio','consejos','consejo del dia','tips del sistema'], response: 'En tu Escritorio y en Tu Día, Antonio te deja hasta 3 avisos del día sacados de tus datos: lo más vendido con poco stock, opiniones de 1 o 2 estrellas, un ritual que el equipo casi no cumple, venta sugerida poco aceptada y cuentas abiertas hace más de 3 horas. Cada uno lleva a su pantalla y se descarta por hoy. También sale un consejo de uso de ActivoPOS al día; se apaga desde el consejo o en Configuración › Servicio › Antonio para ti. Solo los ve el dueño.' },
+  { keywords: ['plantilla tienda','plantilla retail','accesorio','garantia','pedidos web antonio','plantilla de pedidos'], response: 'En Configuración › Servicio hay tres plantillas de rituales que se aplican con un botón y quedan editables: comida (mesas), tienda (saludar, para qué uso lo necesita, accesorio compatible, garantía y cuidados, invitar a volver; sale en el POS de siempre) y pedidos web (confirmar el pedido, avisar que está listo, pedir la opinión; sale en Pedidos). El accesorio sugerido sale de tus ventas reales y nunca está agotado.' },
   { keywords: ['antonio','rituales','ritual','tips de servicio','checklist de la mesa','sugerir postre'], response: 'Antonio es el asistente de servicio del Modo mesero y del Modo Caja: recuerda con una tarjeta lo que toca en cada mesa (saludar, salsas al marchar, preguntar cómo está todo, ofrecer postre, despedir) y guarda quién lo hizo y a qué hora. Se enciende y se ajusta en Configuración › Servicio.' },
   { keywords: ['hola','buenos','buenas'], response: '¡Hola! Soy el asistente de ActivoPOS. Pregúntame sobre ventas, pagos, código de barras, BCV, variantes, catálogo, caja, inventario, clientes, finanzas, reportes, configuración o planes.' },
 

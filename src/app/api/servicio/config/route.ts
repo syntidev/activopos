@@ -36,6 +36,9 @@ const putSchema = z.object({
     equipo_reconocimientos: z.boolean().optional(),
     equipo_min_opiniones:   rango(MIN_OPINIONES).optional(),
     equipo_resumen:         z.boolean().optional(),
+    // F5: avisos del día y consejos del sistema para el dueño. Opcionales igual que los del equipo.
+    avisos_dueno:           z.boolean().optional(),
+    tips_sistema:           z.boolean().optional(),
   }),
   rituales: z.array(z.object({
     id:      z.number().int().positive().optional(),
@@ -105,6 +108,8 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
       equipo_reconocimientos: ajustes.equipo_reconocimientos ?? previo.equipo_reconocimientos,
       equipo_min_opiniones:   ajustes.equipo_min_opiniones ?? previo.equipo_min_opiniones,
       equipo_resumen:         ajustes.equipo_resumen ?? previo.equipo_resumen,
+      avisos_dueno:           ajustes.avisos_dueno ?? previo.avisos_dueno,
+      tips_sistema:           ajustes.tips_sistema ?? previo.tips_sistema,
     }
     await tx.business.update({
       where: { id: businessId },

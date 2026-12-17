@@ -28,6 +28,8 @@ export interface CuentaServicio {
   pideCuenta: boolean
   /** Última marcha conocida (ms). null = no se ha marchado (o no se sabe en esta pantalla). */
   marchadaAt: number | null
+  /** Solo pedidos web (pantalla Pedidos): la etapa del pedido. Ausente en mesas y tickets. */
+  etapa?:     'nuevo' | 'listo' | 'despachado'
 }
 
 export interface Regla {
@@ -92,8 +94,9 @@ const TEXTO_COMBINA = 'Combina con…'
 /**
  * Reglas declarativas del negocio: cada ritual activo es una regla; más los tips del sistema "mesa quieta" y, con la venta
  * sugerida encendida, "Combina con…" (si el dueño no escribió su propio ritual para ese momento).
+ * `quieta = false`: la pantalla no tiene mesas (POS clásico de tienda, Pedidos) y la "mesa quieta" del sistema no aplica.
  */
-export function reglasDe(rituales: RitualDTO[], combina = false): Regla[] {
+export function reglasDe(rituales: RitualDTO[], combina = false, quieta = true): Regla[] {
   const delDueno = rituales.filter(r => r.activo).map(r => ({
     id: `r:${r.id}`, ritualId: r.id, momento: r.momento, texto: r.texto,
     // Dentro del mismo momento manda el orden del dueño (el primero de la lista, primero).
@@ -101,7 +104,7 @@ export function reglasDe(rituales: RitualDTO[], combina = false): Regla[] {
     cooldownMs: r.momento === 'quieta' ? COOLDOWN_QUIETA_MS : COOLDOWN_MS,
   }))
   const sistema: Regla[] = []
-  if (!delDueno.some(r => r.momento === 'quieta')) sistema.push({
+  if (quieta && !delDueno.some(r => r.momento === 'quieta')) sistema.push({
     id: ID_QUIETA, ritualId: null, momento: 'quieta', texto: TEXTO_QUIETA, prioridad: MOMENTO_PRIORIDAD.quieta, cooldownMs: COOLDOWN_QUIETA_MS,
   })
   if (combina && !delDueno.some(r => r.momento === 'combina')) sistema.push({
@@ -170,6 +173,12 @@ function evaluarRegla(regla: Regla, c: CuentaServicio, mem: MemoriaCuenta, ctx: 
     }
     case 'cobrada':
       return null // solo desde memoria.cobradas (la cuenta ya no está abierta)
+    case 'pedido_nuevo':
+      return c.etapa === 'nuevo' ? { contexto: `${e} entró y espera confirmación.`, sugerencia: null } : null
+    case 'pedido_listo':
+      return c.etapa === 'listo' ? { contexto: `${e} ya está listo.`, sugerencia: null } : null
+    case 'pedido_despachado':
+      return c.etapa === 'despachado' ? { contexto: `${e} ya salió.`, sugerencia: null } : null
   }
 }
 

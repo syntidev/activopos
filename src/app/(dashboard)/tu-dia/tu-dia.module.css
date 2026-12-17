@@ -154,3 +154,6 @@
     font-size: var(--text-lg);
   }
 }
+
+/* ── Antonio para el dueño (avisos del día) ─────────────────── */
+.antonio:not(:empty) { margin-top: var(--space-8); }

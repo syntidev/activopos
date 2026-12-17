@@ -43,7 +43,12 @@ export interface ServicioUi {
 const reglaDeCheck = (c: CheckDTO): string | null => (c.ritual_id !== null ? `r:${c.ritual_id}` : c.momento === 'quieta' ? ID_QUIETA : null)
 const horaCorta = (iso: string): string => new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', hour12: false })
 
-export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null): ServicioUi {
+/** Pantallas sin mesas (POS clásico, Pedidos): sin "mesa quieta" del sistema; en Pedidos tampoco "Combina con…". */
+export interface OpcionesServicio { quieta?: boolean; combina?: boolean }
+
+export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null, opciones: OpcionesServicio = {}): ServicioUi {
+  const conQuieta = opciones.quieta !== false
+  const conCombina = opciones.combina !== false
   const [ctx, setCtx] = useState<ServicioContexto | null>(null)
   const [tip, setTip] = useState<Tip | null>(null)
   const [checks, setChecks] = useState<CheckDTO[]>([])
@@ -66,7 +71,7 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
     return () => { clearInterval(t); clearInterval(reloj) }
   }, [cargarContexto])
 
-  const reglas = useMemo(() => reglasDe(ctx?.rituales ?? [], ctx?.combina.activo === true), [ctx])
+  const reglas = useMemo(() => reglasDe(ctx?.rituales ?? [], conCombina && ctx?.combina.activo === true, conQuieta), [ctx, conCombina, conQuieta])
   const activo = ctx?.activo === true
 
   // Checklist del servidor de las cuentas a la vista (otra tableta pudo marcar algo): se relee al cambiar el conjunto.

@@ -5,8 +5,14 @@ import { z } from 'zod'
  * negocio de comida y los ajustes del dueño (business.settings.servicio_tips). Nada de esto toca dinero ni stock.
  */
 
-/** Momentos de la cuenta en los que Antonio puede recordar un ritual. El orden es el de la vida de una mesa. */
-export const MOMENTOS = ['abrir', 'primer_plato', 'combina', 'marchar', 'chequeo', 'plato_fuerte', 'pedir_cuenta', 'cobrada', 'quieta'] as const
+/**
+ * Momentos en los que Antonio puede recordar un ritual. El orden es el de la vida de una mesa (o de un ticket de tienda: abrir,
+ * primer producto, combina, cobrada); los tres últimos son de un pedido web en Pedidos (F5).
+ */
+export const MOMENTOS = [
+  'abrir', 'primer_plato', 'combina', 'marchar', 'chequeo', 'plato_fuerte', 'pedir_cuenta', 'cobrada', 'quieta',
+  'pedido_nuevo', 'pedido_listo', 'pedido_despachado',
+] as const
 export type Momento = typeof MOMENTOS[number]
 
 export const momentoSchema = z.enum(MOMENTOS)
@@ -22,11 +28,16 @@ export const MOMENTO_ETIQUETA: Record<Momento, string> = {
   pedir_cuenta: 'Al pedir la cuenta',
   cobrada:      'Cuenta cobrada',
   quieta:       'Mesa sin movimiento',
+  pedido_nuevo:      'Pedido web nuevo (Pedidos)',
+  pedido_listo:      'Pedido web listo (Pedidos)',
+  pedido_despachado: 'Pedido web despachado (Pedidos)',
 }
 
 /** Prioridad del momento: cuando dos tarjetas compiten, sale la de mayor número (lo que no espera va primero). */
 export const MOMENTO_PRIORIDAD: Record<Momento, number> = {
   cobrada: 90, pedir_cuenta: 80, chequeo: 70, plato_fuerte: 60, combina: 55, marchar: 50, abrir: 40, primer_plato: 30, quieta: 20,
+  // Pedidos web: no compiten con los de una mesa (salen en otra pantalla); lo listo para entregar va primero.
+  pedido_listo: 78, pedido_nuevo: 75, pedido_despachado: 72,
 }
 
 /** Largos máximos (iguales a las columnas de servicio_rituales / servicio_checks). */
@@ -42,6 +53,30 @@ export const PLANTILLA_COMIDA: ReadonlyArray<{ texto: string; momento: Momento }
   { texto: 'Ofrece postre o café', momento: 'plato_fuerte' },
   { texto: 'Limpia la mesa', momento: 'pedir_cuenta' },
   { texto: 'Despídete e invítalos a volver', momento: 'cobrada' },
+]
+
+/** Plantilla de una tienda (POS clásico): saludar, para qué lo necesita, accesorio compatible, garantía y cuidados, volver. */
+export const PLANTILLA_RETAIL: ReadonlyArray<{ texto: string; momento: Momento }> = [
+  { texto: 'Saluda y pregunta qué busca', momento: 'abrir' },
+  { texto: 'Pregunta para qué uso lo necesita', momento: 'primer_plato' },
+  { texto: 'Ofrece un accesorio compatible', momento: 'combina' },
+  { texto: 'Explica la garantía y los cuidados', momento: 'cobrada' },
+  { texto: 'Invítalo a volver', momento: 'cobrada' },
+]
+
+/** Plantilla de catálogo / pedidos web (pantalla Pedidos): confirmar, avisar que está listo y pedir la opinión. */
+export const PLANTILLA_CATALOGO: ReadonlyArray<{ texto: string; momento: Momento }> = [
+  { texto: 'Confirma el pedido al cliente', momento: 'pedido_nuevo' },
+  { texto: 'Avísale al cliente que su pedido está listo', momento: 'pedido_listo' },
+  { texto: 'Pídele su opinión sobre el pedido', momento: 'pedido_despachado' },
+]
+
+export type ClavePlantilla = 'comida' | 'retail' | 'catalogo'
+/** Las plantillas que el dueño aplica con un botón en Configuración › Servicio (quedan editables). */
+export const PLANTILLAS: ReadonlyArray<{ clave: ClavePlantilla; nombre: string; rituales: ReadonlyArray<{ texto: string; momento: Momento }> }> = [
+  { clave: 'comida', nombre: 'comida', rituales: PLANTILLA_COMIDA },
+  { clave: 'retail', nombre: 'tienda', rituales: PLANTILLA_RETAIL },
+  { clave: 'catalogo', nombre: 'pedidos web', rituales: PLANTILLA_CATALOGO },
 ]
 
 /** Tipo de una categoría para el motor: decide "plato fuerte sin postre/bebida" y qué se sugiere. */
@@ -88,6 +123,10 @@ export interface ServicioAjustes {
   equipo_min_opiniones:   number
   /** Resumen semanal del equipo en Notificaciones del dueño. */
   equipo_resumen:         boolean
+  /** F5: hasta 3 avisos del día para el dueño en Escritorio y Tu Día (datos reales). Encendido por defecto. */
+  avisos_dueno:           boolean
+  /** F5: un consejo de uso de ActivoPOS al día para el dueño. Encendido por defecto. */
+  tips_sistema:           boolean
 }
 
 const entero = (r: { min: number; max: number; defecto: number }) => z.number().int().min(r.min).max(r.max).catch(r.defecto)
@@ -105,6 +144,8 @@ export const ajustesSchema = z.object({
   equipo_reconocimientos: z.boolean().catch(true),
   equipo_min_opiniones:   entero(MIN_OPINIONES),
   equipo_resumen:         z.boolean().catch(true),
+  avisos_dueno:           z.boolean().catch(true),
+  tips_sistema:           z.boolean().catch(true),
 })
 
 /** Lee los ajustes de business.settings tolerando datos viejos o rotos (cada campo cae a su valor por defecto). */
@@ -115,6 +156,7 @@ export function readServicioAjustes(settings: unknown): ServicioAjustes {
     activo: false, chequeo_min: CHEQUEO_MIN.defecto, quieta_min: QUIETA_MIN.defecto, max_por_cuenta: TOPE_CUENTA.defecto,
     usuarios_off: [], tipos_categoria: {}, combina_activo: true, soporte_min: SOPORTE_MIN.defecto, confianza_min: CONFIANZA_MIN.defecto,
     equipo_reconocimientos: true, equipo_min_opiniones: MIN_OPINIONES.defecto, equipo_resumen: true,
+    avisos_dueno: true, tips_sistema: true,
     ...base,
   })
 }

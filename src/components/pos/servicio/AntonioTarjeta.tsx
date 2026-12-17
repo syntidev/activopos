@@ -14,8 +14,9 @@ interface AntonioTarjetaProps {
   rate:      number
   /** Modo de precio de la cuenta (BCV / Divisa): el precio sugerido es el mismo que tendrá la línea. */
   mode:      PriceMode
-  /** Dónde flota: sobre la columna de productos del Modo mesero o del Modo Caja (nunca sobre Cobrar ni Marchar). */
-  donde:     'mesero' | 'caja'
+  /** Dónde flota: sobre la columna de productos del Modo mesero, del Modo Caja o del POS clásico, o en la esquina de Pedidos
+   *  (nunca sobre Cobrar ni Marchar). */
+  donde:     'mesero' | 'caja' | 'pos' | 'pedidos'
   onHecho:   (tip: Tip) => void
   onAhoraNo: (tip: Tip) => void
   /** Suma el producto sugerido a la cuenta (la misma acción que tocar su tarjeta). Sin él no hay botón "Agregar". */
@@ -23,6 +24,8 @@ interface AntonioTarjetaProps {
   /** Apaga a Antonio para este usuario (se vuelve a encender en la barra de la tableta o en Configuración › Servicio). */
   onApagar:  () => void
 }
+
+const ANCLA: Record<AntonioTarjetaProps['donde'], string> = { mesero: a.enMesero, caja: a.enCaja, pos: a.enPos, pedidos: a.enPedidos }
 
 /**
  * "Antonio": la tarjeta de tips de servicio. Discreta, en la esquina inferior de la columna de productos (en el teléfono,
@@ -34,7 +37,7 @@ export function AntonioTarjeta({ tip, rate, mode, donde, onHecho, onAhoraNo, onA
   const texto = tip ? tip.texto ?? tip.regla.texto : ''
 
   return (
-    <div className={`${a.ancla} ${donde === 'caja' ? a.enCaja : a.enMesero}`} aria-live="polite">
+    <div className={`${a.ancla} ${ANCLA[donde]}`} aria-live="polite">
       {/* Entra con un movimiento corto (CSS, respeta reduced-motion); al responder se va al instante: nunca conviven dos. */}
         {tip && (
           <section

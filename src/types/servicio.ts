@@ -1,6 +1,8 @@
 import type { ApiPOSProduct } from '@/lib/pos-products'
 import type { Franja, Momento, ServicioAjustes, TipoCategoria } from '@/lib/servicio/momentos'
 import type { ParesPorFranja } from '@/lib/servicio/pares'
+import type { AvisoDueno } from '@/lib/servicio/avisos'
+import type { TipSistema } from '@/lib/servicio/tips-sistema'
 
 /** Ritual del negocio tal como lo entrega la API (servicio_rituales). */
 export interface RitualDTO {
@@ -141,4 +143,13 @@ export interface DesempenoEquipoDTO {
   hasta:     string
   personas:  MetricasPersona[]
   reconocimientos: ReconocimientoDTO[]
+}
+
+/* ── Antonio para el dueño (F5): avisos del día y consejos del sistema ── */
+
+/** GET /api/servicio/avisos (solo el dueño). `dia` = día del negocio (AAAA-MM-DD): el descarte vale por ese día. */
+export interface AvisosDuenoDTO {
+  dia:    string
+  avisos: AvisoDueno[]
+  tip:    Omit<TipSistema, 'archivo' | 'evidencia'> | null
 }

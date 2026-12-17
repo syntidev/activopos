@@ -1704,6 +1704,7 @@
 :root {
   --antonio-w:           360px;                       /* ancho máximo de la tarjeta */
   --antonio-avatar:      40px;
+  --pos-barra-movil-h:   72px;                        /* barra inferior de Cobrar del POS en el teléfono (Antonio queda encima) */
   --antonio-sep:         72px;                        /* separación del borde inferior de la columna (deja ver el aviso "Agregado") */
   --antonio-shadow:      0 12px 32px rgba(15, 23, 42, 0.18), 0 0 1px rgba(15, 23, 42, 0.12);
   --antonio-ring:        rgba(var(--pos-navy-rgb), 0.12);

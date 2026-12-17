@@ -1,14 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Award, ConciergeBell, ListChecks, Plus, Shapes, Sparkles, Trash2, Users, Wand2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Award, ConciergeBell, Lightbulb, ListChecks, Plus, Shapes, Sparkles, Trash2, Users, Wand2 } from 'lucide-react'
 import Link from 'next/link'
 import { BarraGuardar, Button, Campo, FilaSwitch, Seccion, useToast } from '@/components/ui'
 import {
-  CHEQUEO_MIN, CONFIANZA_MIN, MIN_OPINIONES, MOMENTOS, MOMENTO_ETIQUETA, PLANTILLA_COMIDA, QUIETA_MIN, RITUALES_MAX, SOPORTE_MIN, TEXTO_MAX,
+  CHEQUEO_MIN, CONFIANZA_MIN, MIN_OPINIONES, MOMENTOS, MOMENTO_ETIQUETA, PLANTILLAS, QUIETA_MIN, RITUALES_MAX, SOPORTE_MIN, TEXTO_MAX,
   TIPOS_CATEGORIA, TIPO_CATEGORIA_ETIQUETA, TOPE_CUENTA,
 } from '@/lib/servicio/momentos'
-import type { Momento, ServicioAjustes, TipoCategoria } from '@/lib/servicio/momentos'
+import type { ClavePlantilla, Momento, ServicioAjustes, TipoCategoria } from '@/lib/servicio/momentos'
 import type { ServicioConfigDTO } from '@/types/servicio'
 import styles from '../configuracion.module.css'
 import own from './TabServicio.module.css'
@@ -63,14 +63,16 @@ export function TabServicio() {
   const cambiar = (fn: (a: ServicioAjustes) => ServicioAjustes): void => { setAjustes(a => (a ? fn(a) : a)); setSucio(true) }
   const cambiarRituales = (fn: (r: RitualForm[]) => RitualForm[]): void => { setRituales(fn); setSucio(true) }
 
-  const faltantesPlantilla = useMemo(() => {
+  /** Por plantilla (comida, tienda, pedidos web): los rituales que aún no están en la lista (mismo texto, sin acentos). */
+  const faltantes = useMemo(() => {
     const ya = new Set(rituales.map(r => sinAcentos(r.texto)))
-    return PLANTILLA_COMIDA.filter(p => !ya.has(sinAcentos(p.texto)))
+    const falta = (clave: ClavePlantilla) => (PLANTILLAS.find(p => p.clave === clave)?.rituales ?? []).filter(x => !ya.has(sinAcentos(x.texto)))
+    return { comida: falta('comida'), retail: falta('retail'), catalogo: falta('catalogo') }
   }, [rituales])
 
-  const aplicarPlantilla = (): void => {
+  const aplicarPlantilla = (clave: ClavePlantilla): void => {
     const espacio = RITUALES_MAX - rituales.length
-    const nuevos = faltantesPlantilla.slice(0, Math.max(0, espacio)).map(p => ({ clave: nuevaClave(), texto: p.texto, momento: p.momento, activo: true }))
+    const nuevos = faltantes[clave].slice(0, Math.max(0, espacio)).map(p => ({ clave: nuevaClave(), texto: p.texto, momento: p.momento, activo: true }))
     if (nuevos.length === 0) return
     cambiarRituales(r => [...r, ...nuevos])
     toast(`${nuevos.length === 1 ? 'Se agregó 1 ritual' : `Se agregaron ${nuevos.length} rituales`} de la plantilla. Revisa y guarda.`, 'success')
@@ -134,7 +136,7 @@ export function TabServicio() {
     <div className={own.tab} data-testid="tab-servicio">
       <Seccion
         titulo="Antonio, tu asistente de servicio"
-        descripcion="En el Modo mesero y en el Modo Caja, Antonio recuerda con una tarjeta discreta lo que toca en cada mesa: saludar, llevar las salsas, preguntar cómo está todo, ofrecer el postre. Nunca tapa Cobrar ni Marchar."
+        descripcion="En el Modo mesero, el Modo Caja, el POS de tienda y Pedidos, Antonio recuerda con una tarjeta discreta lo que toca: saludar, llevar las salsas, ofrecer el postre o el accesorio que combina, explicar la garantía, avisar que el pedido está listo. Nunca tapa Cobrar ni Marchar."
         icono={<ConciergeBell size={18} aria-hidden="true" />}
       >
         <FilaSwitch
@@ -152,11 +154,11 @@ export function TabServicio() {
 
       <Seccion
         titulo="Rituales de tu operación"
-        descripcion="Lo que tu equipo hace en cada momento de la mesa. Antonio los recuerda en orden y cada mesa lleva su checklist: quién lo hizo y a qué hora."
+        descripcion="Lo que tu equipo hace en cada momento: de la mesa, del ticket de la tienda (al abrir, primer producto, accesorio que combina, cobrado) o del pedido web (nuevo, listo, despachado). Antonio los recuerda en orden y cada mesa lleva su checklist: quién lo hizo y a qué hora."
         icono={<ListChecks size={18} aria-hidden="true" />}
       >
         {rituales.length === 0 && (
-          <p className={own.vacio}>Aún no tienes rituales. Empieza con la plantilla de comida y ajústala a tu negocio.</p>
+          <p className={own.vacio}>Aún no tienes rituales. Empieza con la plantilla de tu negocio (comida, tienda o pedidos web) y ajústala.</p>
         )}
         <ol className={own.rituales} data-testid="servicio-rituales">
           {rituales.map((r, i) => (
@@ -194,12 +196,15 @@ export function TabServicio() {
           >
             Agregar ritual
           </Button>
-          <Button
-            variant="secondary" leftIcon={<Wand2 size={18} aria-hidden="true" />} disabled={faltantesPlantilla.length === 0}
-            onClick={aplicarPlantilla} data-testid="servicio-plantilla"
-          >
-            {faltantesPlantilla.length === 0 ? 'Plantilla de comida aplicada' : 'Aplicar plantilla de comida'}
-          </Button>
+          {PLANTILLAS.map(p => (
+            <Button
+              key={p.clave}
+              variant="secondary" leftIcon={<Wand2 size={18} aria-hidden="true" />} disabled={faltantes[p.clave].length === 0}
+              onClick={() => aplicarPlantilla(p.clave)} data-testid={p.clave === 'comida' ? 'servicio-plantilla' : `servicio-plantilla-${p.clave}`}
+            >
+              {faltantes[p.clave].length === 0 ? `Plantilla de ${p.nombre} aplicada` : `Aplicar plantilla de ${p.nombre}`}
+            </Button>
+          ))}
         </div>
       </Seccion>
 
@@ -278,6 +283,27 @@ export function TabServicio() {
         <p className={own.vacio}>
           Por persona y semana, exportable: <Link href="/reportes/equipo">Desempeño del servicio</Link>.
         </p>
+      </Seccion>
+
+      <Seccion
+        titulo="Antonio para ti"
+        descripcion="En tu Escritorio y en Tu Día, hasta 3 avisos del día sacados de tus datos (lo más vendido con poco stock, opiniones bajas, un ritual que el equipo casi no cumple, venta sugerida poco aceptada, cuentas abiertas hace horas) y, de vez en cuando, un consejo para usar mejor ActivoPOS. Solo los ve el dueño; cada uno se descarta por hoy."
+        icono={<Lightbulb size={18} aria-hidden="true" />}
+      >
+        <div data-ajuste="dueno">
+          <FilaSwitch
+            etiqueta="Avisos del día"
+            ayuda="Salen solo cuando tus datos los justifican y cada uno lleva a su pantalla. No dependen de encender a Antonio para el equipo."
+            activo={ajustes.avisos_dueno}
+            onChange={v => cambiar(a => ({ ...a, avisos_dueno: v }))}
+          />
+          <FilaSwitch
+            etiqueta="Consejos de ActivoPOS"
+            ayuda="Un consejo de uso al día (buscar por producto en el Historial, exportar a Excel, pago mixto…). También se apagan desde el propio consejo."
+            activo={ajustes.tips_sistema}
+            onChange={v => cambiar(a => ({ ...a, tips_sistema: v }))}
+          />
+        </div>
       </Seccion>
 
       <Seccion

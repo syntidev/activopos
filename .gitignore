@@ -69,3 +69,7 @@ scripts/backups/
 
 # Enlace local solo para dev: sirve /storage como lo hace Nginx en el VPS
 public/storage
+
+# Salida local de scripts/fotos_genericas.py (cache de Pexels, SQL inverso, creditos)
+scripts/salida/
+scripts/__pycache__/

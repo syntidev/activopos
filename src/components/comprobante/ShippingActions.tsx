@@ -64,7 +64,7 @@ export function ShippingActions({ orderId, saleId, knownDelivery = false }: Ship
       }
       const out = await printShippingLabelThermal(r.data, r.business_id, r.codepage ?? 'cp858')
       if (out.state === 'printed') setStatus({ ok: true, text: `Etiqueta impresa en ${out.printer}.` })
-      else if (out.state === 'skipped') setStatus({ ok: false, text: 'La impresión térmica está apagada en este equipo (Configuración → Impresión). Usa "Copiar datos de envío".' })
+      else if (out.state === 'skipped') setStatus({ ok: false, text: 'La impresión térmica está apagada en este equipo (Configuración → Tickets e impresión). Usa "Copiar datos de envío".' })
       else setStatus({ ok: false, text: out.sent ? `${out.message} Revisa la impresora antes de reintentar.` : out.message })
     } catch (e) {
       setStatus({ ok: false, text: e instanceof Error ? e.message : 'No se pudo imprimir la etiqueta.' })

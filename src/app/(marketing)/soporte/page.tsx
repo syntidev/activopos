@@ -34,7 +34,7 @@ const GUIDES: { icon: LucideIcon; title: string; desc: string }[] = [
   { icon: BarChart3,       title: 'Reportes',          desc: 'Reporte del día, exportación a Excel y PDF, y reporte mensual.' },
   { icon: FileSpreadsheet, title: 'Importación Excel', desc: 'Descarga la plantilla, llénala e importa hasta 1000 productos.' },
   { icon: Sparkles,        title: 'Tu Día',            desc: 'Narrativa diaria con IA, producto estrella y alertas de cobro.' },
-  { icon: Printer,         title: 'Impresora térmica', desc: 'Configura 58 mm u 80 mm en Configuración → Impresión.' },
+  { icon: Printer,         title: 'Impresora térmica', desc: 'Configura 58 mm u 80 mm en Configuración → Tickets e impresión.' },
 ]
 
 const FAQS = [

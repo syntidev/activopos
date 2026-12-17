@@ -28,6 +28,7 @@ import { CreditoModal } from '@/components/pos/CreditoModal'
 import { QtyInput } from '@/components/pos/QtyInput'
 import { VariantSelector } from '@/components/products/VariantSelector'
 import { HelpButton } from '@/components/help/HelpButton'
+import { AvisoModos } from '@/components/pos/AvisoModos'
 import { generarCorteConsumoPDF } from '@/components/pos/CorteConsumoPDF'
 import { useToast } from '@/components/ui'
 import { useConfirm } from '@/context/ConfirmContext'
@@ -59,6 +60,9 @@ function POSView() {
   const [divisaActive, setDivisaActive]   = useState(true)
   const [userRole, setUserRole]           = useState<'admin' | 'super_admin' | 'cashier'>('cashier')
   const [userName, setUserName]           = useState('')
+  const [userId, setUserId]               = useState<number | null>(null)
+  // Modo mesero guardado (settings.pos_modo_mesero): solo para el aviso de modos al admin.
+  const [modoMesero, setModoMesero]       = useState(false)
   // Modo Caja restaurante (settings.pos_modo_cuentas): null mientras carga la configuración, para no pintar las pestañas y cambiar.
   const [modoCuentas, setModoCuentas]     = useState<boolean | null>(null)
   const [cobrosVersion, setCobrosVersion] = useState(0)
@@ -70,7 +74,7 @@ function POSView() {
   useEffect(() => {
     fetch('/api/config/business')
       .then(r => r.json())
-      .then((j: { business?: { name?: string; max_open_tickets?: number; pos_modo_cuentas?: boolean; cobro?: { divisaActive?: boolean }; descuento_divisa?: { activo?: boolean; pct?: number | null }; divisa_method_ids?: number[] } }) => {
+      .then((j: { business?: { name?: string; max_open_tickets?: number; pos_modo_cuentas?: boolean; pos_modo_mesero?: boolean; cobro?: { divisaActive?: boolean }; descuento_divisa?: { activo?: boolean; pct?: number | null }; divisa_method_ids?: number[] } }) => {
         if (j.business?.cobro?.divisaActive === false) setDivisaActive(false)
         const dd = j.business?.descuento_divisa
         if (dd?.activo && typeof dd.pct === 'number') setDdConfig({ pct: dd.pct, divisaMethodIds: j.business?.divisa_method_ids ?? [] })
@@ -79,6 +83,7 @@ function POSView() {
         // Con el modo activo el servidor ya admite 50 cuentas por cajero (lib/pos-modo-cuentas): el tope del cliente lo acompaña.
         if (j.business?.pos_modo_cuentas === true) setMaxOpenTickets(MODO_CUENTAS_MAX_TICKETS)
         setModoCuentas(j.business?.pos_modo_cuentas === true)
+        setModoMesero(j.business?.pos_modo_mesero === true)
       })
       .catch(() => setModoCuentas(false))
   }, [])
@@ -86,8 +91,9 @@ function POSView() {
   useEffect(() => {
     fetch('/api/auth/me')
       .then(r => r.json())
-      .then((j: { user?: { role?: string; name?: string } }) => {
+      .then((j: { user?: { role?: string; name?: string; userId?: number } }) => {
         if (j.user?.name) setUserName(j.user.name)
+        if (typeof j.user?.userId === 'number') setUserId(j.user.userId)
         const role = j.user?.role
         if (role === 'admin' || role === 'super_admin' || role === 'cashier') {
           setUserRole(role)
@@ -446,6 +452,11 @@ function POSView() {
     </>
   )
 
+  // Recordatorio de modos: SOLO al administrador (el cajero y el mesero nunca lo ven), y solo si falta encender alguno.
+  const avisoModos = userId !== null && (userRole === 'admin' || userRole === 'super_admin')
+    ? <AvisoModos userId={userId} modoCaja={modoCuentas === true} modoMesero={modoCuentas === true && modoMesero} />
+    : null
+
   if (modoCuentas) {
     return (
       <ModoCaja
@@ -478,6 +489,7 @@ function POSView() {
         ]}
       >
         {modals}
+        {avisoModos}
       </ModoCaja>
     )
   }
@@ -548,6 +560,7 @@ function POSView() {
       </div>
 
       {modals}
+      {avisoModos}
       {!isMobile && <HelpButton module="pos" />}
     </div>
   )

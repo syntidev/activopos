@@ -17,6 +17,8 @@ import { CuentaMesero } from './CuentaMesero'
 import { ListaMesero } from './ListaMesero'
 import type { FiltroMesero } from './ListaMesero'
 import { useCuentasMesero } from './useCuentasMesero'
+import { HelpButton } from '@/components/help/HelpButton'
+import { MODO_MESERO_INFO } from '@/lib/roles-info'
 import s from '@/components/pos/cuentas/ModoCaja.module.css'
 import m from './Mesero.module.css'
 
@@ -184,11 +186,16 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
           <LayoutList size={18} aria-hidden="true" /> Cuentas
           <span className={s.contador}>{cuentas.length}</span>
         </button>
-        <span className={m.modo}><Tablet size={16} aria-hidden="true" />Modo mesero</span>
+        <span className={m.modo} data-testid="mesero-encabezado">
+          <Tablet size={16} aria-hidden="true" />
+          {/* El rol mesero ya lo lee en la cabecera de su shell (MeseroShell); admin y cajero, aquí. */}
+          <span>{MODO_MESERO_INFO.encabezado}{!shellPropio && <span className={m.lema}>{` — ${MODO_MESERO_INFO.lema}`}</span>}</span>
+        </span>
         <p className={s.negocio}>{negocio}</p>
         <span className={m.barraDerecha}>
           {actual ? <span className={m.barraCuenta} data-testid="mesero-barra-cuenta">{actual.etiqueta}</span> : <span>Sin cuenta abierta</span>}
           <span className={m.ocultableVertical}>Tasa {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <HelpButton module="mesero" variante="barra" />
         </span>
       </header>
 

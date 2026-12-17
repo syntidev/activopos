@@ -346,8 +346,7 @@ test('en pantalla: el usuario bloqueado ve el mensaje del encargado', async ({ b
 test('"Registrar este equipo" cierra la sesión del administrador y deja la tableta en la pantalla de nombres', async ({ browser }) => {
   const boss = await adminContext(browser)
   const page = await boss.newPage()
-  await page.goto('/configuracion?tab=restaurante')
-  await page.getByRole('button', { name: 'Tabletas', exact: true }).click()
+  await page.goto('/configuracion?tab=equipo') // Tabletas del local: Equipo y accesos
   await page.getByLabel('Nombre de la tableta').fill('Tableta barra')
   await page.getByRole('button', { name: 'Registrar este equipo' }).click()
   await expect(page.getByRole('heading', { name: '¿Quién eres?' })).toBeVisible()
@@ -402,7 +401,7 @@ test('Usuarios: el bloqueado en tableta se ve con su etiqueta y "Reiniciar PIN" 
   await call(boss, 'PUT', '/api/restaurante/tabletas/pin', { user_id: blocked, pin: '1357' })
   sql(`INSERT INTO restaurante_tablet_attempts (tablet_id,user_id,failed_count,locked_until,lock_count) VALUES (${tabletId},${blocked},5,NULL,3) ON DUPLICATE KEY UPDATE failed_count=5, locked_until=NULL, lock_count=3`)
   const page = await boss.newPage()
-  await page.goto('/usuarios')
+  await page.goto('/usuarios') // redirige a Configuración › Equipo y accesos
   await expect(page.getByText('Bloqueado en tableta')).toHaveCount(1)
   const reset = page.getByRole('button', { name: /Reiniciar el PIN de Mesonero Tres/ })
   await expect(reset).toBeVisible()
@@ -496,8 +495,8 @@ test('capturas: nombres, teclado, salón con "Cambiar de usuario", panel de tabl
 
     const bossPage = await boss.newPage()
     await bossPage.setViewportSize(size)
-    await bossPage.goto('/configuracion?tab=restaurante')
-    await bossPage.getByRole('button', { name: 'Tabletas', exact: true }).click()
+    // Las Tabletas del local viven en Configuración › Equipo y accesos (junto a los usuarios y sus PIN).
+    await bossPage.goto('/configuracion?tab=equipo')
     await expect(bossPage.getByText('Tableta salón').first()).toBeVisible()
     await bossPage.getByRole('heading', { name: 'Tabletas del local' }).evaluate(el => el.scrollIntoView({ block: 'start' }))
     await noOverflow(bossPage)

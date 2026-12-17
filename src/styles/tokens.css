@@ -197,6 +197,7 @@
   --touch-min:          44px;
   /* Alto de la barra fija de compra de la ficha premium (botón táctil + su padding); el aviso de cookies sube esto para no taparla. */
   --barra-compra-alto:  calc(var(--touch-min) + var(--space-4));
+  --aviso-modos-w:      420px;   /* aviso de modos del POS (components/pos/AvisoModos) */
 
   /* Selector de precio Divisa (catálogo premium): pastillas de pago por tipo, badge Bs y radio del selector */
   --radius-toggle:      10px;
@@ -666,6 +667,20 @@
   --card-glow-shadow-dark:  0 0 14px rgba(var(--brand-rgb), 0.18);
   --card-glow-shadow-light: 0 2px 12px rgba(var(--brand-rgb), 0.1), 0 1px 3px rgba(0,0,0,0.04);
   --card-hero-shadow: 0 4px 16px rgba(var(--brand-rgb), 0.35), 0 1px 4px rgba(var(--brand-rgb), 0.5);
+
+  /* ── Configuración: color sutil por grupo del menú (los MISMOS de la barra lateral principal) ──
+     Mi negocio / Plan y sistema = SISTEMA (gris) · Vender y cobrar = VENTAS · Tickets e impresión = CAJA ·
+     Catálogo y carta = CATÁLOGO · Salón y cocina = Plano (VENTAS) · Equipo y accesos = morado de INTELIGENCIA.
+     Uso: punto/ícono, encabezado del grupo y fondo de la sección activa. Tinte de fondo <= 6 %. */
+  --cfg-negocio:  var(--color-text-secondary);
+  --cfg-vender:   var(--brand);
+  --cfg-tickets:  var(--color-success);
+  --cfg-catalogo: var(--cta);
+  --cfg-salon:    var(--brand);
+  --cfg-equipo:   rgb(var(--purple-rgb));
+  --cfg-plan:     var(--color-text-secondary);
+  --cfg-tinte:    6%;
+  --cfg-tinte-activo: 10%;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -901,6 +916,11 @@
   --card-glow-shadow-dark:  0 0 14px rgba(var(--brand-rgb), 0.18);
   --card-glow-shadow-light: 0 2px 12px rgba(var(--brand-rgb), 0.1), 0 1px 3px rgba(0,0,0,0.04);
   --card-hero-shadow: 0 4px 16px rgba(var(--brand-rgb), 0.35), 0 1px 4px rgba(var(--brand-rgb), 0.5);
+
+  /* Configuración por grupo: en oscuro el morado sube de luz (contraste sobre navy) y el tinte crece un poco para notarse. */
+  --cfg-equipo:   #A78BFA;
+  --cfg-tinte:    8%;
+  --cfg-tinte-activo: 16%;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -1748,4 +1768,13 @@
   --gen-foto-filete:   rgba(17, 24, 39, 0.08);
   --gen-fade-w:        32px;
   --gen-display-word:  0.08em;
+}
+
+/* Configuración por grupo: se recalculan dentro del panel para seguir el color del tema del negocio (data-color cambia
+   --brand en #dashboard-root), igual que los íconos de la barra lateral principal. */
+#dashboard-root {
+  --cfg-vender:   var(--brand);
+  --cfg-salon:    var(--brand);
+  --cfg-tickets:  var(--color-success);
+  --cfg-catalogo: var(--cta);
 }

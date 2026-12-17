@@ -71,14 +71,14 @@ test('Configuración > Empresa del catálogo estándar guarda el horario y el ca
   const token = await new SignJWT({ userId, businessId: bid, role: 'admin', name: 'ZZ P1 Admin' })
     .setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('1h').sign(new TextEncoder().encode(envValue('JWT_SECRET')))
   await page.context().addCookies([{ name: 'activopos_session', value: token, url: BASE }])
-  await page.goto('/configuracion')
-  await page.getByRole('button', { name: 'Empresa' }).first().click()
+  // El horario semanal del catálogo vive en Catálogo y carta › Textos y horario.
+  await page.goto('/configuracion?tab=vitrina')
   const dia = diaCaracas()
   await page.getByTestId('carta-cfg-agregar-' + dia).click()
   const largo = { lun: 'Lunes', mar: 'Martes', mie: 'Miércoles', jue: 'Jueves', vie: 'Viernes', sab: 'Sábado', dom: 'Domingo' }[dia]!
   await page.getByLabel(`${largo} abre, tramo 1`).fill('00:00')
   await page.getByLabel(`${largo} cierra, tramo 1`).fill('23:59')
-  await page.getByTestId('carta-cfg-guardar-horario').click()
+  await page.getByTestId('config-barra-guardar').getByRole('button', { name: 'Guardar cambios' }).click() // barra única de la sección
   await expect.poll(() => sql(`SELECT JSON_EXTRACT(settings, '$.carta_hours.${dia}') FROM businesses WHERE id=${bid}`)).toContain('23:59')
   await page.context().clearCookies()
   await page.goto(HOME)

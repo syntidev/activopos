@@ -13,7 +13,7 @@ const DEFAULT_IDLE = 5
 
 const lastUse = (iso: string | null): string => (iso ? new Date(iso).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : 'Todavía no se ha usado')
 
-/** Configuración › Restaurante › Tabletas: equipos del local donde el personal entra con su nombre y un PIN. */
+/** Configuración › Equipo y accesos › Tabletas del local: equipos del local donde el personal entra con su nombre y un PIN. */
 export function TabletasLocal() {
   const { toast } = useToast()
   const [tablets, setTablets] = useState<TabletDTO[] | null>(null)
@@ -56,7 +56,7 @@ export function TabletasLocal() {
   return (
     <div className={styles.root}>
       <header className={styles.head}><h2 className={styles.title}>Tabletas del local</h2></header>
-      <p className={styles.hint}>Una tableta del local muestra los nombres del personal. Cada quien toca su nombre, escribe su PIN de 4 números y entra directo. Los PIN se asignan en Usuarios. En cualquier otro equipo se sigue entrando con correo y contraseña.</p>
+      <p className={styles.hint}>Una tableta del local muestra los nombres del personal. Cada quien toca su nombre, escribe su PIN de 4 números y entra directo. Los PIN se asignan arriba, en Usuarios (botón «PIN» de cada persona). En cualquier otro equipo se sigue entrando con correo y contraseña.</p>
 
       <form className={styles.card} onSubmit={e => void register(e)} aria-labelledby="rs-tab-nueva">
         <h3 id="rs-tab-nueva" className={styles.cardTitle}>Usar este equipo como tableta del local</h3>

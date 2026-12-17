@@ -6,13 +6,14 @@ import { PLAN_LIMITS, type PlanTier } from '@/lib/plan-limits'
 import { loadSalon } from '@/lib/restaurante-server'
 import { rsFontClasses } from '../restaurante/scope'
 import { ConfiguracionView } from './ConfiguracionView'
+import { IDS_VIEJOS } from './secciones'
 
 export const metadata = {
   title: 'Configuración — ActivoPOS',
 }
 
 interface ConfiguracionPageProps {
-  /** ?tab=restaurante abre esa pestaña (lo usa el menú lateral › Restaurante › Configurar). */
+  /** ?tab=<sección> abre esa sección (secciones.ts). Ids del menú anterior (general, empresa, usuarios…) redirigen al nuevo. */
   searchParams?: { tab?: string; sec?: string }
 }
 
@@ -29,6 +30,10 @@ export default async function ConfiguracionPage({ searchParams }: ConfiguracionP
   if (session.role === 'cashier') {
     redirect('/escritorio')
   }
+
+  // Enlaces y marcadores del menú anterior: la URL queda con el id nuevo (recargar y compartir abren la sección correcta).
+  const viejo = searchParams?.tab ? IDS_VIEJOS[searchParams.tab] : undefined
+  if (viejo) redirect(`/configuracion?tab=${viejo}`)
 
   // Gate de plan (mismo mecanismo que access_theme) — se resuelve acá, server
   // side, para que la pestaña de Configuración ni se muestre sin el flag, en
@@ -56,7 +61,6 @@ export default async function ConfiguracionPage({ searchParams }: ConfiguracionP
       restauranteEnabled={restauranteEnabled}
       salon={salon}
       restauranteFontClass={restauranteEnabled ? rsFontClasses : ''}
-      initialTab={searchParams?.tab}
       initialSection={SECTIONS.find(x => x === searchParams?.sec)}
     />
   )

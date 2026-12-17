@@ -2,14 +2,14 @@
 
 import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChefHat, Delete, UtensilsCrossed, Wallet, ArrowLeft, type LucideIcon } from 'lucide-react'
+import { ChefHat, Delete, UtensilsCrossed, Wallet, ArrowLeft, Tablet, type LucideIcon } from 'lucide-react'
 import type { TabletUserDTO } from '@/types/restaurante'
 import styles from './tableta.module.css'
 
 const PIN_LENGTH = 4
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
-const ROLE_LABEL: Record<TabletUserDTO['role'], string> = { waiter: 'Mesonero', kitchen: 'Cocina', cashier: 'Caja' }
-const ROLE_ICON: Record<TabletUserDTO['role'], LucideIcon> = { waiter: UtensilsCrossed, kitchen: ChefHat, cashier: Wallet }
+const ROLE_LABEL: Record<TabletUserDTO['role'], string> = { waiter: 'Mesonero', kitchen: 'Cocina', cashier: 'Caja', mesero: 'Mesero' }
+const ROLE_ICON: Record<TabletUserDTO['role'], LucideIcon> = { waiter: UtensilsCrossed, kitchen: ChefHat, cashier: Wallet, mesero: Tablet }
 
 interface TabletaEntradaProps {
   tabletName: string

@@ -5,12 +5,17 @@ import { Button } from '@/components/ui/Button'
 import { Campo } from '@/components/ui/Campo'
 import { useToast } from '@/components/ui/Toast'
 import type { CobroPatch, CobroPrecios, CollectIn } from '@/lib/cobro-precios'
+import { esMetodoUsd } from '@/lib/payment-currency'
 import styles from '../configuracion.module.css'
+import { useGuardadoSeccion } from '../guardado'
 import own from './TabCobroPrecios.module.css'
 
-interface Props { businessId: number }
+/** 'precios' = Vender y cobrar › Precios y divisa; 'plantilla' = Catálogo y carta › Plantilla del catálogo. Mismo endpoint. */
+export type ParteCobro = 'precios' | 'plantilla'
 
-interface MethodRow { id: number; name: string; type: string; is_financing: boolean }
+interface Props { businessId: number; parte?: ParteCobro }
+
+interface MethodRow { id: number; name: string; type: string; currency: string; is_financing: boolean }
 interface Preview { name: string; full_usd: number; divisa_usd: number | null }
 const TEMPLATE_LABEL = { generic: 'Clásica', premium: 'Premium', carta: 'Carta' } as const
 
@@ -70,7 +75,7 @@ function PreviewBox({ form, preview, rate }: { form: CobroPrecios; preview: Prev
   )
 }
 
-export function TabCobroPrecios({ businessId: _b }: Props) {
+export function TabCobroPrecios({ businessId: _b, parte = 'precios' }: Props) {
   const { toast } = useToast()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [form, setForm] = useState<CobroPrecios | null>(null)
@@ -98,33 +103,33 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
 
   useEffect(() => { void load() }, [load])
 
-  if (error) return <p role="alert">{error}</p>
-  if (!loaded || !form) return <p className={own.muted}>Cargando…</p>
-
-  const base = loaded.config
   const patch: CobroPatch = {}
+  let venceValida = true
+  let ddValido = true
+  if (loaded && form) {
+  const base = loaded.config
   if (form.collect_in !== base.collect_in) patch.collect_in = form.collect_in
   if (form.divisa_enabled !== base.divisa_enabled) patch.divisa_enabled = form.divisa_enabled
   if (form.cashea_enabled !== base.cashea_enabled) patch.cashea_enabled = form.cashea_enabled
   if (form.catalog_price_display !== base.catalog_price_display) patch.catalog_price_display = form.catalog_price_display
   if (form.template !== base.template) patch.template = form.template
   if (JSON.stringify([...form.divisa_method_ids].sort()) !== JSON.stringify([...base.divisa_method_ids].sort())) patch.divisa_method_ids = form.divisa_method_ids
-  const venceValida = /^\d{1,3}$/.test(venceTxt.trim()) && Number(venceTxt) <= VENCE_MAX
+  venceValida = /^\d{1,3}$/.test(venceTxt.trim()) && Number(venceTxt) <= VENCE_MAX
   const venceHoras = venceValida ? Number(venceTxt) : null
   if (venceHoras !== null && venceHoras !== base.pedido_vence_horas) patch.pedido_vence_horas = venceHoras
   const ddPct = /^\d{1,2}(\.\d{1,2})?$/.test(ddPctTxt.trim()) && Number(ddPctTxt) >= 1 && Number(ddPctTxt) <= 90 ? Number(ddPctTxt) : null
-  const ddValido = !form.descuento_divisa.activo || ddPct !== null
+  ddValido = !form.descuento_divisa.activo || ddPct !== null
   if (ddValido && (form.descuento_divisa.activo !== base.descuento_divisa.activo || (ddPct ?? null) !== base.descuento_divisa.pct)) {
     patch.descuento_divisa = { activo: form.descuento_divisa.activo, pct: ddPct ?? (ddPctTxt.trim() === '' ? null : base.descuento_divisa.pct) }
   }
-  const dirty = Object.keys(patch).length > 0
+  }
+  // Cada parte guarda solo sus claves: la plantilla vive en Catálogo y carta, el resto en Precios y divisa.
+  if (parte === 'plantilla') { for (const k of Object.keys(patch) as Array<keyof CobroPatch>) if (k !== 'template') delete patch[k] }
+  else delete patch.template
+  // Un texto inválido también cuenta como cambio pendiente: la barra aparece, deshabilitada, con «Revisa los campos marcados».
+  const dirty = Object.keys(patch).length > 0 || (parte === 'precios' && (!venceValida || !ddValido))
 
-  const set = (p: Partial<CobroPrecios>): void => setForm({ ...form, ...p })
-  const toggleMethod = (id: number): void => set({
-    divisa_method_ids: form.divisa_method_ids.includes(id) ? form.divisa_method_ids.filter(x => x !== id) : [...form.divisa_method_ids, id],
-  })
-
-  const save = async (): Promise<void> => {
+  const save = async (): Promise<boolean> => {
     setSaving(true)
     try {
       const res = await fetch('/api/config/cobro-precios', {
@@ -132,25 +137,59 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
       })
       const j = await res.json() as { error?: string }
       if (!res.ok) throw new Error(j.error ?? 'No se pudo guardar')
-      toast('Cobro y precios guardado', 'success')
+      toast(parte === 'plantilla' ? 'Plantilla guardada' : 'Precios y divisa guardado', 'success')
       await load()
+      return true
     } catch (e) {
       toast(e instanceof Error ? e.message : 'No se pudo guardar', 'error')
+      return false
     } finally {
       setSaving(false)
     }
   }
+  const enBarra = useGuardadoSeccion(`cobro-${parte}`, dirty, save, venceValida && ddValido)
 
-  const divisaMethods = loaded.methods.filter(m => !m.is_financing)
+  if (error) return <p role="alert">{error}</p>
+  if (!loaded || !form) return <p className={own.muted}>Cargando…</p>
+
+  const set = (p: Partial<CobroPrecios>): void => setForm({ ...form, ...p })
+  const toggleMethod = (id: number): void => set({
+    divisa_method_ids: form.divisa_method_ids.includes(id) ? form.divisa_method_ids.filter(x => x !== id) : [...form.divisa_method_ids, id],
+  })
+
+  // Solo métodos en dólares: un método en Bs nunca cuenta como divisa (esMetodoDivisa lo ignora), así que no se ofrece.
+  const divisaMethods = loaded.methods.filter(m => !m.is_financing && esMetodoUsd(m))
+  const guardarPropio = !enBarra && (
+    <div className={styles.saveRow}>
+      <Button variant="primary" onClick={() => { void save() }} loading={saving} disabled={!dirty || !venceValida || !ddValido}>Guardar cambios</Button>
+    </div>
+  )
+
+  if (parte === 'plantilla') {
+    return (
+      <div data-testid="tab-plantilla">
+        <section className={styles.formCard} data-ajuste="plantilla">
+          <h3 className={styles.formCardTitle}>Plantilla del catálogo</h3>
+          <p className={styles.formCardHint}>El diseño que ven tus clientes. «Premium» muestra el selector de moneda y la ficha completa.</p>
+          <div className={own.options} role="radiogroup" aria-label="Plantilla del catálogo">
+            {(['generic', 'premium', 'carta'] as const).filter(t => t !== 'carta' || loaded.carta_available).map(t => (
+              <button key={t} type="button" role="radio" aria-checked={form.template === t} className={own.option}
+                data-testid={`cp-template-${t}`} onClick={() => set({ template: t })}>{TEMPLATE_LABEL[t]}</button>
+            ))}
+          </div>
+        </section>
+        {guardarPropio}
+      </div>
+    )
+  }
   const eff = effectiveOf(form)
 
   return (
     <div data-testid="tab-cobro-precios">
-      <h2 className={styles.pageTitle}>Cobro y precios</h2>
-      <p className={styles.pageSubtitle}>Aquí decides cómo cobra tu negocio. Los cambios se aplican al catálogo, la ficha, el carrito y el POS.</p>
-
+      <p className={styles.formCardHint}>Aquí decides cómo cobra tu negocio. Los cambios se aplican al catálogo, la ficha, el carrito y el POS.</p>
+      <div className={styles.sectionsGrid}>
       {/* 1. Moneda */}
-      <section className={styles.formCard}>
+      <section className={styles.formCard} data-ajuste="cp-moneda">
         <h3 className={styles.formCardTitle}>1. Moneda</h3>
         <div className={styles.toggleRow}>
           <div>
@@ -180,7 +219,7 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
       </section>
 
       {/* 2. Precio Divisa */}
-      <section className={styles.formCard}>
+      <section className={styles.formCard} data-ajuste="cp-divisa">
         <h3 className={styles.formCardTitle}>2. Precio Divisa</h3>
         <div className={styles.toggleRow}>
           <div>
@@ -193,7 +232,7 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
       </section>
 
       {/* 3. Cashea */}
-      <section className={styles.formCard}>
+      <section className={styles.formCard} data-ajuste="cp-cashea">
         <h3 className={styles.formCardTitle}>3. Cashea / financiamiento</h3>
         <div className={styles.toggleRow}>
           <div>
@@ -206,13 +245,13 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
       </section>
 
       {/* 4. Métodos Divisa */}
-      <section className={styles.formCard}>
+      <section className={styles.formCard} data-ajuste="cp-metodos">
         <h3 className={styles.formCardTitle}>4. Métodos Divisa</h3>
-        <p className={styles.formCardHint}>Los medios de pago que cuentan como Divisa: aparecen como «Paga con» junto al precio Divisa y son los que activan el descuento por pago en divisa en el cobro.</p>
+        <p className={styles.formCardHint}>Los medios de pago en dólares que cuentan como Divisa: aparecen como «Paga con» junto al precio Divisa y son los que activan el descuento por pago en divisa en el cobro. Solo se listan métodos en $.</p>
         {divisaMethods.length === 0 ? (
-          <p className={own.muted}>No hay medios de cobro activos. Créalos en «Medios de Cobro».</p>
+          <p className={own.muted}>No hay medios de cobro activos en dólares. Créalos (o marca su moneda en $) en «Medios de cobro».</p>
         ) : (
-          <ul className={own.methods} aria-label="Métodos Divisa">
+          <ul className={own.methods} aria-label="Métodos Divisa" data-testid="cp-metodos-divisa">
             {divisaMethods.map(m => (
               <li key={m.id}>
                 <label className={own.method}>
@@ -225,21 +264,9 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
         )}
       </section>
 
-      {/* 5. Plantilla */}
-      <section className={styles.formCard}>
-        <h3 className={styles.formCardTitle}>5. Plantilla del catálogo</h3>
-        <p className={styles.formCardHint}>El diseño que ven tus clientes. «Premium» muestra el selector de moneda y la ficha completa.</p>
-        <div className={own.options} role="radiogroup" aria-label="Plantilla del catálogo">
-          {(['generic', 'premium', 'carta'] as const).filter(t => t !== 'carta' || loaded.carta_available).map(t => (
-            <button key={t} type="button" role="radio" aria-checked={form.template === t} className={own.option}
-              data-testid={`cp-template-${t}`} onClick={() => set({ template: t })}>{TEMPLATE_LABEL[t]}</button>
-          ))}
-        </div>
-      </section>
-
-      {/* 6. Pedidos web sin pago */}
-      <section className={styles.formCard}>
-        <h3 className={styles.formCardTitle}>6. Pedidos web sin pago</h3>
+      {/* 5. Pedidos web sin pago */}
+      <section className={styles.formCard} data-ajuste="cp-vence">
+        <h3 className={styles.formCardTitle}>5. Pedidos web sin pago</h3>
         <Campo
           label="Los pedidos web sin pago se cancelan solos a las __ horas (0 = nunca)"
           hint={`Un pedido del catálogo o la carta aparta inventario al crearse. Si nadie lo cobra ni lo cancela en ese plazo, se cancela solo como «Vencido sin pago» y libera esa reserva. 0 = nunca se cancela solo. Máximo ${VENCE_MAX} horas (30 días).`}
@@ -256,8 +283,8 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
       </section>
 
       {/* 7. Descuento por pago en divisa (en el cobro del POS) */}
-      <section className={styles.formCard} data-testid="cp-descuento-divisa">
-        <h3 className={styles.formCardTitle}>7. Descuento por pago en divisa</h3>
+      <section className={styles.formCard} data-testid="cp-descuento-divisa" data-ajuste="cp-descuento">
+        <h3 className={styles.formCardTitle}>6. Descuento por pago en divisa</h3>
         <div className={styles.toggleRow}>
           <div>
             <p className={styles.toggleLabel}>Ofrecer descuento al pagar en divisa real</p>
@@ -283,9 +310,8 @@ export function TabCobroPrecios({ businessId: _b }: Props) {
         )}
       </section>
 
-      <div className={styles.saveRow}>
-        <Button variant="primary" onClick={() => { void save() }} loading={saving} disabled={!dirty || !venceValida || !ddValido}>Guardar cambios</Button>
       </div>
+      {guardarPropio}
     </div>
   )
 }

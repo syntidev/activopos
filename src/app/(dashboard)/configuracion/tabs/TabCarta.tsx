@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { ImageUp } from 'lucide-react'
 import { useToast } from '@/components/ui/Toast'
@@ -161,10 +162,12 @@ export function TabCarta() {
       <HorarioSemanal ayuda="Hora de Caracas. Un día sin tramos aparece como cerrado; puedes poner varios tramos (ej. almuerzo y cena)." />
 
       <section className={styles.formCard} aria-labelledby="carta-imagenes">
-        <h3 className={styles.formCardTitle} id="carta-imagenes"><ImageUp size={16} aria-hidden="true" />Logo y portadas</h3>
-        <p className={own.etiqueta}>Logo (se muestra en círculo)</p>
-        <ImageField label="Logo del negocio" hideLabel value={imagenes.logo_path} onChange={u => guardarImagen('logo_path', u)} uploadType="logo" removable layout="inline"
-          boxClassName={own.logoCaja} alt="Logo del negocio" emptyContent={<span className={own.vacio}>Logo</span>} />
+        <h3 className={styles.formCardTitle} id="carta-imagenes" data-ajuste="portadas"><ImageUp size={16} aria-hidden="true" />Portadas</h3>
+        {/* Logo ÚNICO: vive en Mi negocio › Datos del negocio (antes estaba duplicado aquí). La carta lo muestra en círculo. */}
+        <p className={own.ayuda} data-testid="carta-logo-unico">
+          Logo: {imagenes.logo_path ? 'la carta usa' : 'aún no subes'} el logo del negocio. Se cambia en{' '}
+          <Link href="/configuracion?tab=negocio" className={own.enlace}>Mi negocio › Datos del negocio</Link>.
+        </p>
         <p className={own.etiqueta}>Portada (si subes varias, se muestran como carrusel)</p>
         {(['catalog_cover_path', 'catalog_cover_path_2', 'catalog_cover_path_3'] as const).map((campo, i) => (
           <div key={campo} className={own.portada}>

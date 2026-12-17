@@ -48,3 +48,19 @@
 
 /* Pantallas con barra de acciones fija al pie: el botón queda por encima de ella. */
 .helpBtn.lifted { bottom: 92px; }
+
+/* Variante dentro de la barra oscura del Modo Caja / Modo mesero: no flota (taparía Marchar y Cobrar). */
+.enBarra {
+  flex-shrink: 0;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border-radius: var(--radius-full);
+  border: 0;
+  background: var(--pos-navy-pill);
+  color: var(--pos-on-navy);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.enBarra:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-on-navy); outline-offset: var(--ctl-focus-offset); }

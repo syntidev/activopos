@@ -22,6 +22,7 @@ import { useComanda } from './useComanda'
 import { SepararCaja } from './SepararCaja'
 import { NuevaCuenta } from './NuevaCuenta'
 import type { CuentaFila, Seleccion } from './tipos'
+import { HelpButton } from '@/components/help/HelpButton'
 import s from './ModoCaja.module.css'
 
 /* ── Etiqueta de la cuenta en "Cobradas hoy" ──────────────────────────────────────────────────────────
@@ -435,11 +436,14 @@ export function ModoCaja(props: ModoCajaProps) {
           </button>
           <p className={s.negocio}>{datos?.negocio ?? negocio}</p>
         </>}
-        fin={datos?.caja ? (
-          <span className={`${s.barraDato} ${s.barraDatoCorto} ${s.ocultableTableta}`}>
-            <span className={s.puntoCaja} aria-hidden="true" /><span>Caja abierta · {datos.caja.usuario} · {horaCaja}</span>
-          </span>
-        ) : null}
+        fin={<>
+          {datos?.caja ? (
+            <span className={`${s.barraDato} ${s.barraDatoCorto} ${s.ocultableTableta}`}>
+              <span className={s.puntoCaja} aria-hidden="true" /><span>Caja abierta · {datos.caja.usuario} · {horaCaja}</span>
+            </span>
+          ) : null}
+          <HelpButton module="pos" variante="barra" />
+        </>}
       />
 
       <div className={s.cuerpo}>

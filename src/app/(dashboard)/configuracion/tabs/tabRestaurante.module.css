@@ -12,6 +12,9 @@
   min-width: 0;
 }
 @media (max-width: 759px) { .scope { padding: var(--space-4); } }
+/* El marco del módulo es siempre claro: los títulos heredan su tinta (globals.css los pinta con el color del tema y en
+   oscuro quedaban blancos sobre claro). */
+.scope :is(h1, h2, h3, h4) { color: inherit; }
 
 .subnav {
   display: flex; gap: 2px; padding: 3px; width: fit-content; max-width: 100%;

@@ -163,7 +163,7 @@ test('0B — píldora: "Manual" en ámbar con ambos valores (>2 %), Configuraci�
   sql(`UPDATE businesses SET rate_source='manual' WHERE id=${BID}`)
   await login(page, 'admin')
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/configuracion?tab=general')
+  await page.goto('/configuracion?tab=tasa')
   const pill = page.getByTestId('rate-pill')
   await expect(pill).toHaveAttribute('data-alerta', 'true')
   await expect(pill).toContainText('Manual 919,82 · BCV 939,56')

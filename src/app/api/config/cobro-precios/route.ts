@@ -30,7 +30,7 @@ export async function GET() {
     prisma.paymentMethod.findMany({
       where:   { business_id: auth.businessId, is_active: true },
       orderBy: { sort_order: 'asc' },
-      select:  { id: true, name: true, type: true, is_financing: true },
+      select:  { id: true, name: true, type: true, currency: true, is_financing: true },
     }),
     // vista previa con productos REALES: se prefiere uno con precio Divisa válido
     prisma.product.findMany({

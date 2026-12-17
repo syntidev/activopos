@@ -258,16 +258,17 @@ test('K01 — el interruptor vive en su propia sección "Punto de venta"; el lí
   await page.goto('/configuracion?tab=general')
   const sec = page.getByTestId('config-punto-venta')
   await expect(sec).toBeVisible({ timeout: 30_000 })
-  await expect(sec.getByRole('heading', { name: 'Punto de venta' })).toBeVisible()
+  // ?tab=general (id viejo) llega a Vender y cobrar › Punto de venta.
+  await expect(page).toHaveURL(/tab=punto-venta$/)
+  await expect(page.getByRole('heading', { name: 'Punto de venta', level: 1 })).toBeVisible()
   await expect(sec.getByRole('button', { name: 'Modo Caja restaurante: cuentas en lista' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(sec.getByLabel('Máximo de tickets abiertos simultáneos')).toBeDisabled()
-  await expect(sec.getByRole('button', { name: 'Guardar límite' })).toBeDisabled()
+  await expect(page.getByLabel('Máximo de tickets abiertos simultáneos')).toBeDisabled()
+  await expect(page.getByTestId('config-barra-guardar')).toHaveCount(0)
   await sec.scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(CAPTURAS, 'modo-caja-config-1440.png') })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/configuracion?tab=general')
-  // Teléfono: Configuración abre en la lista de secciones; se entra a General.
-  if (!(await sec.isVisible())) await page.getByRole('button', { name: 'General' }).or(page.getByRole('link', { name: 'General' })).first().click()
+  // Teléfono: con ?tab= la sección abre directo, a pantalla completa (sin pasar por la lista).
   await expect(sec).toBeVisible({ timeout: 30_000 })
   await sec.scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(CAPTURAS, 'modo-caja-config-390.png') })

@@ -52,14 +52,14 @@ async function pedir(page: Page): Promise<number> {
 
 async function abrirCobroPrecios(page: Page): Promise<void> {
   await page.goto('/configuracion')
-  await page.locator('[data-tab="cobroprecios"]').first().click()
+  await page.locator('[data-tab="precios"]').first().click()
   await expect(page.getByTestId('cp-pedido-vence-horas')).toBeVisible({ timeout: 30_000 })
 }
 
 async function guardarHoras(page: Page, horas: string): Promise<void> {
   await page.getByTestId('cp-pedido-vence-horas').fill(horas)
   const guardado = page.waitForResponse(r => r.url().includes('/api/config/cobro-precios') && r.request().method() === 'PATCH')
-  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await page.getByTestId('config-barra-guardar').getByRole('button', { name: 'Guardar cambios' }).click()
   expect((await guardado).status()).toBe(200)
 }
 
@@ -90,7 +90,7 @@ test('1 · desde la UI: 2 h → GET lo devuelve y un pedido de hace 3 h vence; 0
   expect(estado(p)).toBe('cancelled')
 
   await page.reload()
-  await page.locator('[data-tab="cobroprecios"]').first().click()
+  await page.locator('[data-tab="precios"]').first().click()
   await expect(page.getByTestId('cp-pedido-vence-horas')).toHaveValue('2')
   await guardarHoras(page, '0')
   expect(ajuste('pedido_vence_horas')).toBe('0')
@@ -114,7 +114,7 @@ test('2 · sin admin → 403; fuera de rango → 400 con issues; texto inválido
 
   await abrirCobroPrecios(page)
   await page.getByTestId('cp-pedido-vence-horas').fill('900')
-  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  await expect(page.getByTestId('config-barra-guardar').getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
 })
 
 test('3 · el PATCH fusiona: no borra cobro_precios, search_synonyms ni pos_modo_cuentas', async ({ page }) => {

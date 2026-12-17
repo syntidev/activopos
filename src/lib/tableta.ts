@@ -24,13 +24,13 @@ export const IDLE_MIN = 1
 export const IDLE_MAX = 60
 export const IDLE_DEFAULT = 5
 
-/** Roles que pueden entrar con PIN: los de salón, cocina y caja. Nunca el administrador. */
-export const PIN_ROLES = ['waiter', 'kitchen', 'cashier'] as const
+/** Roles que pueden entrar con PIN: salón (mesonero), cocina, caja y el mesero del Modo mesero. Nunca el administrador. */
+export const PIN_ROLES = ['waiter', 'kitchen', 'cashier', 'mesero'] as const
 export type PinRole = (typeof PIN_ROLES)[number]
 export const isPinRole = (role: string): role is PinRole => (PIN_ROLES as readonly string[]).includes(role)
 
 /** Pantalla a la que llega cada rol al entrar (la lista blanca del middleware decide el resto). */
-export const HOME_BY_ROLE: Record<PinRole, string> = { waiter: '/restaurante/mesas', kitchen: '/kds', cashier: '/pos' }
+export const HOME_BY_ROLE: Record<PinRole, string> = { waiter: '/restaurante/mesas', kitchen: '/kds', cashier: '/pos', mesero: '/mesero' }
 
 export const pinSchema = z.string().regex(/^\d{4}$/, 'El PIN son 4 números')
 export const tabletCreateSchema = z.object({

@@ -1,0 +1,197 @@
+/* Tu catálogo, tu estilo — fondo alterno (--mkt-bg-alt). Bento de 3 celdas con capturas reales de las plantillas;
+   en teléfono, fila deslizable. Extras en fila de 4 sin tarjetas. Solo tokens. */
+
+.section {
+  padding: 96px 0;
+  background: var(--mkt-bg-alt);
+}
+
+.container {
+  max-width: min(1140px, 90vw);
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 5vw, 3rem);
+}
+
+.head {
+  max-width: 720px;
+  margin-bottom: 40px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4.5vw, 44px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--mkt-text-1);
+  text-wrap: balance;
+  margin: 0 0 12px;
+}
+
+.subtitle {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--mkt-text-2);
+  max-width: 52ch;
+  margin: 0;
+}
+
+/* ── Bento (≥768 px) ── */
+.bento { display: none; }
+
+@media (min-width: 768px) {
+  .bento {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 24px;
+    margin-bottom: 56px;
+  }
+}
+
+.celda {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.celda_premium { grid-column: 1; grid-row: 1; }
+.celda_generic { grid-column: 1; grid-row: 2; }
+.celda_carta   { grid-column: 2; grid-row: 1 / span 2; }
+
+.captura {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--mkt-shot-radius);
+  box-shadow: var(--mkt-shot-shadow), 0 0 0 1px var(--mkt-shot-ring);
+  background: var(--mkt-card);
+}
+
+/* La Carta (captura de teléfono) llena el alto de las dos filas mostrando la parte de arriba. */
+.capturaAlta {
+  flex: 1 1 auto;
+  height: 0;
+  min-height: 320px;
+  object-fit: cover;
+  object-position: top;
+}
+
+.pie {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nombre {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--mkt-text-1);
+}
+
+.texto {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--mkt-text-2);
+  text-wrap: pretty;
+}
+
+/* ── Teléfono (<768 px): fila deslizable ── */
+.riel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(72%, 260px);
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  margin: 0 calc(-1 * clamp(1.25rem, 5vw, 3rem)) 40px;
+  padding: 4px clamp(1.25rem, 5vw, 3rem) 20px;
+  scrollbar-width: none;
+}
+
+.riel::-webkit-scrollbar { display: none; }
+
+.riel:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+@media (min-width: 768px) {
+  .riel { display: none; }
+}
+
+.rielItem {
+  margin: 0;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.capturaRiel {
+  aspect-ratio: 585 / 1100;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* ── Extras ── */
+.extras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+@media (min-width: 640px) {
+  .extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+  .extras { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+}
+
+.extra {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-lg);
+  background: var(--mkt-card);
+  color: var(--brand);
+  box-shadow: var(--shadow-card-elevated);
+}
+
+.extraTitulo {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--mkt-text-1);
+  margin: 2px 0 4px;
+}
+
+.extraTexto {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--mkt-text-2);
+  margin: 0;
+}
+
+.nota {
+  margin: 36px 0 0;
+  font-size: 13px;
+  color: var(--mkt-text-3);
+}

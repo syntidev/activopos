@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     'Sistema de punto de venta e inventario diseñado para PYMES venezolanas. Control en tiempo real, precios en USD y Bs, catálogo público y más.',
   keywords: [
     'POS Venezuela', 'punto de venta', 'inventario PYME', 'sistema de ventas Venezuela',
-    'control de caja', 'catálogo digital', 'facturación Venezuela',
+    'control de caja', 'catálogo digital', 'POS restaurante Venezuela', 'modo mesero tableta',
   ],
   authors: [{ name: 'synti.dev' }],
   openGraph: {

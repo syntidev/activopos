@@ -13,21 +13,34 @@ import SegmentsSection from '@/components/marketing/sections/SegmentsSection'
 import PricingSection from '@/components/marketing/sections/PricingSection'
 import TestimonialsSection from '@/components/marketing/sections/TestimonialsSection'
 import FinalCTASection from '@/components/marketing/sections/FinalCTASection'
+import CobroVenezuelaSection from '@/components/marketing/sections/CobroVenezuelaSection'
+import RestaurantesSection from '@/components/marketing/sections/RestaurantesSection'
+import CatalogoPlantillasSection from '@/components/marketing/sections/CatalogoPlantillasSection'
+import { COBRO_PUNTOS, PLANTILLAS, RESTAURANTE_NOTA_PLAN, RESTAURANTE_PUNTOS } from '@/lib/landing-novedades'
 import LandingAnimations from '@/components/marketing/LandingAnimations'
 import styles from './page.module.css'
 
+// SEO: título y descripción con lo que hoy hace el sistema (tiendas, restaurantes y cafés; cobro en $ y Bs; catálogo).
+const META_DESCRIPCION =
+  'Cobra en dólares y bolívares con la tasa BCV, toma pedidos en tableta, manda a cocina y vende por WhatsApp con tu catálogo. El POS hecho para Venezuela.'
+
 export const metadata: Metadata = {
-  title: 'El POS para negocios que andan activos',
-  description:
-    'POS táctil, BCV automático, catálogo digital, variantes por especificación y cotización de servicios. Diseñado para Venezuela.',
+  title: 'POS para tiendas, restaurantes y cafés en Venezuela',
+  description: META_DESCRIPCION,
   alternates: {
     canonical: 'https://activopos.com',
   },
   openGraph: {
-    title: 'ActivoPOS — El POS para negocios que andan activos',
-    description: 'Sistema de punto de venta e inventario para PYMES venezolanas.',
+    title: 'ActivoPOS — POS para tiendas, restaurantes y cafés en Venezuela',
+    description: META_DESCRIPCION,
     url: 'https://activopos.com/',
     images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'ActivoPOS — El POS para negocios que andan activos' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'ActivoPOS — POS para tiendas, restaurantes y cafés en Venezuela',
+    description: META_DESCRIPCION,
+    images: ['/og-image.png'],
   },
 }
 
@@ -79,6 +92,11 @@ const SOFTWARE_APPLICATION_JSON_LD = {
   description: 'POS SaaS multimoneda para negocios venezolanos. Ventas, inventario, catálogo digital con checkout por WhatsApp, finanzas y reportes. Funciona desde el celular sin hardware adicional.',
   url: 'https://activopos.com',
   inLanguage: 'es-VE',
+  // Mismas funciones que muestran las secciones de la portada (src/lib/landing-novedades.ts), cada una respaldada por el código.
+  featureList: [
+    ...COBRO_PUNTOS, ...RESTAURANTE_PUNTOS,
+    ...PLANTILLAS.map(p => ({ titulo: `Catálogo con plantilla ${p.nombre}` })),
+  ].map(p => p.titulo),
   offers: [
     {
       '@type': 'Offer',
@@ -162,6 +180,14 @@ const FAQ_PAGE_JSON_LD = {
     },
     {
       '@type': 'Question',
+      name: '¿ActivoPOS sirve para restaurantes y cafés?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: `Sí. El Modo Caja lleva una cuenta por mesa o por nombre, marcha a cocina con comanda y separa la cuenta. El Modo mesero en tableta toma pedidos con PIN y no cobra. ${RESTAURANTE_NOTA_PLAN} Además: Antonio recuerda los rituales de servicio, el cliente deja su opinión con el QR del ticket y puedes mandar el comprobante por WhatsApp.`,
+      },
+    },
+    {
+      '@type': 'Question',
       name: '¿ActivoPOS funciona en Venezuela con Pago Móvil?',
       acceptedAnswer: {
         '@type': 'Answer',
@@ -212,6 +238,9 @@ export default async function LandingPage() {
       <LivePulseSection />
       <TickerSection />
       <FeatureListBentoSection />
+      <CobroVenezuelaSection />
+      <RestaurantesSection />
+      <CatalogoPlantillasSection />
       <SegmentsSection />
       <PricingSection bcvRate={subscriptionRate} />
       <KdsOferta bcvRate={subscriptionRate} compacta />

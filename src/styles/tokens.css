@@ -16,6 +16,11 @@
   --navy:               #1E3A5F;
   --sand:               #FBF3E7;
   --sand-light:         #FFEBC2;
+  /* Capturas reales de la app en la landing (feat/landing-novedades): marco, sombra y tinta sobre Sand. */
+  --mkt-shot-radius:    14px;
+  --mkt-shot-shadow:    0 18px 44px rgba(13, 27, 46, 0.16), 0 2px 6px rgba(13, 27, 46, 0.08);
+  --mkt-shot-ring:      rgba(13, 27, 46, 0.08);
+  --sand-ink:           #8A4B08; /* 5.8:1 sobre --sand-light, 6.2:1 sobre --sand (WCAG AA) */
 
   /* ── Marketing SEO segment landings (Linear/Stripe-calm) ── */
   --mkt-bg:             #F4F6FB;

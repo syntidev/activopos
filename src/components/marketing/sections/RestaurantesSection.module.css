@@ -1,0 +1,204 @@
+/* Para restaurantes y cafés — bloque Sand a todo el ancho (BUILD_SPEC §1: Sand = utilidad práctica). Capturas reales con
+   marco y sombra; 6 puntos sin tarjetas (ícono + título + texto). Solo tokens. */
+
+.section {
+  padding: 96px 0;
+  background: var(--sand);
+}
+
+.container {
+  max-width: min(1140px, 90vw);
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 5vw, 3rem);
+}
+
+.head {
+  max-width: 900px;
+  margin-bottom: 40px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4.5vw, 44px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--mkt-text-1);
+  text-wrap: balance;
+  margin: 0 0 12px;
+}
+
+.subtitle {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--mkt-text-2);
+  max-width: 56ch;
+  margin: 0;
+}
+
+/* ── Galería de escritorio: caja grande; debajo tableta (2/3) y opinión en teléfono (1/3) ── */
+.galeria {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .galeria {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 28px 24px;
+    margin-bottom: 56px;
+  }
+}
+
+.principal { grid-column: 1 / -1; }
+
+.principal,
+.mesero,
+.opinion {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.captura {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--mkt-shot-radius);
+  box-shadow: var(--mkt-shot-shadow), 0 0 0 1px var(--mkt-shot-ring);
+  background: var(--mkt-card);
+}
+
+/* La opinión es una captura de teléfono: se recorta a la altura de la tableta (misma fila) mostrando la parte de arriba. */
+.opinion .capturaTelefono {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: top;
+}
+
+.pie {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sand-ink);
+  font-weight: 500;
+}
+
+/* ── Teléfono: fila deslizable de capturas de teléfono ── */
+.riel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(72%, 260px);
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  margin: 0 calc(-1 * clamp(1.25rem, 5vw, 3rem)) 40px;
+  padding: 4px clamp(1.25rem, 5vw, 3rem) 20px;
+  scrollbar-width: none;
+}
+
+.riel::-webkit-scrollbar { display: none; }
+
+.riel:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+@media (min-width: 768px) {
+  .riel { display: none; }
+}
+
+.rielItem {
+  margin: 0;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rielItem .capturaTelefono {
+  aspect-ratio: 585 / 1100;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* ── Puntos: 3 columnas en escritorio, 2 en tableta, 1 en teléfono. Sin tarjetas. ── */
+.puntos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+@media (min-width: 640px) {
+  .puntos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 28px; }
+}
+
+@media (min-width: 1024px) {
+  .puntos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 40px; }
+}
+
+.punto {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-lg);
+  background: var(--sand-light);
+  color: var(--sand-ink);
+  margin-bottom: 4px;
+}
+
+.puntoTitulo {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--mkt-text-1);
+  margin: 0;
+}
+
+.puntoTexto {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--mkt-text-2);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.nota {
+  margin: 48px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--mkt-text-2);
+}
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.enlace:hover { text-decoration: underline; }
+
+.enlace:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}

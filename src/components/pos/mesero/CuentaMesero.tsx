@@ -69,9 +69,9 @@ export function CuentaMesero(props: CuentaMeseroProps) {
 
   return (
     <>
-      <div className={`${s.cabezaColumna} ${s.cuentaCabecera}`}>
+      <div className={`${s.cabezaColumna} ${s.cuentaCabecera} ${m.cabecera}`}>
         <div className={s.cuentaTituloFila}>
-          <h2 className={s.cuentaTitulo}><span data-testid="mesero-cuenta-titulo">{etiqueta}</span></h2>
+          <h2 className={`${s.cuentaTitulo} ${m.titulo}`}><span data-testid="mesero-cuenta-titulo">{etiqueta}</span></h2>
         </div>
         <div className={s.cuentaMetaFila}>
           <span className={s.cuentaMeta}>{meta}</span>
@@ -102,7 +102,7 @@ export function CuentaMesero(props: CuentaMeseroProps) {
               const clave = claveLinea(plato.product_id, plato.variant_id)
               const marchados = enCocina(plato)
               return (
-                <li key={clave} className={`${s.linea} ${s.lineaEntra}`} data-testid="mesero-linea">
+                <li key={clave} className={`${s.linea} ${s.lineaEntra} ${m.linea}`} data-testid="mesero-linea">
                   <div className={s.lineaPrincipal}>
                     <span className={s.lineaNombre}>
                       {cantidadTexto(plato)} × {plato.product_name}
@@ -160,12 +160,12 @@ export function CuentaMesero(props: CuentaMeseroProps) {
         )}
       </div>
 
-      <div className={s.pie}>
-        <div className={s.totales}>
-          <span className={s.totalRotulo}>Total de la cuenta</span>
+      <div className={`${s.pie} ${m.pie}`}>
+        <div className={`${s.totales} ${m.totales}`}>
+          <span className={`${s.totalRotulo} ${m.totalRotulo}`}>Total de la cuenta</span>
           <motion.span
             key={totals.total_usd.toFixed(2)}
-            className={s.totalUsd}
+            className={`${s.totalUsd} ${m.totalUsd}`}
             data-testid="mesero-total"
             initial={reducir ? false : { opacity: 0.2, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -173,7 +173,7 @@ export function CuentaMesero(props: CuentaMeseroProps) {
           >
             {formatUsd(totals.total_usd)}
           </motion.span>
-          <span className={s.totalBs}>{rate > 0 ? formatBs(totals.total_bs) : 'Cargando tasa…'}</span>
+          <span className={`${s.totalBs} ${m.totalBs}`}>{rate > 0 ? formatBs(totals.total_bs) : 'Cargando tasa…'}</span>
         </div>
         <div className={m.acciones}>
           <Button

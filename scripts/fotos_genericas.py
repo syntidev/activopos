@@ -126,6 +126,56 @@ class FuentePexels:
         return r.content
 
 
+PIXABAY_URL = 'https://pixabay.com/api/'
+
+
+class FuentePixabay(FuentePexels):
+    """Pixabay (licencia de contenido: uso comercial sin atribucion obligatoria). Misma interfaz que Pexels.
+    Se descarga y se guarda en el servidor (Pixabay no permite enlazar sus URLs de forma permanente)."""
+    def buscar(self, termino: str) -> Optional[Foto]:
+        meta = self._ruta('pixabay-' + termino, '.json')
+        if meta.exists():
+            d = json.loads(meta.read_text(encoding='utf-8'))
+            return Foto(**d) if d else None
+        r = self._requests.get(PIXABAY_URL, params={'key': self._clave, 'q': termino, 'image_type': 'photo',
+                               'safesearch': 'true', 'per_page': 30}, timeout=20)
+        r.raise_for_status()
+        foto = None
+        for h in r.json().get('hits', []):
+            if h.get('imageWidth', 0) >= h.get('imageHeight', 1) and h.get('imageHeight', 0) >= MIN_LADO_FUENTE:
+                foto = Foto('px' + str(h['id']), h.get('user', ''), h.get('pageURL', ''), h['largeImageURL'])
+                break
+        meta.write_text(json.dumps(foto.__dict__ if foto else None), encoding='utf-8')
+        return foto
+
+
+class FuenteCarpeta:
+    """Fotos propias en una carpeta del servidor, sin internet. El NOMBRE del archivo dice a que productos va:
+    'brownie.jpg', 'brownie con helado.jpg', 'agua.png'. Gana el nombre mas largo que aparezca como palabras
+    completas en el nombre del producto (sin acentos ni mayusculas)."""
+    por_producto = True
+
+    def __init__(self, carpeta: Path):
+        exts = {'.jpg', '.jpeg', '.png', '.webp'}
+        self._archivos = sorted(((normalizar(f.stem), f) for f in Path(carpeta).iterdir()
+                                 if f.is_file() and f.suffix.lower() in exts), key=lambda t: -len(t[0]))
+        if not self._archivos:
+            raise SystemExit(f'La carpeta {carpeta} no tiene .jpg/.png/.webp. No se hizo nada.')
+
+    def buscar_producto(self, nombre: str) -> Optional[Foto]:
+        n = normalizar(nombre)
+        for stem, f in self._archivos:
+            if re.search(r'\b' + re.escape(stem) + r'\b', n):
+                return Foto('carpeta:' + f.name, 'propia', str(f), str(f))
+        return None
+
+    def buscar(self, termino: str) -> Optional[Foto]:
+        return None
+
+    def descargar(self, foto: Foto) -> bytes:
+        return Path(foto.url_descarga).read_bytes()
+
+
 def a_webp_cuadrado(datos: bytes) -> bytes:
     """Recorte central 1:1 -> LADO x LADO -> WebP CALIDAD."""
     from PIL import Image, ImageOps
@@ -189,14 +239,23 @@ def ejecutar(argv: list[str], fuente_factory: Optional[Callable[[], object]] = N
     ap.add_argument('--aplicar', action='store_true', help='escribe archivos y DB (sin esto: simulacion)')
     ap.add_argument('--solo', default='', help='palabras separadas por coma: solo productos cuyo nombre contenga alguna (palabra completa)')
     ap.add_argument('--max', type=int, default=0, help='maximo de productos a procesar (0 = todos)')
+    ap.add_argument('--carpeta', default='', help='fotos propias: archivos nombrados como el producto (brownie.jpg, agua.png); sin internet')
     args = ap.parse_args(argv)
 
     if fuente_factory is None:
-        clave = os.environ.get('PEXELS_API_KEY', '').strip()
-        if not clave:
-            salida('Falta PEXELS_API_KEY (gratis en https://www.pexels.com/api/). No se hizo nada.')
+        pixabay = os.environ.get('PIXABAY_API_KEY', '').strip()
+        pexels = os.environ.get('PEXELS_API_KEY', '').strip()
+        if args.carpeta:
+            carpeta = Path(args.carpeta)
+            fuente_factory = lambda: FuenteCarpeta(carpeta)  # noqa: E731
+        elif pixabay:
+            fuente_factory = lambda: FuentePixabay(pixabay, SALIDA / 'cache_pixabay')  # noqa: E731
+        elif pexels:
+            fuente_factory = lambda: FuentePexels(pexels, SALIDA / 'cache_pexels')  # noqa: E731
+        else:
+            salida('Falta una fuente: --carpeta /ruta/fotos, o PIXABAY_API_KEY (gratis en https://pixabay.com/api/docs/),'
+                   ' o PEXELS_API_KEY. No se hizo nada.')
             return 2
-        fuente_factory = lambda: FuentePexels(clave, SALIDA / 'cache_pexels')  # noqa: E731
 
     entradas = cargar_diccionario()
     conn = conectar(leer_database_url())
@@ -226,13 +285,22 @@ def ejecutar(argv: list[str], fuente_factory: Optional[Callable[[], object]] = N
         fuente = fuente_factory()
         plan = []   # (producto, entrada, foto)
         for p in productos:
+            if getattr(fuente, 'por_producto', False):
+                # Carpeta propia: el nombre del archivo manda, no el diccionario.
+                foto = fuente.buscar_producto(p['name'])
+                if foto is None:
+                    salida(f"  #{p['id']:<6} {p['name'][:42]:<42} -> (ningun archivo de la carpeta coincide)")
+                    continue
+                salida(f"  #{p['id']:<6} {p['name'][:42]:<42} -> usaria {foto.id}")
+                plan.append((p, Entrada(patron='carpeta', busqueda=foto.id, nota='carpeta propia'), foto))
+                continue
             e = emparejar(p['name'], entradas)
             if e is None or e.busqueda is None:
                 salida(f"  #{p['id']:<6} {p['name'][:42]:<42} -> {'(sin coincidencia)' if e is None else '(omitido: ' + e.nota + ')'}")
                 continue
             foto = fuente.buscar(e.busqueda)
             if foto is None:
-                salida(f"  #{p['id']:<6} {p['name'][:42]:<42} -> {e.busqueda!r}: Pexels sin foto apta, se omite")
+                salida(f"  #{p['id']:<6} {p['name'][:42]:<42} -> {e.busqueda!r}: la fuente no tiene foto apta, se omite")
                 continue
             salida(f"  #{p['id']:<6} {p['name'][:42]:<42} -> {e.busqueda!r}: usaria foto {foto.id} ({foto.fotografo})")
             plan.append((p, e, foto))

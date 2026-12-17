@@ -78,9 +78,9 @@ export const RESTAURANTE_PUNTOS: PuntoNovedad[] = [
     prueba: 'src/lib/kds-oferta.ts',
   },
   {
-    icono: 'antonio', titulo: 'Antonio, tu asistente de servicio',
-    texto: 'Le recuerda al mesero los rituales que tú defines (saludar, pasar a preguntar, ofrecer postre) y sugiere el postre o la bebida que más se vende.',
-    prueba: 'src/lib/servicio/motor.ts',
+    icono: 'antonio', titulo: 'Un asistente de servicio para tu equipo',
+    texto: 'Le recuerda al mesero los rituales que tú defines (saludar, pasar a preguntar, ofrecer postre) y sugiere lo que tus clientes suelen pedir junto, sacado de tus ventas reales. Lo llamas como quieras: Antonio, Sofía o el nombre de tu casa.',
+    prueba: 'src/lib/servicio/asistente.ts',
   },
   {
     icono: 'opinion', titulo: 'Opinión del cliente',

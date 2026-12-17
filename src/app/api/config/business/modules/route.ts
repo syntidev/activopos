@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { PLAN_LIMITS, PLAN_DISPLAY, type PlanTier } from '@/lib/plan-limits'
 import { planDenied } from '@/lib/plan-guard'
 import { ENTITLEMENT_SELECT, canUse, canUseRestaurante, entitlementDeniedReason, entitlementsOf, hasEntitlement, parseAddons, type PreferenceModuleKey } from '@/lib/entitlements'
+import { readModoMesero } from '@/lib/pos-modo-mesero'
 import { readModoCuentas } from '@/lib/pos-modo-cuentas'
 
 const ALLOWED_MODULES = [
@@ -138,6 +139,8 @@ export async function GET() {
     addons:           parseAddons(business.addons),
     // Modo Caja restaurante (settings.pos_modo_cuentas): DashboardShell pinta la franja Caja · Pedidos · Cocina en /pedidos y /kds.
     pos_modo_cuentas: readModoCuentas(business.settings),
+    // Modo mesero en tableta (sobre el Modo Caja): el menú muestra "Modo mesero" a admin y cajero.
+    pos_modo_mesero:  readModoMesero(business.settings),
     // Mismo criterio que la puerta de /kds (kds/layout.tsx) y GET /api/pos/cuentas: "Cocina" enlaza solo si la pantalla existe.
     kds_activo:       canUse(business, 'kds') || canUseRestaurante(business),
   })

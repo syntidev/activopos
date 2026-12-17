@@ -44,7 +44,7 @@ export function calcularMarcha(lineas: readonly ComandaLineaEntrada[], previo: M
     const extraSuelto = esExtra(plato.product_name)
     if (delta > 0 || extrasNuevos.some(e => e.d > 0)) {
       nuevas.push({
-        plato:  delta > 0 ? { cantidad: delta, nombre: plato.impreso, peso: plato.peso } : null,
+        plato:  delta > 0 ? { cantidad: delta, nombre: plato.impreso, peso: plato.peso, ...(plato.nota?.trim() ? { nota: plato.nota.trim() } : {}) } : null,
         para:   plato.impreso,
         extras: extrasNuevos.filter(e => e.d > 0).map(e => ({ cantidad: e.d, nombre: e.x.impreso, peso: e.x.peso })),
       })

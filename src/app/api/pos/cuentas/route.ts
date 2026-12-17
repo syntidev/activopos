@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { readModoCuentas } from '@/lib/pos-modo-cuentas'
+import { readModoMesero } from '@/lib/pos-modo-mesero'
 import { REALIZED_SALE_STATUSES, netSales } from '@/lib/sales-returns'
 import { ORDER_PAGO_INCLUDE, derivePago } from '@/lib/order-payment'
 import { canUse, canUseRestaurante, loadEntitlementSource } from '@/lib/entitlements'
@@ -50,6 +51,7 @@ export async function GET(): Promise<NextResponse> {
       ok: true,
       negocio: business.name,
       kds_activo: !!source && (canUseRestaurante(source) || canUse(source, 'kds')),
+      modo_mesero: readModoMesero(business.settings),
       caja: register ? { abierta_desde: register.opened_at.toISOString(), usuario: register.cashier.name } : null,
       por_cobrar: pedidos
         .filter(o => derivePago(o).pago_estado === 'por_cobrar')

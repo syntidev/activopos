@@ -10,6 +10,10 @@ export interface CuentaFila {
   usuario:   string
   minutos:   number
   edad:      EdadCuenta
+  /** Modo mesero: la abrió un mesero desde la tableta (ícono discreto en la fila). */
+  tableta?:   boolean
+  /** Modo mesero: el mesero pidió la cuenta (badge y sube arriba de la lista). */
+  pideCuenta?: boolean
 }
 
 /** Qué muestra el panel derecho: la cuenta activa (un borrador) o un pedido web por cobrar. */

@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
 import { redactSaleForRole } from '@/lib/redact'
 import { maxOpenTicketsFor, readModoCuentas } from '@/lib/pos-modo-cuentas'
+import { alcanceCuentas, readModoMesero } from '@/lib/pos-modo-mesero'
 import { ACCION_MARCHADO_AJUSTE, ACCIONES_MARCHADO, claveLinea, parseMarchado } from '@/lib/comanda'
 import { ACCION_SEPARADA, SepararError, moverMarchado, repartir, subtotalLinea } from '@/lib/separar-cuenta'
 import type { Marchado } from '@/types/comanda'
@@ -77,9 +78,11 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
         await tx.$queryRaw`SELECT id FROM sales WHERE id = ${id} AND business_id = ${businessId} FOR UPDATE`
       }
       const delCajero = { business_id: businessId, cashier_id: userId, status: 'draft' as const }
-      const origen = await tx.sale.findFirst({ where: { id: origenId, ...delCajero }, include: { items: { orderBy: { id: 'asc' } } } })
+      // Con el Modo mesero se separa también una cuenta del salón (abierta por un mesero) hacia otra del salón.
+      const alcance = { business_id: businessId, status: 'draft' as const, ...alcanceCuentas(userId, readModoMesero(business.settings)) }
+      const origen = await tx.sale.findFirst({ where: { id: origenId, ...alcance }, include: { items: { orderBy: { id: 'asc' } } } })
       if (!origen) throw new SepararError(404, 'Cuenta no encontrada')
-      const destino = destinoId === null ? null : await tx.sale.findFirst({ where: { id: destinoId, ...delCajero }, include: { items: { orderBy: { id: 'asc' } } } })
+      const destino = destinoId === null ? null : await tx.sale.findFirst({ where: { id: destinoId, ...alcance }, include: { items: { orderBy: { id: 'asc' } } } })
       if (destinoId !== null && !destino) throw new SepararError(404, 'Cuenta de destino no encontrada')
       if (origen.financing_status || destino?.financing_status) throw new SepararError(409, 'La cuenta tiene Cashea: quita el financiamiento antes de separarla')
 
@@ -138,7 +141,7 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
               quantity: c.sale, price_per_unit_usd: it.price_per_unit_usd, cost_per_unit_usd: it.cost_per_unit_usd,
               subtotal_usd: sub, subtotal_bs: r2(sub * rate), rate_used: rate, discount_usd: c.desc_sale,
               recipe_snapshot: it.recipe_snapshot, variant_id: it.variant_id, unit_price_override: it.unit_price_override,
-              override_reason: it.override_reason, price_source: it.price_source,
+              override_reason: it.override_reason, price_source: it.price_source, nota: it.nota,
             },
           })
         }

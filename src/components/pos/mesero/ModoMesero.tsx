@@ -1,0 +1,295 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LayoutList, Receipt, ShoppingBasket, Tablet, UtensilsCrossed } from 'lucide-react'
+import { useToast } from '@/components/ui'
+import { agregarItem, agregarItemConVariante, calcularTotales, limpiarTicket, removeLine, updateLineQty } from '@/lib/pos'
+import type { ProductForPOS, TicketState } from '@/lib/pos'
+import { minutosDesde } from '@/lib/pos-modo-cuentas'
+import { formatUsd } from '@/lib/restaurante'
+import { ProductosCaja } from '@/components/pos/cuentas/ProductosCaja'
+import { NuevaCuenta } from '@/components/pos/cuentas/NuevaCuenta'
+import { useComanda } from '@/components/pos/cuentas/useComanda'
+import { QtyInput } from '@/components/pos/QtyInput'
+import { VariantSelector } from '@/components/products/VariantSelector'
+import type { ProductVariant } from '@/components/products/VariantSelector'
+import { CuentaMesero } from './CuentaMesero'
+import { ListaMesero } from './ListaMesero'
+import type { FiltroMesero } from './ListaMesero'
+import { useCuentasMesero } from './useCuentasMesero'
+import s from '@/components/pos/cuentas/ModoCaja.module.css'
+import m from './Mesero.module.css'
+
+interface ModoMeseroProps {
+  negocio:     string
+  usuario:     { id: number; nombre: string }
+  rateInicial: number
+  /** Rol `mesero` (MeseroShell): la pantalla ocupa el shell mínimo. Admin y cajero la ven dentro del panel. */
+  shellPropio: boolean
+}
+
+type Vista = 'cuentas' | 'productos' | 'cuenta'
+type Variante = NonNullable<ProductForPOS['variants']>[number]
+
+const AVISO_MS = 1600
+/** Reloj de la lista (minutos abiertos): basta con uno por minuto. */
+const RELOJ_MS = 60_000
+
+/**
+ * Modo mesero en tableta (/mesero). El mesero crea la mesa o la atención, elige productos, anota y marcha a cocina; NO cobra.
+ * Usa exactamente las mismas cuentas del Modo Caja (borradores del POS, comanda y marcha): lo que abre aquí aparece en
+ * "Cuentas de hoy" de la caja en su ciclo de refresco, y al revés. La cajera cobra; la cuenta cobrada sale de la tableta.
+ *   Tableta horizontal (≥1024): Cuentas · Productos · Cuenta.
+ *   Tableta vertical (768–1023): Productos · Cuenta; Cuentas desliza desde la izquierda.
+ *   Teléfono (<768): una vista a la vez con barra inferior.
+ */
+export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoMeseroProps) {
+  const { toast } = useToast()
+  const rate = rateInicial
+  const buscarRef = useRef<HTMLInputElement | null>(null)
+  const nuevaCampoRef = useRef<HTMLInputElement>(null)
+  const [filtro, setFiltro] = useState<FiltroMesero>(shellPropio ? 'mias' : 'todas')
+  const [creando, setCreando] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const [vista, setVista] = useState<Vista>('cuentas')
+  const [ahora, setAhora] = useState(() => new Date())
+  const [peso, setPeso] = useState<ProductForPOS | null>(null)
+  const [conVariantes, setConVariantes] = useState<ProductForPOS | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+
+  const cuentasApi = useCuentasMesero({
+    rate,
+    onCerrada: etiqueta => toast(`${etiqueta} ya se cobró en caja`, 'info'),
+    onError:   mensaje => toast(mensaje, 'error'),
+  })
+  const { cuentas, selId, mutar } = cuentasApi
+  const actual = cuentas.find(c => c.id === selId) ?? null
+  const ticket: TicketState = cuentasApi.ticket ?? limpiarTicket(rate)
+  const totals = useMemo(() => calcularTotales(ticket), [ticket])
+
+  const comanda = useComanda({
+    draftId: selId ?? '', ticket, totals, rate, etiqueta: actual?.etiqueta ?? null, usuario: usuario.nombre,
+    // La cuenta para el cliente la imprime la caja: la tableta nunca la pide.
+    onCuentaPdf: () => {},
+  })
+
+  // Cada lectura del salón relee también la comanda de la cuenta abierta (la caja pudo marchar o anular lo marchado).
+  const recargarComanda = comanda.recargar
+  useEffect(() => { if (cuentasApi.version > 0) void recargarComanda() }, [cuentasApi.version, recargarComanda])
+
+  useEffect(() => {
+    const t = setInterval(() => setAhora(new Date()), RELOJ_MS)
+    return () => clearInterval(t)
+  }, [])
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(null), AVISO_MS)
+    return () => clearTimeout(t)
+  }, [aviso])
+
+  /* ── Cuentas ── */
+
+  const abrirCuenta = (id: string): void => {
+    setCreando(false); setDrawer(false); setVista('productos')
+    void cuentasApi.seleccionar(id)
+  }
+
+  const abrirNueva = (): void => {
+    if (creando) { nuevaCampoRef.current?.focus(); return }
+    setCreando(true); setVista('cuentas'); setDrawer(true)
+  }
+
+  const crearNueva = async (etiqueta: string): Promise<void> => {
+    if (!etiqueta) return
+    setOcupado(true)
+    const ok = await cuentasApi.crear(etiqueta)
+    setOcupado(false)
+    if (!ok) return
+    setCreando(false); setDrawer(false); setVista('productos')
+    requestAnimationFrame(() => buscarRef.current?.focus())
+  }
+
+  /* ── Productos (nada se agrega sin una cuenta abierta) ── */
+
+  const conCuenta = (): boolean => {
+    if (selId) return true
+    toast('Abre o elige una cuenta primero', 'warning')
+    setVista('cuentas'); setDrawer(true)
+    return false
+  }
+  const agregado = (nombre: string): void => setAviso(`Agregado: ${nombre}`)
+
+  const onProducto = (p: ProductForPOS): void => {
+    if (!conCuenta()) return
+    if (p.sale_mode === 'weight') { setPeso(p); return }
+    if (p.has_variants) { setConVariantes(p); return }
+    mutar(t => agregarItem(t, p, 1))
+    agregado(p.name)
+  }
+  const onExtra = (p: ProductForPOS, v: Variante): void => {
+    if (!conCuenta()) return
+    mutar(t => agregarItemConVariante(t, p, { id: v.id, name: v.valor, price_extra_usd: Number(v.precio_extra ?? 0), price_usd: v.price_usd ?? null, divisa_price_usd: v.divisa_price_usd ?? null }))
+    agregado(`${p.name} · ${v.valor}`)
+  }
+  const onVariante = (v: ProductVariant): void => {
+    const p = conVariantes
+    setConVariantes(null)
+    if (!p || !selId) return
+    mutar(t => agregarItemConVariante(t, p, v))
+    agregado(`${p.name} · ${v.name}`)
+  }
+
+  /* ── Cuenta abierta ── */
+
+  const onCantidad = useCallback((pid: number, vid: number | null | undefined, qty: number): void => mutar(t => updateLineQty(t, pid, vid, qty)), [mutar])
+  const onQuitar = useCallback((pid: number, vid: number | null | undefined): void => mutar(t => removeLine(t, pid, vid)), [mutar])
+  const onNota = useCallback((pid: number, vid: number | null | undefined, nota: string): void => mutar(t => ({
+    ...t,
+    items: t.items.map(i => (i.product_id === pid && (i.variant_id ?? null) === (vid ?? null) ? { ...i, nota: nota || undefined } : i)),
+  })), [mutar])
+
+  /** Marchar: primero se guarda la cuenta (la caja ve lo mismo que cocina), luego la MISMA marcha del Modo Caja. */
+  const marchar = async (): Promise<void> => {
+    setOcupado(true)
+    const ok = await cuentasApi.guardarYa()
+    setOcupado(false)
+    if (!ok) return
+    await comanda.marchar()
+    void cuentasApi.recargar()
+  }
+
+  const pedirCuenta = async (pide: boolean): Promise<void> => {
+    setOcupado(true)
+    const ok = await cuentasApi.pedirCuenta(pide)
+    setOcupado(false)
+    if (ok) toast(pide ? `${actual?.etiqueta ?? 'La cuenta'}: la caja ya la ve para cobrar` : 'Listo: ya no pide la cuenta', 'success')
+  }
+
+  const minutosActual = actual?.creada ? minutosDesde(actual.creada, ahora) : null
+  const quien = actual?.abiertaPor ? (actual.abiertaPor.id === usuario.id ? 'Tú' : actual.abiertaPor.nombre) : null
+
+  return (
+    <div
+      className={m.raiz}
+      data-shell={shellPropio ? 'mesero' : 'panel'}
+      data-vista={vista}
+      data-drawer={drawer ? '1' : '0'}
+      data-testid="modo-mesero"
+      aria-busy={ocupado}
+    >
+      <header className={m.barra}>
+        {/* ui-ok: abre el panel de cuentas en tableta vertical (contador) */}
+        <button type="button" className={m.botonCuentas} onClick={() => setDrawer(d => !d)} aria-expanded={drawer} aria-controls="mesero-cuentas" data-testid="mesero-boton-cuentas">
+          <LayoutList size={18} aria-hidden="true" /> Cuentas
+          <span className={s.contador}>{cuentas.length}</span>
+        </button>
+        <span className={m.modo}><Tablet size={16} aria-hidden="true" />Modo mesero</span>
+        <p className={s.negocio}>{negocio}</p>
+        <span className={m.barraDerecha}>
+          {actual ? <span className={m.barraCuenta} data-testid="mesero-barra-cuenta">{actual.etiqueta}</span> : <span>Sin cuenta abierta</span>}
+          <span className={m.ocultableVertical}>Tasa {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        </span>
+      </header>
+
+      <div className={m.cuerpo}>
+        <section id="mesero-cuentas" className={`${s.columna} ${m.lista}`} aria-label="Cuentas abiertas">
+          <ListaMesero
+            cuentas={cuentas}
+            usuarioId={usuario.id}
+            filtro={filtro}
+            onFiltro={setFiltro}
+            selId={selId}
+            ahora={ahora}
+            cargando={cuentasApi.cargando}
+            onCuenta={abrirCuenta}
+            onNueva={abrirNueva}
+            formNueva={creando ? (
+              <NuevaCuenta
+                abiertas={cuentas.map(c => ({ id: c.id, etiqueta: c.etiqueta }))}
+                onCrear={e => { void crearNueva(e) }}
+                onAbrir={abrirCuenta}
+                onCerrar={() => setCreando(false)}
+                campoRef={nuevaCampoRef}
+                permitirSinNombre={false}
+              />
+            ) : null}
+          />
+        </section>
+
+        <section className={`${s.columna} ${m.productos}`} aria-label="Productos">
+          <ProductosCaja ref={buscarRef} rate={rate} mode={ticket.price_mode} puedeFijar={false} onProducto={onProducto} onExtra={onExtra} />
+        </section>
+
+        <section className={`${s.columna} ${m.cuentaCol}`} aria-label="Cuenta abierta" data-testid="mesero-panel-cuenta">
+          {actual && cuentasApi.ticket ? (
+            <CuentaMesero
+              etiqueta={actual.etiqueta}
+              ticket={ticket}
+              totals={totals}
+              rate={rate}
+              minutos={minutosActual}
+              abiertaPor={quien}
+              pideCuenta={!!actual.pideCuenta}
+              guardando={cuentasApi.guardando}
+              comanda={comanda}
+              onCantidad={onCantidad}
+              onQuitar={onQuitar}
+              onNota={onNota}
+              onMarchar={() => { void marchar() }}
+              onPedirCuenta={pide => { void pedirCuenta(pide) }}
+              ocupado={ocupado}
+            />
+          ) : (
+            <div className={m.sinCuenta}>
+              <UtensilsCrossed size={32} aria-hidden="true" />
+              <strong>Elige una cuenta o abre una nueva</strong>
+              <span>Las cuentas que abras aquí aparecen solas en la caja. La cajera cobra.</span>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ui-ok: cortina que cierra el panel deslizable (tableta vertical) */}
+      <button type="button" className={m.cortina} aria-label="Cerrar cuentas" tabIndex={-1} onClick={() => { setDrawer(false); setCreando(false) }} />
+
+      <nav className={m.barraInferior} aria-label="Vistas del modo mesero">
+        {/* ui-ok: pestaña de la barra inferior (teléfono) */}
+        <button type="button" className={s.tab} aria-current={vista === 'cuentas' ? 'page' : undefined} onClick={() => setVista('cuentas')}>
+          <LayoutList size={20} aria-hidden="true" />Cuentas
+        </button>
+        {/* ui-ok: pestaña de la barra inferior (teléfono) */}
+        <button type="button" className={s.tab} aria-current={vista === 'productos' ? 'page' : undefined} onClick={() => setVista('productos')}>
+          <ShoppingBasket size={20} aria-hidden="true" />Productos
+        </button>
+        {/* ui-ok: pestaña de la barra inferior (teléfono) con el total informativo */}
+        <button type="button" className={s.tab} aria-current={vista === 'cuenta' ? 'page' : undefined} onClick={() => setVista('cuenta')}>
+          <Receipt size={20} aria-hidden="true" />{actual ? `${actual.etiqueta} · ${formatUsd(totals.total_usd)}` : 'Cuenta'}
+        </button>
+      </nav>
+
+      {peso && (
+        <QtyInput
+          product={peso}
+          rate={rate}
+          mode={ticket.price_mode}
+          onConfirm={qty => { const p = peso; setPeso(null); mutar(t => agregarItem(t, p, qty)); agregado(p.name) }}
+          onClose={() => setPeso(null)}
+        />
+      )}
+      <VariantSelector
+        open={conVariantes !== null}
+        onClose={() => setConVariantes(null)}
+        product={conVariantes ? {
+          id: conVariantes.id, name: conVariantes.name, sale_mode: conVariantes.sale_mode,
+          price_per_unit_usd: conVariantes.price_per_unit_usd, price_per_kg_usd: conVariantes.price_per_kg_usd,
+          wholesale_price_usd: conVariantes.wholesale_price_usd, wholesale_price_per_kg_usd: conVariantes.wholesale_price_per_kg_usd,
+        } : null}
+        mode={ticket.price_mode}
+        rate={rate}
+        onSelect={onVariante}
+      />
+      {aviso && <div className={m.aviso} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
+    </div>
+  )
+}

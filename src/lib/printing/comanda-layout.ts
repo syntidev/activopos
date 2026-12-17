@@ -33,8 +33,11 @@ export function layoutComanda(c: ComandaImpresa, paper: ThermalPaper, reimpresio
   const L: PrintLine[] = []
   cabecera(L, 'COMANDA', c, cols, reimpresion, c.numero)
   for (const g of c.nuevas) {
-    if (g.plato) grande(L, `${cant(g.plato)} x ${g.plato.nombre}`, cols)
-    else for (const l of wrap(sanitize(`Agregar a ${g.para}:`).toUpperCase(), cols)) L.push(txt(l, true))
+    if (g.plato) {
+      grande(L, `${cant(g.plato)} x ${g.plato.nombre}`, cols)
+      // Nota de cocina del plato ("sin cebolla"), debajo y en negrita para que no se pierda.
+      if (g.plato.nota?.trim()) for (const l of wrap(sanitize(`* ${g.plato.nota.trim()}`), cols - 2)) L.push(txt(`  ${l}`, true))
+    } else for (const l of wrap(sanitize(`Agregar a ${g.para}:`).toUpperCase(), cols)) L.push(txt(l, true))
     for (const x of g.extras) {
       for (const l of wrap(sanitize(`+ ${x.nombre}${x.cantidad !== 1 || x.peso ? ` x${cant(x)}` : ''}`), cols - 2)) L.push(txt(`  ${l}`, true))
     }

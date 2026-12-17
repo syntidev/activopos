@@ -6,13 +6,14 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { checkPlanLimit, planDenied } from '@/lib/plan-guard'
 import { prisma } from '@/lib/prisma'
 import { isRestauranteEnabled } from '@/lib/restaurante-server'
+import { readModoMesero } from '@/lib/pos-modo-mesero'
 
 const PostSchema = z.object({
   name:     z.string().min(2).max(255),
   email:    z.string().email().max(255),
   password: z.string().min(6).max(72).optional(),
   pin:      z.string().regex(/^\d{4}$/).optional(),
-  role:     z.enum(['admin', 'cashier', 'operador_reservas', 'waiter', 'kitchen']),
+  role:     z.enum(['admin', 'cashier', 'operador_reservas', 'waiter', 'kitchen', 'mesero']),
 }).refine(d => d.password ?? d.pin, { message: 'password o pin requerido' })
 
 const USER_SELECT = {
@@ -85,6 +86,15 @@ export async function POST(request: Request) {
       if (session.role !== 'admin' && session.role !== 'super_admin') return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
       if (!(await isRestauranteEnabled(session.businessId))) {
         return NextResponse.json({ error: 'El módulo Restaurante no está habilitado para este negocio' }, { status: 422 })
+      }
+    }
+
+    // Mesero de tableta: solo con el Modo mesero activo (Configuración › General › Punto de venta), y solo lo crea un administrador.
+    if (data.role === 'mesero') {
+      if (session.role !== 'admin' && session.role !== 'super_admin') return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
+      const b = await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true } })
+      if (!readModoMesero(b?.settings)) {
+        return NextResponse.json({ error: 'Activa el Modo mesero en Configuración › General › Punto de venta' }, { status: 422 })
       }
     }
 

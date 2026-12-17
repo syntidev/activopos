@@ -195,6 +195,7 @@ export function CuentaPanel(props: CuentaPanelProps) {
                   <span className={s.lineaNombre}>
                     {cantidadTexto(plato)} × {plato.product_name}
                     {plato.variant_label ? <span className={s.lineaVariante}> · {plato.variant_label}</span> : null}
+                    {plato.nota ? <span className={s.lineaNota} data-testid="cuenta-linea-nota">{plato.nota}</span> : null}
                   </span>
                   <span className={s.lineaPrecio}>{formatUsd(subtotal(plato))}<span className={s.lineaBs}>{formatBs(subtotal(plato) * rate)}</span></span>
                 </div>

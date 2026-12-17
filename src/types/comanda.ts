@@ -14,6 +14,8 @@ export interface ComandaLineaEntrada {
   peso:         boolean
   /** El producto está en una categoría con requires_preparation = true. */
   prep:         boolean
+  /** Nota de cocina de la línea ("sin cebolla"), si la tiene. */
+  nota?:        string | null
 }
 
 /** Lo ya marchado de una línea: cantidad, nombre impreso y si es un extra (para el papel de ANULADO). */
@@ -24,6 +26,8 @@ export interface ComandaRenglon {
   cantidad: number
   nombre:   string
   peso:     boolean
+  /** Nota de cocina del plato ("sin cebolla"). Solo en los platos nuevos de una marcha. */
+  nota?:    string | null
 }
 
 /** Un plato nuevo con sus extras nuevos; `plato` null = solo se agregan extras a un plato que ya se marchó (`para`). */

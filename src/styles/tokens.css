@@ -1656,6 +1656,27 @@
   --pos-rotulo:          var(--text-secondary);
 }
 
+/* Modo mesero en tableta (2026-12-17): "Pide la cuenta" en la caja (verde de cobro: la cuenta está lista para cobrar) y la
+   pantalla /mesero, que reutiliza las superficies del Modo Caja. Sin dinero que cobrar en la tableta: el total es informativo. */
+:root {
+  --pos-pide-bg:         #DCFCE7;
+  --pos-pide-text:       #166534;                     /* 6.5:1 sobre --pos-pide-bg */
+  --pos-pide-ring:       rgba(22, 101, 52, 0.45);     /* contorno de la fila que pide la cuenta */
+  --pos-tableta-icon:    #64748B;                     /* ícono discreto de tableta en la fila (4.6:1 sobre blanco) */
+  --mesero-nota-text:    #92400E;                     /* nota de cocina de la línea ("sin cebolla"): 7.1:1 sobre blanco */
+  --mesero-nota-bg:      #FFFBEB;
+  --mesero-col-lista:    300px;                       /* tableta horizontal: lista de cuentas */
+  --mesero-col-cuenta:   380px;                       /* tableta horizontal: la cuenta abierta */
+}
+[data-theme="dark"] {
+  --pos-pide-bg:         rgba(74, 222, 128, 0.16);
+  --pos-pide-text:       #86EFAC;
+  --pos-pide-ring:       rgba(134, 239, 172, 0.5);
+  --pos-tableta-icon:    var(--text-secondary);
+  --mesero-nota-text:    #FCD34D;
+  --mesero-nota-bg:      rgba(251, 191, 36, 0.10);
+}
+
 /* ── Catálogo estándar 360 (v2, catalog_template='generic' + settings.catalogo_v2) ─────────────────────────────
    Ley: claude/SISTEMA_Diseno_Generico.md. Siempre claro (catálogo público). Un solo color del negocio (--biz-color) es todo el
    tema; --gen-brand-ink lo oscurece para texto/íconos sobre blanco y relleno con texto blanco (contraste AA con colores claros). */

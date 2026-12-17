@@ -73,3 +73,12 @@
   overflow-x: hidden;
   padding: var(--space-6) var(--space-4);
 }
+
+/* Modo mesero (/mesero): la pantalla ocupa todo el alto disponible, sin relleno ni scroll propio del shell. */
+.contentPlena {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}

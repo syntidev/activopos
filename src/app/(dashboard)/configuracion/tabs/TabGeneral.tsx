@@ -104,6 +104,9 @@ export function TabGeneral({ businessId: _businessId }: Props) {
   const [savingMaxDiscount, setSavingMaxDiscount] = useState(false)
   const [modoCuentas, setModoCuentas]         = useState(false)
   const [savingModoCuentas, setSavingModoCuentas] = useState(false)
+  // Modo mesero en tableta (settings.pos_modo_mesero): vive sobre el Modo Caja; apagado por defecto.
+  const [modoMesero, setModoMesero]           = useState(false)
+  const [savingModoMesero, setSavingModoMesero] = useState(false)
   const [savingMaxTickets, setSavingMaxTickets] = useState(false)
   const [favModo, setFavModo]                 = useState<FavoritosModo>(FAVORITOS_MODO_DEFAULT)
   const [fijados, setFijados]                 = useState<FijadoConfig[]>([])
@@ -133,6 +136,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       setMaxOpenTickets(String(body.business.max_open_tickets ?? 5))
       setMaxDiscountPct(String(body.business.max_discount_pct ?? 0))
       setModoCuentas(body.business.pos_modo_cuentas === true)
+      setModoMesero(body.business.pos_modo_mesero === true)
       setFavModo(body.business.pos_favoritos_modo ?? FAVORITOS_MODO_DEFAULT)
       // Los fijados (Product.is_favorite) en el orden guardado; el orden se cambia aquí con subir / bajar.
       const prods = await fetch('/api/products').then(r => r.ok ? r.json() as Promise<{ products?: Array<FijadoConfig & { is_favorite?: boolean }> }> : { products: [] }).catch(() => ({ products: [] }))
@@ -372,11 +376,32 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       setModoCuentas(activo)
       // DashboardShell (otro árbol) pinta la franja de modos en /pedidos y /kds: se entera sin recargar.
       window.dispatchEvent(new CustomEvent<boolean>('activopos:modo-cuentas-updated', { detail: activo }))
+      // El Modo mesero solo vale con el Modo Caja: el menú lo muestra u oculta según los dos.
+      window.dispatchEvent(new CustomEvent<boolean>('activopos:modo-mesero-updated', { detail: activo && modoMesero }))
       toast(activo ? 'Modo Caja restaurante activado: el POS muestra las cuentas en lista.' : 'Modo Caja restaurante desactivado: el POS vuelve a las pestañas.', 'success')
     } catch {
       toast('Error al guardar la configuración.', 'error')
     } finally {
       setSavingModoCuentas(false)
+    }
+  }
+
+  const handleModoMesero = async (activo: boolean) => {
+    setSavingModoMesero(true)
+    try {
+      const res = await fetch('/api/config/business', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ pos_modo_mesero: activo }),
+      })
+      if (!res.ok) throw new Error()
+      setModoMesero(activo)
+      window.dispatchEvent(new CustomEvent<boolean>('activopos:modo-mesero-updated', { detail: activo && modoCuentas }))
+      toast(activo ? 'Modo mesero activado: las tabletas toman pedidos en /mesero y la caja cobra.' : 'Modo mesero desactivado.', 'success')
+    } catch {
+      toast('Error al guardar la configuración.', 'error')
+    } finally {
+      setSavingModoMesero(false)
     }
   }
 
@@ -455,6 +480,17 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           activo={modoCuentas}
           onChange={(v) => { void handleModoCuentas(v) }}
           disabled={savingModoCuentas}
+        />
+        <FilaSwitch
+          etiqueta="Modo mesero en tableta"
+          ayuda={!modoCuentas
+            ? 'Necesita el Modo Caja restaurante activo: el mesero trabaja sobre esas mismas cuentas.'
+            : modoMesero
+              ? 'Activo: en «Modo mesero» (tableta) se abren mesas, se agregan platos y se marcha a cocina, sin cobrar. Las cuentas aparecen solas en la caja. Crea meseros en Usuarios.'
+              : 'Apagado. Al activarlo, admin, cajeros y el rol Mesero toman pedidos en la tableta; la caja sigue cobrando.'}
+          activo={modoMesero}
+          onChange={(v) => { void handleModoMesero(v) }}
+          disabled={savingModoMesero || (!modoCuentas && !modoMesero)}
         />
 
         <div className={styles.formDividerCompact} />

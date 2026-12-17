@@ -10,6 +10,8 @@ import { resolveLinePrice, VARIANT_PRICING_SELECT } from '@/lib/pricing'
 import { priceModeSchema } from '@/lib/price-mode'
 import { FinancingError, reconcileFinancingAfterItemsChangeTx } from '@/lib/ticket-financing'
 import { ACCION_PRECIO_MANUAL, overridesYaAutorizados } from '@/lib/precio-manual'
+import { alcanceCuentas, readModoMesero } from '@/lib/pos-modo-mesero'
+import { ACCIONES_MARCHADO, claveLinea, parseMarchado } from '@/lib/comanda'
 
 const patchItemSchema = draftItemSchema.extend({
   unit_price_override: z.number().positive().optional(),
@@ -30,6 +32,12 @@ const patchSchema = z.object({
 
 type Context = { params: { id: string } }
 
+/** Con el Modo mesero las cuentas con etiqueta son del salón: la caja y las tabletas trabajan la misma (lib/pos-modo-mesero). */
+async function cuentasCompartidas(businessId: number): Promise<boolean> {
+  const b = await prisma.business.findUnique({ where: { id: businessId }, select: { settings: true } })
+  return readModoMesero(b?.settings)
+}
+
 /* ── PATCH /api/pos/drafts/[id] — replace items in a draft ── */
 
 export async function PATCH(req: NextRequest, { params }: Context) {
@@ -41,6 +49,16 @@ export async function PATCH(req: NextRequest, { params }: Context) {
 
   try {
     const body = patchSchema.parse(await req.json())
+
+    // Mesero: solo líneas, cantidades y notas. Nada de dinero (precio manual, modo de precio, cliente) ni quitar la etiqueta
+    // (sin etiqueta la cuenta dejaría de verse en la caja).
+    if (session.role === 'mesero') {
+      if (body.items.some(i => i.unit_price_override != null || (i.discount_usd ?? 0) > 0) || body.client_id !== undefined || body.price_mode !== undefined || body.override_auth_pin) {
+        return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
+      }
+      if (body.label !== undefined && !body.label) return NextResponse.json({ error: 'Ponle mesa o nombre a la cuenta' }, { status: 400 })
+    }
+    const compartidas = await cuentasCompartidas(session.businessId)
 
     // Validate price override authorization before the transaction.
     // Un precio manual que ya estaba autorizado en este borrador (misma línea, mismo precio) no vuelve a pedir PIN, y con
@@ -86,16 +104,32 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       // Cerrojo de la fila del borrador (con business_id): serializa contra el financiamiento, el modo de precio y el cobro.
       await tx.$queryRaw`SELECT id FROM sales WHERE id = ${draftId} AND business_id = ${session.businessId} FOR UPDATE`
       const existing = await tx.sale.findFirst({
-        where: { id: draftId, business_id: session.businessId, cashier_id: session.userId, status: 'draft' },
+        where: { id: draftId, business_id: session.businessId, status: 'draft', ...alcanceCuentas(session.userId, compartidas) },
       })
       if (!existing) throw new Error('NOT_FOUND')
+
+      // Mesero: no baja una línea por debajo de lo ya marchado a cocina (anular lo marchado es de la caja, con merma).
+      if (session.role === 'mesero') {
+        const ultima = await tx.activityLog.findFirst({
+          where:   { business_id: session.businessId, model_type: 'sale', model_id: draftId, action: { in: [...ACCIONES_MARCHADO] } },
+          orderBy: { id: 'desc' },
+          select:  { new_values: true },
+        })
+        const marchado = parseMarchado(ultima?.new_values ?? null)
+        const cantidades = new Map<string, number>()
+        for (const i of body.items) {
+          const k = claveLinea(i.product_id, i.variant_id ?? null)
+          cantidades.set(k, (cantidades.get(k) ?? 0) + i.quantity)
+        }
+        if (Object.entries(marchado).some(([k, m]) => (cantidades.get(k) ?? 0) + 1e-9 < m.q)) throw new Error('MARCHADO')
+      }
 
       // Fetch prices from DB (anti-tampering)
       let saleItemsData: {
         product_id: number; product_name: string; sale_mode: string; unit_label: string
         quantity: number; price_per_unit_usd: number; cost_per_unit_usd: number | null; subtotal_usd: number
         subtotal_bs: number; rate_used: number; discount_usd: number; variant_id?: number
-        unit_price_override?: number | null; override_reason?: string | null; price_source: string
+        unit_price_override?: number | null; override_reason?: string | null; price_source: string; nota: string | null
       }[] = []
       let clientData: { client_id: number | null; client_name: string | null } | undefined
       if (body.client_id !== undefined) {
@@ -165,6 +199,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
             unit_price_override: item.unit_price_override ?? null,
             override_reason:     item.override_reason ?? null,
             price_source:        priceSource,
+            nota:                item.nota || null,
             ...(item.variant_id != null && { variant_id: item.variant_id }),
           }
         })
@@ -219,6 +254,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     if (err instanceof Error) {
       if (err.message === 'CLIENT_NOT_FOUND')  return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 400 })
       if (err.message === 'NOT_FOUND')         return NextResponse.json({ error: 'Ticket no encontrado' }, { status: 404 })
+      if (err.message === 'MARCHADO')          return NextResponse.json({ error: 'Ese plato ya se marchó: anularlo lo hace la caja' }, { status: 403 })
       if (err.message === 'PRODUCT_NOT_FOUND') return NextResponse.json({ error: 'Producto no encontrado' }, { status: 400 })
       if (err.message === 'PRICE_MISSING')     return NextResponse.json({ error: 'Precio no configurado' }, { status: 400 })
       if (err.message === 'VARIANT_INVALID')   return NextResponse.json({ error: 'Variante inválida para el producto' }, { status: 400 })
@@ -237,13 +273,17 @@ export async function DELETE(_req: NextRequest, { params }: Context) {
   const draftId = parseInt(params.id, 10)
   if (isNaN(draftId)) return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
 
+  // Anular / borrar una cuenta es de la caja (con merma si se marchó): el mesero nunca borra.
+  if (session.role === 'mesero') return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
+
   try {
+    const compartidas = await cuentasCompartidas(session.businessId)
     // FIX 1: ownership check + delete are atomic in a single interactive transaction
     // The delete includes status:'draft' so a concurrent promotion to 'paid' causes
     // Prisma P2025 rather than silently destroying a completed sale.
     await prisma.$transaction(async (tx) => {
       const existing = await tx.sale.findFirst({
-        where: { id: draftId, business_id: session.businessId, cashier_id: session.userId, status: 'draft' },
+        where: { id: draftId, business_id: session.businessId, status: 'draft', ...alcanceCuentas(session.userId, compartidas) },
       })
       if (!existing) throw new Error('NOT_FOUND')
       await tx.saleItem.deleteMany({ where: { sale_id: draftId } })

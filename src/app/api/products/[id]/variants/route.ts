@@ -3,6 +3,7 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { findBarcodeConflict } from '@/lib/product-barcodes'
 import { z } from 'zod'
+import { canSeeCosts } from '@/lib/redact'
 
 const variantSchema = z.object({
   tipo:          z.enum(['talla', 'color', 'personalizado']),
@@ -46,8 +47,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 
     return NextResponse.json({
       ok:       true,
-      // El cajero no recibe el costo de la talla.
-      variants: variants.map(v => ({ ...v, precio_extra: Number(v.precio_extra), ...(session.role === 'cashier' ? { cost_usd: null } : {}) })),
+      // Solo admin ve el costo de la talla (canSeeCosts): ni el cajero ni el mesero lo reciben.
+      variants: variants.map(v => ({ ...v, precio_extra: Number(v.precio_extra), ...(!canSeeCosts(session.role) ? { cost_usd: null } : {}) })),
     })
   } catch (e) {
     if (e instanceof TenantError) return NextResponse.json({ error: e.message }, { status: e.status })

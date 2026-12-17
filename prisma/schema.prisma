@@ -19,6 +19,9 @@ enum Role {
   // defecto en middleware.ts. Sin pantallas propias hasta R2/R3.
   waiter
   kitchen
+  // Modo mesero en tableta (settings.pos_modo_mesero, sobre el Modo Caja): toma pedidos y marcha a cocina en /mesero, nunca
+  // cobra. Restringido con denegación por defecto (MESERO_ALLOWED en middleware.ts). Distinto de `waiter` (módulo Restaurante).
+  mesero
 }
 
 enum SaleMode {
@@ -875,6 +878,9 @@ model Sale {
   // Null = usa el default "Ticket N" client-side. No confundir con `notes`
   // (nota del ticket, separada, se imprime en el recibo).
   draft_label        String?    @db.VarChar(20)
+  // Modo mesero: el mesero pulsó "Pedir la cuenta" (solo en borradores). La caja lo ve como badge y la sube en la lista.
+  // Muere con el borrador al cobrar. Null = no la han pedido.
+  pide_cuenta_at     DateTime?
   accounting_date    DateTime?  @db.Date
   sold_at            DateTime?
   discount_pct       Float      @default(0)
@@ -944,6 +950,8 @@ model SaleItem {
   price_source        String?  @db.VarChar(15)
   // Restaurante (R4): línea de la cuenta de mesa que cubre esta línea de venta. NULL fuera de mesa.
   order_item_id       Int?
+  // Nota de cocina de la línea ("sin cebolla"): la escribe el mesero o la caja en la cuenta abierta y sale en la comanda.
+  nota                String?  @db.VarChar(80)
 
   sale         Sale            @relation(fields: [sale_id], references: [id])
   product      Product         @relation(fields: [product_id], references: [id])

@@ -35,6 +35,11 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     return <MeseroShell session={session} tabletIdle={tabletIdle}>{children}</MeseroShell>
   }
 
+  // Modo mesero en tableta: el mismo shell mínimo, con la pantalla a sangre. Solo entra a /mesero (middleware.ts).
+  if (session.role === 'mesero') {
+    return <MeseroShell session={session} variant="mesero" tabletIdle={tabletIdle}>{children}</MeseroShell>
+  }
+
   if (session.role === 'kitchen') {
     return <MeseroShell session={session} variant="kitchen" tabletIdle={tabletIdle}>{children}</MeseroShell>
   }

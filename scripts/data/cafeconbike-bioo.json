@@ -928,7 +928,7 @@
    "categoria": "Bebidas",
    "precio_usd": 2.5,
    "vende": true,
-   "es_cerveza": false,
+   "es_cerveza": true,
    "codigo_barras": null
   },
   {
@@ -938,7 +938,7 @@
    "categoria": "Bebidas",
    "precio_usd": 3.0,
    "vende": true,
-   "es_cerveza": false,
+   "es_cerveza": true,
    "codigo_barras": null
   },
   {
@@ -2598,7 +2598,7 @@
    "categoria": "Bebidas",
    "precio_usd": 2.0,
    "vende": true,
-   "es_cerveza": false,
+   "es_cerveza": true,
    "codigo_barras": null
   },
   {
@@ -2748,7 +2748,7 @@
    "categoria": "Bebidas",
    "precio_usd": 3.5,
    "vende": true,
-   "es_cerveza": false,
+   "es_cerveza": true,
    "codigo_barras": null
   },
   {
@@ -3095,10 +3095,10 @@
    "bioo_id": 316,
    "nombre_bioo": "PAULANER PEQUEÑA",
    "nombre": "Paulaner Pequeña",
-   "categoria": "Platos healthy",
+   "categoria": "Bebidas",
    "precio_usd": 4.0,
    "vende": true,
-   "es_cerveza": false,
+   "es_cerveza": true,
    "codigo_barras": null
   },
   {
@@ -3148,7 +3148,7 @@
    "categoria": "Bebidas",
    "precio_usd": 5.0,
    "vende": true,
-   "es_cerveza": false,
+   "es_cerveza": true,
    "codigo_barras": null
   },
   {
@@ -3158,7 +3158,7 @@
    "categoria": "Bebidas",
    "precio_usd": 5.0,
    "vende": true,
-   "es_cerveza": false,
+   "es_cerveza": true,
    "codigo_barras": null
   },
   {

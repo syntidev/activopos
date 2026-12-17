@@ -4,6 +4,8 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 import { marcaTicket } from '@/lib/marca-ticket'
 import { ticketQtyUnit } from '@/lib/printing/qty-unit'
+import QRCode from 'qrcode'
+import { readOpinionSettings, rutaOpinionTicket } from '@/lib/opinion'
 
 type RouteContext = { params: { id: string } }
 
@@ -36,7 +38,14 @@ const FORMATS = {
   'carta': { page: 'letter',    width: '700px', font: '12px', pad: '12px' },
 } as const
 
-export async function GET(_req: NextRequest, { params }: RouteContext) {
+/** Origen público con el que se llegó al panel (detrás de Nginx: x-forwarded-*). El QR de opinión se arma con él. */
+function origenPublico(req: NextRequest): string {
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? req.nextUrl.host
+  const proto = req.headers.get('x-forwarded-proto') ?? req.nextUrl.protocol.replace(':', '')
+  return `${proto}://${host}`
+}
+
+export async function GET(req: NextRequest, { params }: RouteContext) {
   try {
     const { session, db } = await getAuthenticatedTenant()
 
@@ -77,6 +86,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
           // nombre se tipea suelto en el POS). Sin esta relación el ticket
           // no imprimiría cliente en el camino más común.
           client: { select: { name: true, phone: true } },
+          // Opinión del cliente: si ya opinó, el QR no se vuelve a imprimir.
+          opinion: { select: { id: true } },
         },
       }),
       // Business es la raíz del tenant (no tiene business_id) → no se filtra.
@@ -225,6 +236,12 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     const simple    = printCfg.ticket_simple
     const instagram = printCfg.show_instagram ? instagramHandle(business.catalog_instagram) : null
 
+    // QR de opinión del cliente (Configuración › Opinión del cliente): opcional por ajuste, misma regla que la térmica.
+    const opinionPath = rutaOpinionTicket(readOpinionSettings(business.settings), sale, sale.opinion !== null)
+    const opinionHtml = opinionPath
+      ? `<div class="c" style="margin-top:4px" data-ticket-opinion>¿Cómo te atendimos? Opina aquí:</div><div class="c qr">${await QRCode.toString(`${origenPublico(req)}${opinionPath}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })}</div>`
+      : ''
+
     const footerMsg = business.ticket_footer
       ? `<div class="c" style="margin:4px 0">${esc(business.ticket_footer)}</div>`
       : ''
@@ -253,6 +270,7 @@ body  {
 .c   { text-align: center; }
 .b   { font-weight: 900; font-size: 1.1em; }
 .biz { font-size: 1.3em; font-weight: 900; margin-bottom: 2px; }
+.qr svg { width: 28mm; height: 28mm; margin: 2px auto; display: block; }
 .logo { max-width: 60%; max-height: 64px; object-fit: contain; filter: grayscale(1); }
 .hr  { border: none; border-top: 1px dashed #000; margin: 3px 0; }
 .row { display: flex; justify-content: space-between; gap: 2mm; margin: 1px 0; }
@@ -291,6 +309,7 @@ ${tipsHtml}
 <div class="hr"></div>
 ${footerMsg}
 <div class="c">&#161;Gracias por su compra!</div>
+${opinionHtml}
 <div class="hr"></div>
 ${catalogUrl}
 ${instagram ? `<div class="c">Instagram: ${esc(instagram)}</div>` : ''}

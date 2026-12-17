@@ -34,6 +34,7 @@ import {
   Tablet,
   KeyRound,
   LayoutTemplate,
+  MessageSquareHeart,
 } from 'lucide-react'
 import { ToastProvider, useToast } from '@/components/ui/Toast'
 import { HelpModal } from '@/components/help/HelpModal'
@@ -162,6 +163,12 @@ const HELP_CARDS: HelpCard[] = [
     keywords: ['kds', 'cocina', 'comanda', 'comandas', 'pantalla de cocina', 'listo', 'sonido'],
   },
   {
+    icon: MessageSquareHeart,
+    title: 'Opinión del cliente',
+    description: 'QR en el ticket, «Pásale la tableta», reseñas en Google sin filtro y el panel de opiniones.',
+    keywords: ['opinion', 'opinión', 'resena', 'reseña', 'google', 'calificacion', 'estrellas', 'tableta', 'qr', 'comentario', 'satisfaccion'],
+  },
+  {
     icon: ConciergeBell,
     title: 'Servicio y Antonio',
     description: 'El asistente que recuerda los rituales de cada mesa y sugiere el postre.',
@@ -223,6 +230,7 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
   'Salón y mesas':  'restaurante',
   'Pantalla de cocina': 'kds',
   'Servicio y Antonio': 'servicio',
+  'Opinión del cliente': 'opinion',
 }
 
 /* ── Chatbot local fallback ── */

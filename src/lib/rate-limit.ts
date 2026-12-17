@@ -162,3 +162,10 @@ export const restauranteToggleLimiter = new RateLimiterMemory({
   points:   10,   // 10 cambios por negocio
   duration: 60,   // por minuto
 })
+
+// Opinión del cliente (POST /api/public/opinion/[token]): página pública sin sesión. Llave = IP. 20 envíos por IP en 10 min
+// sobran para un local (cada token sirve una sola vez) y frenan a quien pruebe tokens a ciegas. Por proceso, como los demás.
+export const opinionIpLimiter = new RateLimiterMemory({
+  points:   20,   // 20 envíos por IP
+  duration: 600,  // en 10 minutos
+})

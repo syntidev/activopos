@@ -12,7 +12,7 @@ interface StockRow {
 
 interface NotificationItem {
   id:         number
-  type:       'order' | 'stock' | 'cxc'
+  type:       'order' | 'stock' | 'cxc' | 'opinion'
   title:      string
   body:       string
   read:       boolean
@@ -28,7 +28,7 @@ export async function GET() {
     const bid = session.businessId
     const now = new Date()
 
-    const [business, orders, overdueCredits, lowStockRows] = await Promise.all([
+    const [business, orders, overdueCredits, lowStockRows, opinionesBajas] = await Promise.all([
       // Business es la raíz del tenant (no tiene business_id) → no se filtra.
       db.business.findUnique({
         where:  { id: bid },
@@ -78,6 +78,14 @@ export async function GET() {
         ORDER BY net_qty ASC
         LIMIT 20
       `,
+
+      // Opinión del cliente ≤2 (lib/opinion-server.ts): el dueño la ve aquí para reaccionar el mismo día. Últimos 7 días.
+      db.notification.findMany({
+        where:   { type: 'opinion_baja', created_at: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, // business_id inyectado por el tenant layer
+        select:  { title: true, body: true, created_at: true },
+        orderBy: { created_at: 'desc' },
+        take:    20,
+      }),
     ])
 
     const lastRead = business?.notifications_last_read ?? null
@@ -119,6 +127,17 @@ export async function GET() {
         read:       lastRead !== null && sale.due_date < lastRead,
         created_at: sale.due_date.toISOString(),
         url:        '/finanzas',
+      })
+    }
+
+    for (const n of opinionesBajas) {
+      items.push({
+        type:       'opinion',
+        title:      n.title,
+        body:       n.body,
+        read:       lastRead !== null && n.created_at < lastRead,
+        created_at: n.created_at.toISOString(),
+        url:        '/reportes/opiniones',
       })
     }
 

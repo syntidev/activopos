@@ -154,6 +154,8 @@ const MESERO_ALLOWED: readonly OperadorRule[] = [
   { path: '/api/servicio/contexto', exact: true, methods: ['GET'] },
   { path: '/api/servicio/checks', exact: true, methods: ['GET', 'POST'] },
   { path: '/api/servicio/preferencia', exact: true, methods: ['POST'] },
+  // Opinión del cliente: "Pásale la tableta" tras el cobro de una cuenta (solo el token de una venta ya cobrada).
+  { path: '/api/opinion/token', exact: true, methods: ['GET'] },
 ]
 
 const RESTRICTED_ROLES: Record<string, { rules: readonly OperadorRule[]; home: string }> = {

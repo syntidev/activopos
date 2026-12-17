@@ -277,6 +277,7 @@ model Business {
   expense_categories   ExpenseCategory[]
   product_components   ProductComponent[]
   notifications        Notification[]
+  opiniones            CustomerFeedback[]
   push_subscriptions   PushSubscription[]
   business_devices     BusinessDevice[]
   suppliers            Supplier[]
@@ -924,8 +925,15 @@ model Sale {
   // Order.sale_id es 1:1 y queda para la venta original; las adicionales cuelgan de aquí. NULL fuera de ese caso.
   extra_of_order_id Int?
   extra_of_order    Order?     @relation("OrderExtraSales", fields: [extra_of_order_id], references: [id])
+  // Opinión del cliente (servicio F3): cuenta del Modo Caja/mesero de la que nació la venta (el borrador se borra al cobrar),
+  // su etiqueta (mesa o nombre) y quien la abrió (mesero o cajero). Interno: nunca se muestra al cliente. NULL fuera de ese caso.
+  atencion_draft_id Int?
+  atencion_label    String?    @db.VarChar(40)
+  atendio_id        Int?
+  opinion           CustomerFeedback?
 
   @@index([quotation_id])
+  @@index([business_id, atencion_draft_id])
   @@index([table_order_id])
   @@index([extra_of_order_id])
   @@map("sales")
@@ -1963,6 +1971,27 @@ model SaleTip {
   @@index([business_id, created_at])
   @@index([sale_id])
   @@map("sale_tips")
+}
+
+// Opinión privada del cliente (servicio F3): una por venta (sale_id único = el token es de un solo uso).
+// mesa y atendio_id son snapshot interno de la venta; el cliente nunca los escribe (sin pedir que nombre al mesero).
+model CustomerFeedback {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  sale_id     Int      @unique
+  rating      Int
+  comentario  String?  @db.VarChar(500)
+  chips       Json?
+  mesa        String?  @db.VarChar(40)
+  atendio_id  Int?
+  origen      String   @db.VarChar(10)
+  created_at  DateTime @default(now())
+
+  business Business @relation(fields: [business_id], references: [id])
+  sale     Sale     @relation(fields: [sale_id], references: [id])
+
+  @@index([business_id, created_at])
+  @@map("customer_feedback")
 }
 
 // Restaurante (R4): mesas adicionales de una cuenta unida ("juntar"). La mesa principal sigue en Order.table_id.

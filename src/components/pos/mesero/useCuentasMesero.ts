@@ -39,7 +39,7 @@ const aCuenta = (d: ApiDraft, rate: number): CuentaSalon => ({
 interface Args {
   rate:      number
   /** La cuenta seleccionada ya no existe en el servidor (la caja la cobró o la anuló). */
-  onCerrada: (etiqueta: string) => void
+  onCerrada: (etiqueta: string, id: string) => void
   onError:   (mensaje: string) => void
 }
 
@@ -135,7 +135,7 @@ export function useCuentasMesero({ rate, onCerrada, onError }: Args): CuentasMes
         const etiqueta = lista.find(c => c.id === id)?.etiqueta ?? 'La cuenta'
         guardada.current = ''
         setSelId(null); setTicket(null)
-        avisos.current.onCerrada(etiqueta)
+        avisos.current.onCerrada(etiqueta, id)
         return
       }
       // La abierta toma lo del servidor solo si no hay cambios propios sin guardar (si los hay, el guardado manda), salvo que

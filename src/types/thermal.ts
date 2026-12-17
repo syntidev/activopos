@@ -98,6 +98,8 @@ export interface ThermalTicketData {
     table?:        { label: string; waiter_name: string | null } | null
     /** Propinas de la venta: van APARTE del total (no suman a total_usd). */
     tips?:         { method: string; amount_usd: number; amount_bs: number }[]
+    /** Ruta relativa de la opinión del cliente (/opina/<token>) si el negocio imprime el QR; null/ausente = no se imprime. */
+    opinion_path?: string | null
   }
 }
 

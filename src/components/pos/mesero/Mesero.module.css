@@ -326,7 +326,70 @@
   .acciones .botonMarchar { height: var(--pos-accion-compacta-h); font-size: var(--text-base); }
 }
 
+/* Opinión del cliente: aviso de cuenta cobrada con "Pásale la tableta". Arriba del aviso de agregado, nunca tapa el cobro. */
+.opinion {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--space-5) + var(--ctl-fab));
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-8));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-xl);
+  background: var(--pos-navy);
+  color: var(--pos-on-navy);
+  box-shadow: var(--shadow-lg);
+}
+
+.opinionTexto {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.opinionBoton,
+.opinionCerrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  border: 0;
+  border-radius: var(--radius-lg);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.opinionBoton {
+  flex-shrink: 0;
+  padding: 0 var(--space-4);
+  background: var(--pos-on-navy);
+  color: var(--pos-navy);
+}
+
+.opinionCerrar {
+  flex-shrink: 0;
+  min-width: var(--touch-min);
+  background: transparent;
+  color: var(--pos-on-navy);
+}
+
+.opinionBoton:focus-visible,
+.opinionCerrar:focus-visible { outline: 2px solid var(--pos-on-navy); outline-offset: 2px; }
+
 @media (prefers-reduced-motion: reduce) {
   .lista { transition: none; }
   .aviso { animation: none; }
+}
+
+/* Teléfono: el aviso de cuenta cobrada sube por encima de la barra inferior (va después de .opinion para ganarle). */
+@media (max-width: 767px) {
+  .opinion { bottom: calc(var(--pos-bottom-bar-h) + var(--space-3) + var(--ctl-fab) + env(safe-area-inset-bottom)); }
 }

@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Menu, Sun, Moon, Bell, ShoppingBag, Package, CreditCard, CheckCheck, X, Store, ChevronDown, LogOut } from 'lucide-react'
+import { Menu, Sun, Moon, Bell, ShoppingBag, Package, CreditCard, CheckCheck, X, Store, ChevronDown, LogOut, MessageSquareWarning } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { useRate } from '@/context/RateContext'
 import { describeRate } from '@/lib/rate-badge'
@@ -47,6 +47,7 @@ const NOTIF_ICONS: Record<string, { Icon: React.ElementType; cls: string }> = {
   order: { Icon: ShoppingBag, cls: styles.notifIconOrder },
   stock: { Icon: Package,     cls: styles.notifIconStock },
   debt:  { Icon: CreditCard,  cls: styles.notifIconDebt  },
+  opinion: { Icon: MessageSquareWarning, cls: styles.notifIconDebt },
 }
 
 function relativeTime(iso: string): string {
@@ -235,6 +236,7 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/productos',     'Productos'],
   ['/devoluciones',  'Devoluciones'],
   ['/caja',          'Gestión de Caja'],
+  ['/reportes/opiniones', 'Opiniones'],
   ['/reportes',      'Reportes'],
   ['/finanzas',      'Finanzas'],
   ['/usuarios',      'Usuarios'],
@@ -325,8 +327,9 @@ export function Header({
     try {
       const res = await fetch('/api/notifications/history')
       if (!res.ok) return
-      const data = await res.json() as { items?: NotificationItem[] }
-      const items = data.items ?? []
+      // La API responde `notifications`; `items` era el nombre viejo y dejaba la campana siempre vacía.
+      const data = await res.json() as { notifications?: NotificationItem[]; items?: NotificationItem[] }
+      const items = data.notifications ?? data.items ?? []
       setNotifications(items)
       setUnreadCount(items.filter(n => !n.read).length)
     } catch {
@@ -340,8 +343,9 @@ export function Header({
     try {
       const res = await fetch('/api/notifications/history')
       if (!res.ok) return
-      const data = await res.json() as { items?: NotificationItem[] }
-      const items = data.items ?? []
+      // La API responde `notifications`; `items` era el nombre viejo y dejaba la campana siempre vacía.
+      const data = await res.json() as { notifications?: NotificationItem[]; items?: NotificationItem[] }
+      const items = data.notifications ?? data.items ?? []
       setUnreadCount(items.filter(n => !n.read).length)
     } catch { /* graceful */ }
   }, [])

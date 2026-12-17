@@ -1342,6 +1342,51 @@ export const helpContent = {
     ],
     tip: 'Los rituales marcados quedan guardados con quién y a qué hora: es la base para reconocer el buen servicio del equipo.',
   },
+  /* ── Opinión del cliente ───────────────────────────────── */
+  opinion: {
+    title: 'Opinión del cliente',
+    steps: [
+      {
+        title: 'Actívala',
+        body:  'Configuración › Opinión del cliente › Recibir opiniones. Si quieres, enciende también «QR de opinión en el ticket» y pega el enlace de Google para reseñar.',
+      },
+      {
+        title: 'El cliente opina con un toque',
+        body:  'Escanea el QR del ticket (o del comprobante en imagen) o, tras cobrar, toca «Pásale la tableta». Elige una cara, marca qué estuvo mejor (atención, rapidez, sabor, limpieza, precio) y, si quiere, deja un comentario. No necesita cuenta.',
+      },
+      {
+        title: 'Pásale la tableta',
+        body:  'En el Modo Caja aparece en la pantalla de venta registrada. En el Modo mesero sale un aviso cuando la caja cobra tu cuenta. La pantalla vuelve sola al enviar o tras 60 segundos sin tocarla.',
+      },
+      {
+        title: 'Lee las opiniones',
+        body:  'Reportes › Opiniones: promedio, tendencia por día, lo que más destacan y cada comentario, con filtros por día, turno y quién atendió. Solo el administrador lo ve.',
+      },
+      {
+        title: 'Reacciona el mismo día',
+        body:  'Una opinión de 1 o 2 te llega a Notificaciones (la campana) con la mesa, para que puedas llamar o corregir hoy.',
+      },
+    ],
+    faqs: [
+      {
+        q: '¿Por qué el botón de Google le sale a todos, aunque califiquen mal?',
+        a: 'Es la regla de Google: está prohibido pedir reseñas solo a los clientes contentos. Por eso el enlace se muestra a todos, con cualquier nota, junto a la opinión privada. Hacerlo distinto puede hacer que Google borre tus reseñas.',
+      },
+      {
+        q: '¿Puedo dar un descuento o premio por dejar reseña en Google?',
+        a: 'No. Google prohíbe dar algo a cambio de una reseña. Tampoco se pide nombrar al mesero ni se ponen cuotas de reseñas al equipo. El desempeño del equipo se mide con la opinión privada, no con Google.',
+      },
+      {
+        q: '¿Cuánto tiempo sirve el QR del ticket?',
+        a: '7 días desde la compra, y una sola vez: si el cliente ya opinó, el enlace se lo dice.',
+      },
+      {
+        q: '¿El cliente ve quién lo atendió?',
+        a: 'No. La mesa y quién atendió se guardan solos desde la venta y solo los ves tú en Reportes › Opiniones.',
+      },
+    ],
+    tip: 'Si alguien califica con 1 o 2, llámalo hoy: una respuesta rápida suele convertir una mala experiencia en un cliente fiel.',
+  },
 
 } satisfies Record<string, HelpContent>
 

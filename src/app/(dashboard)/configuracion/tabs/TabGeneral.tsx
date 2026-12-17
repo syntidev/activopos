@@ -6,6 +6,8 @@ import { Button }   from '@/components/ui/Button'
 import { Input }    from '@/components/ui/Input'
 import { FilaSwitch } from '@/components/ui/Seccion'
 import { useToast } from '@/components/ui/Toast'
+import { VerAyuda } from '@/components/help/VerAyuda'
+import { MODO_CAJA_INFO, MODO_MESERO_INFO } from '@/lib/roles-info'
 import { useRate }  from '@/context/RateContext'
 import { fmtTasa } from '@/lib/rate-badge'
 import type { BusinessConfig, IvaConfig } from '@/types'
@@ -469,8 +471,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           Punto de venta
         </h3>
         <p className={styles.formCardHint}>
-          Cómo trabaja la caja. El Modo Caja restaurante cambia las pestañas del POS por una lista de cuentas
-          (mesa, nombre o «Para llevar») con su tiempo abierto, y deja a mano Pedidos y Cocina con F1, F2 y F3.
+          Cómo trabaja la caja y quién toma los pedidos. Con el Modo Caja, Caja, Pedidos y Cocina quedan a mano con F1, F2 y F3.
         </p>
         <FilaSwitch
           etiqueta="Modo Caja restaurante: cuentas en lista"
@@ -481,6 +482,9 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           onChange={(v) => { void handleModoCuentas(v) }}
           disabled={savingModoCuentas}
         />
+        <p className={styles.formCardHint} data-testid="explica-modo-caja">
+          {MODO_CAJA_INFO.cambia} <VerAyuda module="pos" />
+        </p>
         <FilaSwitch
           etiqueta="Modo mesero en tableta"
           ayuda={!modoCuentas
@@ -492,6 +496,9 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           onChange={(v) => { void handleModoMesero(v) }}
           disabled={savingModoMesero || (!modoCuentas && !modoMesero)}
         />
+        <p className={styles.formCardHint} data-testid="explica-modo-mesero">
+          {MODO_MESERO_INFO.cambia} <VerAyuda module="mesero" />
+        </p>
 
         <div className={styles.formDividerCompact} />
 

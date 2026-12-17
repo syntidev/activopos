@@ -1,0 +1,38 @@
+/* Aviso discreto del POS (solo admin). Flota abajo a la izquierda: no tapa el ticket ni el botón Cobrar (a la derecha). */
+.aviso {
+  position: fixed;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(calc(100vw - var(--space-8)), var(--aviso-modos-w));
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--color-text-secondary);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-xs);
+}
+.icono { flex-shrink: 0; color: var(--brand); }
+.cuerpo { flex: 1; min-width: 0; padding-top: var(--space-2); }
+.texto { margin: 0; line-height: var(--leading-normal); }
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  color: var(--brand);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+}
+
+/* Teléfono: sobre la barra inferior del POS / Modo Caja. */
+@media (max-width: 767px) {
+  .aviso {
+    left: var(--space-3);
+    right: var(--space-3);
+    width: auto;
+    bottom: calc(var(--pos-bottom-bar-h) + var(--space-3));
+  }
+}

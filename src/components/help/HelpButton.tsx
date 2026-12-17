@@ -11,21 +11,23 @@ interface HelpButtonProps {
   module: HelpModule
   /** Sube el botón para no tapar una barra fija de acciones al pie de la pantalla. */
   lifted?: boolean
+  /** 'barra' = dentro de una barra superior oscura (Modo Caja, Modo mesero), en vez de flotar sobre los botones del pie. */
+  variante?: 'flotante' | 'barra'
 }
 
-export function HelpButton({ module, lifted = false }: HelpButtonProps) {
+export function HelpButton({ module, lifted = false, variante = 'flotante' }: HelpButtonProps) {
   const [open, setOpen] = useState(false)
 
   return (
     <>
       <button
-        className={`${styles.helpBtn} ${lifted ? styles.lifted : ''}`}
+        className={variante === 'barra' ? styles.enBarra : `${styles.helpBtn} ${lifted ? styles.lifted : ''}`}
         onClick={() => setOpen(true)}
         type="button"
         aria-label="Abrir ayuda"
         title="Ayuda"
       >
-        <HelpCircle size={22} aria-hidden="true" />
+        <HelpCircle size={variante === 'barra' ? 20 : 22} aria-hidden="true" />
       </button>
 
       <AnimatePresence>

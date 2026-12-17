@@ -272,6 +272,7 @@ sharp              → Procesamiento de imágenes WebP
 | admin       | Todo excepto super_admin                    | No puede ver otros tenants           |
 | cashier     | POS, Caja, Clientes — sin costos ni config  | Sin finanzas, sin configuración      |
 | operador_reservas | SOLO `/reservas` y `/api/reservas*`   | Deniega por defecto: nada más del negocio |
+| mesero      | SOLO `/mesero` (entra ahí): abrir cuenta, agregar, nota, marchar, pedir la cuenta | Deniega por defecto (`MESERO_ALLOWED`): no cobra, no descuenta, no cambia precios, no anula, no ve costos, caja, reportes ni config. Requiere Modo Caja + Modo mesero |
 
 `operador_reservas` es un rol **restringido con denegación por defecto** (a diferencia de
 `cashier`, que solo pierde lo listado en `ADMIN_ONLY`). Se define en `src/middleware.ts`
@@ -620,6 +621,10 @@ costo con que se revierte el COGS).
   DB → API → UI → POS/catálogo → recibos → reportes → exportaciones. Si falta
   una capa, no está hecha: se declara explícitamente qué quedó pendiente.
 - **El reporte del CLI abre con `git rev-parse --short HEAD` y `origin/main`.**
+- **Todo cambio significativo (módulo, modo, rol, interruptor o flujo nuevo) actualiza en el mismo commit la ayuda:
+  `help-content.ts`, `/ayuda` (tarjeta y bot) y `roles-info.ts` si cambia un rol. Sin ayuda al día, no está terminado.**
+  `src/lib/roles-info.ts` es la fuente única de "dónde entra / qué puede / qué no" de cada rol (ayuda, Usuarios, aviso
+  del POS); `tests/ayuda-modos-roles.spec.ts` falla si el `home` de un rol en `middleware.ts` cambia y ese archivo no.
 
 ---
 

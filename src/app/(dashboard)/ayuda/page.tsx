@@ -30,10 +30,14 @@ import {
   Sparkles,
   UtensilsCrossed,
   ChefHat,
+  Tablet,
+  KeyRound,
+  LayoutTemplate,
 } from 'lucide-react'
 import { ToastProvider, useToast } from '@/components/ui/Toast'
 import { HelpModal } from '@/components/help/HelpModal'
-import { type HelpModule } from '@/lib/help-content'
+import { helpContent, type HelpModule } from '@/lib/help-content'
+import { MODO_CAJA_INFO, MODO_MESERO_INFO, ROLES_INFO } from '@/lib/roles-info'
 import { PLAN_LIMITS } from '@/lib/plan-limits'
 import { botReplyAI, type BotRule } from '@/lib/ayuda-bot'
 import styles from './ayuda.module.css'
@@ -63,8 +67,26 @@ const HELP_CARDS: HelpCard[] = [
   {
     icon: ShoppingCart,
     title: 'Punto de Venta',
-    description: 'Contado, crédito, pausar ventas, descuentos y clientes.',
-    keywords: ['venta', 'pos', 'cobrar', 'pago', 'descuento', 'crédito', 'ticket'],
+    description: 'POS clásico y Modo Caja: cuentas por mesa, marchar, separar, cobrar e imprimir.',
+    keywords: ['venta', 'pos', 'cobrar', 'pago', 'descuento', 'crédito', 'ticket', 'modo caja', 'cuentas', 'marchar', 'comanda', 'separar cuenta'],
+  },
+  {
+    icon: Tablet,
+    title: 'Modo mesero',
+    description: 'Tabletas que toman pedidos y marchan a cocina; la caja cobra.',
+    keywords: ['mesero', 'modo mesero', 'tableta', 'tomar pedido', 'marchar', 'pedir la cuenta'],
+  },
+  {
+    icon: KeyRound,
+    title: 'Roles y accesos',
+    description: 'Dónde entra cada usuario al iniciar sesión, qué puede y qué no.',
+    keywords: ['rol', 'roles', 'acceso', 'accesos', 'permiso', 'cajero', 'mesero', 'login', 'entrar', 'iniciar sesion'],
+  },
+  {
+    icon: LayoutTemplate,
+    title: 'Plantillas del catálogo',
+    description: 'Genérica, premium y carta; precios en $ con total en Bs y dominio propio.',
+    keywords: ['plantilla', 'plantillas', 'premium', 'carta', 'generica', 'dominio', 'dominio propio', 'menu'],
   },
   {
     icon: FileText,
@@ -165,8 +187,8 @@ const HELP_CARDS: HelpCard[] = [
 ]
 
 /* ── Help modal ──
-   Fuente única de contenido: los 17 títulos de HELP_CARDS mapean 1:1 a
-   los 17 módulos de helpContent (src/lib/help-content.ts) — un solo
+   Fuente única de contenido: cada título de HELP_CARDS mapea 1:1 a un
+   módulo de helpContent (src/lib/help-content.ts) — un solo
    componente de modal (components/help/HelpModal.tsx) para toda la app,
    sin versión local duplicada. */
 
@@ -174,6 +196,9 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
   'Productos':        'productos',
   'Inventario':       'inventario',
   'Punto de Venta':     'pos',
+  'Modo mesero':      'mesero',
+  'Roles y accesos':  'accesos',
+  'Plantillas del catálogo': 'plantillas',
   'Cotizaciones':     'cotizaciones',
   'Devoluciones':     'devoluciones',
   'Clientes':         'clientes',
@@ -202,6 +227,16 @@ const BOT_RULES: BotRule[] = [
   // 0. Productos — sin esta regla, "producto"/"productos" no matcheaba nada
   // y caía en la keyword suelta 'pro' de Planes (substring de "producto") — respuesta incoherente.
   { keywords: ['producto','productos','nuevo producto','agregar producto','crear producto','precio de producto','costo del producto'], response: 'Para crear un producto: ve a Productos → "Nuevo Producto". Escribe el nombre, el precio en USD y el costo (para ver tu ganancia real). Elige si se vende por unidad o por peso, y activa variantes si tiene tallas o colores. Guarda — ya puedes venderlo desde el POS.' },
+
+  // 0b. Modos y roles — se responden con el MISMO texto de help-content/roles-info (sin copia a mano).
+  { keywords: ['modo mesero','activo el modo mesero','activar modo mesero','mesero','meseros','tableta de mesero'], response: `${helpContent.mesero.faqs[0].a} ${MODO_MESERO_INFO.cambia}` },
+  { keywords: ['donde entra el mesero','entra el mesero','que hace el mesero','mesero puede cobrar'], response: `${helpContent.mesero.faqs[1].a} Puede: ${ROLES_INFO.mesero.puede}. No puede: ${ROLES_INFO.mesero.noPuede}.` },
+  { keywords: ['modo caja','cuentas en lista','cuenta por mesa','marchar','comanda','separar cuenta','dividir cuenta'], response: `${helpContent.pos.faqs[0].a} ${MODO_CAJA_INFO.cambia}` },
+  { keywords: ['que ve el cajero','que puede el cajero','permisos del cajero','que ve un cajero'], response: helpContent.accesos.faqs[0].a },
+  { keywords: ['rol','roles','accesos','donde entra','iniciar sesion','login','permisos'], response: `${helpContent.accesos.steps[0].body} La tabla completa está en la guía «Roles y accesos».` },
+  { keywords: ['imprime en el navegador','imprimir en el navegador','sale en el navegador','qz tray','qz','override.crt'], response: helpContent.configuracion.faqs.find(f => f.q.includes('navegador'))?.a ?? '' },
+  { keywords: ['ticket simple','ticket corto','sin productos en el ticket','sin acentos'], response: helpContent.configuracion.faqs.find(f => f.q.includes('ticket simple'))?.a ?? '' },
+  { keywords: ['plantilla','plantillas','premium','carta','dominio propio','mi dominio'], response: `${helpContent.plantillas.faqs[0].a} ${helpContent.plantillas.faqs[1].a}` },
 
   // 1. POS — vender, pagos, descuentos, crédito
   { keywords: ['vender','venta','cobrar','pos','punto de venta','como vendo'], response: 'Para vender: abre la Caja primero, luego ve al Punto de Venta. Busca el producto por nombre, código o escáner. Ingresa la cantidad — el sistema calcula el total en USD y Bs. Elige el método de pago y cobra.' },
@@ -242,7 +277,7 @@ const BOT_RULES: BotRule[] = [
   { keywords: ['reporte','reportes','ventas del dia','cuanto vendi','exportar'], response: 'En Reportes eliges el período (hoy, semana, mes o rango personalizado) y ves el total por método de pago y por producto. Puedes exportar a Excel o PDF.' },
 
   // 11. Configuración
-  { keywords: ['configuracion','logo','modulos','usuario','usuarios','cajero','pin','contraseña'], response: 'En Configuración editas el logo y datos del negocio, activas métodos de pago, activas o desactivas módulos según tu plan, y agregas usuarios. Los cajeros usan un PIN de 4 dígitos para autorizar descuentos; solo ven el POS, mientras que el administrador tiene acceso completo.' },
+  { keywords: ['configuracion','logo','modulos','usuario','usuarios','cajero','pin','contraseña'], response: 'En Configuración editas el logo y datos del negocio, activas métodos de pago, activas o desactivas módulos según tu plan, y agregas usuarios. Los descuentos y cambios de precio se autorizan con el PIN de un administrador. Qué ve cada rol (cajero, mesero, mesonero…) está en la guía «Roles y accesos».' },
 
   // 12. Planes — 'precio'/'cuanto cuesta'/'pro' sueltos se sacaron: 'pro' es
   // substring de "producto"/"proveedor" (match falso constante) y 'precio' sin
@@ -255,7 +290,7 @@ const BOT_RULES: BotRule[] = [
 
   { keywords: ['notificacion','notificaciones','alerta'], response: 'Las notificaciones aparecen en la campana del header: pedidos nuevos del catálogo, stock crítico y CxC vencidas. Puedes marcarlas todas como leídas.' },
   { keywords: ['kds','cocina','kitchen','pantalla cocina'], response: 'El KDS (Kitchen Display System) es una pantalla para cocina o despacho que muestra los pedidos en tiempo real. Se activa en Configuración → Módulos Opcionales. Ideal para restaurantes y cafeterías.' },
-  { keywords: ['ticket','imprimir','impresora','termica','58mm'], response: 'ActivoPOS genera tickets térmicos para impresoras de 58mm. Después de cada cobro, toca "Imprimir ticket".' },
+  { keywords: ['ticket','imprimir','impresora','termica','58mm','80mm'], response: 'ActivoPOS imprime tickets en impresoras térmicas de 58mm u 80mm a través de QZ Tray. Configúralo por equipo en Configuración › Impresión › «Impresora de este equipo». Sin eso, el ticket se abre en el navegador.' },
   { keywords: ['pwa','instalar','app','movil','celular'], response: 'ActivoPOS funciona como app en tu celular. En Chrome, toca el menú → "Instalar app" o "Agregar a pantalla de inicio". No necesitas descargarlo de ninguna tienda de apps.' },
 
   // 14. Cotizaciones — sin cobertura previa

@@ -29,6 +29,7 @@ const ROLE_LABEL: Record<UserRole, string> = {
   operador_reservas: 'Operador de reservas',
   waiter:      'Mesonero',
   kitchen:     'Cocinero',
+  mesero:      'Mesero (tableta)',
 }
 
 const PIN_LENGTH = 4
@@ -37,7 +38,7 @@ const isPinRole = (role: UserRole): boolean => role === 'waiter' || role === 'ki
 
 /* ── Form interfaces ─────────────────────────────────────── */
 
-type EditableRole = 'admin' | 'cashier' | 'operador_reservas' | 'waiter' | 'kitchen'
+type EditableRole = 'admin' | 'cashier' | 'operador_reservas' | 'waiter' | 'kitchen' | 'mesero'
 
 interface NewUserForm {
   name:     string
@@ -198,7 +199,7 @@ function UsuariosContent() {
     // NO colapsar a admin/cashier: un operador_reservas editado y guardado se
     // ascendería a admin sin querer.
     const role: EditableRole =
-      u.role === 'cashier' || u.role === 'operador_reservas' || u.role === 'waiter' || u.role === 'kitchen' ? u.role : 'admin'
+      u.role === 'cashier' || u.role === 'operador_reservas' || u.role === 'waiter' || u.role === 'kitchen' || u.role === 'mesero' ? u.role : 'admin'
     setEditTarget(u)
     setEditForm({ name: u.name, email: u.email ?? '', role, is_active: u.is_active })
     setEditError('')
@@ -479,6 +480,7 @@ function UsuariosContent() {
               )}
               {(restauranteEnabled || editForm.role === 'waiter') && <option value="waiter">Mesonero</option>}
               {(restauranteEnabled || editForm.role === 'kitchen') && <option value="kitchen">Cocinero</option>}
+              {editForm.role === 'mesero' && <option value="mesero">Mesero (tableta)</option>}
             </select>
           </div>
           <label className={styles.toggleRow}>

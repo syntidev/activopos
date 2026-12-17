@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AlertTriangle, Clock, Globe, Plus, Search } from 'lucide-react'
+import { AlertTriangle, Clock, Globe, HandCoins, Plus, Search, Tablet } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
 import { plano } from '@/lib/catalog-deportes'
 import { formatBs, formatUsd } from '@/lib/restaurante'
@@ -116,16 +116,24 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
                       data-cuenta-id={c.id}
                       data-nueva={resaltada === c.id ? '1' : undefined}
                       data-testid="cuenta-fila"
+                      data-pide={c.pideCuenta ? '1' : undefined}
                       aria-current={seleccion.tipo === 'cuenta' && seleccion.id === c.id ? 'true' : undefined}
                       onClick={() => onCuenta(c.id)}
                     >
-                      <span className={s.filaEtiqueta} data-parte="nombre">{c.etiqueta}</span>
+                      <span className={s.filaEtiqueta} data-parte="nombre">
+                        {c.tableta && <Tablet size={14} className={s.filaTableta} aria-label={`Abierta en tableta por ${c.usuario}`} data-testid="cuenta-tableta" />}
+                        {c.etiqueta}
+                      </span>
                       <span className={s.filaTotal}>{formatUsd(c.total_usd)}</span>
                       <span className={s.filaDetalle} data-parte="detalle" title={c.usuario}>
                         {c.platos} {c.platos === 1 ? 'plato' : 'platos'} ·
                         <span className={s.filaTiempo}><Clock size={14} aria-hidden="true" />{formatoMinutos(c.minutos)}</span>
+                        {c.tableta && <span className={s.filaMesero}>· {c.usuario}</span>}
                       </span>
                       <span className={s.filaBs}>{formatBs(c.total_bs)}</span>
+                      {c.pideCuenta && (
+                        <span className={s.badgePideCuenta} data-testid="cuenta-pide"><HandCoins size={12} aria-hidden="true" />Pide la cuenta</span>
+                      )}
                       {c.edad === 'rojo' && (
                         <span className={s.alertaVieja} data-testid="cuenta-alerta"><AlertTriangle size={12} aria-hidden="true" />Sin cobrar hace más de 1 h</span>
                       )}

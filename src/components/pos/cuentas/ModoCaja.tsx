@@ -9,7 +9,7 @@ import type { PaymentInput, ProductForPOS, TicketState, TicketTotals } from '@/l
 import type { PaymentMethod } from '@/hooks/usePOS'
 import type { PriceMode } from '@/lib/pricing'
 import type { ProductVariant } from '@/components/products/VariantSelector'
-import type { ApiDraft, DraftTab } from '@/hooks/useDraftTabs'
+import type { ApiDraft, DraftTab, RefrescoCuentas } from '@/hooks/useDraftTabs'
 import { cuentaVisible, edadFila, minutosDesde } from '@/lib/pos-modo-cuentas'
 import { formatUsd } from '@/lib/restaurante'
 import type { CuentasCajaResponse } from '@/types/pos-cuentas'
@@ -65,6 +65,7 @@ export interface ModoCajaDrafts {
   holdTab:  (id: string, label: string, current: TicketState) => void
   sincronizar:       (id: string, current: TicketState) => Promise<{ draft: ApiDraft | null; error: string | null }>
   aplicarSeparacion: (origen: ApiDraft, destino: ApiDraft, current: TicketState, activar: 'origen' | 'destino') => TicketState
+  refrescar:         (current: TicketState) => Promise<RefrescoCuentas>
 }
 
 interface ModoCajaProps {
@@ -143,20 +144,43 @@ export function ModoCaja(props: ModoCajaProps) {
   // "+ Nueva": campo «Mesa o nombre…» abierto en la columna de cuentas; tras crear, la cuenta activa se resalta un instante.
   const [creando, setCreando] = useState(false)
   const [resaltar, setResaltar] = useState(false)
+  // Modo mesero: la cuenta abierta se cobró (o anuló) en otra pantalla; se pasa a una cuenta vacía.
+  const [cerradaFuera, setCerradaFuera] = useState(false)
   const vistaAntes = useRef<Vista>('productos')
+
+  // Modo mesero: en el MISMO ciclo de refresco se releen las cuentas abiertas (las que abre o marcha un mesero en la tableta
+  // aparecen aquí, y las que se cobran en otra pantalla salen). Refs: el intervalo siempre ve el ticket y las cuentas de ahora.
+  const vivo = useRef({ ticket, drafts, setTicket })
+  vivo.current = { ticket, drafts, setTicket }
+  const releerCuentas = useCallback(async (): Promise<void> => {
+    const { ticket: actual, drafts: d } = vivo.current
+    if (d.loading) return
+    const r = await d.refrescar(actual)
+    if (r.activeId !== vivo.current.drafts.activeId) return
+    if (r.ticket) { vivo.current.setTicket(r.ticket); void recargarComanda.current() }
+    if (r.activaCerrada) setCerradaFuera(true)
+  }, [])
+  const recargarComanda = useRef<() => Promise<void>>(async () => {})
 
   const cargar = useCallback(() => {
     fetch('/api/pos/cuentas')
       .then(r => (r.ok ? r.json() as Promise<CuentasCajaResponse> : null))
-      .then(d => { if (d) setDatos(d) })
+      .then(d => {
+        if (!d) return
+        setDatos(d)
+        if (d.modo_mesero) void releerCuentas()
+      })
       .catch(() => { /* sin red: se queda lo último */ })
     setEtiquetasCobradas(leerEtiquetasCobradas())
-  }, [])
+  }, [releerCuentas])
 
   useEffect(() => { cargar() }, [cargar, cobrosVersion])
   useEffect(() => {
     const t = setInterval(() => { setAhora(new Date()); cargar() }, REFRESCO_MS)
-    return () => clearInterval(t)
+    // Al volver a la pestaña (la cajera estaba en otra ventana) se refresca enseguida, sin esperar el ciclo.
+    const alVolver = (): void => { if (document.visibilityState === 'visible') cargar() }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', alVolver) }
   }, [cargar])
 
   useEffect(() => {
@@ -175,6 +199,10 @@ export function ModoCaja(props: ModoCajaProps) {
   const etiquetaActiva = activa?.named ? activa.label : null
   const conPlatos = !ticketVacio(ticket)
   const comanda = useComanda({ draftId: drafts.activeId, ticket, totals, rate, etiqueta: etiquetaActiva, usuario, onCuentaPdf: props.onCuentaPdf })
+  recargarComanda.current = comanda.recargar
+  // Modo mesero: al abrir una cuenta se relee enseguida (un mesero pudo sumarle platos desde el último ciclo).
+  const modoMesero = datos?.modo_mesero === true
+  useEffect(() => { if (modoMesero) void releerCuentas() }, [drafts.activeId, modoMesero, releerCuentas])
 
   /** La comanda lleva la etiqueta grande (Mesa 4 / Llevar · Dani): sin etiqueta, primero se nombra la cuenta. */
   const marchar = (): void => {
@@ -224,6 +252,13 @@ export function ModoCaja(props: ModoCajaProps) {
       setOcupado(false)
     }
   }, [drafts, ticket, setTicket, toast, maxTickets])
+
+  useEffect(() => {
+    if (!cerradaFuera) return
+    setCerradaFuera(false)
+    toast(`${etiquetaActiva ?? 'La cuenta'} ya se cerró en otra pantalla`, 'info')
+    void irACuentaVacia()
+  }, [cerradaFuera, etiquetaActiva, irACuentaVacia, toast])
 
   // Tras cargar o anular: si la activa es una cuenta EN ESPERA, se retoma la cuenta en curso (sin etiqueta) o se abre una vacía.
   useEffect(() => {
@@ -366,11 +401,16 @@ export function ModoCaja(props: ModoCajaProps) {
       const tot = calcularTotales(snap)
       const minutos = minutosDesde(t.createdAt ?? ahora, ahora)
       const platos = snap.items.length
-      return { id: t.id, etiqueta: t.label, platos, total_usd: tot.total_usd, total_bs: tot.total_bs, usuario, minutos, edad: edadFila(platos, minutos) }
+      return {
+        id: t.id, etiqueta: t.label, platos, total_usd: tot.total_usd, total_bs: tot.total_bs,
+        usuario: t.abiertaPor?.nombre ?? usuario, minutos, edad: edadFila(platos, minutos),
+        tableta: t.abiertaPor?.rol === 'mesero', pideCuenta: !!t.pideCuenta,
+      }
     })
     // Vacías de más de 24 h: fuera de la lista (y del contador), salvo la que el cajero tiene abierta ahora.
     .filter(c => c.id === drafts.activeId || cuentaVisible(c.platos, c.minutos))
-    .sort((a, b) => b.minutos - a.minutos), [drafts.tabs, drafts.activeId, ticket, ahora, usuario])
+    // "Pide la cuenta" arriba (Modo mesero); después, la más vieja primero.
+    .sort((a, b) => Number(!!b.pideCuenta) - Number(!!a.pideCuenta) || b.minutos - a.minutos), [drafts.tabs, drafts.activeId, ticket, ahora, usuario])
 
   const viejas = cuentas.some(c => c.edad === 'rojo')
   const seleccion: Seleccion = pedidoSel !== null ? { tipo: 'pedido', id: pedidoSel } : { tipo: 'cuenta', id: drafts.activeId }
@@ -441,7 +481,7 @@ export function ModoCaja(props: ModoCajaProps) {
               rate={rate}
               etiqueta={etiquetaActiva}
               minutos={minutosActiva}
-              usuario={usuario}
+              usuario={activa?.abiertaPor?.nombre ?? usuario}
               editando={editando}
               errorEtiqueta={errorEtiqueta}
               cobroBloqueado={cobroBloqueado}

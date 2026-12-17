@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { esExtra, readModoCuentas } from '@/lib/pos-modo-cuentas'
+import { alcanceCuentas, readModoMesero } from '@/lib/pos-modo-mesero'
 import { parsePrintSettings } from '@/lib/print-settings'
 import { readDescuentoDivisa } from '@/lib/descuento-divisa'
 import { registrarMermaTx, type LineaMerma } from '@/lib/merma'
@@ -28,6 +29,8 @@ const itemSchema = z.object({
   product_id: z.number().int().positive(),
   variant_id: z.number().int().positive().nullable().optional(),
   quantity:   z.number().positive().max(100_000),
+  // Nota de cocina de la línea ("sin cebolla"): sale debajo del plato en la comanda.
+  nota:       z.string().trim().max(80).optional(),
 })
 
 const postSchema = z.discriminatedUnion('accion', [
@@ -64,9 +67,12 @@ async function contexto(params: Ctx['params']) {
   })
   if (!business || !readModoCuentas(business.settings)) return { ok: false as const, res: NextResponse.json({ error: 'Modo Caja no activo' }, { status: 404 }) }
 
-  // Las cuentas abiertas son los borradores del cajero (mismo alcance que PATCH /api/pos/drafts/[id]).
+  // Las cuentas abiertas son los borradores del cajero; con el Modo mesero, también las del salón con etiqueta (mismo alcance
+  // que PATCH /api/pos/drafts/[id]). El mesero solo entra con el Modo mesero activo.
+  const compartidas = readModoMesero(business.settings)
+  if (session.role === 'mesero' && !compartidas) return { ok: false as const, res: NextResponse.json({ error: 'Modo mesero no activo' }, { status: 404 }) }
   const draft = await prisma.sale.findFirst({
-    where:  { id: draftId, business_id: session.businessId, cashier_id: session.userId, status: 'draft' },
+    where:  { id: draftId, business_id: session.businessId, status: 'draft', ...alcanceCuentas(session.userId, compartidas) },
     select: { id: true },
   })
   if (!draft) return { ok: false as const, res: NextResponse.json({ error: 'Cuenta no encontrada' }, { status: 404 }) }
@@ -120,6 +126,7 @@ async function resolverLineas(businessId: number, items: Item[]): Promise<Comand
       cantidad:     i.quantity,
       peso:         p.sale_mode === 'weight',
       prep:         p.category?.requires_preparation === true,
+      nota:         i.nota || null,
     })
   }
   return out
@@ -163,6 +170,8 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
   const parsed = postSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Datos inválidos', issues: parsed.error.issues }, { status: 400 })
   const body = parsed.data
+  // El mesero marcha; imprimir la cuenta y anular lo marchado (con merma) son de la caja.
+  if (c.session.role === 'mesero' && body.accion !== 'marchar') return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
   const { businessId, userId, name } = c.session
   // Anular = marchar una cuenta vacía: todo lo marchado sale como anulado.
   const lineas = body.accion === 'anular' ? [] : await resolverLineas(businessId, body.items)
@@ -191,6 +200,8 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
     const previo = parseMarchado(ultima?.new_values ?? null)
     const r = calcularMarcha(lineas, previo)
     if (!hayMarcha(r)) return { comanda: null, veces, merma: 0 }
+    // El mesero no anula lo marchado (lo hace la caja, con merma): una marcha suya que bajaría platos ya marchados no procede.
+    if (c.session.role === 'mesero' && r.anuladas.length > 0) return { comanda: null, veces, merma: 0, prohibido: true as const }
     const anula = body.accion === 'anular'
     const comanda: ComandaImpresa = {
       // El ANULADO de la cuenta no es una marcha nueva: lleva el número de la última.
@@ -221,5 +232,6 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
     }
     return { comanda, veces: anula ? veces : veces + 1, merma }
   })
+  if ('prohibido' in resultado) return NextResponse.json({ error: 'Anular lo marchado lo hace la caja' }, { status: 403 })
   return NextResponse.json({ ...resultado, meta: c.meta })
 }

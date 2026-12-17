@@ -19,6 +19,8 @@ interface NuevaCuentaProps {
   onCerrar: () => void
   /** Campo de texto: ModoCaja lo usa para volver a él si se toca "+ Nueva" con el campo ya abierto. */
   campoRef: RefObject<HTMLInputElement>
+  /** false = la cuenta nace siempre con mesa o nombre (Modo mesero: sin etiqueta no se compartiría con la caja). */
+  permitirSinNombre?: boolean
 }
 
 /**
@@ -27,7 +29,7 @@ interface NuevaCuentaProps {
  * Sin estados colgados (Carlos, 2026-12-16): Esc o «Cancelar» cierran; si el campo pierde el foco VACÍO se cierra solo; con
  * texto se queda abierto y conserva el texto hasta Crear o Cancelar.
  */
-export function NuevaCuenta({ abiertas, onCrear, onAbrir, onCerrar, campoRef: inputRef }: NuevaCuentaProps) {
+export function NuevaCuenta({ abiertas, onCrear, onAbrir, onCerrar, campoRef: inputRef, permitirSinNombre = true }: NuevaCuentaProps) {
   const [texto, setTexto] = useState('')
   const [repetida, setRepetida] = useState<CuentaConEtiqueta | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
@@ -47,7 +49,7 @@ export function NuevaCuenta({ abiertas, onCrear, onAbrir, onCerrar, campoRef: in
     if (etiqueta) {
       const igual = abiertas.find(c => plano(c.etiqueta) === plano(etiqueta))
       if (igual) { setRepetida(igual); inputRef.current?.focus(); return }
-    }
+    } else if (!permitirSinNombre) { inputRef.current?.focus(); return }
     onCrear(etiqueta)
   }
 
@@ -89,7 +91,7 @@ export function NuevaCuenta({ abiertas, onCrear, onAbrir, onCerrar, campoRef: in
       <div className={s.nuevaAcciones}>
         <Button type="submit" variant="primary" size="md" data-testid="nueva-cuenta-crear">Crear</Button>
         <Button type="button" variant="secondary" size="md" onClick={onCerrar} data-testid="nueva-cuenta-cancelar">Cancelar</Button>
-        {!repetida && <p id="nueva-cuenta-ayuda" className={s.nuevaAyuda}>Enter crea · Esc cancela</p>}
+        {!repetida && <p id="nueva-cuenta-ayuda" className={s.nuevaAyuda}>{permitirSinNombre ? 'Enter crea · Esc cancela' : 'Escribe la mesa o el nombre · Esc cancela'}</p>}
       </div>
 
       {repetida && (
@@ -104,8 +106,10 @@ export function NuevaCuenta({ abiertas, onCrear, onAbrir, onCerrar, campoRef: in
           // ui-ok: atajo de etiqueta frecuente (el mismo de la cabecera de la cuenta)
           <button key={t} type="button" className={s.chip} onClick={() => crear(t)}>{t}</button>
         ))}
-        {/* ui-ok: atajo «sin nombre» con la misma forma que los atajos de etiqueta */}
-        <button type="button" className={`${s.chip} ${s.chipTenue}`} onClick={() => onCrear('')} data-testid="nueva-cuenta-sin-nombre">Sin nombre</button>
+        {permitirSinNombre && (
+          // ui-ok: atajo «sin nombre» con la misma forma que los atajos de etiqueta
+          <button type="button" className={`${s.chip} ${s.chipTenue}`} onClick={() => onCrear('')} data-testid="nueva-cuenta-sin-nombre">Sin nombre</button>
+        )}
       </div>
     </form>
   )

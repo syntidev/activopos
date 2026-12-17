@@ -14,8 +14,9 @@ import styles from './OperadorShell.module.css'
 interface MeseroShellProps {
   session: SessionUser
   children: ReactNode
-  /** 'kitchen' = cocinero (misma carcasa mínima, título y glifo de cocina). */
-  variant?: 'waiter' | 'kitchen'
+  /** 'kitchen' = cocinero (misma carcasa mínima, título y glifo de cocina). 'mesero' = Modo mesero en tableta (/mesero): el
+   *  contenido va a sangre, sin relleno, porque la pantalla es una app de tres columnas. */
+  variant?: 'waiter' | 'kitchen' | 'mesero'
   /** Lote 4: minutos de inactividad de la tableta del local. Si viene, "Salir" pasa a "Cambiar de usuario" y la sesión se cierra sola. */
   tabletIdle?: number
 }
@@ -55,7 +56,7 @@ export function MeseroShell({ session, children, variant = 'waiter', tabletIdle 
               </button>
             </div>
           </header>
-          <main id="main-content" className={styles.content}>
+          <main id="main-content" className={variant === 'mesero' ? `${styles.content} ${styles.contentPlena}` : styles.content}>
             {children}
           </main>
         </div>

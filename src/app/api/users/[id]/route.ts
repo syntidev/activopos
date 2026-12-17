@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { readModoMesero } from '@/lib/pos-modo-mesero'
+import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
 import { isRestauranteEnabled } from '@/lib/restaurante-server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
@@ -10,7 +12,7 @@ type RouteContext = { params: { id: string } }
 const PatchSchema = z.object({
   name: z.string().min(2).max(255).optional(),
   email: z.string().email().max(255).optional(),
-  role: z.enum(['admin', 'cashier', 'operador_reservas', 'waiter', 'kitchen']).optional(),
+  role: z.enum(['admin', 'cashier', 'operador_reservas', 'waiter', 'kitchen', 'mesero']).optional(),
   is_active: z.boolean().optional(),
 })
 
@@ -58,6 +60,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
     if ((data.role === 'waiter' || data.role === 'kitchen') && !(await isRestauranteEnabled(session.businessId))) {
       return NextResponse.json({ error: 'El módulo Restaurante no está habilitado para este negocio' }, { status: 422 })
+    }
+    if (data.role === 'mesero') {
+      const b = await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true } })
+      if (!readModoMesero(b?.settings)) {
+        return NextResponse.json({ error: 'Activa el Modo mesero en Configuración › General › Punto de venta' }, { status: 422 })
+      }
     }
 
     const user = await db.user.update({

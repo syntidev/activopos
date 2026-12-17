@@ -4,7 +4,7 @@ export interface BusinessSettings {
   pin?: string
 }
 
-export type UserRole = 'super_admin' | 'admin' | 'cashier' | 'operador_reservas' | 'waiter' | 'kitchen'
+export type UserRole = 'super_admin' | 'admin' | 'cashier' | 'operador_reservas' | 'waiter' | 'kitchen' | 'mesero'
 
 export interface ClientRecord {
   id: number
@@ -86,6 +86,8 @@ export interface BusinessConfig {
   max_open_tickets:            number
   /** Modo Caja restaurante (settings.pos_modo_cuentas): cuentas en lista en vez de pestañas. */
   pos_modo_cuentas?:           boolean
+  /** Modo mesero en tableta (settings.pos_modo_mesero): /mesero toma pedidos sobre las cuentas del Modo Caja. */
+  pos_modo_mesero?:            boolean
   /** Primera pestaña del POS (settings.pos_favoritos_modo; ausente = 'mixto'). */
   pos_favoritos_modo?:         import('./pos-favoritos').FavoritosModo
   /** Orden manual de los ⭐ (settings.pos_favoritos_orden). */

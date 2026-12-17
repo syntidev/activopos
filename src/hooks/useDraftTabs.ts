@@ -15,7 +15,13 @@ export interface DraftTab {
   named?:     boolean
   /** Apertura de la cuenta (ISO). Lo usa el Modo Caja para el envejecimiento. */
   createdAt?: string
+  /** Modo mesero: quién abrió la cuenta (la caja marca con una tableta las de un mesero). */
+  abiertaPor?: AbiertaPor
+  /** Modo mesero: el mesero pidió la cuenta (ISO). null/ausente = no. */
+  pideCuenta?: string | null
 }
+
+export interface AbiertaPor { id: number; nombre: string; rol: string }
 
 export interface CloseTabResult {
   newTicket: TicketState
@@ -38,6 +44,7 @@ interface ApiDraftItem {
   discount_usd:       number
   variant_id?:        number | null
   price_source?:      PriceSource | null
+  nota?:              string | null
 }
 
 export interface ApiDraft extends FinancingColumns {
@@ -51,11 +58,14 @@ export interface ApiDraft extends FinancingColumns {
   created_at?:  string
   price_mode?:  PriceMode
   items:        ApiDraftItem[]
+  /** Modo mesero (GET /api/pos/drafts): quién abrió la cuenta y si pidieron la cuenta. */
+  abierta_por?:    AbiertaPor
+  pide_cuenta_at?: string | null
 }
 
 // ── Converters ────────────────────────────────────────────────────────────
 
-function draftToTicketState(draft: ApiDraft, rate: number, ivaPct: number): TicketState {
+export function draftToTicketState(draft: ApiDraft, rate: number, ivaPct: number): TicketState {
   return {
     items: draft.items.map((item): TicketItem => ({
       product_id:         item.product_id,
@@ -73,6 +83,7 @@ function draftToTicketState(draft: ApiDraft, rate: number, ivaPct: number): Tick
       variant_label:      '',
       precio_extra_usd:   0,
       price_source:       item.price_source ?? undefined,
+      ...(item.nota ? { nota: item.nota } : {}),
     })),
     // El draft guarda el cliente (una cotización convertida lo trae desde
     // quotations/[id]/convert). Descartarlo obligaba al cajero a volver a
@@ -125,12 +136,50 @@ export function ticketToApiItems(ticket: TicketState) {
     // Un borrador recargado trae price_source='manual' sin price_override_original: también es precio manual.
     ...(esPrecioManual(item) ? { unit_price_override: item.price_per_unit_usd } : {}),
     ...(item.override_reason                 ? { override_reason:     item.override_reason }     : {}),
+    ...(item.nota?.trim()                    ? { nota:                item.nota.trim() }         : {}),
   }))
+}
+
+/** Firma de lo que se guarda de una cuenta (líneas, cantidades, precio, notas): iguales = nada que guardar ni que traer. */
+export function firmaCuenta(t: TicketState): string {
+  return JSON.stringify([
+    t.items.map(i => [i.product_id, i.variant_id ?? null, i.quantity, Math.round(i.price_per_unit_usd * 10000), i.discount_usd, i.nota?.trim() || '']),
+    t.notes || '', t.price_mode,
+  ])
+}
+
+/** Borrador del servidor → pestaña (con los datos del Modo mesero: quién la abrió y si pidieron la cuenta). */
+function draftToTab(d: ApiDraft, rate: number, ivaPct: number, fallbackLabel: string): DraftTab {
+  return {
+    id:         String(d.id),
+    label:      d.draft_label || fallbackLabel,
+    snapshot:   draftToTicketState(d, rate, ivaPct),
+    named:      !!d.draft_label,
+    createdAt:  d.created_at,
+    abiertaPor: d.abierta_por,
+    pideCuenta: d.pide_cuenta_at ?? null,
+  }
 }
 
 // ── API helpers (fire-and-forget or awaited) ───────────────────────────────
 
 function isLocalId(id: string) { return id.startsWith('local-') }
+
+/* Escrituras en vuelo por borrador: el refresco (Modo mesero) no pisa con datos del servidor una cuenta cuyo PATCH o DELETE
+   todavía no termina, ni una escrita después de pedir la lista. */
+const enVuelo = new Map<string, number>()
+const escritoEn = new Map<string, number>()
+function marcarEscritura<T>(id: string, p: Promise<T>): Promise<T> {
+  enVuelo.set(id, (enVuelo.get(id) ?? 0) + 1)
+  escritoEn.set(id, Date.now())
+  const fin = (): void => {
+    const n = (enVuelo.get(id) ?? 1) - 1
+    if (n <= 0) enVuelo.delete(id); else enVuelo.set(id, n)
+    escritoEn.set(id, Date.now())
+  }
+  return p.then(r => { fin(); return r }, e => { fin(); throw e })
+}
+const escrituraReciente = (id: string, desde: number): boolean => enVuelo.has(id) || (escritoEn.get(id) ?? 0) >= desde
 
 async function postDraft(items: ReturnType<typeof ticketToApiItems> = [], notes?: string, label?: string): Promise<ApiDraft | null> {
   try {
@@ -149,7 +198,7 @@ async function postDraft(items: ReturnType<typeof ticketToApiItems> = [], notes?
 
 function patchDraft(draftId: string, ticket: TicketState, label?: string): void {
   if (isLocalId(draftId)) return
-  fetch(`/api/pos/drafts/${draftId}`, {
+  void marcarEscritura(draftId, fetch(`/api/pos/drafts/${draftId}`, {
     method:  'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify({
@@ -159,13 +208,16 @@ function patchDraft(draftId: string, ticket: TicketState, label?: string): void 
       ...(label !== undefined ? { label } : {}),
       ...(ticket.override_auth_pin ? { override_auth_pin: ticket.override_auth_pin } : {}),
     }),
-  }).catch(() => {})
+  })).catch(() => {})
 }
 
 function deleteDraft(draftId: string): void {
   if (isLocalId(draftId)) return
-  fetch(`/api/pos/drafts/${draftId}`, { method: 'DELETE' }).catch(() => {})
+  borradas.add(draftId)
+  void marcarEscritura(draftId, fetch(`/api/pos/drafts/${draftId}`, { method: 'DELETE' })).catch(() => {})
 }
+/** Borradores que esta pantalla borró (cobrada, anulada): un refresco que llegue tarde no los resucita. */
+const borradas = new Set<string>()
 
 // ── Hook ──────────────────────────────────────────────────────────────────
 
@@ -188,6 +240,56 @@ interface UseDraftTabsResult {
   sincronizar:     (id: string, current: TicketState) => Promise<{ draft: ApiDraft | null; error: string | null }>
   /** Separar cuenta: aplica las dos cuentas que devolvió el servidor y deja activa la que se pide. Devuelve su ticket. */
   aplicarSeparacion: (origen: ApiDraft, destino: ApiDraft, current: TicketState, activar: 'origen' | 'destino') => TicketState
+  /** Modo mesero: vuelve a leer las cuentas del servidor (las que abrió o cambió un mesero aparecen; las cobradas en otra
+   *  pantalla salen). La activa solo se reemplaza si el cajero no la tocó. Devuelve el ticket nuevo de la activa (o null) y
+   *  si la activa ya no existe en el servidor. */
+  refrescar:       (current: TicketState) => Promise<RefrescoCuentas>
+}
+
+/** `activeId`: la cuenta activa cuando se pidió el refresco; el ticket nuevo solo aplica si sigue siendo la activa. */
+export interface RefrescoCuentas { ticket: TicketState | null; activaCerrada: boolean; activeId: string }
+
+/**
+ * Fusiona la lista del servidor con las pestañas en pantalla (Modo mesero). Función pura: la usa el refresco dos veces.
+ *  - Cuenta nueva en el servidor → pestaña nueva. Borrada en el servidor (cobrada o anulada en otra pantalla) → sale, salvo la
+ *    activa, que se marca `activaCerrada` para que la pantalla se mueva.
+ *  - Una cuenta con escritura propia en vuelo o reciente no se toca (su guardado manda).
+ *  - La activa solo toma lo del servidor si el cajero no la cambió desde que la abrió.
+ */
+function fusionarCuentas(
+  prev: readonly DraftTab[], lista: readonly ApiDraft[],
+  o: { activeId: string; current: TicketState; desde: number; rate: number; ivaPct: number },
+): { tabs: DraftTab[]; ticket: TicketState | null; activaCerrada: boolean } {
+  const porId = new Map(lista.filter(d => !borradas.has(String(d.id))).map(d => [String(d.id), d]))
+  const a = prev.find(t => t.id === o.activeId)
+  const activaLimpia = !!a && firmaCuenta(a.snapshot) === firmaCuenta(o.current)
+  let ticket: TicketState | null = null
+  let activaCerrada = false
+  const tabs: DraftTab[] = []
+  for (const t of prev) {
+    const d = porId.get(t.id)
+    porId.delete(t.id)
+    if (borradas.has(t.id) && t.id !== o.activeId) continue
+    if (escrituraReciente(t.id, o.desde)) { tabs.push(t); continue }
+    if (!d) {
+      if (t.id === o.activeId) { tabs.push(t); activaCerrada = !isLocalId(t.id) }
+      else if (isLocalId(t.id)) tabs.push(t)
+      continue
+    }
+    const remota = draftToTab(d, o.rate, o.ivaPct, t.label)
+    const meta: DraftTab = { ...t, label: remota.named ? remota.label : t.label, named: remota.named || !!t.named, abiertaPor: remota.abiertaPor, pideCuenta: remota.pideCuenta }
+    const cambio = firmaCuenta(remota.snapshot) !== firmaCuenta(t.snapshot)
+    if (!cambio) { tabs.push(meta); continue }
+    if (t.id === o.activeId) {
+      if (!activaLimpia) { tabs.push(meta); continue }
+      ticket = { ...o.current, items: conDatosDePantalla(remota.snapshot, o.current.items).items, notes: remota.snapshot.notes }
+      tabs.push({ ...meta, snapshot: ticket })
+    } else {
+      tabs.push({ ...meta, snapshot: { ...t.snapshot, items: conDatosDePantalla(remota.snapshot, t.snapshot.items).items, notes: remota.snapshot.notes } })
+    }
+  }
+  porId.forEach((d, id) => { if (!escrituraReciente(id, o.desde)) tabs.push(draftToTab(d, o.rate, o.ivaPct, `Ticket ${tabs.length + 1}`)) })
+  return { tabs, ticket, activaCerrada }
 }
 
 export interface PaymentCompleteOptions {
@@ -219,13 +321,7 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
         const drafts = data.drafts ?? []
 
         if (drafts.length > 0) {
-          const restored = drafts.map((d, i) => ({
-            id:       String(d.id),
-            label:    d.draft_label || `Ticket ${i + 1}`,
-            snapshot: draftToTicketState(d, rate, ivaPct),
-            named:    !!d.draft_label,
-            createdAt: d.created_at,
-          }))
+          const restored = drafts.map((d, i) => draftToTab(d, rate, ivaPct, `Ticket ${i + 1}`))
           setTabs(restored)
           const preferred = preferredId
             ? restored.find(t => t.id === preferredId)
@@ -264,11 +360,15 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
   // ── switchTo — save current to DB before switching ─────────────────────
 
   const switchTo = useCallback((targetId: string, current: TicketState): TicketState => {
+    // Sin cambios en la cuenta que se deja, no se guarda: con el Modo mesero otra pantalla pudo cambiarla y un PATCH con la
+    // copia vieja borraría sus platos.
+    const previa = rawTabs.find(t => t.id === activeId)
+    const tocada = !previa || firmaCuenta(previa.snapshot) !== firmaCuenta(current)
     setTabs(prev => prev.map(t => t.id === activeId ? { ...t, snapshot: current } : t))
     setActiveId(targetId)
-    patchDraft(activeId, current)
+    if (tocada) patchDraft(activeId, current)
     return tabs.find(t => t.id === targetId)?.snapshot ?? limpiarTicket(rate, ivaPct)
-  }, [tabs, activeId, rate, ivaPct])
+  }, [tabs, rawTabs, activeId, rate, ivaPct])
 
   // ── addTab — create new draft in DB ────────────────────────────────────
 
@@ -289,7 +389,7 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
 
     const newId  = created ? String(created.id) : `local-${Date.now()}`
     const num    = tabs.length + 1
-    setTabs(prev => [...prev, { id: newId, label: label ?? `Ticket ${num}`, snapshot: fresh, named: !!label, createdAt: created?.created_at ?? new Date().toISOString() }])
+    setTabs(prev => [...prev.filter(t => t.id !== newId), { id: newId, label: label ?? `Ticket ${num}`, snapshot: fresh, named: !!label, createdAt: created?.created_at ?? new Date().toISOString(), abiertaPor: created?.abierta_por }])
     setActiveId(newId)
     return fresh
   }, [tabs, activeId, rate, ivaPct, maxTickets])
@@ -437,5 +537,22 @@ export function useDraftTabs(rate: number, ivaPct: number, preferredId?: string 
     return activo === origenId ? snapOrigen : snapDestino
   }, [tabs, rate, ivaPct])
 
-  return { tabs, activeId, loading, switchTo, addTab, closeTab, renameTab, holdTab, paymentComplete, descartarActiva, sincronizar, aplicarSeparacion }
+  const refrescar = useCallback(async (current: TicketState): Promise<RefrescoCuentas> => {
+    const desde = Date.now()
+    const activa = activeId
+    let lista: ApiDraft[]
+    try {
+      const res = await fetch('/api/pos/drafts', { cache: 'no-store' })
+      if (!res.ok) return { ticket: null, activaCerrada: false, activeId: activa }
+      lista = ((await res.json()) as { drafts?: ApiDraft[] }).drafts ?? []
+    } catch { return { ticket: null, activaCerrada: false, activeId: activa } }
+
+    const fusion = (prev: DraftTab[]) => fusionarCuentas(prev, lista, { activeId: activa, current, desde, rate, ivaPct })
+    const r = fusion(rawTabs)
+    // La fusión se repite sobre el estado más nuevo (una cuenta creada o guardada mientras llegaba la lista no se pierde).
+    setTabs(prev => fusion(prev).tabs)
+    return { ticket: r.ticket, activaCerrada: r.activaCerrada, activeId: activa }
+  }, [rawTabs, activeId, rate, ivaPct])
+
+  return { tabs, activeId, loading, switchTo, addTab, closeTab, renameTab, holdTab, paymentComplete, descartarActiva, sincronizar, aplicarSeparacion, refrescar }
 }

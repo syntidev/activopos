@@ -87,6 +87,8 @@ export interface TicketItem {
   /** Precios base de la línea (precio_extra de la variante YA incluido, ver variantBases) para repricing instantáneo; ausentes en líneas restauradas de un borrador. */
   bcv_unit_usd?: number
   divisa_unit_usd?: number | null
+  /** Nota de cocina de la línea ("sin cebolla"). Viaja al borrador (SaleItem.nota) y a la comanda. */
+  nota?: string
 }
 
 export interface TicketState {

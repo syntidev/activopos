@@ -21,13 +21,14 @@ export function redactItemCosts<T extends { cost_per_unit_usd: unknown }>(
 
 /**
  * Envuelve la respuesta justo antes del NextResponse.json: despoja los costos
- * si el rol es cajero, devuelve la venta intacta si no lo es.
+ * si el rol no puede verlos (cajero, mesero y demás roles restringidos: ver
+ * canSeeCosts), devuelve la venta intacta a admin y super_admin.
  */
 export function redactSaleForRole<T extends { items: { cost_per_unit_usd: unknown }[] }>(
   sale: T,
   role: string
 ): T | (Omit<T, 'items'> & { items: Omit<T['items'][number], 'cost_per_unit_usd'>[] }) {
-  if (role !== 'cashier') return sale
+  if (canSeeCosts(role)) return sale
   const { items, ...rest } = sale
   return { ...rest, items: redactItemCosts(items) }
 }

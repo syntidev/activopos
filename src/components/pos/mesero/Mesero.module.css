@@ -1,0 +1,242 @@
+/* ============================================================
+   Modo mesero en tableta (/mesero). Mismas superficies del Modo Caja (ModoCaja.module.css: filas, líneas, chips,
+   productos); aquí solo el armazón y lo propio del mesero.
+   Tableta horizontal ≥1024: Cuentas · Productos · Cuenta.
+   Tableta vertical 768–1023: Productos · Cuenta; Cuentas desliza desde la izquierda.
+   Teléfono <768: una vista a la vez + barra inferior.
+   Todo valor visual sale de tokens.css (--pos-*, --mesero-*).
+   ============================================================ */
+
+.raiz {
+  display: grid;
+  grid-template-rows: var(--pos-topbar-h) minmax(0, 1fr);
+  height: calc(100dvh - var(--header-height));
+  background: var(--pos-panel-bg);
+  overflow: hidden;
+  position: relative;
+  /* Dentro del panel (admin/cajero): a sangre, como el Modo Caja. */
+  margin: calc(var(--space-6) * -1);
+}
+@media (max-width: 1023px) { .raiz { margin: calc(var(--space-4) * -1); } }
+/* Rol mesero: el shell mínimo ya deja el alto libre y sin relleno. */
+.raiz[data-shell='mesero'] { height: auto; flex: 1 1 auto; min-height: 0; margin: 0; }
+
+/* ── Barra superior (navy, la del Modo Caja) ── */
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  background: var(--pos-navy);
+  color: var(--pos-on-navy);
+  min-width: 0;
+}
+.modo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--pos-navy-pill-on);
+  color: var(--pos-navy-pill-on-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+.barraDerecha {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--pos-on-navy-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.barraCuenta {
+  color: var(--pos-on-navy);
+  font-weight: var(--weight-bold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.botonCuentas {
+  display: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--pos-navy-pill);
+  color: var(--pos-on-navy);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.botonCuentas:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-on-navy); outline-offset: var(--ctl-focus-offset); }
+
+/* ── Cuerpo: 3 columnas en horizontal ── */
+
+.cuerpo {
+  display: grid;
+  grid-template-columns: var(--mesero-col-lista) minmax(0, 1fr) var(--mesero-col-cuenta);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  min-height: 0;
+}
+
+.lista { background: var(--pos-cuentas-bg); }
+.lista > :first-child { background: var(--bg-card); }
+.productos { container-type: inline-size; }
+.cuentaCol { position: relative; }
+
+/* Dos segmentos (Mis cuentas · Todas) en vez de los tres de la caja. */
+.segmentos2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.filaQuien { margin-left: var(--space-1); overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Cuenta abierta ── */
+
+.guardando { font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--pos-rotulo); }
+.pideEnCabecera { grid-column: auto; margin-top: 0; }
+
+.controles { flex-wrap: wrap; }
+.quitar { margin-left: auto; }
+.enCocina {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--pos-cobro-text);
+  white-space: nowrap;
+}
+.extraEnCocina { color: var(--pos-cobro-text); justify-self: center; }
+
+.notaForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-2);
+  align-items: start;
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--mesero-nota-bg);
+}
+
+.acciones { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+.acciones > button { min-width: 0; }
+/* Dos clases: ganan a los tamaños del Button de la librería sin depender del orden de carga del CSS. */
+.acciones .botonPedir,
+.acciones .botonMarchar { height: var(--pos-cobrar-h); font-weight: var(--weight-bold); }
+.acciones .botonMarchar { font-size: var(--pos-cobrar-font); font-weight: var(--weight-extrabold); font-variant-numeric: tabular-nums; }
+.acciones .botonPedir[aria-pressed='true'] { background: var(--pos-pide-bg); border-color: var(--pos-pide-ring); color: var(--pos-pide-text); }
+
+.sinCuenta {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-wrap: balance;
+}
+.sinCuenta strong { color: var(--text-primary); font-size: var(--text-lg); }
+
+/* Aviso breve al agregar un producto (la cuenta puede estar en otra columna o fuera de vista). */
+.aviso {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-5);
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  max-width: calc(100% - var(--space-8));
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--pos-navy);
+  color: var(--pos-on-navy);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--pos-card-shadow-hover);
+  pointer-events: none;
+  animation: avisoEntra var(--pos-enter-ms) var(--pos-ease-out);
+}
+@keyframes avisoEntra { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.cortina { display: none; }
+.barraInferior { display: none; }
+
+/* ── Tableta vertical 768–1023: Productos · Cuenta; Cuentas desliza ── */
+@media (max-width: 1023px) {
+  .cuerpo { grid-template-columns: minmax(0, 1fr) var(--pos-col-cuenta-tab); }
+  .botonCuentas { display: inline-flex; }
+  .ocultableVertical { display: none; }
+  /* Columna de la cuenta más angosta: Marchar arriba a todo el ancho, "Pedir la cuenta" debajo (el texto nunca se corta). */
+  .acciones { grid-template-columns: minmax(0, 1fr); }
+  .acciones .botonMarchar { order: -1; }
+  .barra .modo { display: none; }
+  .lista {
+    position: absolute;
+    top: var(--pos-topbar-h);
+    bottom: 0;
+    left: 0;
+    width: var(--pos-drawer-w);
+    z-index: var(--z-overlay);
+    border-radius: 0 var(--pos-card-radius) var(--pos-card-radius) 0;
+    transform: translateX(-104%);
+    transition: transform var(--duration-slow) var(--pos-ease-out);
+    visibility: hidden;
+  }
+  .raiz[data-drawer='1'] .lista { transform: none; visibility: visible; }
+  .raiz[data-drawer='1'] .cortina {
+    display: block;
+    position: absolute;
+    inset: var(--pos-topbar-h) 0 0 0;
+    z-index: calc(var(--z-overlay) - 1);
+    border: 0;
+    padding: 0;
+    background: var(--overlay-bg);
+    cursor: pointer;
+  }
+}
+
+/* ── Teléfono <768: una vista a la vez ── */
+@media (max-width: 767px) {
+  .raiz { grid-template-rows: var(--pos-topbar-h) minmax(0, 1fr) calc(var(--pos-bottom-bar-h) + env(safe-area-inset-bottom)); }
+  .barra { gap: var(--space-2); padding: 0 var(--space-3); }
+  .botonCuentas { display: none; }
+  .cuerpo { grid-template-columns: minmax(0, 1fr); padding: var(--space-2); gap: 0; }
+  .lista { position: static; width: auto; transform: none; visibility: visible; border-radius: var(--pos-card-radius); transition: none; }
+  .raiz[data-drawer='1'] .cortina { display: none; }
+  .lista, .productos, .cuentaCol { display: none; }
+  .raiz[data-vista='cuentas'] .lista,
+  .raiz[data-vista='productos'] .productos,
+  .raiz[data-vista='cuenta'] .cuentaCol { display: flex; }
+  .barraInferior {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--bg-card);
+    box-shadow: var(--pos-bottom-shadow);
+  }
+  .aviso { bottom: calc(var(--pos-bottom-bar-h) + var(--space-3) + env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lista { transition: none; }
+  .aviso { animation: none; }
+}

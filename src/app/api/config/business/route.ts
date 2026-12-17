@@ -6,6 +6,7 @@ import { storeManualRate, releaseManualRate, readActiveRate } from '@/lib/bcv'
 import { readCobroEffective } from '@/lib/cobro-precios'
 import { readDescuentoDivisa } from '@/lib/descuento-divisa'
 import { readDivisaMethodIds } from '@/lib/catalog-divisa'
+import { readModoMeseroGuardado } from '@/lib/pos-modo-mesero'
 import { readModoCuentas } from '@/lib/pos-modo-cuentas'
 import { FAVORITOS_MAX_FIJADOS, FAVORITOS_MODOS, readFavoritosModo, readFavoritosOrden } from '@/lib/pos-favoritos'
 import type { FavoritosModo } from '@/types/pos-favoritos'
@@ -42,6 +43,8 @@ const PatchSchema = z.object({
   max_open_tickets:             z.number().int().min(1).max(50).optional(),
   // Modo Caja restaurante (cuentas en lista en vez de pestañas). No es columna: vive en settings.pos_modo_cuentas.
   pos_modo_cuentas:             z.boolean().optional(),
+  // Modo mesero en tableta (settings.pos_modo_mesero): /mesero toma pedidos y marcha sobre las cuentas del Modo Caja. Apagado por defecto.
+  pos_modo_mesero:              z.boolean().optional(),
   // Pestaña Favoritos del POS (lib/pos-favoritos.ts): modo y orden manual de los ⭐. Viven en settings, no son columnas.
   pos_favoritos_modo:           z.enum(FAVORITOS_MODOS as [FavoritosModo, ...FavoritosModo[]]).optional(),
   pos_favoritos_orden:          z.array(z.number().int().positive()).max(FAVORITOS_MAX_FIJADOS).optional(),
@@ -126,7 +129,7 @@ export async function GET() {
   // Tasa activa del negocio (manual vigente hoy o última BCV). Antes: última fila GLOBAL (otro negocio) o 36,50 fijo.
   const current_rate = await readActiveRate(session.businessId)
 
-  return NextResponse.json({ ok: true, business: { ...publicBusiness, cobro, descuento_divisa: readDescuentoDivisa(settings), divisa_method_ids: readDivisaMethodIds(settings), pos_modo_cuentas: readModoCuentas(settings), pos_favoritos_modo: readFavoritosModo(settings), pos_favoritos_orden: readFavoritosOrden(settings) }, current_rate })
+  return NextResponse.json({ ok: true, business: { ...publicBusiness, cobro, descuento_divisa: readDescuentoDivisa(settings), divisa_method_ids: readDivisaMethodIds(settings), pos_modo_cuentas: readModoCuentas(settings), pos_modo_mesero: readModoMeseroGuardado(settings), pos_favoritos_modo: readFavoritosModo(settings), pos_favoritos_orden: readFavoritosOrden(settings) }, current_rate })
 }
 
 export async function PATCH(request: Request) {
@@ -144,7 +147,7 @@ export async function PATCH(request: Request) {
     throw err
   }
 
-  const { rate, custom_rate, pos_modo_cuentas, pos_favoritos_modo, pos_favoritos_orden, ...businessFields } = data
+  const { rate, custom_rate, pos_modo_cuentas, pos_modo_mesero, pos_favoritos_modo, pos_favoritos_orden, ...businessFields } = data
   const manualRate = rate ?? custom_rate ?? null
 
   // Anti cross-tenant: la portada debe vivir bajo el directorio del PROPIO negocio.
@@ -182,6 +185,7 @@ export async function PATCH(request: Request) {
   let settingsPatch: { settings: object } | undefined
   const settingsKeys = {
     ...(pos_modo_cuentas !== undefined ? { pos_modo_cuentas } : {}),
+    ...(pos_modo_mesero !== undefined ? { pos_modo_mesero } : {}),
     ...(pos_favoritos_modo !== undefined ? { pos_favoritos_modo } : {}),
     ...(pos_favoritos_orden !== undefined ? { pos_favoritos_orden: Array.from(new Set(pos_favoritos_orden)) } : {}),
   }
@@ -217,5 +221,5 @@ export async function PATCH(request: Request) {
   })
 
   const { settings: updatedSettings, ...updatedPublic } = updated
-  return NextResponse.json({ ok: true, business: { ...updatedPublic, pos_modo_cuentas: readModoCuentas(updatedSettings), pos_favoritos_modo: readFavoritosModo(updatedSettings), pos_favoritos_orden: readFavoritosOrden(updatedSettings) } })
+  return NextResponse.json({ ok: true, business: { ...updatedPublic, pos_modo_cuentas: readModoCuentas(updatedSettings), pos_modo_mesero: readModoMeseroGuardado(updatedSettings), pos_favoritos_modo: readFavoritosModo(updatedSettings), pos_favoritos_orden: readFavoritosOrden(updatedSettings) } })
 }

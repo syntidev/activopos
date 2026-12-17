@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard,
   ShoppingCart,
+  Tablet,
   ShoppingBag,
   ClipboardList,
   Users,
@@ -50,6 +51,7 @@ const ROLE_LABELS: Record<SessionUser['role'], string> = {
   operador_reservas: 'Operador de reservas',
   waiter:      'Mesonero',
   kitchen:     'Cocina',
+  mesero:      'Mesero',
 }
 
 const ROLE_BADGE_CLASSES: Record<SessionUser['role'], string> = {
@@ -59,6 +61,7 @@ const ROLE_BADGE_CLASSES: Record<SessionUser['role'], string> = {
   operador_reservas: styles.roleCashier,
   waiter:      styles.roleCashier,
   kitchen:     styles.roleCashier,
+  mesero:      styles.roleCashier,
 }
 
 const ICON_COLOR_CLASSES: Record<string, string> = {
@@ -81,7 +84,7 @@ interface NavItem {
   /** Además del toggle en modules_enabled, requiere que el plan del tenant lo incluya */
   requiresCatalogPlan?: boolean
   /** Feature flag por negocio (columna propia en Business): oculto salvo confirmación del servidor */
-  featureFlag?: 'reservas' | 'restaurante'
+  featureFlag?: 'reservas' | 'restaurante' | 'mesero'
 }
 
 interface NavGroup {
@@ -105,6 +108,8 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'VENTAS',
     items: [
       { href: '/pos',      icon: ShoppingCart, label: 'Punto de Venta', moduleKey: 'pos',     colorKey: 'ventas' },
+      // Modo mesero en tableta (settings.pos_modo_mesero, sobre el Modo Caja): admin y cajero. Sin el interruptor ni el link ni la ruta existen.
+      { href: '/mesero',   icon: Tablet,       label: 'Modo mesero',                          colorKey: 'ventas', featureFlag: 'mesero' },
       { href: '/pedidos',  icon: ShoppingBag,  label: 'Pedidos',        moduleKey: 'pedidos', colorKey: 'ventas', badgeKey: 'pending_orders' },
       { href: '/ventas',   icon: Receipt,       label: 'Historial',                            colorKey: 'ventas' },
       // adminOnly explícito: venía del grupo FINANZAS, que lo es a nivel de
@@ -216,6 +221,7 @@ interface NavContentProps {
   catalogPlanAllowed?: boolean
   reservasEnabled?: boolean
   restauranteEnabled?: boolean
+  meseroEnabled?: boolean
   sidebarCounts?: SidebarCounts
   showMobileInfo?: boolean
   session?: SessionUser | null
@@ -239,6 +245,7 @@ function NavContent({
   catalogPlanAllowed = true,
   reservasEnabled = false,
   restauranteEnabled = false,
+  meseroEnabled = false,
   sidebarCounts,
   showMobileInfo = false,
   session,
@@ -294,7 +301,8 @@ function NavContent({
             (!item.requiresCatalogPlan || catalogPlanAllowed) &&
             (!item.adminOnly || isAdmin) &&
             (item.featureFlag !== 'reservas' || reservasEnabled) &&
-            (item.featureFlag !== 'restaurante' || restauranteEnabled)
+            (item.featureFlag !== 'restaurante' || restauranteEnabled) &&
+            (item.featureFlag !== 'mesero' || meseroEnabled)
           )
           if (visibleItems.length === 0) return null
 
@@ -502,6 +510,7 @@ interface SidebarProps {
   catalogPlanAllowed?: boolean
   reservasEnabled?: boolean
   restauranteEnabled?: boolean
+  meseroEnabled?: boolean
 }
 
 export function Sidebar({
@@ -515,6 +524,7 @@ export function Sidebar({
   catalogPlanAllowed,
   reservasEnabled,
   restauranteEnabled,
+  meseroEnabled,
 }: SidebarProps) {
   useScrollLock(isMobileOpen)
 
@@ -577,6 +587,7 @@ export function Sidebar({
     catalogPlanAllowed,
     reservasEnabled,
     restauranteEnabled,
+    meseroEnabled,
     sidebarCounts,
     session,
     isImpersonating,

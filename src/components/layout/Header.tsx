@@ -249,6 +249,7 @@ const ROLE_LABELS: Record<SessionUser['role'], string> = {
   operador_reservas: 'Operador de reservas',
   waiter:      'Mesonero',
   kitchen:     'Cocina',
+  mesero:      'Mesero',
 }
 
 const ROLE_CLASSES: Record<SessionUser['role'], string> = {
@@ -258,6 +259,7 @@ const ROLE_CLASSES: Record<SessionUser['role'], string> = {
   operador_reservas: styles.roleCashier,
   waiter:      styles.roleCashier,
   kitchen:     styles.roleCashier,
+  mesero:      styles.roleCashier,
 }
 
 export function Header({

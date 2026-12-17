@@ -37,17 +37,19 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
   // Feature flag por negocio: oculto hasta que el servidor confirme que está activo.
   const [reservasEnabled, setReservasEnabled]       = useState(false)
   const [restauranteEnabled, setRestauranteEnabled] = useState(false)
+  const [meseroEnabled, setMeseroEnabled]           = useState(false)
 
   /* ── Fetch enabled modules once on mount ── */
   useEffect(() => {
     fetch('/api/config/business/modules')
       .then(r => r.ok ? r.json() : null)
-      .then((j: { modules_enabled?: string[]; catalog_plan_allows?: boolean; reservas_enabled?: boolean; restaurante_enabled?: boolean; pos_modo_cuentas?: boolean; kds_activo?: boolean } | null) => {
+      .then((j: { modules_enabled?: string[]; catalog_plan_allows?: boolean; reservas_enabled?: boolean; restaurante_enabled?: boolean; pos_modo_cuentas?: boolean; pos_modo_mesero?: boolean; kds_activo?: boolean } | null) => {
         if (Array.isArray(j?.modules_enabled)) setEnabledModules(j!.modules_enabled)
         if (typeof j?.catalog_plan_allows === 'boolean') setCatalogPlanAllowed(j.catalog_plan_allows)
         setReservasEnabled(j?.reservas_enabled === true)
         setRestauranteEnabled(j?.restaurante_enabled === true)
         setModoCuentas(j?.pos_modo_cuentas === true)
+        setMeseroEnabled(j?.pos_modo_mesero === true)
         setKdsActivo(j?.kds_activo === true)
       })
       .catch(() => {})
@@ -82,13 +84,19 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
     function onModoCuentasUpdated(e: Event) {
       setModoCuentas((e as CustomEvent<boolean>).detail === true)
     }
+    // Modo mesero: lo mismo, con su propio evento (el valor efectivo ya trae el Modo Caja en cuenta).
+    function onModoMeseroUpdated(e: Event) {
+      setMeseroEnabled((e as CustomEvent<boolean>).detail === true)
+    }
     window.addEventListener('activopos:modules-updated', onModulesUpdated)
     window.addEventListener('activopos:restaurante-updated', onRestauranteUpdated)
     window.addEventListener('activopos:modo-cuentas-updated', onModoCuentasUpdated)
+    window.addEventListener('activopos:modo-mesero-updated', onModoMeseroUpdated)
     return () => {
       window.removeEventListener('activopos:modules-updated', onModulesUpdated)
       window.removeEventListener('activopos:restaurante-updated', onRestauranteUpdated)
       window.removeEventListener('activopos:modo-cuentas-updated', onModoCuentasUpdated)
+      window.removeEventListener('activopos:modo-mesero-updated', onModoMeseroUpdated)
     }
   }, [])
 
@@ -104,7 +112,8 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
   // Sin elección guardada: plegada en las pantallas del Modo Caja (/pos, /pedidos, /kds) bajo 1600 px, para que las 3 columnas
   // de la caja respiren; se extiende a Pedidos y Cocina para que la barra no salte al moverse con la franja.
   const enModoCaja  = modoCuentas && esRutaModos(pathname)
-  const isCollapsed = plegadaElegida ?? (enModoCaja && estrecha)
+  // /mesero (tableta) también abre con la barra plegada: sus 3 columnas necesitan el ancho.
+  const isCollapsed = plegadaElegida ?? ((enModoCaja || (meseroEnabled && pathname.startsWith('/mesero'))) && estrecha)
 
   const handleToggleCollapse = useCallback(() => {
     const next = !isCollapsed
@@ -129,6 +138,7 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
           catalogPlanAllowed={catalogPlanAllowed}
           reservasEnabled={reservasEnabled}
           restauranteEnabled={restauranteEnabled}
+          meseroEnabled={meseroEnabled}
         />
 
         {isMobileOpen && (

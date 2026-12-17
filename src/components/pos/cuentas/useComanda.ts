@@ -9,7 +9,7 @@ import { colsForPaper, renderPreview } from '@/lib/printing/escpos'
 import { layoutAnulado, layoutComanda, layoutCuenta, trabajoCuenta, trabajosMarcha } from '@/lib/printing/comanda-layout'
 import { printTrabajosThermal } from '@/lib/thermal-print'
 import type { TicketState, TicketTotals } from '@/lib/pos'
-import type { ComandaEstado, ComandaImpresa, ComandaLineaEntrada, CuentaImpresion, ImpresionMeta } from '@/types/comanda'
+import type { ComandaEstado, ComandaImpresa, ComandaLineaEntrada, CuentaImpresion, ImpresionMeta, Marchado } from '@/types/comanda'
 import type { ThermalPaper, ThermalPrintResult } from '@/types/thermal'
 
 /**
@@ -46,12 +46,19 @@ export interface ComandaUi {
   anularMarchado:   (opts: { merma: boolean }) => Promise<void>
   /** La cuenta tiene platos marchados vivos (anularla debe avisar a cocina). */
   hayMarchado:      boolean
+  /** Lo ya marchado por línea (clave producto-variante → cantidad). El Modo mesero no deja bajar de ahí: anular es de la caja. */
+  marchado:         Marchado
 }
 
 type NombresCuenta = Record<string, { impreso: string; extra: boolean; peso: boolean }>
 
+const SIN_MARCHADO: Marchado = {}
 const esLocal = (id: string): boolean => !id || id.startsWith('local-')
-const itemsApi = (t: TicketState) => t.items.map(i => ({ product_id: i.product_id, variant_id: i.variant_id ?? null, quantity: i.quantity }))
+const itemsApi = (t: TicketState) => t.items.map(i => ({
+  product_id: i.product_id, variant_id: i.variant_id ?? null, quantity: i.quantity,
+  // Nota de cocina de la línea ("sin cebolla"): sale debajo del plato en la comanda.
+  ...(i.nota?.trim() ? { nota: i.nota.trim() } : {}),
+}))
 
 /** Respaldo sin impresora térmica: los papeles en texto plano, en una ventana para imprimir desde el navegador. */
 function abrirEnNavegador(textos: string[], paper: ThermalPaper): boolean {
@@ -258,5 +265,6 @@ export function useComanda({ draftId, ticket, totals, rate, etiqueta, usuario, o
     recargar:         cargar,
     anularMarchado,
     hayMarchado:      !!estado && Object.keys(estado.marchado).length > 0,
+    marchado:         estado?.marchado ?? SIN_MARCHADO,
   }
 }

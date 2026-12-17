@@ -56,7 +56,7 @@ const PUBLIC_EXACT = new Set([
 const PROTECTED_PREFIXES = [
   '/analytics', '/ayuda', '/caja', '/catalogo-digital', '/clientes', '/configuracion',
   '/cotizaciones', '/devoluciones', '/escritorio', '/finanzas', '/inventario', '/kds',
-  '/metricas', '/onboarding', '/pedidos', '/pos', '/productos', '/proveedores', '/reportes',
+  '/mesero', '/metricas', '/onboarding', '/pedidos', '/pos', '/productos', '/proveedores', '/reportes',
   '/reservas', '/restaurante', '/tu-dia', '/usuarios', '/ventas',
   '/admin', '/blog-admin', '/businesses', '/invoices', '/settings', '/stats', '/tickets',
   '/api/',
@@ -106,6 +106,8 @@ interface OperadorRule {
   exact?: boolean
   /** Si se omite, cualquier método */
   methods?: readonly string[]
+  /** En vez de `path`: la ruta debe calzar COMPLETA con esta expresión (subrutas con id, p. ej. /api/pos/drafts/123). */
+  pattern?: RegExp
 }
 
 const OPERADOR_ALLOWED: readonly OperadorRule[] = [
@@ -131,15 +133,34 @@ const KITCHEN_ALLOWED: readonly OperadorRule[] = [
   { path: '/api/kds/orders', methods: ['GET'] },   // KDS legado (negocios sin el módulo): la cocina lo lee
 ]
 
+// Modo mesero en tableta (settings.pos_modo_mesero): rol restringido, deniega por defecto. Toma pedidos y marcha sobre las
+// cuentas del Modo Caja; NUNCA cobra ni ve caja, ventas, reportes, costos ni configuración (todo eso cae en el 403 de abajo).
+// Cada API revisa además el interruptor y el rol (borrar cuenta, precio manual, anular e imprimir cuenta: 403 en la propia ruta).
+const MESERO_ALLOWED: readonly OperadorRule[] = [
+  { path: '/mesero' },
+  // Las cuentas abiertas (borradores): listar, abrir con etiqueta y guardar líneas. Borrar (anular) es de la caja.
+  { path: '/api/pos/drafts', exact: true, methods: ['GET', 'POST'] },
+  { path: '', pattern: /^\/api\/pos\/drafts\/\d+$/, methods: ['PATCH'] },
+  // Marchar y estado de la comanda; "Pedir la cuenta".
+  { path: '', pattern: /^\/api\/pos\/cuentas\/\d+\/comanda$/, methods: ['GET', 'POST'] },
+  { path: '', pattern: /^\/api\/pos\/cuentas\/\d+\/pedir-cuenta$/, methods: ['POST'] },
+  // Productos para tomar el pedido (sin costo: lib/redact.ts) y Favoritos.
+  { path: '/api/products', exact: true, methods: ['GET'] },
+  { path: '/api/products/search', exact: true, methods: ['GET'] },
+  { path: '', pattern: /^\/api\/products\/\d+\/variants$/, methods: ['GET'] },
+  { path: '/api/pos/favoritos', exact: true, methods: ['GET'] },
+]
+
 const RESTRICTED_ROLES: Record<string, { rules: readonly OperadorRule[]; home: string }> = {
   operador_reservas: { rules: OPERADOR_ALLOWED, home: '/reservas' },
+  mesero:            { rules: MESERO_ALLOWED,   home: '/mesero' },
   waiter:            { rules: WAITER_ALLOWED,   home: '/restaurante/mesas' },
   kitchen:           { rules: KITCHEN_ALLOWED,  home: '/kds' },
 }
 
 function restrictedAllows(rules: readonly OperadorRule[], pathname: string, method: string): boolean {
   return rules.some(rule => {
-    const pathOk = rule.exact
+    const pathOk = rule.pattern ? rule.pattern.test(pathname) : rule.exact
       ? pathname === rule.path
       : pathname === rule.path || pathname.startsWith(rule.path + '/')
     return pathOk && (!rule.methods || rule.methods.includes(method))

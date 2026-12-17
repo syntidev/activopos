@@ -19,7 +19,7 @@ interface NewUser {
   name:     string
   email:    string
   password: string
-  role:     'admin' | 'cashier'
+  role:     'admin' | 'cashier' | 'mesero'
 }
 
 const EMPTY_USER: NewUser = { name: '', email: '', password: '', role: 'cashier' }
@@ -31,6 +31,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   operador_reservas: 'Operador de reservas',
   waiter:      'Mesonero',
   kitchen:     'Cocinero',
+  mesero:      'Mesero (tableta)',
 }
 
 function getInitials(name: string): string {
@@ -46,6 +47,15 @@ export function TabUsuarios({ businessId: _businessId, currentUserId }: Props) {
   const [newUser, setNewUser]     = useState<NewUser>(EMPTY_USER)
   const [addSaving, setAddSaving] = useState(false)
   const [addError, setAddError]   = useState('')
+  // Rol `mesero`: solo se ofrece con el Modo mesero activo (Configuración › General › Punto de venta).
+  const [modoMesero, setModoMesero] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/config/business/modules')
+      .then(r => (r.ok ? r.json() as Promise<{ pos_modo_mesero?: boolean }> : null))
+      .then(j => setModoMesero(j?.pos_modo_mesero === true))
+      .catch(() => setModoMesero(false))
+  }, [])
 
   const fetchUsers = useCallback(async () => {
     setLoading(true)
@@ -285,6 +295,18 @@ export function TabUsuarios({ businessId: _businessId, currentUserId }: Props) {
                 <span className={styles.roleOptionTitle}>Administrador</span>
                 <span className={styles.roleOptionHint}>Acceso completo</span>
               </button>
+              {modoMesero && (
+                // ui-ok: tercera opción-tarjeta de rol, mismo control que Cajero y Administrador
+                <button
+                  type="button"
+                  className={`${styles.roleOption} ${newUser.role === 'mesero' ? styles.roleOptionActive : ''}`}
+                  onClick={() => setNewUser(p => ({ ...p, role: 'mesero' }))}
+                  data-testid="rol-mesero"
+                >
+                  <span className={styles.roleOptionTitle}>Mesero (tableta)</span>
+                  <span className={styles.roleOptionHint}>Toma pedidos y marcha. No cobra</span>
+                </button>
+              )}
             </div>
           </div>
 

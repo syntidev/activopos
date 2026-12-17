@@ -795,6 +795,24 @@
 @media (max-width: 1279px) {
   .negocio, .tecla { display: none; }
 }
+/* Tableta y teléfono: las categorías van en UNA fila deslizable. Envueltas en varias filas se comían la columna y la grilla
+   de productos quedaba sin alto (Café, 18 categorías: /mesero inoperable en 390 y 820). */
+@media (max-width: 1279px) {
+  .categorias {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin: 0 calc(var(--space-5) * -1);
+    padding: 0 var(--space-5);
+  }
+  .categorias::-webkit-scrollbar { display: none; }
+  .categorias .chip { flex: 0 0 auto; scroll-snap-align: start; }
+}
+@media (max-width: 767px) {
+  .categorias { margin: 0 calc(var(--space-4) * -1); padding: 0 var(--space-4); }
+}
 @media (max-width: 1023px) {
   .ocultableMovil { display: none; }
 }

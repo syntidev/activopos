@@ -371,7 +371,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
           // Solo en la cuenta de la tarjeta: si el mesero está en otra, primero se abre aquella.
           if (tip.cuentaId !== selId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
           onProducto(p)
-          servicio.hecho(tip)
+          servicio.agregado(tip)
         }}
       />
       {aviso && <div className={m.aviso} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}

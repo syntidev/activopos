@@ -56,6 +56,7 @@ function limpiarCuentas(): void {
     sql(`DELETE FROM sales WHERE business_id=${t.businessId} AND id IN (${ids.join(',')})`)
   }
   sqlServicio(`DELETE FROM servicio_checks WHERE business_id=${t.businessId}`)
+  sqlServicio(`DELETE FROM servicio_sugerencias WHERE business_id=${t.businessId}`) // F2: el postre sugerido también se mide
 }
 
 test.beforeAll(async () => {

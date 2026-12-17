@@ -6,7 +6,7 @@ import { z } from 'zod'
  */
 
 /** Momentos de la cuenta en los que Antonio puede recordar un ritual. El orden es el de la vida de una mesa. */
-export const MOMENTOS = ['abrir', 'primer_plato', 'marchar', 'chequeo', 'plato_fuerte', 'pedir_cuenta', 'cobrada', 'quieta'] as const
+export const MOMENTOS = ['abrir', 'primer_plato', 'combina', 'marchar', 'chequeo', 'plato_fuerte', 'pedir_cuenta', 'cobrada', 'quieta'] as const
 export type Momento = typeof MOMENTOS[number]
 
 export const momentoSchema = z.enum(MOMENTOS)
@@ -15,6 +15,7 @@ export const momentoSchema = z.enum(MOMENTOS)
 export const MOMENTO_ETIQUETA: Record<Momento, string> = {
   abrir:        'Al abrir la mesa',
   primer_plato: 'Al tomar el primer pedido',
+  combina:      'Pidió algo que combina con otro producto',
   marchar:      'Al marchar a cocina',
   chequeo:      'Minutos después de marchar',
   plato_fuerte: 'Plato fuerte sin postre o bebida',
@@ -25,7 +26,7 @@ export const MOMENTO_ETIQUETA: Record<Momento, string> = {
 
 /** Prioridad del momento: cuando dos tarjetas compiten, sale la de mayor número (lo que no espera va primero). */
 export const MOMENTO_PRIORIDAD: Record<Momento, number> = {
-  cobrada: 90, pedir_cuenta: 80, chequeo: 70, plato_fuerte: 60, marchar: 50, abrir: 40, primer_plato: 30, quieta: 20,
+  cobrada: 90, pedir_cuenta: 80, chequeo: 70, plato_fuerte: 60, combina: 55, marchar: 50, abrir: 40, primer_plato: 30, quieta: 20,
 }
 
 /** Largos máximos (iguales a las columnas de servicio_rituales / servicio_checks). */
@@ -55,6 +56,10 @@ export const TIPO_CATEGORIA_ETIQUETA: Record<TipoCategoria, string> = {
 export const CHEQUEO_MIN = { min: 1, max: 60, defecto: 5 } as const
 export const QUIETA_MIN = { min: 5, max: 240, defecto: 25 } as const
 export const TOPE_CUENTA = { min: 1, max: 12, defecto: 5 } as const
+/** "Combina con…": mínimo de tickets en que salen juntos los dos productos (60 días). */
+export const SOPORTE_MIN = { min: 2, max: 100, defecto: 3 } as const
+/** "Combina con…": % mínimo de los tickets con el primer producto que también llevan el segundo. */
+export const CONFIANZA_MIN = { min: 5, max: 95, defecto: 25 } as const
 
 export interface ServicioAjustes {
   /** Apagado por defecto: el dueño lo enciende en Configuración › Servicio. */
@@ -69,6 +74,12 @@ export interface ServicioAjustes {
   usuarios_off:    number[]
   /** Tipo por categoría elegido por el dueño (id → tipo). Sin entrada = se deduce del nombre (tipoPorNombre). */
   tipos_categoria: Record<string, TipoCategoria>
+  /** "Combina con…" (venta sugerida por pares reales de ventas). Encendido por defecto cuando Antonio está encendido. */
+  combina_activo:  boolean
+  /** Tickets mínimos en que el par salió junto (SOPORTE_MIN). */
+  soporte_min:     number
+  /** % mínimo de confianza del par (CONFIANZA_MIN). */
+  confianza_min:   number
 }
 
 const entero = (r: { min: number; max: number; defecto: number }) => z.number().int().min(r.min).max(r.max).catch(r.defecto)
@@ -80,6 +91,9 @@ export const ajustesSchema = z.object({
   max_por_cuenta:  entero(TOPE_CUENTA),
   usuarios_off:    z.array(z.number().int().positive()).max(500).catch([]),
   tipos_categoria: z.record(z.string().regex(/^\d+$/), z.enum(TIPOS_CATEGORIA)).catch({}),
+  combina_activo:  z.boolean().catch(true),
+  soporte_min:     entero(SOPORTE_MIN),
+  confianza_min:   entero(CONFIANZA_MIN),
 })
 
 /** Lee los ajustes de business.settings tolerando datos viejos o rotos (cada campo cae a su valor por defecto). */
@@ -88,7 +102,8 @@ export function readServicioAjustes(settings: unknown): ServicioAjustes {
   const base = raw && typeof raw === 'object' ? raw : {}
   return ajustesSchema.parse({
     activo: false, chequeo_min: CHEQUEO_MIN.defecto, quieta_min: QUIETA_MIN.defecto, max_por_cuenta: TOPE_CUENTA.defecto,
-    usuarios_off: [], tipos_categoria: {}, ...base,
+    usuarios_off: [], tipos_categoria: {}, combina_activo: true, soporte_min: SOPORTE_MIN.defecto, confianza_min: CONFIANZA_MIN.defecto,
+    ...base,
   })
 }
 
@@ -111,4 +126,20 @@ export function tipoPorNombre(nombre: string, vaACocina: boolean): TipoCategoria
   if (RE_BEBIDA.test(n)) return 'bebida'
   if (RE_OTRO.test(n)) return 'otro'
   return vaACocina ? 'fuerte' : 'otro'
+}
+
+/* ── Franjas horarias (venta sugerida): lo que combina a la mañana no es lo mismo que de noche ── */
+
+export const FRANJAS = ['manana', 'mediodia', 'tarde', 'noche'] as const
+export type Franja = typeof FRANJAS[number]
+export const FRANJA_ETIQUETA: Record<Franja, string> = {
+  manana: 'Mañana (5 a 11)', mediodia: 'Mediodía (11 a 15)', tarde: 'Tarde (15 a 19)', noche: 'Noche (19 a 5)',
+}
+
+/** Franja de una hora 0-23 del negocio (America/Caracas: la calcula businessHour). */
+export function franjaDeHora(h: number): Franja {
+  if (h >= 5 && h < 11) return 'manana'
+  if (h >= 11 && h < 15) return 'mediodia'
+  if (h >= 15 && h < 19) return 'tarde'
+  return 'noche'
 }

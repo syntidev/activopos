@@ -1,7 +1,9 @@
+import { businessHour } from '@/lib/business-day'
 import type { ApiPOSProduct } from '@/lib/pos-products'
-import type { RitualDTO, ServicioContexto } from '@/types/servicio'
-import { MOMENTO_PRIORIDAD } from './momentos'
+import type { RitualDTO, ServicioContexto, TipoSugerencia } from '@/types/servicio'
+import { MOMENTO_PRIORIDAD, franjaDeHora } from './momentos'
 import type { Momento } from './momentos'
+import { mejorPar } from './pares'
 
 /**
  * Motor de tips de servicio ("Antonio"). Puro y sin red: recibe el estado de las cuentas abiertas y una memoria, y devuelve
@@ -45,8 +47,10 @@ export interface Tip {
   regla:      Regla
   /** Línea de contexto en la voz de Antonio ("Mesa 3 lleva 6 min con su pedido."). */
   contexto:   string
-  /** Producto real para "Agregar" (solo plato fuerte sin postre/bebida). */
-  sugerencia: { tipo: 'postre' | 'bebida'; producto: ApiPOSProduct } | null
+  /** Qué decirle al equipo cuando la regla lo arma con datos ("Ofrece Papas"); sin él, el texto de la regla. */
+  texto?:     string
+  /** Producto real para "Agregar" (plato fuerte sin postre/bebida, o "Combina con…" con su producto de origen). */
+  sugerencia: { tipo: TipoSugerencia; producto: ApiPOSProduct; origenId: number | null } | null
 }
 
 export interface MemoriaCuenta {
@@ -82,24 +86,33 @@ const BONO_ABIERTA = 5
 
 export const ID_QUIETA = 'sistema:quieta'
 const TEXTO_QUIETA = 'Pasa por la mesa por si quieren algo más'
+export const ID_COMBINA = 'sistema:combina'
+const TEXTO_COMBINA = 'Combina con…'
 
-/** Reglas declarativas del negocio: cada ritual activo es una regla; más el tip del sistema "mesa quieta". */
-export function reglasDe(rituales: RitualDTO[]): Regla[] {
+/**
+ * Reglas declarativas del negocio: cada ritual activo es una regla; más los tips del sistema "mesa quieta" y, con la venta
+ * sugerida encendida, "Combina con…" (si el dueño no escribió su propio ritual para ese momento).
+ */
+export function reglasDe(rituales: RitualDTO[], combina = false): Regla[] {
   const delDueno = rituales.filter(r => r.activo).map(r => ({
     id: `r:${r.id}`, ritualId: r.id, momento: r.momento, texto: r.texto,
     // Dentro del mismo momento manda el orden del dueño (el primero de la lista, primero).
     prioridad: MOMENTO_PRIORIDAD[r.momento] - Math.min(r.orden, 9) / 10,
     cooldownMs: r.momento === 'quieta' ? COOLDOWN_QUIETA_MS : COOLDOWN_MS,
   }))
-  const tieneQuieta = delDueno.some(r => r.momento === 'quieta')
-  return tieneQuieta ? delDueno : [...delDueno, {
+  const sistema: Regla[] = []
+  if (!delDueno.some(r => r.momento === 'quieta')) sistema.push({
     id: ID_QUIETA, ritualId: null, momento: 'quieta', texto: TEXTO_QUIETA, prioridad: MOMENTO_PRIORIDAD.quieta, cooldownMs: COOLDOWN_QUIETA_MS,
-  }]
+  })
+  if (combina && !delDueno.some(r => r.momento === 'combina')) sistema.push({
+    id: ID_COMBINA, ritualId: null, momento: 'combina', texto: TEXTO_COMBINA, prioridad: MOMENTO_PRIORIDAD.combina, cooldownMs: COOLDOWN_MS,
+  })
+  return [...delDueno, ...sistema]
 }
 
 const minutos = (ms: number): number => Math.max(1, Math.floor(ms / 60_000))
 
-interface Cumple { contexto: string; sugerencia: Tip['sugerencia'] }
+interface Cumple { contexto: string; sugerencia: Tip['sugerencia']; texto?: string }
 
 /** ¿La regla aplica a esta cuenta ahora? Devuelve la línea de contexto (y la sugerencia) o null. */
 function evaluarRegla(regla: Regla, c: CuentaServicio, mem: MemoriaCuenta, ctx: ServicioContexto, ahora: number): Cumple | null {
@@ -126,13 +139,27 @@ function evaluarRegla(regla: Regla, c: CuentaServicio, mem: MemoriaCuenta, ctx: 
       if (!tipos.includes('fuerte')) return null
       if (!tipos.includes('postre')) {
         const p = ctx.sugerencias.postre[0]
-        return { contexto: `${e} comió plato fuerte y no ha pedido postre.`, sugerencia: p ? { tipo: 'postre', producto: p } : null }
+        return { contexto: `${e} comió plato fuerte y no ha pedido postre.`, sugerencia: p ? { tipo: 'postre', producto: p, origenId: null } : null }
       }
       if (!tipos.includes('bebida')) {
         const p = ctx.sugerencias.bebida[0]
-        return { contexto: `${e} no tiene nada de tomar.`, sugerencia: p ? { tipo: 'bebida', producto: p } : null }
+        return { contexto: `${e} no tiene nada de tomar.`, sugerencia: p ? { tipo: 'bebida', producto: p, origenId: null } : null }
       }
       return null
+    }
+    case 'combina': {
+      // Pares reales de la franja horaria de AHORA (respaldo: todo el día). Nunca un producto que no se pueda agregar ya.
+      if (!ctx.combina.activo || !conPlatos || c.pideCuenta) return null
+      const franja = franjaDeHora(businessHour(new Date(ahora)))
+      const m = mejorPar(ctx.combina.pares, franja, c.productos, id => !!ctx.combina.productos[String(id)])
+      if (!m) return null
+      const producto = ctx.combina.productos[String(m.par.id)]
+      const origen = ctx.combina.nombres[String(m.origen)] ?? 'eso'
+      return {
+        contexto:   `${e} pidió ${origen}: el ${Math.round(m.par.confianza * 100)} % de quienes lo piden también lleva ${producto.name}.`,
+        texto:      regla.ritualId === null ? `Ofrece ${producto.name}` : undefined,
+        sugerencia: { tipo: 'combina', producto, origenId: m.origen },
+      }
     }
     case 'pedir_cuenta':
       return c.pideCuenta ? { contexto: `${e} pidió la cuenta.`, sugerencia: null } : null

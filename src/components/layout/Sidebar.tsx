@@ -40,6 +40,7 @@ import {
   ChevronDown,
   type LucideIcon,
   MessageSquareHeart,
+  HandPlatter,
 } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { ADDON_DISPLAY, MODULE_DISPLAY } from '@/lib/plan-limits'
@@ -138,6 +139,8 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/reportes', icon: BarChart2,  label: 'Reportes',        moduleKey: 'reportes', colorKey: 'caja', adminOnly: true },
       // Opinión privada de los clientes (servicio F3). Solo admin: la API responde 403 a cajero y mesero.
       { href: '/reportes/opiniones', icon: MessageSquareHeart, label: 'Opiniones', colorKey: 'caja', adminOnly: true },
+      // Venta sugerida (servicio F2): qué sugiere Antonio y cuánto vende. Solo admin: la API responde 403 al mesero.
+      { href: '/reportes/venta-sugerida', icon: HandPlatter, label: 'Venta sugerida', colorKey: 'caja', adminOnly: true },
       { href: '/metricas', icon: Target,     label: 'Métricas',        moduleKey: 'reportes', colorKey: 'caja', adminOnly: true },
     ],
   },

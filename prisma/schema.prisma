@@ -268,6 +268,7 @@ model Business {
   orders               Order[]
   servicio_rituales    ServicioRitual[]
   servicio_checks      ServicioCheck[]
+  servicio_sugerencias ServicioSugerencia[]
   dollar_rates         DollarRate[]
   monthly_reports      MonthlyReport[]
   quotations           Quotation[]
@@ -522,6 +523,7 @@ model User {
   waited_orders      Order[]            @relation("OrderWaiter")
   stations           UserStation[]
   servicio_checks    ServicioCheck[]
+  servicio_sugerencias ServicioSugerencia[]
 
   @@unique([business_id, email])
   @@unique([email])
@@ -934,6 +936,8 @@ model Sale {
 
   @@index([quotation_id])
   @@index([business_id, atencion_draft_id])
+  // Venta sugerida (servicio F2): pares de los últimos 60 días por negocio y estado, sin recorrer todo el historial.
+  @@index([business_id, status, created_at])
   @@index([table_order_id])
   @@index([extra_of_order_id])
   @@map("sales")
@@ -2369,4 +2373,39 @@ model ServicioCheck {
   @@index([business_id, user_id, created_at])
   @@index([business_id, cuenta_id])
   @@map("servicio_checks")
+}
+
+// Venta sugerida (servicio F2): cada tarjeta de Antonio con producto ("Combina con…", postre, bebida) y su resultado, por
+// usuario y cuenta. Base de Reportes › Venta sugerida y de "Mi turno" (F4). Sin llaves a la cuenta ni a los productos: el
+// borrador se borra al cobrar y un producto puede borrarse; los nombres se copian para que la historia no cambie.
+// Una fila por (cuenta, producto): "agregada" gana sobre "mostrada"/"ignorada".
+model ServicioSugerencia {
+  id              Int      @id @default(autoincrement())
+  business_id     Int
+  user_id         Int
+  cuenta_id       Int
+  cuenta_etiqueta String   @db.VarChar(60)
+  // 'combina' | 'postre' | 'bebida'
+  tipo            String   @db.VarChar(10)
+  producto_id     Int
+  producto_nombre String   @db.VarChar(120)
+  // Producto de la cuenta que originó el par ("Combina con…"); null en postre/bebida.
+  origen_id       Int?
+  origen_nombre   String?  @db.VarChar(120)
+  // 'manana' | 'mediodia' | 'tarde' | 'noche' (hora del negocio al mostrarse)
+  franja          String   @db.VarChar(10)
+  // 'mostrada' | 'agregada' | 'ignorada'
+  resultado       String   @db.VarChar(10)
+  // Precio de lista (USD) al agregarse: referencia; lo "generado" del reporte sale de la venta cobrada.
+  precio_usd      Decimal? @db.Decimal(10, 4)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  business Business @relation(fields: [business_id], references: [id])
+  user     User     @relation(fields: [user_id], references: [id])
+
+  @@unique([cuenta_id, producto_id])
+  @@index([business_id, created_at])
+  @@index([business_id, user_id, created_at])
+  @@map("servicio_sugerencias")
 }

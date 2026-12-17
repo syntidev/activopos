@@ -590,7 +590,7 @@ export function ModoCaja(props: ModoCajaProps) {
         onAgregar={(p, tip) => {
           if (tip.cuentaId !== drafts.activeId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
           onProducto(p)
-          servicio.hecho(tip)
+          servicio.agregado(tip)
         }}
       />
       {(ocupado || preparandoSeparar) && <div className={s.bloqueo} aria-hidden="true" />}

@@ -1315,7 +1315,15 @@ export const helpContent = {
       },
       {
         title: 'Responder una tarjeta',
-        body:  'Hecho: lo marca en el checklist de la mesa con tu nombre y la hora.\nAhora no: la aparta.\nAgregar: si Antonio sugiere un postre o una bebida, lo suma a la cuenta con un toque.\nLa campana tachada la apaga solo para ti; se vuelve a encender en la barra de la tableta.',
+        body:  'Hecho: lo marca en el checklist de la mesa con tu nombre y la hora.\nAhora no: la aparta.\nAgregar: si Antonio sugiere un producto (lo que combina, un postre o una bebida), lo suma a la cuenta con un toque.\nLa campana tachada la apaga solo para ti; se vuelve a encender en la barra de la tableta.',
+      },
+      {
+        title: 'Combina con…',
+        body:  'Antonio mira tus ventas de los últimos 60 días. Si la mesa pide algo que casi siempre va con otro producto (la hamburguesa con las papas), te lo recuerda: «Ofrece Papas» y por qué («el 70 % de quienes piden Hamburguesa también lleva Papas»). Distingue mañana, mediodía, tarde y noche. Se ajusta en Configuración › Servicio › Combina con…: mínimo de tickets juntos y confianza.',
+      },
+      {
+        title: 'Cuánto vende lo sugerido',
+        body:  'Reportes › Venta sugerida (solo el dueño): cuántas sugerencias salieron, cuántas se agregaron, lo cobrado por ellas en $ y Bs, lo que más se acepta y los pares que Antonio ve hoy.',
       },
       {
         title: 'El checklist de la mesa',
@@ -1325,11 +1333,19 @@ export const helpContent = {
     faqs: [
       {
         q: '¿Cuándo sale cada tarjeta?',
-        a: 'Al abrir la mesa, al tomar el primer pedido, al marchar, a los minutos que elijas después de marchar, cuando hay plato fuerte sin postre o bebida, al pedir la cuenta, cuando se cobra y si una mesa lleva rato sin movimiento.',
+        a: 'Al abrir la mesa, al tomar el primer pedido, cuando la mesa pide algo que combina con otro producto, al marchar, a los minutos que elijas después de marchar, cuando hay plato fuerte sin postre o bebida, al pedir la cuenta, cuando se cobra y si una mesa lleva rato sin movimiento.',
       },
       {
         q: '¿Puede sugerir algo que no tengo?',
         a: 'No. Solo sugiere productos reales de tu menú, disponibles y con existencia, empezando por los que más vendes. Lo agotado nunca sale.',
+      },
+      {
+        q: '¿De dónde salen los pares de «Combina con…»?',
+        a: 'De tus tickets cobrados: dos productos que salen juntos más de lo normal (no solo lo que más se vende). Sin ventas suficientes no sugiere nada; nunca inventa un par.',
+      },
+      {
+        q: '¿Qué cuenta como «generado» en Venta sugerida?',
+        a: 'Una unidad por cada sugerencia que se agregó con un toque, a su precio cobrado, solo cuando la cuenta ya se cobró y la línea no se devolvió.',
       },
       {
         q: '¿No será demasiado?',

@@ -1,11 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ConciergeBell, ListChecks, Plus, Shapes, Trash2, Users, Wand2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ConciergeBell, ListChecks, Plus, Shapes, Sparkles, Trash2, Users, Wand2 } from 'lucide-react'
+import Link from 'next/link'
 import { BarraGuardar, Button, Campo, FilaSwitch, Seccion, useToast } from '@/components/ui'
 import {
-  CHEQUEO_MIN, MOMENTOS, MOMENTO_ETIQUETA, PLANTILLA_COMIDA, QUIETA_MIN, RITUALES_MAX, TEXTO_MAX, TIPOS_CATEGORIA,
-  TIPO_CATEGORIA_ETIQUETA, TOPE_CUENTA,
+  CHEQUEO_MIN, CONFIANZA_MIN, MOMENTOS, MOMENTO_ETIQUETA, PLANTILLA_COMIDA, QUIETA_MIN, RITUALES_MAX, SOPORTE_MIN, TEXTO_MAX,
+  TIPOS_CATEGORIA, TIPO_CATEGORIA_ETIQUETA, TOPE_CUENTA,
 } from '@/lib/servicio/momentos'
 import type { Momento, ServicioAjustes, TipoCategoria } from '@/lib/servicio/momentos'
 import type { ServicioConfigDTO } from '@/types/servicio'
@@ -36,7 +37,7 @@ export function TabServicio() {
   const [datos, setDatos] = useState<ServicioConfigDTO | null>(null)
   const [error, setError] = useState('')
   const [ajustes, setAjustes] = useState<ServicioAjustes | null>(null)
-  const [tiempos, setTiempos] = useState({ chequeo: '', quieta: '', tope: '' })
+  const [tiempos, setTiempos] = useState({ chequeo: '', quieta: '', tope: '', soporte: '', confianza: '' })
   const [rituales, setRituales] = useState<RitualForm[]>([])
   const [guardando, setGuardando] = useState(false)
   const [sucio, setSucio] = useState(false)
@@ -44,7 +45,10 @@ export function TabServicio() {
   const cargarForm = useCallback((d: ServicioConfigDTO): void => {
     setDatos(d)
     setAjustes(d.ajustes)
-    setTiempos({ chequeo: String(d.ajustes.chequeo_min), quieta: String(d.ajustes.quieta_min), tope: String(d.ajustes.max_por_cuenta) })
+    setTiempos({
+      chequeo: String(d.ajustes.chequeo_min), quieta: String(d.ajustes.quieta_min), tope: String(d.ajustes.max_por_cuenta),
+      soporte: String(d.ajustes.soporte_min), confianza: String(d.ajustes.confianza_min),
+    })
     setRituales(d.rituales.map(r => ({ clave: `r${r.id}`, id: r.id, texto: r.texto, momento: r.momento, activo: r.activo })))
     setSucio(false)
   }, [])
@@ -85,14 +89,18 @@ export function TabServicio() {
     const chequeo = enRango(tiempos.chequeo, CHEQUEO_MIN)
     const quieta = enRango(tiempos.quieta, QUIETA_MIN)
     const tope = enRango(tiempos.tope, TOPE_CUENTA)
-    if (chequeo === null || quieta === null || tope === null) { toast('Revisa los números: hay uno fuera de rango.', 'warning'); return }
+    const soporte = enRango(tiempos.soporte, SOPORTE_MIN)
+    const confianza = enRango(tiempos.confianza, CONFIANZA_MIN)
+    if (chequeo === null || quieta === null || tope === null || soporte === null || confianza === null) {
+      toast('Revisa los números: hay uno fuera de rango.', 'warning'); return
+    }
     if (rituales.some(r => !r.texto.trim())) { toast('Hay un ritual sin texto: escríbelo o quítalo.', 'warning'); return }
     setGuardando(true)
     try {
       const r = await fetch('/api/servicio/config', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ajustes: { ...ajustes, chequeo_min: chequeo, quieta_min: quieta, max_por_cuenta: tope },
+          ajustes: { ...ajustes, chequeo_min: chequeo, quieta_min: quieta, max_por_cuenta: tope, soporte_min: soporte, confianza_min: confianza },
           rituales: rituales.map(x => ({ ...(x.id ? { id: x.id } : {}), texto: x.texto.trim(), momento: x.momento, activo: x.activo })),
         }),
       })
@@ -192,6 +200,26 @@ export function TabServicio() {
             {faltantesPlantilla.length === 0 ? 'Plantilla de comida aplicada' : 'Aplicar plantilla de comida'}
           </Button>
         </div>
+      </Seccion>
+
+      <Seccion
+        titulo="Combina con…"
+        descripcion="Antonio mira tus ventas de los últimos 60 días: si quien pide una hamburguesa casi siempre lleva papas, se las recuerda al mesero cuando la mesa pide la hamburguesa. Distingue mañana, mediodía, tarde y noche, y nunca ofrece algo agotado."
+        icono={<Sparkles size={18} aria-hidden="true" />}
+      >
+        <FilaSwitch
+          etiqueta="Sugerir lo que combina"
+          ayuda="Usa solo pares reales de tus tickets: sin ventas suficientes, no sugiere nada."
+          activo={ajustes.combina_activo}
+          onChange={v => cambiar(a => ({ ...a, combina_activo: v }))}
+        />
+        <div className={own.tiempos} data-ajuste="combina">
+          {campoTiempo('soporte', 'Mínimo de tickets juntos', 'Cuántas veces salieron juntos en 60 días.', SOPORTE_MIN)}
+          {campoTiempo('confianza', 'Mínimo de confianza (%)', 'De cada 100 que piden el primero, cuántos llevan el segundo.', CONFIANZA_MIN)}
+        </div>
+        <p className={own.vacio}>
+          Qué se sugiere y cuánto vende: <Link href="/reportes/venta-sugerida">Reportes › Venta sugerida</Link>.
+        </p>
       </Seccion>
 
       <Seccion

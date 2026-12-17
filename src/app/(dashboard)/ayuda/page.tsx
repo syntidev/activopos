@@ -171,8 +171,8 @@ const HELP_CARDS: HelpCard[] = [
   {
     icon: ConciergeBell,
     title: 'Servicio y Antonio',
-    description: 'El asistente que recuerda los rituales de cada mesa y sugiere el postre.',
-    keywords: ['servicio', 'antonio', 'tips', 'ritual', 'rituales', 'mesero', 'postre', 'saludar', 'checklist', 'atencion'],
+    description: 'El asistente que recuerda los rituales de cada mesa, sugiere lo que combina y mide la venta sugerida.',
+    keywords: ['servicio', 'antonio', 'tips', 'ritual', 'rituales', 'mesero', 'postre', 'saludar', 'checklist', 'atencion', 'combina', 'venta sugerida', 'pares'],
   },
   {
     icon: Truck,
@@ -238,6 +238,7 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
 // contra estas reglas. El matching vive en @/lib/ayuda-bot.
 
 const BOT_RULES: BotRule[] = [
+  { keywords: ['combina con','venta sugerida','pares','sugerencias','que se vende junto'], response: 'Antonio sugiere «Combina con…» cuando la mesa pide algo que, según tus ventas cobradas de los últimos 60 días, suele ir con otro producto (por franja: mañana, mediodía, tarde y noche). Nunca ofrece lo agotado y se agrega con un toque. Ajustes en Configuración › Servicio › Combina con…; resultados en Reportes › Venta sugerida (solo el dueño).' },
   { keywords: ['antonio','rituales','ritual','tips de servicio','checklist de la mesa','sugerir postre'], response: 'Antonio es el asistente de servicio del Modo mesero y del Modo Caja: recuerda con una tarjeta lo que toca en cada mesa (saludar, salsas al marchar, preguntar cómo está todo, ofrecer postre, despedir) y guarda quién lo hizo y a qué hora. Se enciende y se ajusta en Configuración › Servicio.' },
   { keywords: ['hola','buenos','buenas'], response: '¡Hola! Soy el asistente de ActivoPOS. Pregúntame sobre ventas, pagos, código de barras, BCV, variantes, catálogo, caja, inventario, clientes, finanzas, reportes, configuración o planes.' },
 

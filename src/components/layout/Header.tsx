@@ -237,6 +237,7 @@ const PAGE_TITLES: Array<[string, string]> = [
   ['/devoluciones',  'Devoluciones'],
   ['/caja',          'Gestión de Caja'],
   ['/reportes/opiniones', 'Opiniones'],
+  ['/reportes/venta-sugerida', 'Venta sugerida'],
   ['/reportes',      'Reportes'],
   ['/finanzas',      'Finanzas'],
   ['/usuarios',      'Usuarios'],

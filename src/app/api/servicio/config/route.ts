@@ -5,9 +5,10 @@ import { getSession } from '@/lib/auth'
 import type { SessionPayload as SessionUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import {
-  CHEQUEO_MIN, QUIETA_MIN, RITUALES_MAX, TEXTO_MAX, TIPOS_CATEGORIA, TOPE_CUENTA, momentoSchema, readServicioAjustes,
+  CHEQUEO_MIN, CONFIANZA_MIN, QUIETA_MIN, RITUALES_MAX, SOPORTE_MIN, TEXTO_MAX, TIPOS_CATEGORIA, TOPE_CUENTA, momentoSchema,
+  readServicioAjustes,
 } from '@/lib/servicio/momentos'
-import { esDueno, leerRituales, tiposDeCategoria } from '@/lib/servicio/server'
+import { esDueno, invalidarPares, leerRituales, tiposDeCategoria } from '@/lib/servicio/server'
 import type { ServicioConfigDTO } from '@/types/servicio'
 
 /**
@@ -28,6 +29,9 @@ const putSchema = z.object({
     max_por_cuenta:  rango(TOPE_CUENTA),
     usuarios_off:    z.array(z.number().int().positive()).max(500),
     tipos_categoria: z.record(z.string().regex(/^\d+$/), z.enum(TIPOS_CATEGORIA)),
+    combina_activo:  z.boolean(),
+    soporte_min:     rango(SOPORTE_MIN),
+    confianza_min:   rango(CONFIANZA_MIN),
   }),
   rituales: z.array(z.object({
     id:      z.number().int().positive().optional(),
@@ -105,5 +109,6 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
       else await tx.servicioRitual.create({ data: { business_id: businessId, ...data } })
     }
   })
+  invalidarPares(businessId) // umbrales nuevos: "Combina con…" se recalcula en el próximo contexto
   return NextResponse.json(await leer(businessId))
 }

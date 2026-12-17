@@ -1,9 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { businessHour } from '@/lib/business-day'
+import { franjaDeHora } from '@/lib/servicio/momentos'
 import { ID_QUIETA, aplica, anotarMostrado, memoriaVacia, observar, registrarCobrada, reglasDe, resolver, siguienteTip } from '@/lib/servicio/motor'
 import type { CuentaServicio, Tip } from '@/lib/servicio/motor'
-import type { CheckDTO, EstadoCheck, RitualDTO, ServicioContexto } from '@/types/servicio'
+import type { CheckDTO, EstadoCheck, ResultadoSugerencia, RitualDTO, ServicioContexto, SugerenciaPost } from '@/types/servicio'
 
 /**
  * Antonio en una pantalla de cuentas (/mesero o Modo Caja): carga el contexto del negocio, observa las cuentas, pide al
@@ -28,6 +30,8 @@ export interface ServicioUi {
   checklist:    ItemChecklist[]
   hecho:        (tip: Tip) => void
   ahoraNo:      (tip: Tip) => void
+  /** "Agregar" de la tarjeta: la pantalla ya sumó el producto; aquí se cierra como hecho y la sugerencia queda medida. */
+  agregado:     (tip: Tip) => void
   /** Desde el checklist de la cuenta abierta: marca el ritual como hecho. */
   marcar:       (ritual: RitualDTO) => void
   /** El usuario apaga (o vuelve a encender) a Antonio para sí mismo. */
@@ -62,7 +66,7 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
     return () => { clearInterval(t); clearInterval(reloj) }
   }, [cargarContexto])
 
-  const reglas = useMemo(() => reglasDe(ctx?.rituales ?? []), [ctx])
+  const reglas = useMemo(() => reglasDe(ctx?.rituales ?? [], ctx?.combina.activo === true), [ctx])
   const activo = ctx?.activo === true
 
   // Checklist del servidor de las cuentas a la vista (otra tableta pudo marcar algo): se relee al cambiar el conjunto.
@@ -82,6 +86,20 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
     return () => { vigente = false }
   }, [activo, ids])
 
+  // Venta sugerida: cada tarjeta con producto se mide (mostrada → agregada / ignorada) en servicio_sugerencias. Nunca bloquea.
+  const medir = useCallback((t: Tip, resultado: ResultadoSugerencia): void => {
+    const id = Number(t.cuentaId)
+    if (!t.sugerencia || !Number.isInteger(id) || id <= 0) return
+    const body: SugerenciaPost = {
+      cuenta_id: id, cuenta_etiqueta: t.etiqueta.slice(0, 60), producto_id: t.sugerencia.producto.id,
+      origen_id: t.sugerencia.origenId, tipo: t.sugerencia.tipo, resultado,
+      // La franja con la que el motor eligió (la hora del negocio en esta pantalla).
+      franja: franjaDeHora(businessHour(new Date())),
+    }
+    void fetch('/api/servicio/sugerencias', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .catch(() => { /* sin red: la medición se pierde, el servicio sigue */ })
+  }, [])
+
   // Observa las cuentas y, si no hay tarjeta a la vista, pide la siguiente (máx. 1 visible).
   useEffect(() => {
     if (!ctx) return
@@ -92,13 +110,17 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
     if (!siguiente) return
     anotarMostrado(mem.current, siguiente, t)
     setTip(siguiente)
-  }, [ctx, reglas, cuentas, abiertaId, ahora, tip])
+    medir(siguiente, 'mostrada')
+  }, [ctx, reglas, cuentas, abiertaId, ahora, tip, medir])
 
   useEffect(() => {
     if (!tip) return
-    const t = setTimeout(() => setTip(actual => (actual?.clave === tip.clave ? null : actual)), AUTOCIERRE_MS)
+    const t = setTimeout(() => {
+      setTip(actual => (actual?.clave === tip.clave ? null : actual))
+      medir(tip, 'ignorada')
+    }, AUTOCIERRE_MS)
     return () => clearTimeout(t)
-  }, [tip])
+  }, [tip, medir])
 
   const guardar = useCallback((cuentaId: string, etiqueta: string, ritual: { ritualId: number | null; texto: string; momento: RitualDTO['momento'] }, estado: EstadoCheck): void => {
     const id = Number(cuentaId)
@@ -117,9 +139,10 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
     }).catch(() => { /* sin red: la marca queda solo en esta pantalla */ })
   }, [])
 
-  const cerrar = (t: Tip, estado: EstadoCheck): void => {
+  const cerrar = (t: Tip, estado: EstadoCheck, resultado: ResultadoSugerencia = 'ignorada'): void => {
     setTip(actual => (actual?.clave === t.clave ? null : actual))
     guardar(t.cuentaId, t.etiqueta, { ritualId: t.regla.ritualId, texto: t.regla.texto, momento: t.regla.momento }, estado)
+    medir(t, resultado)
   }
 
   const marcar = (ritual: RitualDTO): void => {
@@ -160,6 +183,6 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
 
   return {
     activo, apagadoPorMi: ctx?.apagadoPorMi === true, tip, checklist,
-    hecho: t => cerrar(t, 'hecho'), ahoraNo: t => cerrar(t, 'omitido'), marcar, preferencia, cobrada,
+    hecho: t => cerrar(t, 'hecho'), ahoraNo: t => cerrar(t, 'omitido'), agregado: t => cerrar(t, 'hecho', 'agregada'), marcar, preferencia, cobrada,
   }
 }

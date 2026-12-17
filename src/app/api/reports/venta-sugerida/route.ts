@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { businessDateKey, fromBound, shiftDateKey, toBoundExclusive } from '@/lib/business-day'
-import { REALIZED_SALE_STATUSES } from '@/lib/sales-returns'
+import { cobradoDeSugerencias } from '@/lib/servicio/generado'
 import { FRANJAS, readServicioAjustes } from '@/lib/servicio/momentos'
 import type { Franja } from '@/lib/servicio/momentos'
 import { esDueno, paresDelNegocio } from '@/lib/servicio/server'
@@ -41,32 +41,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // Lo cobrado de las cuentas con sugerencias agregadas: una consulta (ventas + líneas + devoluciones aprobadas), sin N+1.
   const agregadas = filas.filter(f => f.resultado === 'agregada')
-  const ventas = agregadas.length === 0 ? [] : await prisma.sale.findMany({
-    where:  { business_id: businessId, status: { in: [...REALIZED_SALE_STATUSES] }, atencion_draft_id: { in: Array.from(new Set(agregadas.map(f => f.cuenta_id))) } },
-    select: {
-      atencion_draft_id: true, total_usd: true, total_bs: true,
-      items: {
-        select: {
-          product_id: true, quantity: true, subtotal_usd: true, subtotal_bs: true,
-          return_items: { where: { return: { status: 'approved' } }, select: { qty: true } },
-        },
-      },
-    },
-  })
-  const cobrado = new Map<string, { usd: number; bs: number }>() // `${cuenta}:${producto}` → 1 unidad cobrada
-  for (const v of ventas) {
-    const su = v.items.reduce((a, i) => a + Number(i.subtotal_usd), 0)
-    const sb = v.items.reduce((a, i) => a + Number(i.subtotal_bs), 0)
-    const fu = su > 0 ? Number(v.total_usd) / su : 1
-    const fb = sb > 0 ? Number(v.total_bs) / sb : 1
-    for (const i of v.items) {
-      const clave = `${v.atencion_draft_id}:${i.product_id}`
-      const qty = Number(i.quantity)
-      const devuelto = i.return_items.reduce((a, r) => a + Number(r.qty), 0)
-      if (cobrado.has(clave) || qty <= 0 || qty - devuelto < 1) continue
-      cobrado.set(clave, { usd: (Number(i.subtotal_usd) / qty) * fu, bs: (Number(i.subtotal_bs) / qty) * fb })
-    }
-  }
+  const cobrado = await cobradoDeSugerencias(businessId, agregadas.map(f => f.cuenta_id))
 
   const generado = { usd: 0, bs: 0, cobradas: 0 }
   const porTipo = new Map<TipoSugerencia, { mostradas: number; agregadas: number; usd: number }>()

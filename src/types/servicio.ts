@@ -86,3 +86,59 @@ export interface ServicioConfigDTO {
   categorias: Array<{ id: number; nombre: string; tipo: TipoCategoria; deducido: TipoCategoria }>
   usuarios:   Array<{ id: number; nombre: string; rol: string }>
 }
+
+/* ── Estímulo al equipo (F4): "Mi turno", reconocimientos y desempeño del servicio. Solo datos INTERNOS: nunca reseñas de
+ *    Google ni que el cliente nombre a alguien (política de reseñas de Google). ── */
+
+export interface MonedaDTO { usd: number; bs: number }
+
+/** Métricas de una persona en un rango (todas de tablas internas: servicio_checks, servicio_sugerencias, customer_feedback, sales). */
+export interface MetricasPersona {
+  user_id:   number
+  nombre:    string
+  rol:       string
+  /** Rituales del dueño marcados en sus mesas: "Hecho" y "Ahora no" (servicio_checks; sin los avisos del sistema). */
+  rituales:  { hechos: number; ahora_no: number }
+  /** Tarjetas con producto (venta sugerida) que le salieron y las que agregó; lo cobrado por ellas. */
+  sugerencias: { mostradas: number; agregadas: number; generado: MonedaDTO }
+  /** Opinión privada del cliente de SUS cuentas (customer_feedback.atendio_id). null sin opiniones. */
+  opinion:   { promedio: number | null; cantidad: number }
+  /** Cuentas cobradas que atendió (sales.atendio_id) y su ticket promedio neto. */
+  mesas:     number
+  vendido:   MonedaDTO
+  ticket:    MonedaDTO | null
+  /** Mesas en que ofreció postre (ritual de plato fuerte hecho o postre sugerido agregado). */
+  postres:   number
+  /** Mesas con todos los rituales hechos y opinión ≥ 4. */
+  mesas_perfectas: number
+}
+
+export type TipoReconocimiento = 'mejor_servicio' | 'postres' | 'mesa_perfecta'
+
+/** Reconocimiento semanal. `detalle` (el número que lo explica) solo lo ve el dueño o la propia persona. */
+export interface ReconocimientoDTO {
+  tipo:    TipoReconocimiento
+  titulo:  string
+  user_id: number
+  nombre:  string
+  detalle: string | null
+}
+
+/** GET /api/servicio/mi-turno: lo de quien pide y nada de otra persona (salvo el nombre en un reconocimiento). */
+export interface MiTurnoDTO {
+  periodo:  'hoy' | 'semana'
+  desde:    string
+  hasta:    string
+  yo:       MetricasPersona
+  /** Reconocimientos de la última semana cerrada (lunes a domingo). Vacío si el dueño no los muestra al equipo. */
+  reconocimientos: { semana: string; visibles: boolean; lista: ReconocimientoDTO[] }
+}
+
+/** GET /api/reports/servicio-equipo (solo el dueño). */
+export interface DesempenoEquipoDTO {
+  semana:    string
+  desde:     string
+  hasta:     string
+  personas:  MetricasPersona[]
+  reconocimientos: ReconocimientoDTO[]
+}

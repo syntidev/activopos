@@ -1356,7 +1356,48 @@ export const helpContent = {
         a: 'En Configuración › Servicio, «Qué es cada categoría». Se deduce del nombre y puedes corregirlo.',
       },
     ],
-    tip: 'Los rituales marcados quedan guardados con quién y a qué hora: es la base para reconocer el buen servicio del equipo.',
+    tip: 'Los rituales marcados quedan guardados con quién y a qué hora: es la base para reconocer el buen servicio del equipo («Mi turno»).',
+  },
+  /* ── Mi turno y estímulo al equipo (servicio F4) ───────── */
+  'mi-turno': {
+    title: 'Mi turno y estímulo al equipo',
+    steps: [
+      {
+        title: 'Abre «Mi turno»',
+        body:  'En la barra del Modo mesero o del Modo Caja, toca «Mi turno». Ves solo tus números, de hoy o de esta semana: nadie más los ve, salvo el dueño.',
+      },
+      {
+        title: 'Qué mide',
+        body:  'Rituales cumplidos (los que marcaste «Hecho» en el checklist de tus mesas), sugerencias de Antonio que agregaste y lo cobrado por ellas en $ y Bs, la opinión privada de tus mesas, tu ticket promedio y las mesas que atendiste.',
+      },
+      {
+        title: 'Reconocimientos de la semana',
+        body:  'Cada semana (lunes a domingo) salen solos: «Mejor servicio» (mejor opinión privada, con un mínimo de opiniones), «Más postres ofrecidos» y «Mesa perfecta» (todos los rituales hechos y opinión de 4 o más). El equipo ve el nombre de quien lo ganó, no sus números.',
+      },
+      {
+        title: 'Para el dueño',
+        body:  'Reportes › Desempeño del servicio: cada persona por semana, sus reconocimientos y «Exportar CSV» para el incentivo del personal. El lunes llega un resumen a Notificaciones. Se ajusta en Configuración › Servicio › Estímulo al equipo.',
+      },
+    ],
+    faqs: [
+      {
+        q: '¿Cuenta lo que el cliente escribe en Google?',
+        a: 'No. Nada de «Mi turno» ni de los reconocimientos usa reseñas de Google ni pide al cliente nombrar a quien lo atendió (Google lo prohíbe). Todo sale de datos internos: checklist, venta sugerida, opinión privada y ventas.',
+      },
+      {
+        q: '¿Un compañero ve mis números?',
+        a: 'No. «Mi turno» solo muestra los tuyos. De los demás solo ves el nombre en un reconocimiento, si el dueño los muestra al equipo.',
+      },
+      {
+        q: '¿Qué es «Ahora no» en los rituales?',
+        a: 'Las tarjetas que apartaste para después. No restan nada: el porcentaje dice cuántos de los rituales que Antonio te recordó marcaste hechos.',
+      },
+      {
+        q: '¿Cómo se calcula el ticket promedio?',
+        a: 'Lo cobrado de las cuentas que abriste (menos devoluciones aprobadas) entre la cantidad de esas cuentas, en $ y Bs.',
+      },
+    ],
+    tip: 'Los reconocimientos son para celebrar, no para comparar: «Mi turno» nunca muestra un ranking.',
   },
   /* ── Opinión del cliente ───────────────────────────────── */
   opinion: {

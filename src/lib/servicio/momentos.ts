@@ -60,6 +60,8 @@ export const TOPE_CUENTA = { min: 1, max: 12, defecto: 5 } as const
 export const SOPORTE_MIN = { min: 2, max: 100, defecto: 3 } as const
 /** "Combina con…": % mínimo de los tickets con el primer producto que también llevan el segundo. */
 export const CONFIANZA_MIN = { min: 5, max: 95, defecto: 25 } as const
+/** Estímulo al equipo (F4): opiniones internas mínimas en la semana para optar a "Mejor servicio". */
+export const MIN_OPINIONES = { min: 1, max: 20, defecto: 3 } as const
 
 export interface ServicioAjustes {
   /** Apagado por defecto: el dueño lo enciende en Configuración › Servicio. */
@@ -80,6 +82,12 @@ export interface ServicioAjustes {
   soporte_min:     number
   /** % mínimo de confianza del par (CONFIANZA_MIN). */
   confianza_min:   number
+  /** Estímulo al equipo (F4): los reconocimientos de la semana se ven en "Mi turno" de todo el equipo. */
+  equipo_reconocimientos: boolean
+  /** Opiniones internas mínimas en la semana para "Mejor servicio" (MIN_OPINIONES). */
+  equipo_min_opiniones:   number
+  /** Resumen semanal del equipo en Notificaciones del dueño. */
+  equipo_resumen:         boolean
 }
 
 const entero = (r: { min: number; max: number; defecto: number }) => z.number().int().min(r.min).max(r.max).catch(r.defecto)
@@ -94,6 +102,9 @@ export const ajustesSchema = z.object({
   combina_activo:  z.boolean().catch(true),
   soporte_min:     entero(SOPORTE_MIN),
   confianza_min:   entero(CONFIANZA_MIN),
+  equipo_reconocimientos: z.boolean().catch(true),
+  equipo_min_opiniones:   entero(MIN_OPINIONES),
+  equipo_resumen:         z.boolean().catch(true),
 })
 
 /** Lee los ajustes de business.settings tolerando datos viejos o rotos (cada campo cae a su valor por defecto). */
@@ -103,6 +114,7 @@ export function readServicioAjustes(settings: unknown): ServicioAjustes {
   return ajustesSchema.parse({
     activo: false, chequeo_min: CHEQUEO_MIN.defecto, quieta_min: QUIETA_MIN.defecto, max_por_cuenta: TOPE_CUENTA.defecto,
     usuarios_off: [], tipos_categoria: {}, combina_activo: true, soporte_min: SOPORTE_MIN.defecto, confianza_min: CONFIANZA_MIN.defecto,
+    equipo_reconocimientos: true, equipo_min_opiniones: MIN_OPINIONES.defecto, equipo_resumen: true,
     ...base,
   })
 }

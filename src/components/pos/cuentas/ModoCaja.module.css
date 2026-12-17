@@ -99,6 +99,22 @@
   overflow: hidden;
 }
 .barraDato { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* "Mi turno" (servicio F4): enlace en la barra navy del Modo Caja y de /mesero. Pastilla discreta, 44 px de alto. */
+.barraTurno {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--pos-navy-pill);
+  color: var(--pos-on-navy);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.barraTurno:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-on-navy); outline-offset: var(--ctl-focus-offset); }
 .barraDatoCorto { min-width: 0; }
 .barraDatoCorto > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .barraTasaAlerta {

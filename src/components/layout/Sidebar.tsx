@@ -41,6 +41,7 @@ import {
   type LucideIcon,
   MessageSquareHeart,
   HandPlatter,
+  Award,
 } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { ADDON_DISPLAY, MODULE_DISPLAY } from '@/lib/plan-limits'
@@ -141,6 +142,8 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/reportes/opiniones', icon: MessageSquareHeart, label: 'Opiniones', colorKey: 'caja', adminOnly: true },
       // Venta sugerida (servicio F2): qué sugiere Antonio y cuánto vende. Solo admin: la API responde 403 al mesero.
       { href: '/reportes/venta-sugerida', icon: HandPlatter, label: 'Venta sugerida', colorKey: 'caja', adminOnly: true },
+      // Equipo › Desempeño del servicio (servicio F4): por persona y semana, exportable. Solo admin (la API responde 403 al resto).
+      { href: '/reportes/equipo', icon: Award, label: 'Desempeño del servicio', colorKey: 'caja', adminOnly: true },
       { href: '/metricas', icon: Target,     label: 'Métricas',        moduleKey: 'reportes', colorKey: 'caja', adminOnly: true },
     ],
   },

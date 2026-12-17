@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { LayoutList, ShoppingBasket, Receipt } from 'lucide-react'
+import Link from 'next/link'
+import { Award, LayoutList, ShoppingBasket, Receipt } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { calcularTotales, ticketVacio } from '@/lib/pos'
 import type { PaymentInput, ProductForPOS, TicketState, TicketTotals } from '@/lib/pos'
@@ -478,6 +479,7 @@ export function ModoCaja(props: ModoCajaProps) {
               <span className={s.puntoCaja} aria-hidden="true" /><span>Caja abierta · {datos.caja.usuario} · {horaCaja}</span>
             </span>
           ) : null}
+          <Link href="/mi-turno" className={s.barraTurno} data-testid="caja-mi-turno"><Award size={16} aria-hidden="true" /><span className={s.ocultableTableta}>Mi turno</span></Link>
           <HelpButton module="pos" variante="barra" />
         </>}
       />

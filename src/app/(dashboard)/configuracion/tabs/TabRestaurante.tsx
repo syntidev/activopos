@@ -5,7 +5,6 @@ import type { SalonSnapshot } from '@/types/restaurante'
 import { ConfigRestaurante } from '../restaurante/ConfigRestaurante'
 import { EstacionesRuteo } from '../restaurante/EstacionesRuteo'
 import { Modificadores } from '../restaurante/Modificadores'
-import { TabletasLocal } from '../restaurante/TabletasLocal'
 import { GuiaPrimerosPasos, type ConfigSection } from '../../restaurante/GuiaPrimerosPasos'
 import styles from './tabRestaurante.module.css'
 
@@ -17,7 +16,7 @@ interface TabRestauranteProps {
   initialSection?: ConfigSection
 }
 
-type Sub = 'salon' | 'modificadores' | 'estaciones' | 'tabletas'
+type Sub = 'salon' | 'modificadores' | 'estaciones'
 
 const subOf = (s: ConfigSection | undefined): Sub => (s === 'modificadores' ? 'modificadores' : s === 'puntos' || s === 'categorias' ? 'estaciones' : 'salon')
 /** Dónde bajar al llegar a la sección: el cuadro del paso que se tocó. */
@@ -26,7 +25,8 @@ const ANCHOR_TRIES = 20
 const ANCHOR_EVERY_MS = 150
 
 /**
- * Configuración › Restaurante: Salón (áreas, mesas y plano), Modificadores y Puntos de preparación (cocina).
+ * Configuración › Salón y cocina: Salón (áreas, mesas y plano), Modificadores y Puntos de preparación (cocina).
+ * Las Tabletas del local viven en Equipo y accesos, junto a los usuarios y sus PIN.
  * Arriba va la guía "Para empezar a usar el salón".
  */
 export function TabRestaurante({ initial, fontClass, initialSection }: TabRestauranteProps) {
@@ -54,9 +54,8 @@ export function TabRestaurante({ initial, fontClass, initialSection }: TabRestau
         <button type="button" className={`${styles.sub} ${sub === 'salon' ? styles.subOn : ''}`} aria-current={sub === 'salon' ? 'page' : undefined} onClick={() => setSub('salon')}>Salón</button>
         <button type="button" className={`${styles.sub} ${sub === 'modificadores' ? styles.subOn : ''}`} aria-current={sub === 'modificadores' ? 'page' : undefined} onClick={() => setSub('modificadores')}>Modificadores</button>
         <button type="button" className={`${styles.sub} ${sub === 'estaciones' ? styles.subOn : ''}`} aria-current={sub === 'estaciones' ? 'page' : undefined} onClick={() => setSub('estaciones')}>Puntos de preparación</button>
-        <button type="button" className={`${styles.sub} ${sub === 'tabletas' ? styles.subOn : ''}`} aria-current={sub === 'tabletas' ? 'page' : undefined} onClick={() => setSub('tabletas')}>Tabletas</button>
       </nav>
-      {sub === 'salon' ? <ConfigRestaurante initial={initial} /> : sub === 'modificadores' ? <Modificadores /> : sub === 'tabletas' ? <TabletasLocal /> : <EstacionesRuteo />}
+      {sub === 'salon' ? <ConfigRestaurante initial={initial} /> : sub === 'modificadores' ? <Modificadores /> : <EstacionesRuteo />}
     </div>
   )
 }

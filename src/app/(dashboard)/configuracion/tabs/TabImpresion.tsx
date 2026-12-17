@@ -7,6 +7,7 @@ import { Input }    from '@/components/ui/Input'
 import { useToast } from '@/components/ui/Toast'
 import type { TicketConfig } from '@/types'
 import { PrintPanel } from './PrintPanel'
+import { useGuardadoSeccion } from '../guardado'
 import styles from '../configuracion.module.css'
 
 interface Props { businessId: number }
@@ -71,6 +72,7 @@ export function TabImpresion({ businessId }: Props) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving]   = useState(false)
   const [config, setConfig]   = useState<TicketConfig>(DEFAULTS)
+  const [base, setBase]       = useState<TicketConfig>(DEFAULTS)
 
   const fetchConfig = useCallback(async () => {
     setLoading(true)
@@ -78,7 +80,9 @@ export function TabImpresion({ businessId }: Props) {
       const res  = await fetch('/api/config/ticket')
       if (!res.ok) throw new Error()
       const body = await res.json() as { ok: boolean; ticket: TicketConfig }
-      setConfig({ ...DEFAULTS, ...body.ticket, ticket_footer: body.ticket.ticket_footer ?? '' })
+      const cargado = { ...DEFAULTS, ...body.ticket, ticket_footer: body.ticket.ticket_footer ?? '' }
+      setConfig(cargado)
+      setBase(cargado)
     } catch {
       toast('Error al cargar la configuración de impresión.', 'error')
     } finally {
@@ -100,16 +104,16 @@ export function TabImpresion({ businessId }: Props) {
   const toggle = (field: ToggleField) =>
     setConfig(p => ({ ...p, [field]: !p[field] }))
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     if (!config.ticket_prefix.trim()) {
       toast('El prefijo del ticket no puede estar vacío.', 'error')
-      return
+      return false
     }
     // Mismo criterio que valida el endpoint: un ticket sin ningún monto no
     // sirve. Se corta acá para no gastar el viaje y dar el mensaje al toque.
     if (!config.show_bs && !config.show_foreign) {
       toast('El ticket debe mostrar al menos un monto: Bolívares o divisas.', 'error')
-      return
+      return false
     }
     setSaving(true)
     try {
@@ -127,12 +131,17 @@ export function TabImpresion({ businessId }: Props) {
         throw new Error(err.error)
       }
       toast('Configuración de impresión guardada.', 'success')
+      setBase(config)
+      return true
     } catch (e) {
       toast(e instanceof Error && e.message ? e.message : 'Error al guardar.', 'error')
+      return false
     } finally {
       setSaving(false)
     }
   }
+  const dirty = !loading && JSON.stringify(config) !== JSON.stringify(base)
+  const enBarra = useGuardadoSeccion('impresion-ticket', dirty, handleSave, config.ticket_prefix.trim() !== '' && (config.show_bs || config.show_foreign))
 
   if (loading) {
     return (
@@ -297,11 +306,13 @@ export function TabImpresion({ businessId }: Props) {
           onToggle={() => toggle('show_payment_method')}
         />
 
-        <div className={styles.saveRow}>
-          <Button variant="primary" onClick={handleSave} loading={saving}>
-            Guardar cambios
-          </Button>
-        </div>
+        {!enBarra && (
+          <div className={styles.saveRow}>
+            <Button variant="primary" onClick={() => { void handleSave() }} loading={saving}>
+              Guardar cambios
+            </Button>
+          </div>
+        )}
       </div>
 
       <PrintPanel businessId={businessId} businessName={businessName} config={config} />

@@ -40,7 +40,6 @@
 .guardar { margin-top: var(--space-4); width: 100%; min-height: var(--touch-min); border-radius: var(--radius-md); border: 0; background: var(--ctl-accent); color: var(--color-text-inverse, var(--color-surface)); font: inherit; font-weight: var(--weight-semibold); cursor: pointer; }
 .guardar:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.logoCaja { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; background: var(--color-surface-2); display: grid; place-items: center; }
 .portada { margin-bottom: var(--space-3); }
 .portadaCaja { width: 100%; aspect-ratio: 5 / 2; border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface-2); display: grid; place-items: center; }
 .vacio { font-size: var(--text-sm); color: var(--color-text-muted); }
@@ -54,3 +53,4 @@
 @media (min-width: 1024px) {
   .presets { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+.enlace { color: var(--ctl-accent); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: 2px; }

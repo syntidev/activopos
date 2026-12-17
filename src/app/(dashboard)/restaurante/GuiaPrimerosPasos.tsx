@@ -17,7 +17,7 @@ const STEPS: readonly Step[] = [
   { key: 'areas_tables', title: 'Crea tus áreas y mesas.',                                            cta: 'Crear áreas y mesas',       section: 'salon',      href: `${CONFIG}salon` },
   { key: 'stations',     title: 'Crea los puntos de preparación (ej.: Cocina, Sándwiches, Barra).',   cta: 'Crear puntos de preparación', section: 'puntos',     href: `${CONFIG}puntos` },
   { key: 'routing',      title: 'Dile al sistema qué categoría va a cada punto.',                     cta: 'Elegir a dónde va cada categoría', section: 'categorias', href: `${CONFIG}categorias` },
-  { key: 'users',        title: 'Crea los usuarios: mesoneros y cocina.',                             cta: 'Crear usuarios',            section: null,         href: '/usuarios' },
+  { key: 'users',        title: 'Crea los usuarios: mesoneros y cocina.',                             cta: 'Crear usuarios',            section: null,         href: '/configuracion?tab=equipo' },
   { key: 'test_order',   title: 'Haz un pedido de prueba y envíalo.',                                 cta: 'Ir al salón',               section: null,         href: '/restaurante/mesas' },
 ]
 const REFRESH_MS = 10_000

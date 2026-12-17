@@ -64,7 +64,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (data.role === 'mesero') {
       const b = await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true } })
       if (!readModoMesero(b?.settings)) {
-        return NextResponse.json({ error: 'Activa el Modo mesero en Configuración › General › Punto de venta' }, { status: 422 })
+        return NextResponse.json({ error: 'Activa el Modo mesero en Configuración › Vender y cobrar › Punto de venta' }, { status: 422 })
       }
     }
 

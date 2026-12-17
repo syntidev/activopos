@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/Toast'
 import { DAY_KEYS } from '@/lib/carta/settings'
 import styles from '../configuracion.module.css'
 import own from './TabCarta.module.css'
+import { useGuardadoSeccion } from '../guardado'
 
 type Dia = (typeof DAY_KEYS)[number]
 type Tramo = [string, string]
@@ -28,6 +29,7 @@ interface Props {
  * estado Abierto/Cerrado del catálogo público. Carga y guarda solo con /api/config/carta (business_id de la sesión).
  */
 export function HorarioSemanal({ ayuda }: Props) {
+  const [base, setBase] = useState<string>('')
   const { toast } = useToast()
   const [horario, setHorario] = useState<Horario>(horarioVacio())
   const [errorDia, setErrorDia] = useState<Dia | null>(null)
@@ -37,7 +39,7 @@ export function HorarioSemanal({ ayuda }: Props) {
     let vivo = true
     fetch('/api/config/carta')
       .then(r => (r.ok ? r.json() as Promise<{ config: { hours: Partial<Record<Dia, Tramo[]>> | null } }> : Promise.reject(new Error())))
-      .then(j => { if (vivo) setHorario(desdeApi(j.config.hours)) })
+      .then(j => { if (vivo) { const h = desdeApi(j.config.hours); setHorario(h); setBase(JSON.stringify(h)) } })
       .catch(() => { if (vivo) toast('No se pudo cargar el horario.', 'error') })
     return () => { vivo = false }
   }, [toast])
@@ -49,15 +51,19 @@ export function HorarioSemanal({ ayuda }: Props) {
   const agregarTramo = (dia: Dia): void => setHorario(h => ({ ...h, [dia]: h[dia].length < MAX_TRAMOS ? [...h[dia], TRAMO_NUEVO] : h[dia] }))
   const quitarTramo = (dia: Dia, i: number): void => { setErrorDia(null); setHorario(h => ({ ...h, [dia]: h[dia].filter((_, j) => j !== i) })) }
 
-  const guardar = async (): Promise<void> => {
+  const guardar = async (): Promise<boolean> => {
     const malo = DAY_KEYS.find(d => horario[d].some(([a, b]) => !a || !b || a >= b))
-    if (malo) { setErrorDia(malo); return }
+    if (malo) { setErrorDia(malo); return false }
     setGuardando(true)
     const res = await fetch('/api/config/carta', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ carta_hours: horario }) })
     setGuardando(false)
-    if (!res.ok) { toast('No se pudo guardar. Intenta de nuevo.', 'error'); return }
+    if (!res.ok) { toast('No se pudo guardar. Intenta de nuevo.', 'error'); return false }
     toast('Horario guardado.', 'success')
+    setBase(JSON.stringify(horario))
+    return true
   }
+  // Dentro de Configuración se guarda con la barra de la sección (guardado.tsx); fuera, con su botón.
+  const enBarra = useGuardadoSeccion('horario-semanal', base !== '' && JSON.stringify(horario) !== base, guardar)
 
   return (
     <section className={styles.formCard} aria-labelledby="carta-horario">
@@ -85,9 +91,11 @@ export function HorarioSemanal({ ayuda }: Props) {
           </div>
         ))}
       </div>
-      <button type="button" className={own.guardar} onClick={() => { void guardar() }} disabled={guardando} data-testid="carta-cfg-guardar-horario">
-        {guardando ? 'Guardando…' : 'Guardar horario'}
-      </button>
+      {!enBarra && (
+        <button type="button" className={own.guardar} onClick={() => { void guardar() }} disabled={guardando} data-testid="carta-cfg-guardar-horario">
+          {guardando ? 'Guardando…' : 'Guardar horario'}
+        </button>
+      )}
     </section>
   )
 }

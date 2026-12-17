@@ -14,9 +14,17 @@ import type { BusinessConfig, IvaConfig } from '@/types'
 import type { FavoritosModo } from '@/types/pos-favoritos'
 import { FAVORITOS_MODO_DEFAULT, ordenarFijados } from '@/lib/pos-favoritos'
 import { avisarFavoritosCambiados } from '@/hooks/usePosFavoritos'
+import { useGuardadoSeccion } from '../guardado'
 import styles from '../configuracion.module.css'
 
-interface Props { businessId: number }
+/** Piezas de este archivo; cada sección de Configuración muestra las suyas (secciones.ts). */
+export type ParteGeneral = 'pos' | 'tasa' | 'permisos' | 'pin' | 'contrasena'
+const TODAS: ReadonlyArray<ParteGeneral> = ['pos', 'tasa', 'permisos', 'pin', 'contrasena']
+
+interface Props { businessId: number; partes?: ReadonlyArray<ParteGeneral> }
+
+/** Lo último guardado: con esto cada pieza sabe si tiene cambios pendientes (barra de guardado de la sección). */
+interface Base { maxOpenTickets: string; maxDiscountPct: string; rateSource: 'bcv' | 'manual'; manualRate: string }
 
 /** Primera pestaña del POS (settings.pos_favoritos_modo). */
 const FAVORITOS_OPCIONES: ReadonlyArray<{ key: FavoritosModo; title: string; hint: string }> = [
@@ -74,7 +82,8 @@ function PwField({
   )
 }
 
-export function TabGeneral({ businessId: _businessId }: Props) {
+export function TabGeneral({ businessId: _businessId, partes = TODAS }: Props) {
+  const ve = (p: ParteGeneral): boolean => partes.includes(p)
   const { toast } = useToast()
 
   const { rate: liveRate, refreshRate, manualActive, manualSince, bcvRate } = useRate()
@@ -114,6 +123,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
   const [fijados, setFijados]                 = useState<FijadoConfig[]>([])
   const [savingFav, setSavingFav]             = useState(false)
   const [pwSuccess, setPwSuccess] = useState(false)
+  const [base, setBase] = useState<Base>({ maxOpenTickets: '5', maxDiscountPct: '0', rateSource: 'bcv', manualRate: '' })
 
   const [showPwCurrent,  setShowPwCurrent]  = useState(false)
   const [showPwNew,      setShowPwNew]      = useState(false)
@@ -140,6 +150,12 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       setModoCuentas(body.business.pos_modo_cuentas === true)
       setModoMesero(body.business.pos_modo_mesero === true)
       setFavModo(body.business.pos_favoritos_modo ?? FAVORITOS_MODO_DEFAULT)
+      setBase({
+        maxOpenTickets: String(body.business.max_open_tickets ?? 5),
+        maxDiscountPct: String(body.business.max_discount_pct ?? 0),
+        rateSource: body.business.rate_source === 'manual' ? 'manual' : 'bcv',
+        manualRate: String(body.current_rate),
+      })
       // Los fijados (Product.is_favorite) en el orden guardado; el orden se cambia aquí con subir / bajar.
       const prods = await fetch('/api/products').then(r => r.ok ? r.json() as Promise<{ products?: Array<FijadoConfig & { is_favorite?: boolean }> }> : { products: [] }).catch(() => ({ products: [] }))
       const favs = (prods.products ?? []).filter(p => p.is_favorite).map(p => ({ id: p.id, name: p.name }))
@@ -214,7 +230,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
     }
   }
 
-  const handleSaveRate = async () => {
+  const handleSaveRate = async (): Promise<boolean> => {
     setSavingRate(true)
     try {
       const body: Record<string, unknown> = { rate_source: rateSource }
@@ -222,7 +238,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
         const r = parseFloat(manualRate)
         if (!r || r <= 0) {
           toast('Ingresa una tasa válida mayor a cero.', 'error')
-          return
+          return false
         }
         body.rate = r
       }
@@ -235,8 +251,10 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       toast('Tasa actualizada correctamente.', 'success')
       await fetchConfig()
       void refreshRate() // sincroniza Header/Sidebar al instante — misma fuente, sin CustomEvent
+      return true
     } catch {
       toast('Error al guardar la tasa.', 'error')
+      return false
     } finally {
       setSavingRate(false)
     }
@@ -256,11 +274,11 @@ export function TabGeneral({ businessId: _businessId }: Props) {
     }
   }
 
-  const handleSavePin = async () => {
+  const handleSavePin = async (): Promise<boolean> => {
     const pin = pins.join('')
     if (pin.length !== 4) {
       toast('Ingresa los 4 dígitos del PIN.', 'error')
-      return
+      return false
     }
     setSavingPin(true)
     try {
@@ -272,8 +290,10 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       if (!res.ok) throw new Error()
       setPins(['', '', '', ''])
       toast('PIN actualizado correctamente.', 'success')
+      return true
     } catch {
       toast('Error al guardar el PIN.', 'error')
+      return false
     } finally {
       setSavingPin(false)
     }
@@ -328,9 +348,9 @@ export function TabGeneral({ businessId: _businessId }: Props) {
     }
   }
 
-  const handleSaveMaxDiscount = async () => {
+  const handleSaveMaxDiscount = async (): Promise<boolean> => {
     const n = Number(maxDiscountPct)
-    if (maxDiscountPct.trim() === '' || !Number.isFinite(n) || n < 0 || n > 100) { toast('Ingresa un porcentaje entre 0 y 100.', 'error'); return }
+    if (maxDiscountPct.trim() === '' || !Number.isFinite(n) || n < 0 || n > 100) { toast('Ingresa un porcentaje entre 0 y 100.', 'error'); return false }
     setSavingMaxDiscount(true)
     try {
       const res = await fetch('/api/config/business', {
@@ -340,16 +360,19 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       })
       if (!res.ok) throw new Error()
       toast(n === 0 ? 'Solo un administrador puede autorizar descuentos.' : `Un cajero puede autorizar hasta ${n}% de descuento.`, 'success')
+      setBase(b => ({ ...b, maxDiscountPct }))
+      return true
     } catch {
       toast('Error al guardar la configuración.', 'error')
+      return false
     } finally {
       setSavingMaxDiscount(false)
     }
   }
 
-  const handleSaveMaxTickets = async () => {
+  const handleSaveMaxTickets = async (): Promise<boolean> => {
     const n = parseInt(maxOpenTickets, 10)
-    if (isNaN(n) || n < 1 || n > 50) { toast('Ingresa un número entre 1 y 50.', 'error'); return }
+    if (isNaN(n) || n < 1 || n > 50) { toast('Ingresa un número entre 1 y 50.', 'error'); return false }
     setSavingMaxTickets(true)
     try {
       const res = await fetch('/api/config/business', {
@@ -359,8 +382,11 @@ export function TabGeneral({ businessId: _businessId }: Props) {
       })
       if (!res.ok) throw new Error()
       toast('Límite de tickets abiertos actualizado.', 'success')
+      setBase(b => ({ ...b, maxOpenTickets }))
+      return true
     } catch {
       toast('Error al guardar la configuración.', 'error')
+      return false
     } finally {
       setSavingMaxTickets(false)
     }
@@ -444,6 +470,18 @@ export function TabGeneral({ businessId: _businessId }: Props) {
     if (!(await guardarFavoritos({ pos_favoritos_orden: next.map(p => p.id) }))) setFijados(prev)
   }
 
+  // Barra de guardado de la sección: una por sección, con todas las piezas con cambios (guardado.tsx).
+  const ticketsDirty = ve('pos') && !modoCuentas && maxOpenTickets !== base.maxOpenTickets
+  const ticketsN = Number(maxOpenTickets)
+  const tasaDirty = ve('tasa') && (rateSource !== base.rateSource || (rateSource === 'manual' && manualRate !== base.manualRate))
+  const descDirty = ve('permisos') && maxDiscountPct !== base.maxDiscountPct
+  const descN = Number(maxDiscountPct)
+  const pinDirty = ve('pin') && pins.join('').length > 0
+  const enBarra = useGuardadoSeccion('general-tickets', ticketsDirty, handleSaveMaxTickets, Number.isInteger(ticketsN) && ticketsN >= 1 && ticketsN <= 50)
+  useGuardadoSeccion('general-tasa', tasaDirty, handleSaveRate, rateSource === 'bcv' || Number(manualRate) > 0)
+  useGuardadoSeccion('general-descuento', descDirty, handleSaveMaxDiscount, maxDiscountPct.trim() !== '' && descN >= 0 && descN <= 100)
+  useGuardadoSeccion('general-pin', pinDirty, handleSavePin, pins.join('').length === 4)
+
   const ivaPreviewTotal = iva.iva_enabled ? (10 * (1 + iva.iva_pct / 100)).toFixed(2) : null
   const ivaPreviewTax   = iva.iva_enabled ? (10 * iva.iva_pct / 100).toFixed(2) : null
 
@@ -458,17 +496,13 @@ export function TabGeneral({ businessId: _businessId }: Props) {
 
   return (
     <div className={styles.configSection}>
-      <div className={styles.pageHeader}>
-        <h2 className={styles.pageTitle}>General</h2>
-        <p className={styles.pageSubtitle}>Punto de venta, tasa de cambio BCV y PIN de seguridad</p>
-      </div>
-
       <div className={styles.sectionsGrid}>
-      {/* ── Punto de venta: modo de la caja y tickets abiertos ── */}
-      <div className={styles.formCardCompact} data-testid="config-punto-venta">
+      {/* ── Punto de venta: modo de la caja, Favoritos y tickets abiertos ── */}
+      {ve('pos') && (<>
+      <div className={styles.formCardCompact} data-testid="config-punto-venta" data-ajuste="modo-caja">
         <h3 className={styles.formCardTitle}>
           <Store size={16} aria-hidden="true" />
-          Punto de venta
+          Modo de la caja
         </h3>
         <p className={styles.formCardHint}>
           Cómo trabaja la caja y quién toma los pedidos. Con el Modo Caja, Caja, Pedidos y Cocina quedan a mano con F1, F2 y F3.
@@ -496,14 +530,20 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           onChange={(v) => { void handleModoMesero(v) }}
           disabled={savingModoMesero || (!modoCuentas && !modoMesero)}
         />
+        <span data-ajuste="modo-mesero" />
         <p className={styles.formCardHint} data-testid="explica-modo-mesero">
           {MODO_MESERO_INFO.cambia} <VerAyuda module="mesero" />
         </p>
 
-        <div className={styles.formDividerCompact} />
+      </div>
 
+      <div className={styles.formCardCompact} data-ajuste="favoritos">
+        <h3 className={styles.formCardTitle}>
+          <Star size={16} aria-hidden="true" />
+          Favoritos del POS
+        </h3>
         <p className={styles.formCardHint}>
-          <Star size={12} aria-hidden="true" /> Primera pestaña del POS: «Favoritos», abierta al entrar, con los productos
+          Primera pestaña del POS: «Favoritos», abierta al entrar, con los productos
           que más se venden a un toque. Fija productos con la estrella en Productos, en el editor del producto o
           manteniendo presionado el producto en el POS.
         </p>
@@ -545,8 +585,13 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           )
         )}
 
-        <div className={styles.formDividerCompact} />
+      </div>
 
+      <div className={styles.formCardCompact} data-ajuste="tickets-abiertos">
+        <h3 className={styles.formCardTitle}>
+          <Store size={16} aria-hidden="true" />
+          Tickets abiertos
+        </h3>
         <p className={styles.formCardHint}>
           Tickets abiertos: cuántas ventas puede tener un cajero pausadas al mismo tiempo en el POS de pestañas
           (multi-ticket). Súbelo si atiendes varias mesas o clientes en paralelo; cada ticket puede renombrarse
@@ -563,15 +608,19 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           disabled={modoCuentas}
           hint={modoCuentas ? 'Con el Modo Caja activo el límite es 50 por cajero.' : 'Entre 1 y 50. Por defecto 5.'}
         />
-        <div className={styles.saveRow}>
-          <Button variant="primary" onClick={handleSaveMaxTickets} loading={savingMaxTickets} disabled={modoCuentas}>
-            Guardar límite
-          </Button>
-        </div>
+        {!enBarra && (
+          <div className={styles.saveRow}>
+            <Button variant="primary" onClick={() => { void handleSaveMaxTickets() }} loading={savingMaxTickets} disabled={modoCuentas}>
+              Guardar límite
+            </Button>
+          </div>
+        )}
       </div>
+      </>)}
 
-      {/* ── Sistema ── */}
-      <div className={styles.formCardCompact}>
+      {/* ── Tasa del dólar ── */}
+      {ve('tasa') && (
+      <div className={styles.formCardCompact} data-ajuste="tasa">
         <h3 className={styles.formCardTitle}>
           <RefreshCw size={16} aria-hidden="true" />
           Tasa del Dólar
@@ -648,11 +697,13 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           />
         )}
 
-        <div className={styles.saveRow}>
-          <Button variant="primary" onClick={handleSaveRate} loading={savingRate}>
-            Guardar tasa
-          </Button>
-        </div>
+        {!enBarra && (
+          <div className={styles.saveRow}>
+            <Button variant="primary" onClick={() => { void handleSaveRate() }} loading={savingRate}>
+              Guardar tasa
+            </Button>
+          </div>
+        )}
 
         {/* IVA desconectado -- ver auditoría 2026-07-16, NO BORRAR. El toggle
             mostraba/calculaba IVA en pantalla y ticket pero nunca se cobraba
@@ -727,9 +778,12 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           </>
         )}
 
-        <div className={styles.formDividerCompact} />
+      </div>
+      )}
 
-        {/* ── PIN de Seguridad ── */}
+      {/* ── PIN de Seguridad ── */}
+      {ve('pin') && (
+      <div className={styles.formCardCompact} data-ajuste="pin">
         <h3 className={styles.formCardTitle}>
           <Lock size={16} aria-hidden="true" />
           PIN de Seguridad
@@ -757,20 +811,24 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           ))}
         </div>
 
-        <div className={styles.saveRow}>
-          <Button
-            variant="primary"
-            onClick={handleSavePin}
-            loading={savingPin}
-            disabled={pins.join('').length !== 4}
-          >
-            Guardar PIN
-          </Button>
-        </div>
+        {!enBarra && (
+          <div className={styles.saveRow}>
+            <Button
+              variant="primary"
+              onClick={() => { void handleSavePin() }}
+              loading={savingPin}
+              disabled={pins.join('').length !== 4}
+            >
+              Guardar PIN
+            </Button>
+          </div>
+        )}
+      </div>
+      )}
 
-        <div className={styles.formDividerCompact} />
-
-        {/* ── Modificación de precios ── */}
+      {/* ── Permisos de caja: precios sin PIN y descuento máximo ── */}
+      {ve('permisos') && (
+      <div className={styles.formCardCompact} data-ajuste="precios-sin-pin">
         <h3 className={styles.formCardTitle}>
           <Lock size={16} aria-hidden="true" />
           Modificación de Precios
@@ -793,6 +851,14 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           </button>
         </div>
 
+      </div>
+      )}
+      {ve('permisos') && (
+      <div className={styles.formCardCompact} data-ajuste="descuento-maximo">
+        <h3 className={styles.formCardTitle}>
+          <Percent size={16} aria-hidden="true" />
+          Descuento máximo
+        </h3>
         <Input
           label="Descuento máximo que puede autorizar un cajero (%)"
           type="number"
@@ -805,19 +871,22 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           hint="Entre 0 y 100. Hasta este porcentaje basta el PIN de un cajero; por encima hace falta el PIN de un administrador. 0 = solo administradores."
           data-testid="max-discount-pct"
         />
-        <div className={styles.saveRow}>
-          <Button variant="primary" onClick={handleSaveMaxDiscount} loading={savingMaxDiscount}>
-            Guardar descuento máximo
-          </Button>
-        </div>
-
+        {!enBarra && (
+          <div className={styles.saveRow}>
+            <Button variant="primary" onClick={() => { void handleSaveMaxDiscount() }} loading={savingMaxDiscount}>
+              Guardar descuento máximo
+            </Button>
+          </div>
+        )}
       </div>
+      )}
 
-      {/* ── Cuenta ── */}
-      <div className={styles.formCardCompact}>
+      {/* ── Mi contraseña (la del usuario que inició sesión): acción de credenciales, con su propio botón ── */}
+      {ve('contrasena') && (
+      <div className={styles.formCardCompact} data-ajuste="contrasena">
         <h3 className={styles.formCardTitle}>
           <KeyRound size={16} aria-hidden="true" />
-          Cambiar Contraseña
+          Mi contraseña
         </h3>
         <p className={styles.formCardHint}>
           Usa al menos 8 caracteres, incluyendo letras mayúsculas, números o caracteres especiales.
@@ -900,6 +969,7 @@ export function TabGeneral({ businessId: _businessId }: Props) {
           </Button>
         </div>
       </div>
+      )}
       </div>
     </div>
   )

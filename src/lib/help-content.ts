@@ -33,13 +33,13 @@ export const helpContent = {
 
   /* ── POS ──────────────────────────────────────────────── */
   // Dos formas de trabajar el POS: clásico (pestañas de tickets) y Modo Caja (cuentas en lista). El interruptor vive en
-  // Configuración › General › Punto de venta (settings.pos_modo_cuentas).
+  // Configuración › Vender y cobrar › Punto de venta (settings.pos_modo_cuentas).
   pos: {
     title: 'Punto de Venta',
     steps: [
       {
         title: 'Dos modos: POS clásico o Modo Caja',
-        body:  `POS clásico: ventas en pestañas (tickets), ideal para tiendas.\nModo Caja: ${MODO_CAJA_INFO.cambia}\nSe elige en Configuración › General › Punto de venta (solo el administrador).`,
+        body:  `POS clásico: ventas en pestañas (tickets), ideal para tiendas.\nModo Caja: ${MODO_CAJA_INFO.cambia}\nSe elige en Configuración › Vender y cobrar › Punto de venta (solo el administrador).`,
       },
       {
         title: 'Abre la caja',
@@ -75,13 +75,13 @@ export const helpContent = {
       },
       {
         title: 'Ticket y comprobante',
-        body:  'Al cobrar, el ticket sale por la impresora térmica de este equipo (si está configurada en Configuración › Impresión) o se abre en el navegador. También puedes mandar el comprobante por WhatsApp o como imagen.',
+        body:  'Al cobrar, el ticket sale por la impresora térmica de este equipo (si está configurada en Configuración › Tickets e impresión) o se abre en el navegador. También puedes mandar el comprobante por WhatsApp o como imagen.',
       },
     ],
     faqs: [
       {
         q: '¿Cómo activo el Modo Caja?',
-        a: 'Configuración › General › Punto de venta › «Modo Caja restaurante: cuentas en lista». Solo el administrador. Al apagarlo el POS vuelve a las pestañas.',
+        a: 'Configuración › Vender y cobrar › Punto de venta › «Modo Caja restaurante: cuentas en lista». Solo el administrador. Al apagarlo el POS vuelve a las pestañas.',
       },
       {
         q: '¿Puedo cobrar en Bs y dólares a la vez?',
@@ -97,7 +97,7 @@ export const helpContent = {
       },
       {
         q: '¿Por qué imprime en el navegador y no en la térmica?',
-        a: 'Porque este equipo no tiene la impresión térmica encendida. Ve a Configuración › Impresión › «Impresora de este equipo»: instala QZ Tray, elige la impresora y enciéndela. Se guarda por equipo.',
+        a: 'Porque este equipo no tiene la impresión térmica encendida. Ve a Configuración › Tickets e impresión › «Impresora de este equipo»: instala QZ Tray, elige la impresora y enciéndela. Se guarda por equipo.',
       },
       {
         q: '¿Qué pasa si me equivoco en la venta?',
@@ -307,7 +307,7 @@ export const helpContent = {
       },
       {
         q: '¿El cliente puede ver el precio en bolívares?',
-        a: 'Sí. Por defecto cada precio sale en USD y en Bs con la tasa BCV del día. Si en Configuración › Cobro y precios enciendes «Precios en dólares, total en Bs», los productos se muestran solo en $ y el Bs aparece en el total del carrito, el checkout y el mensaje de WhatsApp.',
+        a: 'Sí. Por defecto cada precio sale en USD y en Bs con la tasa BCV del día. Si en Configuración › Vender y cobrar › Precios y divisa enciendes «Precios en dólares, total en Bs», los productos se muestran solo en $ y el Bs aparece en el total del carrito, el checkout y el mensaje de WhatsApp.',
       },
       {
         q: '¿Puedo descargar un código QR de mi catálogo?',
@@ -821,7 +821,7 @@ export const helpContent = {
       },
       {
         title: 'Punto de venta: Modo Caja y Modo mesero',
-        body:  `General › Punto de venta tiene dos interruptores.\n${MODO_CAJA_INFO.nombre}: ${MODO_CAJA_INFO.cambia}\n${MODO_MESERO_INFO.nombre}: ${MODO_MESERO_INFO.cambia} Necesita el Modo Caja encendido.`,
+        body:  `Vender y cobrar › Punto de venta tiene dos interruptores.\n${MODO_CAJA_INFO.nombre}: ${MODO_CAJA_INFO.cambia}\n${MODO_MESERO_INFO.nombre}: ${MODO_MESERO_INFO.cambia} Necesita el Modo Caja encendido.`,
       },
       {
         title: 'Impresión térmica por equipo',
@@ -832,7 +832,7 @@ export const helpContent = {
         body:  'Impresión › «Qué imprime el ticket»: imprimir al cobrar, abrir el cajón, logo, QR al catálogo, «Ticket simple» (solo el total en $ y Bs, la tasa y el método), Instagram del negocio y, en Modo Caja, la cuenta junto con la comanda. Si tu impresora saca letras raras, usa la codificación «Sin acentos».',
       },
       {
-        title: 'Cobro y precios',
+        title: 'Precios y divisa',
         body:  'Cómo cobras (Bs, $ o ambos), precio Divisa, descuento por pago en divisa y «Precios en dólares, total en Bs» para el catálogo.',
       },
       {
@@ -851,19 +851,19 @@ export const helpContent = {
       },
       {
         q: '¿Dónde configuro Pago Móvil, Zelle o Binance?',
-        a: 'Configuración → Métodos de pago. Esos mismos datos se reutilizan automáticamente en Pedidos, Cotizaciones y Clientes cuando compartes cómo cobrar.',
+        a: 'Configuración → Vender y cobrar → Medios de cobro. Esos mismos datos se reutilizan automáticamente en Pedidos, Cotizaciones y Clientes cuando compartes cómo cobrar.',
       },
       {
         q: '¿Qué impresoras térmicas soporta?',
-        a: 'Impresoras de 58mm y 80mm conectadas a la computadora, a través de QZ Tray. Lo configuras en Configuración › Impresión.',
+        a: 'Impresoras de 58mm y 80mm conectadas a la computadora, a través de QZ Tray. Lo configuras en Configuración › Tickets e impresión.',
       },
       {
         q: '¿Cómo pongo el ticket simple?',
-        a: 'Configuración › Impresión › «Qué imprime el ticket» › enciende «Ticket simple». Sale sin la lista de productos: solo el total en $ y en Bs, la tasa y el método de pago.',
+        a: 'Configuración › Tickets e impresión › «Qué imprime el ticket» › enciende «Ticket simple». Sale sin la lista de productos: solo el total en $ y en Bs, la tasa y el método de pago.',
       },
       {
         q: '¿Por qué imprime en el navegador?',
-        a: 'Porque ese equipo no tiene encendida la impresión térmica. Configuración › Impresión › «Impresora de este equipo»: QZ Tray abierto, impresora elegida e interruptor encendido.',
+        a: 'Porque ese equipo no tiene encendida la impresión térmica. Configuración › Tickets e impresión › «Impresora de este equipo»: QZ Tray abierto, impresora elegida e interruptor encendido.',
       },
       {
         q: '¿Puedo cambiar la plantilla de mi catálogo?',
@@ -881,13 +881,125 @@ export const helpContent = {
     tip: 'El tema oscuro/claro se cambia desde Apariencia y aplica al instante.',
   },
 
+  /* ── CONFIGURACIÓN POR SECCIÓN ─────────────────────────── */
+  // Una entrada por sección del menú de Configuración (src/app/(dashboard)/configuracion/secciones.ts, campo `ayuda`).
+  'config-negocio': {
+    title: 'Datos del negocio',
+    steps: [
+      { title: 'Un solo logo', body: 'El logo que subes aquí es el que usan el catálogo, la carta, los tickets y los reportes. No hay otro logo que mantener.' },
+      { title: 'Un solo teléfono', body: 'El teléfono del negocio es también su WhatsApp: los pedidos del catálogo abren ese número, y en Medios de cobro › Pago Móvil puedes usarlo con «WhatsApp del negocio».' },
+      { title: 'Guardar', body: 'Al cambiar un dato aparece abajo la barra «Guardar cambios». Si sales de la sección sin guardar, el sistema te avisa.' },
+    ],
+    faqs: [
+      { q: '¿Dónde está el título del catálogo?', a: 'En Catálogo y carta › Textos y horario.' },
+      { q: '¿Dónde quedó el tipo de documento (ticket o factura)?', a: 'En Tickets e impresión, junto con lo que se imprime.' },
+    ],
+    tip: 'Busca cualquier ajuste con el buscador arriba del menú de Configuración.',
+  },
+  'config-tasa': {
+    title: 'Tasa del dólar',
+    steps: [
+      { title: 'BCV automática', body: 'Por defecto se usa la tasa oficial del BCV y se actualiza sola cada hora.' },
+      { title: 'Manual por el día', body: 'Elige «Manual», escribe la tasa y guarda. Vale solo hoy (hora de Caracas): mañana vuelve sola a la BCV. «Volver a BCV ahora» la suelta antes.' },
+    ],
+    faqs: [{ q: '¿Si no hay tasa se bloquea la venta?', a: 'No. Se usa la última tasa guardada.' }],
+    tip: 'La tasa manual vence sola a medianoche (hora de Caracas).',
+  },
+  'config-punto-venta': {
+    title: 'Punto de venta',
+    steps: [
+      { title: MODO_CAJA_INFO.nombre, body: MODO_CAJA_INFO.cambia },
+      { title: MODO_MESERO_INFO.nombre, body: `${MODO_MESERO_INFO.cambia} Necesita el Modo Caja encendido. Los meseros se crean en Equipo y accesos.` },
+      { title: 'Favoritos', body: 'La primera pestaña del POS. Mixto, Automático o Manual; el orden de los fijados se cambia aquí con subir y bajar.' },
+      { title: 'Tickets abiertos', body: 'Cuántas ventas puede tener pausadas un cajero en el POS de pestañas. Con el Modo Caja el límite es 50.' },
+    ],
+    faqs: [{ q: '¿Dónde creo el mesero?', a: 'Configuración › Equipo y accesos › «Agregar usuario» › rol «Mesero (tableta)».' }],
+    tip: 'Los interruptores se guardan al instante; el límite de tickets, con la barra de abajo.',
+  },
+  'config-cobros': {
+    title: 'Medios de cobro',
+    steps: [
+      { title: 'Medios de pago', body: 'Activa, ordena y crea las formas de pago que ve la caja.' },
+      { title: 'Datos de cobro', body: 'Banco, teléfono, cédula y titular de Pago Móvil, Zelle y USDT. Se usan al compartir cómo pagarte desde Pedidos, Cotizaciones y Clientes.' },
+    ],
+    faqs: [{ q: '¿Qué métodos cuentan como divisa?', a: 'Se marcan en Vender y cobrar › Precios y divisa › Métodos divisa. Solo aparecen los métodos en dólares.' }],
+    tip: 'Los datos de cobro se reutilizan en Pedidos, Cotizaciones y Clientes.',
+  },
+  'config-precios': {
+    title: 'Precios y divisa',
+    steps: [
+      { title: 'Cobras en', body: 'Bs y $, solo Bs o solo $. Decide si hay precio Divisa y Cashea.' },
+      { title: 'Métodos divisa', body: 'Solo se listan los métodos en dólares: un método en bolívares nunca activa el precio ni el descuento por pago en divisa.' },
+      { title: 'Descuento por pago en divisa', body: 'Línea opcional en el cobro del POS al elegir un método divisa. Nunca impide cobrar.' },
+    ],
+    faqs: [{ q: '¿Dónde está la plantilla del catálogo?', a: 'En Catálogo y carta › Plantilla del catálogo.' }],
+    tip: 'Los cambios se aplican al catálogo, la ficha, el carrito y el POS.',
+  },
+  'config-permisos': {
+    title: 'Permisos de caja',
+    steps: [
+      { title: 'Precios sin PIN', body: 'Encendido: los cajeros cambian el precio de un ítem sin pedir autorización. Se guarda al tocarlo.' },
+      { title: 'Descuento máximo', body: 'Hasta ese porcentaje basta el PIN de un cajero; por encima hace falta un administrador. 0 = solo administradores.' },
+    ],
+    faqs: [{ q: '¿Dónde cambio el PIN de seguridad?', a: 'En Equipo y accesos › PIN de seguridad.' }],
+    tip: 'Ante la duda, deja el descuento máximo en 0: solo un administrador autoriza.',
+  },
+  'config-impresion': {
+    title: 'Tickets e impresión',
+    steps: [
+      { title: 'Tipo de documento', body: 'Ticket térmico (tiendas) o factura de servicio (talleres, clínicas).' },
+      { title: 'Qué imprime el ticket', body: 'Prefijo, pie, montos en Bs y divisas, logo, QR, ticket simple y más.' },
+      { title: 'Impresora de este equipo', body: 'QZ Tray y la impresora térmica. Se guarda en cada computadora.' },
+    ],
+    faqs: [{ q: '¿Por qué imprime en el navegador?', a: 'Porque ese equipo no tiene encendida la impresión térmica en «Impresora de este equipo».' }],
+    tip: 'La impresora se configura en cada computadora; el contenido del ticket, una vez para todo el negocio.',
+  },
+  'config-plantilla': {
+    title: 'Plantilla del catálogo',
+    steps: [{ title: 'Elige el diseño', body: 'Clásica, Premium o Carta. Tu enlace no cambia.' }],
+    faqs: [{ q: '¿Pierdo mis productos al cambiar?', a: 'No. Cambia solo cómo se ven.' }],
+    tip: 'Puedes volver a la plantilla anterior cuando quieras.',
+  },
+  'config-vitrina': {
+    title: 'Textos y horario',
+    steps: [
+      { title: 'Textos', body: 'Título, descripción, moneda visible e Instagram del catálogo público. No cambian el POS ni los tickets.' },
+      { title: 'Horario', body: 'Con el horario semanal el catálogo muestra Abierto o Cerrado (hora de Caracas).' },
+    ],
+    faqs: [{ q: '¿Dónde está el logo?', a: 'En Mi negocio › Datos del negocio. Es el mismo para todo.' }],
+    tip: 'El horario semanal decide el Abierto/Cerrado; el texto de horario es solo informativo.',
+  },
+  'config-carta': {
+    title: 'Carta',
+    steps: [
+      { title: 'Pedidos y diseño', body: 'Pausa los pedidos, elige estilo y acento de la carta.' },
+      { title: 'Horario y portadas', body: 'Horario por día y portadas en carrusel. El logo se cambia en Mi negocio › Datos del negocio.' },
+    ],
+    faqs: [{ q: '¿Los pedidos van directo a cocina?', a: 'No. Entran a Pedidos y van a cocina tras confirmar el pago o autorizar el crédito.' }],
+    tip: 'Pausa los pedidos si la cocina se satura: la carta sigue visible.',
+  },
+  'config-equipo': {
+    title: 'Equipo y accesos',
+    steps: [
+      { title: 'Usuarios de todos los roles', body: 'Una sola lista con filtro por rol. Administrador y Cajero siempre; Mesero (tableta) con el Modo mesero; Mesonero y Cocinero con el módulo Restaurante; Operador de reservas con Reservas.' },
+      { title: 'PIN de tableta', body: 'Con el módulo Restaurante, cajeros, meseros, mesoneros y cocineros pueden tener un PIN de 4 números para entrar tocando su nombre en una tableta del local. El mesero cae directo en /mesero.' },
+      { title: 'Tabletas del local', body: 'Registra aquí la tableta (una vez, desde ese equipo) y revócala si se pierde.' },
+      { title: 'PIN de seguridad y tu contraseña', body: 'El PIN del negocio protege anulaciones, ajustes y cierre de caja. Tu contraseña es la de tu propio usuario.' },
+    ],
+    faqs: [
+      { q: '¿Por qué no aparece el rol Mesero?', a: 'Porque el Modo mesero está apagado. Enciéndelo en Vender y cobrar › Punto de venta.' },
+      { q: '¿Qué pasó con la página Usuarios?', a: 'Ahora vive aquí, con todas sus funciones: crear, editar, desactivar, eliminar y PIN.' },
+    ],
+    tip: 'Filtra la lista por rol para encontrar rápido a tu personal.',
+  },
+
   /* ── USUARIOS ──────────────────────────────────────────── */
   usuarios: {
     title: 'Usuarios',
     steps: [
       {
         title: 'Crea el usuario',
-        body:  'Configuración › Usuarios › «Agregar usuario» (o la página Usuarios). Nombre, correo y contraseña.',
+        body:  'Configuración › Equipo y accesos › «Agregar usuario». Nombre, correo y contraseña.',
       },
       {
         title: 'Elige el rol',
@@ -899,7 +1011,7 @@ export const helpContent = {
       },
       {
         title: 'PIN para la tableta del local',
-        body:  'Con el módulo Restaurante, cajeros, mesoneros y cocineros pueden tener un PIN de 4 números para entrar tocando su nombre en la tableta del local.',
+        body:  'Con el módulo Restaurante, cajeros, meseros, mesoneros y cocineros pueden tener un PIN de 4 números para entrar tocando su nombre en la tableta del local.',
       },
       {
         title: 'Activa o desactiva usuarios',
@@ -921,7 +1033,7 @@ export const helpContent = {
       },
       {
         q: '¿Por qué no me aparece el rol Mesero?',
-        a: 'Porque el Modo mesero está apagado. Enciéndelo en Configuración › General › Punto de venta (necesita el Modo Caja) y vuelve a Configuración › Usuarios.',
+        a: 'Porque el Modo mesero está apagado. Enciéndelo en Configuración › Vender y cobrar › Punto de venta (necesita el Modo Caja) y vuelve a Configuración › Equipo y accesos.',
       },
       {
         q: '¿Puedo desactivar un usuario sin borrarlo?',
@@ -942,11 +1054,11 @@ export const helpContent = {
       },
       {
         title: 'Cómo se activa',
-        body:  '1. Configuración › General › Punto de venta.\n2. Enciende «Modo Caja restaurante».\n3. Enciende «Modo mesero en tableta».\nSin los dos, la pantalla /mesero no existe.',
+        body:  '1. Configuración › Vender y cobrar › Punto de venta.\n2. Enciende «Modo Caja restaurante».\n3. Enciende «Modo mesero en tableta».\nSin los dos, la pantalla /mesero no existe.',
       },
       {
         title: 'Crea el usuario mesero',
-        body:  'Configuración › Usuarios › «Agregar usuario» › rol «Mesero (tableta)». Entra con su correo y clave y llega directo a /mesero. Administradores y cajeros también pueden usar /mesero.',
+        body:  'Configuración › Equipo y accesos › «Agregar usuario» › rol «Mesero (tableta)». Entra con su correo y clave, o con su PIN en una tableta del local, y llega directo a /mesero. Administradores y cajeros también pueden usar /mesero.',
       },
       {
         title: 'Toma el pedido',
@@ -968,7 +1080,7 @@ export const helpContent = {
     faqs: [
       {
         q: '¿Cómo activo el modo mesero?',
-        a: 'Configuración › General › Punto de venta: primero «Modo Caja restaurante» y luego «Modo mesero en tableta». Después crea los meseros en Configuración › Usuarios.',
+        a: 'Configuración › Vender y cobrar › Punto de venta: primero «Modo Caja restaurante» y luego «Modo mesero en tableta». Después crea los meseros en Configuración › Equipo y accesos.',
       },
       {
         q: '¿Dónde entra el mesero?',
@@ -1035,7 +1147,7 @@ export const helpContent = {
     steps: [
       {
         title: 'Genérica',
-        body:  'La tienda estándar: portada, categorías, productos con foto y carrito que termina en WhatsApp. Se personaliza en Configuración › Tema Visual.',
+        body:  'La tienda estándar: portada, categorías, productos con foto y carrito que termina en WhatsApp. Se personaliza en Configuración › Catálogo y carta › Tema visual.',
       },
       {
         title: 'Premium',
@@ -1047,7 +1159,7 @@ export const helpContent = {
       },
       {
         title: 'Precios en $ y total en Bs',
-        body:  'Por defecto cada precio muestra $ y Bs. En Configuración › Cobro y precios, «Precios en dólares, total en Bs» deja los productos solo en $ y el Bs en el total del carrito, el checkout y WhatsApp. El POS, la caja y los reportes no cambian.',
+        body:  'Por defecto cada precio muestra $ y Bs. En Configuración › Vender y cobrar › Precios y divisa, «Precios en dólares, total en Bs» deja los productos solo en $ y el Bs en el total del carrito, el checkout y WhatsApp. El POS, la caja y los reportes no cambian.',
       },
       {
         title: 'Un solo enlace',

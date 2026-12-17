@@ -53,11 +53,11 @@ export const ROLES_INFO: Record<UserRole, RolInfo> = {
     noPuede: 'productos, inventario, proveedores, reportes, finanzas, cotizaciones, devoluciones, configuración ni usuarios; no ve costos ni utilidad',
   },
   mesero: {
-    rol: 'mesero', nombre: 'Mesero (tableta)', entra: '/mesero',
-    entraDetalle: 'Solo la pantalla Modo mesero, con su correo y clave.',
+    rol: 'mesero', nombre: 'Mesero (tableta)', entra: '/mesero', entraPin: '/mesero',
+    entraDetalle: 'Solo la pantalla Modo mesero, con su correo y clave o con su PIN en la tableta del local.',
     puede: 'abrir cuentas con mesa o nombre, agregar productos, nota por plato, marchar a cocina y pedir la cuenta',
     noPuede: 'cobrar, dar descuentos, cambiar precios, anular cuentas ni lo ya marchado, imprimir la cuenta, ver costos, caja, reportes ni configuración',
-    requiere: 'Modo Caja y Modo mesero encendidos (Configuración › General › Punto de venta)',
+    requiere: 'Modo Caja y Modo mesero encendidos (Configuración › Vender y cobrar › Punto de venta)',
   },
   waiter: {
     rol: 'waiter', nombre: 'Mesonero', entra: '/restaurante/mesas', entraPin: '/restaurante/mesas',
@@ -91,7 +91,7 @@ export function lineaRol(rol: UserRole): { entra: string; puede: string; noPuede
   return { entra: r.entraPin && r.entraPin !== r.entra ? `${r.entra} (con PIN: ${r.entraPin})` : r.entra, puede: r.puede, noPuede: r.noPuede }
 }
 
-/* ── Modos del POS (interruptores de Configuración › General › Punto de venta) ── */
+/* ── Modos del POS (interruptores de Configuración › Vender y cobrar › Punto de venta) ── */
 
 export const MODO_CAJA_INFO = {
   nombre:  'Modo Caja',

@@ -198,25 +198,30 @@ test('pantalla: pestaña Cobro y precios, vista previa, guardar y auditoría (qu
   await loginPos(page)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/configuracion')
-  await page.getByRole('button', { name: 'Cobro y precios' }).click()
+  await page.locator('[data-tab="precios"]:visible').first().click()
   const tab = page.getByTestId('tab-cobro-precios')
   await expect(tab).toBeVisible()
   await expect(tab.getByTestId('cp-preview')).toContainText('Vista previa')
-  await expect(tab.getByTestId('cp-template-carta')).toBeEnabled()
-  await expect(tab.getByTestId('cp-template-carta')).toContainText('Carta')
   await page.screenshot({ path: 'tests/__capturas__/cobro-panel-1280.png' })
 
   await tab.getByTestId('cp-divisa').click()
   await expect(tab.getByTestId('cp-preview')).not.toContainText('Selector Divisa / Bs')
-  await tab.getByRole('button', { name: 'Guardar cambios' }).click()
+  // Una sola barra de guardado por sección (Configuración › Vender y cobrar › Precios y divisa).
+  await page.getByTestId('config-barra-guardar').getByRole('button', { name: 'Guardar cambios' }).click()
   await expect.poll(() => sql(`SELECT JSON_EXTRACT(settings,'$.cobro_precios.divisa_enabled') FROM businesses WHERE id=${BID}`)).toBe('false')
+  await expect(page.getByTestId('config-barra-guardar')).toHaveCount(0) // guardado y recargado: sin cambios pendientes
 
   const log = sql(`SELECT CONCAT(user_id,'|',action,'|',IF(created_at IS NULL,'sin fecha','con fecha')) FROM activity_logs WHERE business_id=${BID} AND action='cobro_precios_updated' AND id>${baseLogId} ORDER BY id DESC LIMIT 1`)
   expect(log).toBe(`${OWN.adminId}|cobro_precios_updated|con fecha`)
 
+  // La plantilla del catálogo vive ahora en Catálogo y carta › Plantilla del catálogo (mismo endpoint).
+  await page.locator('[data-tab="plantilla"]:visible').first().click()
+  await expect(page.getByTestId('tab-plantilla').getByTestId('cp-template-carta')).toBeEnabled()
+  await expect(page.getByTestId('tab-plantilla').getByTestId('cp-template-carta')).toContainText('Carta')
+
   await page.setViewportSize({ width: 375, height: 800 })
-  await page.reload()
-  await page.getByRole('button', { name: 'Cobro y precios' }).click()
+  await page.goto('/configuracion')
+  await page.locator('[data-tab="precios"]:visible').first().click()
   await expect(page.getByTestId('tab-cobro-precios')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   await page.screenshot({ path: 'tests/__capturas__/cobro-panel-375.png', fullPage: true })
@@ -237,10 +242,10 @@ test('OnBike real (negocio 33): settings.financing ausente + catalog_financing_b
   await loginPos(page)
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/configuracion')
-  await page.getByRole('button', { name: 'Cobro y precios' }).click()
+  await page.locator('[data-tab="precios"]:visible').first().click()
   const tab = page.getByTestId('tab-cobro-precios')
   await expect(tab.getByTestId('cp-cashea')).toHaveAttribute('aria-checked', 'true')
-  await expect(tab.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  await expect(page.getByTestId('config-barra-guardar')).toHaveCount(0) // sin cambios no hay barra de guardado
 
   const badge = () => sql(`SELECT JSON_UNQUOTE(JSON_EXTRACT(settings,'$.catalog_financing_badge')) FROM businesses WHERE id=${BID}`)
   const logos = async () => { await page.goto(fichaUrl()); await expect(page.getByTestId('precio-divisa')).toBeVisible(); return page.locator('img[src*="cashea"]').count() }

@@ -1,36 +1,23 @@
 'use client'
 
-import { useState } from 'react'
-import {
-  Settings,
-  Building2,
-  Printer,
-  CreditCard,
-  Palette,
-  Users,
-  Puzzle,
-  Bell,
-  Crown,
-  LayoutTemplate,
-  Layers,
-  Tag,
-  Ticket,
-  Truck,
-  Wallet,
-  UtensilsCrossed,
-  ChevronLeft,
-  Globe,
-  BarChart3,
-  CalendarDays,
-} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { ChevronDown, ChevronLeft, Search } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { HelpButton } from '@/components/help/HelpButton'
+import { Input } from '@/components/ui/Input'
+import { useUnsavedChanges } from '@/context/UnsavedChangesContext'
 import styles from './configuracion.module.css'
+import { GuardadoSeccion } from './guardado'
+import {
+  GRUPOS, SECCION_INICIAL, buscarAjustes, resolverSeccion, seccionesVisibles,
+  type FlagsConfig, type Resultado, type SeccionId,
+} from './secciones'
 import { TabGeneral }         from './tabs/TabGeneral'
 import { TabEmpresa }         from './tabs/TabEmpresa'
 import { TabImpresion }       from './tabs/TabImpresion'
 import { TabTema }            from './tabs/TabTema'
-import { TabUsuarios }        from './tabs/TabUsuarios'
+import { TabEquipo }          from './tabs/TabEquipo'
 import { TabModulos }         from './tabs/TabModulos'
 import { TabNotificaciones }  from './tabs/TabNotificaciones'
 import { TabCobros }          from './tabs/TabCobros'
@@ -48,187 +35,216 @@ import { TabSeoAnalitica }    from './tabs/TabSeoAnalitica'
 import { TabRestaurante }     from './tabs/TabRestaurante'
 import type { ConfigSection } from '../restaurante/GuiaPrimerosPasos'
 import type { SalonSnapshot } from '@/types/restaurante'
-import { MODULE_DISPLAY } from '@/lib/plan-limits'
 
-type TabKey = 'evento' | 'seo' | 'identidad' | 'cobroprecios' | 'envios' | 'carta' | 'general' | 'empresa' | 'impresion' | 'cobros' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'kit200k' | 'usuarios' | 'modulos' | 'notificaciones' | 'plan' | 'restaurante'
-
-interface Tab {
-  key: TabKey
-  label: string
-  Icon: React.ElementType
-}
-
-const NEGOCIO_TABS: Tab[] = [
-  { key: 'general',   label: 'General',         Icon: Settings   },
-  { key: 'empresa',   label: 'Empresa',         Icon: Building2  },
-  { key: 'impresion', label: 'Impresión',       Icon: Printer    },
-  { key: 'cobros',    label: 'Medios de Cobro', Icon: CreditCard },
-  { key: 'cobroprecios', label: 'Cobro y precios', Icon: Wallet  },
-  { key: 'envios',    label: 'Envíos',          Icon: Truck      },
-]
-
-// Todo lo que forma la vitrina pública vive junto: texto+banners (Tema),
-// secciones editoriales (Landing), agrupaciones (Colecciones) y ahora Marcas
-// -- antes texto/banners/marcas quedaban repartidos en tabs sin relación
-// visual entre sí (hallazgo de la auditoría de Configuración).
-const CATALOGO_TABS: Tab[] = [
-  { key: 'tema',        label: 'Tema Visual', Icon: Palette        },
-  { key: 'landing',     label: 'Landing',     Icon: LayoutTemplate },
-  { key: 'colecciones', label: 'Colecciones', Icon: Layers         },
-  { key: 'marcas',      label: 'Marcas',      Icon: Tag            },
-]
-
-const SISTEMA_TABS: Tab[] = [
-  { key: 'modulos',        label: 'Módulos',       Icon: Puzzle },
-  { key: 'notificaciones', label: 'Notificaciones', Icon: Bell  },
-]
-
-const CUENTA_TABS: Tab[] = [
-  { key: 'plan',     label: 'Tu Plan',  Icon: Crown },
-  { key: 'usuarios', label: 'Usuarios', Icon: Users },
-]
-
-interface ConfiguracionViewProps {
+interface ConfiguracionViewProps extends FlagsConfig {
   session: SessionUser
-  landingSectionsEnabled: boolean
-  /** Plan con catálogo: habilita "Identidad web" (favicon e imagen para compartir propios). */
-  identidadEnabled: boolean
-  /** Kit 200K: mismo flag por negocio que /kit-200k (reservas_enabled). */
-  kitEnabled: boolean
-  /** Business.evento_enabled (y rol admin): sin él no existe la pestaña Evento. */
-  eventoEnabled: boolean
-  /** catalog_template = 'carta': se ocultan las pestañas que no aplican y aparece "Carta". */
-  isCarta: boolean
-  /** Business.restaurante_enabled: sin él no existe la pestaña Restaurante. */
-  restauranteEnabled: boolean
   /** Áreas, mesas y mobiliario del negocio; null cuando el módulo está apagado. */
   salon: SalonSnapshot | null
-  /** Clases de next/font del módulo (vacío si está apagado). */
+  /** Clases de next/font del módulo Restaurante (vacío si está apagado). */
   restauranteFontClass: string
-  /** ?tab=restaurante abre esa pestaña al entrar. */
-  initialTab?: string
-  /** ?sec= abre esa sección dentro de la pestaña Restaurante. */
+  /** ?sec= abre esa sección dentro de Salón y cocina. */
   initialSection?: ConfigSection
 }
 
-const KIT_TAB: Tab = { key: 'kit200k', label: 'Kit 200K', Icon: Ticket }
+const RESALTADO_MS = 2400
+const ANCLA_INTENTOS = 20
+const ANCLA_CADA_MS = 150
 
-const EVENTO_TAB: Tab = { key: 'evento', label: 'Evento', Icon: CalendarDays }
+/**
+ * Configuración ordenada por USO (secciones.ts es la fuente única): Mi negocio · Vender y cobrar · Tickets e impresión ·
+ * Catálogo y carta · Salón y cocina · Equipo y accesos · Plan y sistema. Cada grupo con el color de su par en la barra
+ * lateral principal. La URL (?tab=) manda: recargar, atrás y compartir abren la misma sección.
+ * 1024+: menú fijo (sticky) a la izquierda. 641–1023: menú plegable arriba. ≤640: lista de entrada y sección a pantalla
+ * completa con "Volver".
+ */
+export function ConfiguracionView({ session, salon, restauranteFontClass, initialSection, ...flags }: ConfiguracionViewProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const params = useSearchParams()
+  const { guardNavigation } = useUnsavedChanges()
 
-const RESTAURANTE_TAB: Tab = { key: 'restaurante', label: MODULE_DISPLAY.restaurante, Icon: UtensilsCrossed }
+  const f: FlagsConfig = flags
+  const visibles = useMemo(() => seccionesVisibles(f), [f.isCarta, f.landingSectionsEnabled, f.identidadEnabled, f.kitEnabled, f.eventoEnabled, f.restauranteEnabled]) // eslint-disable-line react-hooks/exhaustive-deps
+  // ?tab= manda. Además de useSearchParams se escucha popstate: tras recargar, "atrás" hacia una entrada creada antes de la
+  // recarga cambia la URL sin que el router vuelva a pintar (comprobado en configuracion-orden.spec.ts).
+  const [tabUrl, setTabUrl] = useState<string | null>(params.get('tab'))
+  useEffect(() => { setTabUrl(params.get('tab')) }, [params])
+  useEffect(() => {
+    const alVolver = (): void => setTabUrl(new URLSearchParams(window.location.search).get('tab'))
+    window.addEventListener('popstate', alVolver)
+    return () => window.removeEventListener('popstate', alVolver)
+  }, [])
+  const enUrl = resolverSeccion(tabUrl, f)
+  const activa: SeccionId = enUrl ?? SECCION_INICIAL
+  const seccion = visibles.find(s => s.id === activa) ?? visibles[0]
+  const grupo = GRUPOS.find(g => g.id === seccion.grupo)
 
-// Negocio con plantilla Carta: su vitrina se configura en UNA pestaña "Carta"; no aplican Tema/Landing/Colecciones/Marcas (premium) ni Envíos por encomienda.
-const CARTA_TAB: Tab = { key: 'carta', label: 'Carta', Icon: UtensilsCrossed }
+  // Móvil: sin ?tab= se ve la lista; con ?tab=, la sección. Tableta: menú plegado salvo que se abra.
+  const vista: 'menu' | 'tab' = enUrl ? 'tab' : 'menu'
+  const [menuAbierto, setMenuAbierto] = useState(false)
+  const [q, setQ] = useState('')
+  const resultados = useMemo(() => buscarAjustes(q, f), [q]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [ancla, setAncla] = useState<{ id: string; n: number } | null>(null)
+  const contenidoRef = useRef<HTMLDivElement>(null)
 
-const IDENTIDAD_TAB: Tab = { key: 'identidad', label: 'Identidad web', Icon: Globe }
-const SEO_TAB: Tab = { key: 'seo', label: 'SEO y Analítica', Icon: BarChart3 }
+  const ir = useCallback((id: SeccionId, nuevaAncla?: string): void => {
+    const hacer = (): void => {
+      setMenuAbierto(false)
+      if (nuevaAncla) setAncla({ id: nuevaAncla, n: Date.now() })
+      if (id !== activa || !enUrl) { setTabUrl(id); router.push(`${pathname}?tab=${id}`, { scroll: false }) }
+      document.getElementById('main-content')?.scrollTo({ top: 0 })
+    }
+    // Con cambios sin guardar en la sección actual, se pide confirmación antes de salir de ella.
+    if (id === activa || !guardNavigation(hacer)) hacer()
+  }, [activa, enUrl, guardNavigation, pathname, router])
 
-export function ConfiguracionView({
-  session, landingSectionsEnabled, identidadEnabled, kitEnabled, eventoEnabled, isCarta,
-  restauranteEnabled, salon, restauranteFontClass, initialTab, initialSection,
-}: ConfiguracionViewProps) {
-  const startTab: TabKey | null = initialTab === 'restaurante' && restauranteEnabled ? 'restaurante'
-    : initialTab === 'evento' && eventoEnabled ? 'evento' : null
-  const [activeTab, setActiveTab] = useState<TabKey>(startTab ?? 'general')
-  // Móvil: 'menu' = lista de grupos; 'tab' = contenido de la opción elegida (con "Volver"). En escritorio se ven ambos y esto no aplica.
-  const [vista, setVista] = useState<'menu' | 'tab'>(startTab ? 'tab' : 'menu')
-  const elegir = (key: TabKey): void => { setActiveTab(key); setVista('tab') }
+  const volverAlMenu = (): void => {
+    const hacer = (): void => { setTabUrl(null); router.push(pathname, { scroll: false }) }
+    if (!guardNavigation(hacer)) hacer()
+  }
 
-  // Gate de plan resuelto server-side (page.tsx) — sin el flag, el grupo
-  // completo de Catálogo Público ni aparece en el sidebar (no solo se
-  // bloquea al guardar). Tema Visual queda fuera del gate (siempre visible).
-  const planTabs     = isCarta ? [CARTA_TAB] : landingSectionsEnabled ? CATALOGO_TABS : CATALOGO_TABS.slice(0, 1)
-  const conIdentidad = identidadEnabled ? [...planTabs, IDENTIDAD_TAB, SEO_TAB] : planTabs
-  const conKit       = kitEnabled ? [...conIdentidad, KIT_TAB] : conIdentidad
-  const catalogoTabs = eventoEnabled ? [...conKit, EVENTO_TAB] : conKit
-  const negocioTabs  = isCarta ? NEGOCIO_TABS.filter(t => t.key !== 'envios') : NEGOCIO_TABS
+  const elegirResultado = (r: Resultado): void => {
+    setQ('')
+    ir(r.seccion.id, r.ajuste.ancla)
+  }
 
-  const GROUPS: { label: string; tabs: Tab[] }[] = [
-    { label: 'Negocio',         tabs: negocioTabs },
-    { label: 'Catálogo Público', tabs: catalogoTabs },
-    ...(restauranteEnabled ? [{ label: MODULE_DISPLAY.restaurante, tabs: [RESTAURANTE_TAB] }] : []),
-    { label: 'Sistema',         tabs: SISTEMA_TABS },
-  ]
+  // Al saltar desde el buscador: baja hasta el cuadro del ajuste y lo resalta un momento (la sección carga sus datos al abrirse).
+  useEffect(() => {
+    if (!ancla) return
+    let intentos = 0
+    let quitar: number | undefined
+    const timer = window.setInterval(() => {
+      const el = contenidoRef.current?.querySelector<HTMLElement>(`[data-ajuste="${ancla.id}"]`)
+      intentos += 1
+      if (el) {
+        window.clearInterval(timer)
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        el.setAttribute('data-resaltado', '')
+        quitar = window.setTimeout(() => el.removeAttribute('data-resaltado'), RESALTADO_MS)
+      } else if (intentos >= ANCLA_INTENTOS) window.clearInterval(timer)
+    }, ANCLA_CADA_MS)
+    return () => { window.clearInterval(timer); if (quitar) window.clearTimeout(quitar) }
+  }, [ancla, activa])
+
+  const esAdmin = session.role === 'admin' || session.role === 'super_admin'
 
   return (
-    <div className={styles.configLayout} data-vista={vista}>
+    <div className={styles.configLayout} data-vista={vista} data-menu-abierto={menuAbierto ? '' : undefined}>
       <aside className={styles.configSidebar} aria-label="Secciones de Configuración">
         <span className={styles.configSidebarTitle}>Configuración</span>
 
-        {GROUPS.map(group => (
-          <div key={group.label} className={styles.configGroup}>
-            <span className={styles.configGroupLabel}>{group.label}</span>
-            {group.tabs.map(({ key, label, Icon }) => (
-              <button
-                key={key}
-                type="button"
-                data-tab={key}
-                aria-current={activeTab === key ? 'page' : undefined}
-                className={`${styles.configTab} ${activeTab === key ? styles.configTabActive : ''}`}
-                onClick={() => elegir(key)}
-              >
-                <Icon size={16} strokeWidth={2} aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
-        ))}
+        <div className={styles.buscador} role="search">
+          <Input
+            type="search"
+            aria-label="Buscar un ajuste"
+            placeholder="Busca un ajuste…"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && resultados[0]) { e.preventDefault(); elegirResultado(resultados[0]) } if (e.key === 'Escape') setQ('') }}
+            leftIcon={<Search size={16} aria-hidden="true" />}
+            autoComplete="off"
+            maxLength={60}
+            data-testid="config-buscar"
+          />
+          {q.trim() !== '' && (
+            <ul className={styles.resultados} aria-label="Ajustes encontrados" data-testid="config-resultados">
+              {resultados.length === 0 && <li className={styles.sinResultados}>Ningún ajuste coincide.</li>}
+              {resultados.map(r => (
+                <li key={`${r.seccion.id}-${r.ajuste.texto}`}>
+                  {/* ui-ok: fila de resultado del buscador (opción de lista, mismo patrón que el menú) */}
+                  <button type="button" className={styles.resultado} data-grupo={r.seccion.grupo} onClick={() => elegirResultado(r)}>
+                    <span className={styles.resultadoTexto}>{r.ajuste.texto}</span>
+                    <span className={styles.resultadoDonde}>{GRUPOS.find(g => g.id === r.seccion.grupo)?.label} › {r.seccion.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-        <div className={styles.tabDivider} />
-        <span className={styles.configGroupLabel}>Cuenta</span>
+        {/* Tableta: el menú se pliega en un botón con la sección actual. */}
+        {/* ui-ok: disparador del menú plegable de Configuración (solo 641–1023 px) */}
+        <button type="button" className={styles.menuToggle} data-grupo={seccion.grupo} aria-expanded={menuAbierto} aria-controls="config-menu"
+          onClick={() => setMenuAbierto(v => !v)} data-testid="config-menu-toggle">
+          <seccion.Icon size={18} aria-hidden="true" className={styles.icono} />
+          <span className={styles.menuToggleTexto}>{grupo?.label} › {seccion.label}</span>
+          <ChevronDown size={18} aria-hidden="true" className={styles.menuToggleFlecha} />
+        </button>
 
-        {CUENTA_TABS.map(({ key, label, Icon }) => (
-          <button
-            key={key}
-            type="button"
-            data-tab={key}
-            aria-current={activeTab === key ? 'page' : undefined}
-            className={`${styles.configTab} ${activeTab === key ? styles.configTabActive : ''}`}
-            onClick={() => elegir(key)}
-          >
-            <Icon size={16} strokeWidth={2} aria-hidden="true" />
-            {label}
-          </button>
-        ))}
+        <nav id="config-menu" className={styles.menuLista} aria-label="Menú de Configuración">
+          {GRUPOS.map(g => {
+            const items = visibles.filter(s => s.grupo === g.id)
+            if (items.length === 0) return null
+            return (
+              <div key={g.id} className={styles.configGroup} data-grupo={g.id}>
+                <span className={styles.configGroupLabel}><span className={styles.punto} aria-hidden="true" />{g.label}</span>
+                {items.map(({ id, label, Icon }) => (
+                  // ui-ok: opción del menú lateral de Configuración (navegación, no un control de formulario)
+                  <button
+                    key={id}
+                    type="button"
+                    data-tab={id}
+                    aria-current={id === activa && enUrl ? 'page' : id === activa ? 'true' : undefined}
+                    className={`${styles.configTab} ${id === activa ? styles.configTabActive : ''}`}
+                    onClick={() => ir(id)}
+                  >
+                    <Icon size={16} strokeWidth={2} aria-hidden="true" className={styles.icono} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )
+          })}
+        </nav>
       </aside>
 
-      <main className={styles.configContent}>
-        <button type="button" className={styles.configVolver} onClick={() => setVista('menu')} data-testid="config-volver">
+      <div role="region" className={styles.configContent} data-grupo={seccion.grupo} data-seccion={seccion.id} aria-labelledby="config-seccion-titulo">
+        {/* ui-ok: "Volver" de la vista móvil (navegación) */}
+        <button type="button" className={styles.configVolver} onClick={volverAlMenu} data-testid="config-volver">
           <ChevronLeft size={20} aria-hidden="true" />Volver a Configuración
         </button>
-        {activeTab === 'general'        && <TabGeneral        businessId={session.businessId} />}
-        {activeTab === 'empresa'        && <TabEmpresa        businessId={session.businessId} horarioSemanal={!isCarta} />}
-        {activeTab === 'impresion'      && <TabImpresion      businessId={session.businessId} />}
-        {activeTab === 'cobros'         && <TabCobros         businessId={session.businessId} />}
-        {activeTab === 'cobroprecios'   && <TabCobroPrecios   businessId={session.businessId} />}
-        {activeTab === 'envios'         && <TabEnvios         businessId={session.businessId} />}
-        {activeTab === 'carta'          && isCarta && <TabCarta />}
-        {activeTab === 'tema'           && !isCarta && <TabTema          businessId={session.businessId} />}
-        {activeTab === 'landing'     && landingSectionsEnabled && <TabLanding     businessId={session.businessId} />}
-        {activeTab === 'colecciones' && landingSectionsEnabled && <TabColecciones businessId={session.businessId} />}
-        {activeTab === 'marcas'      && landingSectionsEnabled && <TabBrands      businessId={session.businessId} />}
-        {activeTab === 'identidad'   && identidadEnabled       && <TabIdentidadWeb businessId={session.businessId} />}
-        {activeTab === 'seo'         && identidadEnabled       && <TabSeoAnalitica businessId={session.businessId} />}
-        {activeTab === 'kit200k'     && kitEnabled            && <TabKit200k     businessId={session.businessId} />}
-        {activeTab === 'evento'      && eventoEnabled         && <TabEvento />}
-        {activeTab === 'restaurante' && restauranteEnabled && salon && <TabRestaurante initial={salon} fontClass={restauranteFontClass} initialSection={initialSection} />}
-        {activeTab === 'modulos'        && (
-          <TabModulos
-            businessId={session.businessId}
-            canManageRestaurante={session.role === 'admin' || session.role === 'super_admin'}
-            restauranteEnabled={restauranteEnabled}
-          />
-        )}
-        {activeTab === 'notificaciones' && <TabNotificaciones businessId={session.businessId} />}
-        {activeTab === 'plan'           && <TabPlan     businessId={session.businessId} />}
-        {activeTab === 'usuarios'       && (
-          <TabUsuarios
-            businessId={session.businessId}
-            currentUserId={session.userId}
-          />
-        )}
-      </main>
-      <HelpButton module={activeTab === 'restaurante' ? 'restaurante' : 'configuracion'} />
+
+        <header className={styles.seccionCabecera}>
+          <span className={styles.seccionGrupo}><span className={styles.punto} aria-hidden="true" />{grupo?.label}</span>
+          <h1 id="config-seccion-titulo" className={styles.seccionTitulo} data-testid="config-seccion-titulo">{seccion.label}</h1>
+          <p className={styles.seccionDescripcion}>{seccion.descripcion}</p>
+        </header>
+
+        <div ref={contenidoRef} className={styles.seccionCuerpo}>
+          <GuardadoSeccion key={seccion.id}>
+            {seccion.id === 'negocio'        && <TabEmpresa businessId={session.businessId} parte="datos" />}
+            {seccion.id === 'tasa'           && <TabGeneral businessId={session.businessId} partes={['tasa']} />}
+            {seccion.id === 'punto-venta'    && <TabGeneral businessId={session.businessId} partes={['pos']} />}
+            {seccion.id === 'cobros'         && <TabCobros businessId={session.businessId} />}
+            {seccion.id === 'precios'        && <TabCobroPrecios businessId={session.businessId} parte="precios" />}
+            {seccion.id === 'permisos'       && <TabGeneral businessId={session.businessId} partes={['permisos']} />}
+            {seccion.id === 'impresion'      && (
+              <div className={styles.pila}>
+                <TabEmpresa businessId={session.businessId} parte="documento" />
+                <TabImpresion businessId={session.businessId} />
+              </div>
+            )}
+            {seccion.id === 'plantilla'      && <TabCobroPrecios businessId={session.businessId} parte="plantilla" />}
+            {seccion.id === 'vitrina'        && <TabEmpresa businessId={session.businessId} parte="vitrina" horarioSemanal={!f.isCarta} />}
+            {seccion.id === 'carta'          && <TabCarta />}
+            {seccion.id === 'tema'           && <TabTema businessId={session.businessId} />}
+            {seccion.id === 'landing'        && <TabLanding businessId={session.businessId} />}
+            {seccion.id === 'colecciones'    && <TabColecciones businessId={session.businessId} />}
+            {seccion.id === 'marcas'         && <TabBrands businessId={session.businessId} />}
+            {seccion.id === 'envios'         && <TabEnvios businessId={session.businessId} />}
+            {seccion.id === 'identidad'      && <TabIdentidadWeb businessId={session.businessId} />}
+            {seccion.id === 'seo'            && <TabSeoAnalitica businessId={session.businessId} />}
+            {seccion.id === 'kit200k'        && <TabKit200k businessId={session.businessId} />}
+            {seccion.id === 'evento'         && <TabEvento />}
+            {seccion.id === 'restaurante'    && salon && <TabRestaurante initial={salon} fontClass={restauranteFontClass} initialSection={initialSection} />}
+            {seccion.id === 'equipo'         && <TabEquipo businessId={session.businessId} currentUserId={session.userId} restauranteEnabled={f.restauranteEnabled} restauranteFontClass={restauranteFontClass} />}
+            {seccion.id === 'plan'           && <TabPlan businessId={session.businessId} />}
+            {seccion.id === 'modulos'        && <TabModulos businessId={session.businessId} canManageRestaurante={esAdmin} restauranteEnabled={f.restauranteEnabled} />}
+            {seccion.id === 'notificaciones' && <TabNotificaciones businessId={session.businessId} />}
+          </GuardadoSeccion>
+        </div>
+      </div>
+      <HelpButton module={seccion.ayuda} lifted />
     </div>
   )
 }

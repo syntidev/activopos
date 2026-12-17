@@ -336,7 +336,7 @@ export function PrintPanel({ businessId, businessName, config }: Props) {
         <Switch label="Logo del negocio" hint="Imprime tu logo arriba del nombre." checked={print.show_logo} onToggle={() => void savePrint({ show_logo: !print.show_logo })} />
         <Switch label="QR al catálogo" hint="Imprime un código QR que lleva a tu catálogo." checked={print.show_catalog_qr} onToggle={() => void savePrint({ show_catalog_qr: !print.show_catalog_qr })} />
         <Switch label="Ticket simple" hint="Sin la lista de productos: solo el total en $ y en Bs, la tasa y el método de pago." checked={print.ticket_simple} onToggle={() => void savePrint({ ticket_simple: !print.ticket_simple })} />
-        <Switch label="Instagram del negocio" hint="Imprime tu @usuario de Instagram al pie (se toma de Configuración › Empresa)." checked={print.show_instagram} onToggle={() => void savePrint({ show_instagram: !print.show_instagram })} />
+        <Switch label="Instagram del negocio" hint="Imprime tu @usuario de Instagram al pie (se toma de Configuración › Catálogo y carta › Textos y horario)." checked={print.show_instagram} onToggle={() => void savePrint({ show_instagram: !print.show_instagram })} />
         <Switch label="Imprimir la cuenta junto con la comanda" hint="Modo Caja: al marchar salen dos papeles seguidos, la comanda para cocina y la cuenta con el total para el cliente." checked={print.cuenta_con_comanda} onToggle={() => void savePrint({ cuenta_con_comanda: !print.cuenta_con_comanda })} />
 
         <div className={`${styles.fieldGroup} ${styles.mt4}`}>

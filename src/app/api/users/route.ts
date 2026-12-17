@@ -94,7 +94,7 @@ export async function POST(request: Request) {
       if (session.role !== 'admin' && session.role !== 'super_admin') return NextResponse.json({ error: 'Sin permiso' }, { status: 403 })
       const b = await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true } })
       if (!readModoMesero(b?.settings)) {
-        return NextResponse.json({ error: 'Activa el Modo mesero en Configuración › General › Punto de venta' }, { status: 422 })
+        return NextResponse.json({ error: 'Activa el Modo mesero en Configuración › Vender y cobrar › Punto de venta' }, { status: 422 })
       }
     }
 

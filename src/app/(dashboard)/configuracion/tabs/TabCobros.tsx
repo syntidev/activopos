@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/Toast'
 import type { PaymentMethodRecord } from '@/types'
 import type { PmType } from '@prisma/client'
 import styles from './TabCobros.module.css'
+import { useGuardadoSeccion } from '../guardado'
 
 /* ═══════════════════════════════════════════════════════════
    CONSTANTS
@@ -279,6 +280,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
 
   /* ── Sección 3: Datos para cobrar ── */
   const [cobrosData, setCobrosData]   = useState<CobrosFormData>(EMPTY_COBROS)
+  const [cobrosBase, setCobrosBase]   = useState<string>(JSON.stringify(EMPTY_COBROS))
   const [loadingCobros, setLoadingCobros] = useState(true)
   const [savingCobros, setSavingCobros] = useState(false)
 
@@ -318,9 +320,10 @@ export function TabCobros({ businessId: _businessId }: Props) {
     setLoadingCobros(true)
     try {
       const res  = await fetch('/api/config/cobros/data')
-      if (!res.ok) { setCobrosData(EMPTY_COBROS); return }
+      if (!res.ok) { setCobrosData(EMPTY_COBROS); setCobrosBase(JSON.stringify(EMPTY_COBROS)); return }
       const body = await res.json() as { data?: CobrosFormData }
       setCobrosData(body.data ?? EMPTY_COBROS)
+      setCobrosBase(JSON.stringify(body.data ?? EMPTY_COBROS))
     } catch {
       setCobrosData(EMPTY_COBROS)
     } finally {
@@ -545,7 +548,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
     }))
   }
 
-  const handleSaveCobros = async () => {
+  const handleSaveCobros = async (): Promise<boolean> => {
     setSavingCobros(true)
     try {
       const res = await fetch('/api/config/cobros/data', {
@@ -553,14 +556,19 @@ export function TabCobros({ businessId: _businessId }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify(cobrosData),
       })
-      if (!res.ok) { toast('Error al guardar los datos de cobro.', 'error'); return }
+      if (!res.ok) { toast('Error al guardar los datos de cobro.', 'error'); return false }
       toast('Datos de cobro guardados.', 'success')
+      setCobrosBase(JSON.stringify(cobrosData))
+      return true
     } catch {
       toast('Error de conexión.', 'error')
+      return false
     } finally {
       setSavingCobros(false)
     }
   }
+  // Datos de cobro: con la barra de guardado de la sección (guardado.tsx). Medios de pago y dispositivos guardan al instante.
+  const enBarra = useGuardadoSeccion('cobros-datos', JSON.stringify(cobrosData) !== cobrosBase, handleSaveCobros)
 
   /* ─────────────────────────────────────────────
      HELPERS
@@ -577,19 +585,12 @@ export function TabCobros({ businessId: _businessId }: Props) {
 
   return (
     <div className={styles.cobrosSection}>
-      {/* ── Page header ── */}
-      <div className={styles.pageHeader}>
-        <h2 className={styles.pageTitle}>Cobros</h2>
-        <p className={styles.pageSubtitle}>
-          Configura los medios de pago, dispositivos y datos de cobro de tu negocio
-        </p>
-      </div>
 
       <div className={styles.sectionsGrid}>
       {/* ════════════════════════════════════════
           SECCIÓN 1 — MEDIOS DE PAGO
       ════════════════════════════════════════ */}
-      <div className={styles.formCard}>
+      <div className={styles.formCard} data-ajuste="medios">
         <div className={styles.sectionHeader}>
           <div>
             <h3 className={styles.sectionTitle}>Medios de Pago</h3>
@@ -754,7 +755,7 @@ export function TabCobros({ businessId: _businessId }: Props) {
       {/* ════════════════════════════════════════
           SECCIÓN 3 — DATOS PARA COBRAR
       ════════════════════════════════════════ */}
-      <div className={styles.sectionHeader}>
+      <div className={styles.sectionHeader} data-ajuste="datos-cobro">
         <div>
           <h3 className={styles.sectionTitle}>Datos para Cobrar</h3>
           <p className={styles.sectionSubtitle}>
@@ -1051,17 +1052,19 @@ export function TabCobros({ businessId: _businessId }: Props) {
 
           </div>
 
-          {/* Save button */}
-          <div className={styles.saveRow}>
-            <Button
-              variant="primary"
-              leftIcon={savingCobros ? <Loader2 size={15} className={styles.spinner} /> : <Save size={15} />}
-              onClick={() => void handleSaveCobros()}
-              loading={savingCobros}
-            >
-              Guardar Datos de Cobro
-            </Button>
-          </div>
+          {/* Save button (fuera de Configuración; dentro, la barra de la sección) */}
+          {!enBarra && (
+            <div className={styles.saveRow}>
+              <Button
+                variant="primary"
+                leftIcon={savingCobros ? <Loader2 size={15} className={styles.spinner} /> : <Save size={15} />}
+                onClick={() => void handleSaveCobros()}
+                loading={savingCobros}
+              >
+                Guardar Datos de Cobro
+              </Button>
+            </div>
+          )}
 
           {/* WhatsApp Preview */}
           {waPreview && (

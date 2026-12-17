@@ -57,6 +57,6 @@ test('negocio carta: ve "Carta" y no las pestañas premium; guarda preset y hora
   await expect(horas).toHaveCount(antes + 2)
   await horas.nth(antes).fill('05:00')
   await horas.nth(antes + 1).fill('06:30')
-  await page.getByTestId('carta-cfg-guardar-horario').click()
+  await page.getByTestId('config-barra-guardar').getByRole('button', { name: 'Guardar cambios' }).click() // barra única de la sección
   await expect.poll(() => q("SELECT JSON_EXTRACT(settings,'$.carta_hours.lun') FROM businesses WHERE id=@BID")).toContain('06:30')
 })

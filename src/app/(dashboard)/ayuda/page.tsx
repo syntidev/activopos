@@ -290,7 +290,7 @@ const BOT_RULES: BotRule[] = [
 
   { keywords: ['notificacion','notificaciones','alerta'], response: 'Las notificaciones aparecen en la campana del header: pedidos nuevos del catálogo, stock crítico y CxC vencidas. Puedes marcarlas todas como leídas.' },
   { keywords: ['kds','cocina','kitchen','pantalla cocina'], response: 'El KDS (Kitchen Display System) es una pantalla para cocina o despacho que muestra los pedidos en tiempo real. Se activa en Configuración → Módulos Opcionales. Ideal para restaurantes y cafeterías.' },
-  { keywords: ['ticket','imprimir','impresora','termica','58mm','80mm'], response: 'ActivoPOS imprime tickets en impresoras térmicas de 58mm u 80mm a través de QZ Tray. Configúralo por equipo en Configuración › Impresión › «Impresora de este equipo». Sin eso, el ticket se abre en el navegador.' },
+  { keywords: ['ticket','imprimir','impresora','termica','58mm','80mm'], response: 'ActivoPOS imprime tickets en impresoras térmicas de 58mm u 80mm a través de QZ Tray. Configúralo por equipo en Configuración › Tickets e impresión › «Impresora de este equipo». Sin eso, el ticket se abre en el navegador.' },
   { keywords: ['pwa','instalar','app','movil','celular'], response: 'ActivoPOS funciona como app en tu celular. En Chrome, toca el menú → "Instalar app" o "Agregar a pantalla de inicio". No necesitas descargarlo de ninguna tienda de apps.' },
 
   // 14. Cotizaciones — sin cobertura previa

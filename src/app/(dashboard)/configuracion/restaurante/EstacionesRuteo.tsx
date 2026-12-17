@@ -88,7 +88,7 @@ function StationCard({ station, kitchen, onChanged }: { station: StationDTO; kit
         {kitchen.length === 0 && (
           <>
             <p className={styles.hint}>Todavía no tienes usuarios de cocina. Créalos para poder asignarlos aquí.</p>
-            <Link href="/usuarios" className={styles.btn}>Crear usuarios</Link>
+            <Link href="/configuracion?tab=equipo" className={styles.btn}>Crear usuarios</Link>
           </>
         )}
         {kitchen.map(u => (

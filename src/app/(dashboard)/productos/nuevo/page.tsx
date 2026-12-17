@@ -8,6 +8,7 @@ import { useProductForm } from '@/hooks/useProductForm'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { usePlanGate } from '@/hooks/usePlanGate'
 import { UpgradeModal } from '@/components/ui/UpgradeModal'
+import { useToast } from '@/components/ui/Toast'
 import { CategoryModal } from '@/components/products/CategoryModal'
 import { ProductFormLayout } from '@/components/products/ProductFormLayout'
 import { SaveBar } from '@/components/products/SaveBar'
@@ -19,6 +20,7 @@ const FORM_ID = 'nuevo-producto-form'
 
 function NuevoProductoForm() {
   const router = useRouter()
+  const { toast } = useToast()
   const duplicar = useSearchParams().get('duplicar')
   const dupId = duplicar && /^\d+$/.test(duplicar) ? Number(duplicar) : null
   const [categories, setCategories] = useState<ModalCategory[]>([])
@@ -47,6 +49,7 @@ function NuevoProductoForm() {
         json(`/api/products/${dupId}/options`), json(`/api/products/${dupId}/components`), json(`/api/products/${dupId}/collections`),
       ])
       if (!active) return
+      if (!opts || !comps || !cols) toast('No se pudo comprobar si el original tiene opciones, componentes del combo o colecciones.', 'warning')
       const noCopiado: string[] = []
       if (Array.isArray(opts?.groups) && opts.groups.length > 0) noCopiado.push('las opciones')
       if (Array.isArray(comps?.components) && comps.components.length > 0) noCopiado.push('los componentes del combo')
@@ -56,7 +59,7 @@ function NuevoProductoForm() {
       setSeed(toEditable(p))
     })()
     return () => { active = false }
-  }, [dupId])
+  }, [dupId, toast])
 
   useEffect(() => {
     fetch('/api/plan/check', {
@@ -64,20 +67,21 @@ function NuevoProductoForm() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'access_catalog' }),
     })
-      .then(res => res.json())
+      .then(res => { if (!res.ok) throw new Error(); return res.json() })
       .then(data => setHasCatalogPlan(!!data.allowed))
-      .catch(() => {})
-  }, [])
+      .catch(() => toast('No se pudo verificar el plan del catálogo. Recarga la página para intentarlo de nuevo.', 'warning'))
+  }, [toast])
 
   const fetchCategories = useCallback(async () => {
     try {
       const res = await fetch('/api/products/categories')
-      if (res.ok) {
-        const data = await res.json()
-        setCategories(data.categories ?? [])
-      }
-    } catch { /* non-critical */ }
-  }, [])
+      if (!res.ok) { toast('No se pudieron cargar las categorías.', 'error'); return }
+      const data = await res.json()
+      setCategories(data.categories ?? [])
+    } catch {
+      toast('Sin conexión con el servidor: no se cargaron las categorías.', 'error')
+    }
+  }, [toast])
 
   useEffect(() => { void fetchCategories() }, [fetchCategories])
 

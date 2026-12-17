@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { createStockAdjustment } from '@/lib/stock-adjust'
 import { findBarcodeConflict } from '@/lib/product-barcodes'
 import { z } from 'zod'
+import { priceUsd, sortOrder, stockQty } from '@/lib/product-limits'
 
 const patchSchema = z.object({
   // El editor antiguo (ProductModal) manda `tipo`; con .strict() hay que declararlo.
@@ -11,15 +12,15 @@ const patchSchema = z.object({
   valor:         z.string().min(1).max(50).optional(),
   sku:           z.string().max(50).nullable().optional(),
   barcode:       z.string().trim().max(50).nullable().optional(),
-  precio_extra:  z.number().min(0).optional(),
-  stock:         z.number().int().min(0).optional(),
+  precio_extra:  priceUsd().optional(),
+  stock:         stockQty().int().optional(),
   color_hex:     z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
   is_active:     z.boolean().optional(),
-  sort_order:    z.number().int().optional(),
-  price_usd:     z.number().min(0).nullable().optional(),
+  sort_order:    sortOrder().optional(),
+  price_usd:     priceUsd().nullable().optional(),
   // Divisa propio de la talla (nulo = usa el Divisa del producto si no tiene Full propio; ver lib/pricing.ts variantBases).
-  divisa_price_usd: z.number().min(0).nullable().optional(),
-  cost_usd:      z.number().min(0).nullable().optional(),
+  divisa_price_usd: priceUsd().nullable().optional(),
+  cost_usd:      priceUsd().nullable().optional(),
   variant_group: z.string().max(30).nullable().optional(),
 }).strict()
 
@@ -47,7 +48,6 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     if (!existing) return NextResponse.json({ error: 'Variante no encontrada' }, { status: 404 })
 
     const body     = patchSchema.parse(await req.json())
-    const oldStock = existing.stock
 
     // Barcode: vacío lo borra; uno nuevo no puede ser de otro producto/variante del negocio.
     const barcode = body.barcode?.trim() || null
@@ -58,7 +58,11 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
 
     // $transaction en prisma base: update de la variante + InventoryEntry de ajuste
     // atómicos (business_id manual — la extension tenant no propaga al tx).
+    // El stock anterior se lee DENTRO de la transacción con la fila bloqueada (FOR UPDATE): dos ajustes a la vez se
+    // ordenan y cada delta sale del stock que dejó el anterior (antes se leía afuera y los movimientos se desviaban).
     const variant = await prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<Array<{ stock: number }>>`SELECT stock FROM product_variants WHERE id = ${variantId} AND product_id = ${productId} FOR UPDATE`
+      const oldStock = Number(locked?.stock ?? existing.stock)
       const v = await tx.productVariant.update({
         where: { id: variantId },
         data:  { ...body, ...(body.barcode !== undefined && { barcode }) },

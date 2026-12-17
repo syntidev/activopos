@@ -29,7 +29,9 @@ export async function GET(req: NextRequest) {
     // Un "código" sin dígitos ("smahs") es una palabra, no un barcode: también se corrige.
     const fuzzy        = sp.get('fuzzy') === '1'
     let corregidoA: string | null = null
-    const limit        = Math.min(parseInt(sp.get('limit') ?? '20'), 50)
+    // limit no numérico, vacío o ≤0 → 20 (antes parseInt('abc') = NaN y la búsqueda volvía vacía sin error).
+    const rawLimit     = parseInt(sp.get('limit') ?? '', 10)
+    const limit        = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20
     const includeEmpty = sp.get('include_empty') !== 'false'
 
     // Búsqueda por id exacto (hidratar borradores del POS con rol cajero): ?id=12 o ?id=12,15,40 (máx. 50).

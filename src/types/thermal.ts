@@ -54,6 +54,8 @@ export interface ThermalTicketItem {
   variant_label:      string | null
   description:        string | null
   quantity:           number
+  /** Unidad de lo que se mide ("kg", "m", "l"); null o ausente = por unidad. */
+  unit_label?:        string | null
   price_per_unit_usd: number
   subtotal_usd:       number
   subtotal_bs:        number

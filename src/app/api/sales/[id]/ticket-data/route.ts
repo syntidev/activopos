@@ -4,6 +4,7 @@ import { parsePrintSettings, instagramHandle } from '@/lib/print-settings'
 import type { ThermalTicketData } from '@/types/thermal'
 import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 import { marcaTicket } from '@/lib/marca-ticket'
+import { ticketQtyUnit } from '@/lib/printing/qty-unit'
 
 type RouteContext = { params: { id: string } }
 
@@ -33,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
               discount_usd:       true,
               variant:            { select: { valor: true } },
               // Descripción viva del producto (SaleItem no la persiste).
-              product:            { select: { description: true } },
+              product:            { select: { description: true, sale_mode: true, unit_label: true } },
             },
             orderBy: { id: 'asc' },
           },
@@ -123,6 +124,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
             variant_label:      item.variant?.valor ?? null,
             description:        item.product.description,
             quantity:           Number(item.quantity),
+            // Misma regla que el ticket HTML: "0.5 kg x nombre" en lo que se mide.
+            unit_label:         ticketQtyUnit(item.product.sale_mode, item.product.unit_label),
             price_per_unit_usd: Number(item.price_per_unit_usd),
             subtotal_usd:       Math.round((Number(item.subtotal_usd) + share) * 10000) / 10000,
             subtotal_bs:        Math.round((Number(item.subtotal_bs) + share * Number(sale.rate_used)) * 100) / 100,

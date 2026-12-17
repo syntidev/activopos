@@ -58,7 +58,7 @@ test.beforeAll(async () => {
     category_id: catId, brand_id: brandId, description: 'Descripción de prueba', notes: 'Nota interna', location: 'Estante 3', min_stock: 4,
     cost_per_unit_usd: 7.5, price_per_unit_usd: 12.5, precio_divisa: 11.25, precio_cashea: 13.75, wholesale_price_usd: 10, badge: 'popular',
     subcategory: 'Demo', is_favorite: true, is_featured: true, is_fixed_price: true, financing_excluded: true, show_in_catalog: true, catalog_visibility: 'visible',
-    images: ['/uploads/zz-dup-1.webp'],
+    images: [`/storage/tenants/${BID}/products/zz-dup-1.webp`],
   }
   const crear = async (data: object): Promise<number> => {
     const r = await api.post('/api/products', { data })

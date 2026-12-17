@@ -8,21 +8,21 @@ import { useProductForm } from '@/hooks/useProductForm'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { usePlanGate } from '@/hooks/usePlanGate'
 import { UpgradeModal } from '@/components/ui/UpgradeModal'
+import { useToast } from '@/components/ui/Toast'
 import { CategoryModal } from '@/components/products/CategoryModal'
 import { ProductFormLayout } from '@/components/products/ProductFormLayout'
 import { ProductOptionsEditor } from '@/components/products/ProductOptionsEditor'
 import { SaveBar } from '@/components/products/SaveBar'
-import type { ProductFormData, ModalCategory, EditableProduct } from '@/components/products/ProductModal'
+import type { ProductFormData, ModalCategory, EditableProduct, ProductCollectionOption as CollectionOption } from '@/types/products'
 import { toEditable, type ApiProductDetail } from '@/lib/product-editable'
 import m from '@/components/products/modals.module.css'
 import s from '../../nuevo/NuevoProducto.module.css'
 
 const FORM_ID = 'editar-producto-form'
 
-interface CollectionOption { id: number; name: string }
-
 export default function EditarProductoPage({ params }: { params: { id: string } }) {
   const router = useRouter()
+  const { toast } = useToast()
   const productId = params.id
 
   const [editProduct, setEditProduct] = useState<EditableProduct | null>(null)
@@ -48,35 +48,40 @@ export default function EditarProductoPage({ params }: { params: { id: string } 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'access_catalog' }),
     })
-      .then(res => res.json())
+      .then(res => { if (!res.ok) throw new Error(); return res.json() })
       .then(data => setHasCatalogPlan(!!data.allowed))
-      .catch(() => {})
-  }, [])
+      .catch(() => toast('No se pudo verificar el plan del catálogo. Recarga la página para intentarlo de nuevo.', 'warning'))
+  }, [toast])
 
   const fetchCategories = useCallback(async () => {
     try {
       const res = await fetch('/api/products/categories')
-      if (res.ok) {
-        const data = await res.json()
-        setCategories(data.categories ?? [])
-      }
-    } catch { /* non-critical */ }
-  }, [])
+      if (!res.ok) { toast('No se pudieron cargar las categorías.', 'error'); return }
+      const data = await res.json()
+      setCategories(data.categories ?? [])
+    } catch {
+      toast('Sin conexión con el servidor: no se cargaron las categorías.', 'error')
+    }
+  }, [toast])
 
   useEffect(() => { void fetchCategories() }, [fetchCategories])
 
   useEffect(() => {
     let cancelled = false
+    // No crítico (el producto se edita igual), pero se avisa: sin esto la sección Colecciones se vería vacía sin explicación.
+    const ok = (r: Response): Promise<unknown> => { if (!r.ok) throw new Error(); return r.json() }
     Promise.all([
-      fetch('/api/collections').then(r => r.ok ? r.json() : { collections: [] }),
-      fetch(`/api/products/${productId}/collections`).then(r => r.ok ? r.json() : { collection_ids: [] }),
-    ]).then(([colData, linkData]: [{ collections: CollectionOption[] }, { collection_ids: number[] }]) => {
+      fetch('/api/collections').then(ok),
+      fetch(`/api/products/${productId}/collections`).then(ok),
+    ]).then(([colData, linkData]) => {
       if (cancelled) return
-      setAllCollections(colData.collections ?? [])
-      setSelectedCollections(new Set(linkData.collection_ids ?? []))
-    }).catch(() => { /* no-critical: el producto se puede editar igual sin esto */ })
+      setAllCollections((colData as { collections?: CollectionOption[] }).collections ?? [])
+      setSelectedCollections(new Set((linkData as { collection_ids?: number[] }).collection_ids ?? []))
+    }).catch(() => {
+      if (!cancelled) toast('No se pudieron cargar las colecciones de este producto.', 'warning')
+    })
     return () => { cancelled = true }
-  }, [productId])
+  }, [productId, toast])
 
   function toggleCollection(id: number) {
     setSelectedCollections(prev => {

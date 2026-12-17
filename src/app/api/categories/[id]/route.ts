@@ -3,12 +3,14 @@ import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { deletedCategoryName, releaseInactiveCategoryName } from '@/lib/categories'
 import { z } from 'zod'
+import { sortOrder } from '@/lib/product-limits'
+import { tenantImageSchema } from '@/lib/product-images'
 
 const patchSchema = z.object({
   name:                 z.string().min(1).max(80).optional(),
-  color:                z.string().max(20).nullable().optional(),
+  color:                z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   image_url:            z.string().max(500).nullable().optional(),
-  sort_order:           z.number().int().optional(),
+  sort_order:           sortOrder().optional(),
   requires_preparation: z.boolean().optional(),
 })
 
@@ -34,6 +36,12 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
       where: { id }, // business_id inyectado por el tenant layer
     })
     if (!existing) return NextResponse.json({ error: 'No encontrado' }, { status: 404 })
+
+    // Foto: solo una ruta subida a este negocio; la que ya tenía se conserva (lib/product-images).
+    if (data.image_url) {
+      const img = tenantImageSchema(session.businessId, new Set(existing.image_url ? [existing.image_url] : [])).safeParse(data.image_url)
+      if (!img.success) return NextResponse.json({ error: 'Foto inválida', field: 'image_url', issues: img.error.issues }, { status: 422 })
+    }
 
     if (data.name) await releaseInactiveCategoryName(prisma, session.businessId, data.name)
     const category = await db.category.update({ where: { id }, data }) // business_id inyectado

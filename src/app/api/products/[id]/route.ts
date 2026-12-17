@@ -5,12 +5,14 @@ import { revalidateCatalogCache } from '@/lib/catalog'
 import { prisma } from '@/lib/prisma'
 import { createStockAdjustment, getNetStock } from '@/lib/stock-adjust'
 import { z } from 'zod'
+import { priceUsd, sortOrder, stockQty, MAX_NOTES } from '@/lib/product-limits'
 import { cleanSubcategory } from '@/lib/subcategory'
 import { GENEROS } from '@/lib/genero'
 import { Prisma } from '@prisma/client'
 import { logError } from '@/lib/safe-log'
 import { CARTA_ALLERGENS, CARTA_TAGS } from '@/lib/carta/vocab'
 import { todayDateValue } from '@/lib/carta/options'
+import { storedImages, tenantImagesSchema } from '@/lib/product-images'
 
 const patchSchema = z.object({
   name:               z.string().min(1).max(120).optional(),
@@ -26,15 +28,15 @@ const patchSchema = z.object({
   unit_label:         z.string().max(20).optional(),
   unit_step:          z.number().positive().optional(),
   base_unit_label:    z.string().max(20).optional(),
-  cost_per_unit_usd:  z.number().min(0).nullable().optional(),
+  cost_per_unit_usd:  priceUsd().nullable().optional(),
   margin:             z.number().min(0).max(99.99).optional(),
-  price_per_unit_usd: z.number().min(0).nullable().optional(),
-  price_per_kg_usd:   z.number().min(0).nullable().optional(),
-  wholesale_price_usd:        z.number().min(0).nullable().optional(),
-  wholesale_price_per_kg_usd: z.number().min(0).nullable().optional(),
+  price_per_unit_usd: priceUsd().nullable().optional(),
+  price_per_kg_usd:   priceUsd().nullable().optional(),
+  wholesale_price_usd:        priceUsd().nullable().optional(),
+  wholesale_price_per_kg_usd: priceUsd().nullable().optional(),
   location:                   z.string().max(120).nullable().optional(),
-  notes:                      z.string().nullable().optional(),
-  min_stock:          z.number().min(0).optional(),
+  notes:                      z.string().max(MAX_NOTES).nullable().optional(),
+  min_stock:          stockQty().optional(),
   is_favorite:        z.boolean().optional(),
   is_available:       z.boolean().optional(),
   show_in_catalog:    z.boolean().optional(),
@@ -53,14 +55,14 @@ const patchSchema = z.object({
   cost_unknown:       z.boolean().optional(),
   active:             z.boolean().optional(),
   is_active:          z.boolean().optional(),
-  sort_order:             z.number().int().optional(),
+  sort_order:             sortOrder().optional(),
   availability:           z.enum(['in_stock', 'low_stock', 'out_of_stock', 'discontinued']).optional(),
   catalog_visibility:     z.enum(['visible', 'hidden', 'on_request']).optional(),
-  stock_alert_threshold:  z.number().int().min(0).optional(),
+  stock_alert_threshold:  stockQty().int().optional(),
   financing_eligible:     z.boolean().optional(),
   financing_excluded:     z.boolean().optional(),
   // Existencia objetivo: el servidor calcula delta y lo registra como ajuste (nunca escribe stock directo).
-  stock_quantity:         z.number().min(0).optional(),
+  stock_quantity:         stockQty().optional(),
 })
 
 type RouteContext = { params: { id: string } }
@@ -141,6 +143,10 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     })
     if (!existing) return NextResponse.json({ error: 'No encontrado' }, { status: 404 })
 
+    // Fotos: solo rutas subidas a este negocio, máx. 6; las que el producto ya tenía se conservan (lib/product-images).
+    const imgs = tenantImagesSchema(session.businessId, storedImages(existing.images)).safeParse(data.images)
+    if (!imgs.success) return NextResponse.json({ error: 'Foto inválida', field: 'images', issues: imgs.error.issues }, { status: 422 })
+
     // Marca: el id llega del body, así que debe pertenecer a este negocio.
     if (data.brand_id) {
       const brand = await db.brand.findFirst({ where: { id: data.brand_id }, select: { id: true } }) // business_id inyectado
@@ -182,18 +188,23 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     })
 
     // Con variantes el stock vive en cada variante (PATCH /variants/[variantId]).
+    // Lectura y escritura en la MISMA transacción, con la fila del producto bloqueada (FOR UPDATE): dos ajustes a la vez
+    // se ordenan y el segundo calcula su delta sobre lo que dejó el primero (antes sumaban deltas de una lectura vieja).
     if (stock_quantity !== undefined && !product.has_variants) {
-      const current = await getNetStock(prisma, session.businessId, id)
-      const delta   = stock_quantity - current
-      if (delta !== 0) {
-        await createStockAdjustment(prisma, {
-          businessId: session.businessId,
-          productId:  id,
-          userId:     session.userId,
-          quantity:   delta,
-          notes:      'Ajuste desde edición de producto',
-        })
-      }
+      await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM products WHERE id = ${id} AND business_id = ${session.businessId} FOR UPDATE`
+        const current = await getNetStock(tx, session.businessId, id)
+        const delta   = stock_quantity - current
+        if (delta !== 0) {
+          await createStockAdjustment(tx, {
+            businessId: session.businessId,
+            productId:  id,
+            userId:     session.userId,
+            quantity:   delta,
+            notes:      'Ajuste desde edición de producto',
+          })
+        }
+      })
     }
 
     await revalidateCatalogCache(session.businessId)

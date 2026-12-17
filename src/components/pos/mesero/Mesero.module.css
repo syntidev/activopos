@@ -32,36 +32,80 @@
   color: var(--pos-on-navy);
   min-width: 0;
 }
-.modo {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-min);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-full);
-  background: var(--pos-navy-pill-on);
-  color: var(--pos-navy-pill-on-text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-.barraDerecha {
-  margin-left: auto;
+.negocio {
   display: flex;
   align-items: center;
-  gap: var(--space-5);
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  color: var(--pos-on-navy);
+}
+.negocio > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.negocioIcono { flex: 0 0 auto; color: var(--pos-on-navy-muted); }
+.barraDerecha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 0 1 auto;
   min-width: 0;
   font-size: var(--text-sm);
   color: var(--pos-on-navy-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* La cuenta abierta en la barra: mesa a la izquierda, total ($ y Bs) a la derecha, en una pastilla. */
 .barraCuenta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--pos-navy-pill);
   color: var(--pos-on-navy);
-  font-weight: var(--weight-bold);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font: inherit;
+  cursor: pointer;
 }
+.barraCuenta:focus-visible,
+.barraNueva:focus-visible,
+.barraAntonio:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-on-navy); outline-offset: var(--ctl-focus-offset); }
+.barraMesa { font-weight: var(--weight-bold); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.barraTotal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--pos-navy-pill-on);
+  color: var(--pos-navy-pill-on-text);
+  line-height: 1.15;
+}
+.barraUsd { font-weight: var(--weight-extrabold); }
+.barraBs { font-size: var(--text-xs); }
+.barraNueva,
+.barraAntonio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--pos-navy-pill-on);
+  color: var(--pos-navy-pill-on-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+.barraAntonio { background: var(--pos-navy-pill); color: var(--pos-on-navy); padding: 0 var(--space-3); }
+/* En horizontal "Nueva" ya está a la vista en la columna de cuentas: la barra solo lo ofrece cuando la lista desliza. */
+.barraNueva { display: none; }
 
 .botonCuentas {
   display: none;
@@ -153,6 +197,12 @@
 }
 .sinCuenta strong { color: var(--text-primary); font-size: var(--text-lg); }
 
+/* Grilla de productos de la tableta: filas parejas. Con foto, una franja de alto fijo arriba (no crece con el ancho); sin
+   foto, el nombre arriba y el precio abajo, alineado con el de sus vecinas. Nunca escalones entre tarjetas de una fila. */
+.grilla { grid-auto-rows: minmax(var(--pos-tile-min-h), 1fr); }
+.grilla > button[data-foto] { align-self: stretch; justify-content: flex-start; min-height: var(--pos-tile-min-h); padding: var(--space-3); }
+.grilla > button[data-foto='1'] > img { aspect-ratio: auto; height: var(--mesero-foto); }
+
 /* Aviso breve al agregar un producto (la cuenta puede estar en otra columna o fuera de vista). */
 .aviso {
   position: absolute;
@@ -187,7 +237,10 @@
   /* Columna de la cuenta más angosta: Marchar arriba a todo el ancho, "Pedir la cuenta" debajo (el texto nunca se corta). */
   .acciones { grid-template-columns: minmax(0, 1fr); }
   .acciones .botonMarchar { order: -1; }
-  .barra .modo { display: none; }
+  .barraNueva { display: inline-flex; }
+  /* Sin cuenta abierta: los productos a todo el ancho (la columna de la cuenta vacía ocupaba media pantalla). */
+  .raiz[data-cuenta='0'] .cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .raiz[data-cuenta='0'] .cuentaCol { display: none; }
   .lista {
     position: absolute;
     top: var(--pos-topbar-h);
@@ -216,7 +269,12 @@
 /* ── Teléfono <768: una vista a la vez ── */
 @media (max-width: 767px) {
   .raiz { grid-template-rows: var(--pos-topbar-h) minmax(0, 1fr) calc(var(--pos-bottom-bar-h) + env(safe-area-inset-bottom)); }
-  .barra { gap: var(--space-2); padding: 0 var(--space-3); }
+  .barra { gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-3); }
+  .negocio { font-size: var(--text-sm); }
+  .negocioIcono { display: none; }
+  .barraCuenta { padding-left: var(--space-3); gap: var(--space-2); }
+  .barraMesa { max-width: 9ch; }
+  .barraNueva { padding: 0 var(--space-3); }
   .botonCuentas { display: none; }
   .cuerpo { grid-template-columns: minmax(0, 1fr); padding: var(--space-2); gap: 0; }
   .lista { position: static; width: auto; transform: none; visibility: visible; border-radius: var(--pos-card-radius); transition: none; }

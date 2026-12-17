@@ -26,6 +26,8 @@ interface ProductosCajaProps {
   puedeFijar:  boolean
   onProducto:  (p: ProductForPOS) => void
   onExtra:     (p: ProductForPOS, v: Variante) => void
+  /** Clase extra de la grilla (el Modo mesero iguala el alto de las tarjetas con y sin foto). */
+  grillaClassName?: string
 }
 
 const FAVORITOS = '__favoritos__'
@@ -46,7 +48,7 @@ const resumenVariantes = (p: ProductForPOS): string | null => {
  * con fuzzy=1, la corrección de 1 error en palabras de 5 letras o más (ver lib/pos-modo-cuentas.ts).
  */
 export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(function ProductosCaja(
-  { rate, mode, puedeFijar, onProducto, onExtra }, ref,
+  { rate, mode, puedeFijar, onProducto, onExtra, grillaClassName }, ref,
 ) {
   const [todos, setTodos] = useState<ConCategoria[]>([])
   const [cargando, setCargando] = useState(true)
@@ -195,7 +197,7 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
               : categoriaEfectiva === FAVORITOS ? (favoritos.cargando ? 'Cargando favoritos…' : 'Aún no hay favoritos: fíjalos con la estrella en Productos o se llenan solos con lo que más vendes.')
               : 'No hay productos en esta categoría.'}</p>
           ) : (
-            <div className={s.grilla} data-testid="caja-grilla">
+            <div className={`${s.grilla}${grillaClassName ? ` ${grillaClassName}` : ''}`} data-testid="caja-grilla">
               {visibles.map(p => {
                 const { price } = cardPrice(p, mode)
                 const sinStock = p.sale_mode !== 'service' && (p.stock?.net_qty ?? 0) <= 0

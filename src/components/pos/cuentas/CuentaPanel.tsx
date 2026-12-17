@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChefHat, ChevronDown, Minus, MoreHorizontal, Pencil, Plus, Printer, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
@@ -39,6 +39,8 @@ interface CuentaPanelProps {
   onMarchar:     () => void
   /** Abre "Separar cuenta" (elegir qué sale y qué se queda). */
   onDividir:     () => void
+  /** Checklist de rituales del negocio (Antonio); null/undefined = apagado. */
+  servicio?:     ReactNode
 }
 
 type Menu = 'imprimir' | 'mas' | null
@@ -179,6 +181,8 @@ export function CuentaPanel(props: CuentaPanelProps) {
           </span>
         )}
       </div>
+
+      {props.servicio}
 
       <div className={s.scroll}>
         {vacia ? (

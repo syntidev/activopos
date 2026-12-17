@@ -1,0 +1,187 @@
+/* ============================================================
+   Servicio inteligente: "Antonio" (tarjeta de tips) y checklist de rituales de la cuenta.
+   La tarjeta flota en la esquina inferior izquierda de la COLUMNA DE PRODUCTOS (las coordenadas repiten el armazón de
+   Mesero.module.css y ModoCaja.module.css): nunca cae sobre Cobrar, Marchar ni la cuenta. En el teléfono va arriba, bajo la
+   barra navy (abajo están Marchar y la barra de pestañas). El ancla no captura toques: solo la tarjeta.
+   Todo valor visual sale de tokens.css (--antonio-*, --servicio-*, --pos-*).
+   ============================================================ */
+
+.ancla {
+  position: absolute;
+  z-index: var(--z-sticky);
+  pointer-events: none;
+  display: flex;
+  max-width: var(--antonio-w);
+}
+
+/* Modo mesero ≥1024: Cuentas · Productos · Cuenta. */
+.enMesero {
+  left: calc(var(--space-3) * 3 + var(--mesero-col-lista));
+  bottom: calc(var(--space-3) + var(--antonio-sep));
+  width: min(var(--antonio-w), calc(100% - var(--mesero-col-lista) - var(--mesero-col-cuenta) - var(--space-3) * 6));
+}
+/* Modo Caja ≥1280: Cuentas de hoy · Productos · Cuenta (misma clamp que la columna de cuentas). */
+.enCaja {
+  left: calc(var(--space-4) * 2 + var(--space-3) + clamp(var(--pos-col-cuentas-min), 20vw, var(--pos-col-cuentas)));
+  bottom: calc(var(--space-4) + var(--antonio-sep));
+  width: var(--antonio-w);
+}
+/* Tableta: Productos · Cuenta (la lista desliza). */
+@media (max-width: 1279px) {
+  .enCaja { left: calc(var(--space-3) * 2); bottom: calc(var(--space-3) + var(--antonio-sep)); width: min(var(--antonio-w), calc(100% - var(--pos-col-cuenta-tab) - var(--space-3) * 5)); }
+}
+@media (max-width: 1023px) {
+  .enMesero { left: calc(var(--space-3) * 2); width: min(var(--antonio-w), calc(100% - var(--pos-col-cuenta-tab) - var(--space-3) * 5)); }
+}
+/* Teléfono: arriba, bajo la barra navy, a lo ancho. */
+@media (max-width: 767px) {
+  .enMesero, .enCaja {
+    left: var(--space-2);
+    right: var(--space-2);
+    top: calc(var(--pos-topbar-h) + var(--space-2));
+    bottom: auto;
+    width: auto;
+    max-width: none;
+  }
+}
+
+.tarjeta {
+  pointer-events: auto;
+  width: 100%;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-4) var(--space-4);
+  border-radius: var(--pos-card-radius);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--antonio-shadow), 0 0 0 var(--border-width-thin) var(--antonio-ring);
+  animation: entra var(--duration-slow) var(--pos-ease-out) both;
+}
+@keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes entra { from { opacity: 0; transform: translateY(var(--space-3)) scale(0.98); } to { opacity: 1; transform: none; } }
+
+.cabeza { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.avatar {
+  flex: 0 0 var(--antonio-avatar);
+  display: grid;
+  place-items: center;
+  width: var(--antonio-avatar);
+  height: var(--antonio-avatar);
+  border-radius: var(--radius-full);
+  background: var(--pos-navy);
+  color: var(--pos-on-navy);
+}
+.quien { display: flex; flex-direction: column; min-width: 0; margin-right: auto; line-height: 1.2; }
+.nombre { font-size: var(--text-sm); font-weight: var(--weight-bold); }
+.mesa {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cabeza .icono { width: var(--touch-min); min-width: var(--touch-min); padding: 0; color: var(--text-secondary); }
+
+.contexto { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); text-wrap: pretty; }
+.accion { margin: 0; color: var(--text-primary); font-size: var(--text-lg); font-weight: var(--weight-bold); line-height: 1.3; text-wrap: balance; }
+
+.sugerencia {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--antonio-sugerencia-bg);
+}
+.sugNombre { font-weight: var(--weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugPrecio { display: flex; flex-direction: column; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.sugUsd { font-weight: var(--weight-extrabold); }
+.sugBs { font-size: var(--text-xs); color: var(--text-secondary); }
+
+.acciones { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+.acciones > :first-child { flex: 1 1 auto; }
+
+/* Teléfono: compacta (tapa lo menos posible): sin la línea de contexto y con los botones en la misma fila del texto. */
+@media (max-width: 767px) {
+  .tarjeta {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  }
+  .cabeza, .sugerencia { grid-column: 1 / -1; }
+  .contexto { display: none; }
+  .accion { font-size: var(--text-base); }
+  .acciones { margin-top: 0; }
+  .acciones > :last-child { display: none; }
+}
+
+/* ── Checklist de rituales en la cuenta abierta ── */
+
+.checklist { border-top: var(--border-width-thin) solid var(--color-border); }
+.checkCabeza {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-5);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.checkCabeza:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-navy-ring); outline-offset: calc(var(--ctl-focus-width) * -1); }
+.checkCuenta { margin-left: auto; color: var(--text-secondary); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.checkToca { color: var(--servicio-ahora); font-weight: var(--weight-bold); }
+.chevron { transition: transform var(--duration-normal) var(--pos-ease-out); color: var(--text-secondary); }
+.checkCabeza[aria-expanded='true'] .chevron { transform: rotate(180deg); }
+
+.checkLista { list-style: none; margin: 0; padding: 0 var(--space-3) var(--space-3); display: grid; gap: var(--space-1); }
+.checkItem {
+  display: grid;
+  grid-template-columns: var(--pos-badge) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.checkItem:disabled { cursor: default; }
+.checkItem:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-navy-ring); outline-offset: var(--ctl-focus-offset); }
+.checkItem[data-estado='ahora'] { background: var(--servicio-ahora-bg); }
+.checkItem[data-estado='luego'] { color: var(--text-secondary); }
+.checkItem[data-estado='hecho'] .checkTexto { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: var(--color-border); }
+.marca {
+  display: grid;
+  place-items: center;
+  width: var(--pos-badge);
+  height: var(--pos-badge);
+  border-radius: var(--radius-full);
+  border: var(--pos-hair) solid var(--color-border);
+}
+.checkItem[data-estado='hecho'] .marca { border-color: var(--servicio-hecho); background: var(--servicio-hecho); color: var(--bg-card); }
+.checkItem[data-estado='ahora'] .marca { border-color: var(--servicio-ahora); }
+.checkTexto { min-width: 0; overflow-wrap: anywhere; }
+.checkMeta { font-size: var(--text-xs); color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.checkItem[data-estado='ahora'] .checkMeta { color: var(--servicio-ahora); font-weight: var(--weight-semibold); }
+
+@media (hover: hover) and (pointer: fine) {
+  .checkItem:not(:disabled):hover { background: var(--pos-navy-soft); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta { animation-name: aparece; }
+  .chevron { transition: none; }
+}

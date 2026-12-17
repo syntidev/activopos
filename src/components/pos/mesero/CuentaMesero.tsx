@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChefHat, HandCoins, MessageSquarePlus, Minus, Plus, Trash2, Undo2, UtensilsCrossed, X } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
@@ -32,6 +32,8 @@ interface CuentaMeseroProps {
   onMarchar:    () => void
   onPedirCuenta: (pide: boolean) => void
   ocupado:      boolean
+  /** Checklist de rituales del negocio (Antonio); null/undefined = apagado. */
+  servicio?:    ReactNode
 }
 
 const horaCorta = (iso: string): string => new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -84,6 +86,8 @@ export function CuentaMesero(props: CuentaMeseroProps) {
           <span className={`${s.badgePideCuenta} ${m.pideEnCabecera}`} data-testid="mesero-cuenta-pedida"><HandCoins size={12} aria-hidden="true" />Cuenta pedida: la caja la cobra</span>
         )}
       </div>
+
+      {props.servicio}
 
       <div className={s.scroll}>
         {vacia ? (

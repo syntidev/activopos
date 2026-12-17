@@ -1667,6 +1667,7 @@
   --mesero-nota-bg:      #FFFBEB;
   --mesero-col-lista:    300px;                       /* tableta horizontal: lista de cuentas */
   --mesero-col-cuenta:   380px;                       /* tableta horizontal: la cuenta abierta */
+  --mesero-foto:         72px;                        /* miniatura cuadrada de la tarjeta de producto en la tableta */
 }
 [data-theme="dark"] {
   --pos-pide-bg:         rgba(74, 222, 128, 0.16);
@@ -1675,6 +1676,28 @@
   --pos-tableta-icon:    var(--text-secondary);
   --mesero-nota-text:    #FCD34D;
   --mesero-nota-bg:      rgba(251, 191, 36, 0.10);
+}
+
+/* Servicio inteligente (2026-12-17): "Antonio", la tarjeta de tips, y el checklist de rituales de la cuenta. La tarjeta flota
+   sobre la columna de productos (nunca sobre Cobrar ni Marchar) y se aparta con un toque. */
+:root {
+  --antonio-w:           360px;                       /* ancho máximo de la tarjeta */
+  --antonio-avatar:      40px;
+  --antonio-sep:         72px;                        /* separación del borde inferior de la columna (deja ver el aviso "Agregado") */
+  --antonio-shadow:      0 12px 32px rgba(15, 23, 42, 0.18), 0 0 1px rgba(15, 23, 42, 0.12);
+  --antonio-ring:        rgba(var(--pos-navy-rgb), 0.12);
+  --antonio-sugerencia-bg: #F0FDF4;                   /* producto sugerido: el verde suave de "suma a la cuenta" */
+  --servicio-hecho:      #15803D;                     /* ritual hecho: 5.0:1 sobre blanco */
+  --servicio-ahora:      #B45309;                     /* ritual que toca ahora: 5.0:1 sobre blanco */
+  --servicio-ahora-bg:   #FFFBEB;
+}
+[data-theme="dark"] {
+  --antonio-shadow:      0 12px 32px rgba(0, 0, 0, 0.55), 0 0 1px rgba(255, 255, 255, 0.10);
+  --antonio-ring:        rgba(255, 255, 255, 0.10);
+  --antonio-sugerencia-bg: rgba(74, 222, 128, 0.10);
+  --servicio-hecho:      #4ADE80;
+  --servicio-ahora:      #FBBF24;
+  --servicio-ahora-bg:   rgba(251, 191, 36, 0.10);
 }
 
 /* ── Catálogo estándar 360 (v2, catalog_template='generic' + settings.catalogo_v2) ─────────────────────────────

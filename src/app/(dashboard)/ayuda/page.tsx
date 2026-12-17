@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence } from 'framer-motion'
 import {
+  ConciergeBell,
   Search,
   Package,
   Boxes,
@@ -139,6 +140,12 @@ const HELP_CARDS: HelpCard[] = [
     keywords: ['kds', 'cocina', 'comanda', 'comandas', 'pantalla de cocina', 'listo', 'sonido'],
   },
   {
+    icon: ConciergeBell,
+    title: 'Servicio y Antonio',
+    description: 'El asistente que recuerda los rituales de cada mesa y sugiere el postre.',
+    keywords: ['servicio', 'antonio', 'tips', 'ritual', 'rituales', 'mesero', 'postre', 'saludar', 'checklist', 'atencion'],
+  },
+  {
     icon: Truck,
     title: 'Proveedores',
     description: 'Registro y búsqueda de tus proveedores.',
@@ -190,6 +197,7 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
   'Configuración':  'configuracion',
   'Salón y mesas':  'restaurante',
   'Pantalla de cocina': 'kds',
+  'Servicio y Antonio': 'servicio',
 }
 
 /* ── Chatbot local fallback ── */
@@ -197,6 +205,7 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
 // contra estas reglas. El matching vive en @/lib/ayuda-bot.
 
 const BOT_RULES: BotRule[] = [
+  { keywords: ['antonio','rituales','ritual','tips de servicio','checklist de la mesa','sugerir postre'], response: 'Antonio es el asistente de servicio del Modo mesero y del Modo Caja: recuerda con una tarjeta lo que toca en cada mesa (saludar, salsas al marchar, preguntar cómo está todo, ofrecer postre, despedir) y guarda quién lo hizo y a qué hora. Se enciende y se ajusta en Configuración › Servicio.' },
   { keywords: ['hola','buenos','buenas'], response: '¡Hola! Soy el asistente de ActivoPOS. Pregúntame sobre ventas, pagos, código de barras, BCV, variantes, catálogo, caja, inventario, clientes, finanzas, reportes, configuración o planes.' },
 
   // 0. Productos — sin esta regla, "producto"/"productos" no matcheaba nada

@@ -994,6 +994,48 @@ export const helpContent = {
     tip: `Si se cae el internet, la pantalla avisa SIN CONEXIÓN y guarda hasta ${KDS_COLA_MAX} acciones para enviarlas cuando vuelva.`,
   },
 
+  /* ── Servicio (Antonio) ───────────────────────────────── */
+  servicio: {
+    title: 'Servicio y Antonio',
+    steps: [
+      {
+        title: 'Qué es Antonio',
+        body:  'Un asistente que, en el Modo mesero y en el Modo Caja, te recuerda con una tarjeta pequeña lo que toca en cada mesa: saludar, llevar agua y servilletas, las salsas al marchar, preguntar cómo está todo, ofrecer el postre, limpiar la mesa y despedir. Sale una tarjeta a la vez y nunca tapa Cobrar ni Marchar.',
+      },
+      {
+        title: 'Encenderlo',
+        body:  '1. Ve a Configuración › Servicio.\n2. Activa «Encender a Antonio».\n3. Toca «Aplicar plantilla de comida» y ajusta los rituales a tu negocio.\n4. Toca «Guardar servicio».',
+      },
+      {
+        title: 'Responder una tarjeta',
+        body:  'Hecho: lo marca en el checklist de la mesa con tu nombre y la hora.\nAhora no: la aparta.\nAgregar: si Antonio sugiere un postre o una bebida, lo suma a la cuenta con un toque.\nLa campana tachada la apaga solo para ti; se vuelve a encender en la barra de la tableta.',
+      },
+      {
+        title: 'El checklist de la mesa',
+        body:  'En la cuenta abierta, «Servicio» muestra cuántos rituales van y cuáles tocan ahora. Toca uno pendiente para marcarlo hecho.',
+      },
+    ],
+    faqs: [
+      {
+        q: '¿Cuándo sale cada tarjeta?',
+        a: 'Al abrir la mesa, al tomar el primer pedido, al marchar, a los minutos que elijas después de marchar, cuando hay plato fuerte sin postre o bebida, al pedir la cuenta, cuando se cobra y si una mesa lleva rato sin movimiento.',
+      },
+      {
+        q: '¿Puede sugerir algo que no tengo?',
+        a: 'No. Solo sugiere productos reales de tu menú, disponibles y con existencia, empezando por los que más vendes. Lo agotado nunca sale.',
+      },
+      {
+        q: '¿No será demasiado?',
+        a: 'Hay un máximo de tarjetas por cuenta (lo eliges en Configuración › Servicio) y la misma tarjeta espera un rato antes de volver a salir en otra mesa. Si una tarjeta no se toca, se aparta sola al minuto.',
+      },
+      {
+        q: '¿Cómo digo qué categoría es postre o bebida?',
+        a: 'En Configuración › Servicio, «Qué es cada categoría». Se deduce del nombre y puedes corregirlo.',
+      },
+    ],
+    tip: 'Los rituales marcados quedan guardados con quién y a qué hora: es la base para reconocer el buen servicio del equipo.',
+  },
+
 } satisfies Record<string, HelpContent>
 
 export type HelpModule = keyof typeof helpContent

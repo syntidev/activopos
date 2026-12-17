@@ -44,59 +44,14 @@ import { CategoryModal } from '@/components/products/CategoryModal'
 import { CategoryManagerModal } from '@/components/products/CategoryManagerModal'
 import { ImportModal } from '@/components/products/ImportModal'
 import { StockModal } from '@/components/products/StockModal'
-import type { ProductFormData, ModalCategory, EditableProduct } from '@/components/products/ProductModal'
+import type {
+  ProductFormData, ModalCategory, EditableProduct,
+  ProductListCategory as Category, ProductListItem as Product, ProductStatusFilter as StatusFilter,
+  ProductCatalogFilter as CatalogFilter, ProductSortKey as ProdSortKey, ProductSortDir as SortDir,
+  ProductDeletePhase as DeletePhase, ProductDeleteModal as DeleteModal,
+} from '@/types/products'
 import styles from './productos.module.css'
 import { matchesProductSearch } from './search'
-
-/* ── Types ── */
-
-interface Category {
-  id: number
-  name: string
-  color: string
-  requires_preparation: boolean
-  image_url?: string | null
-}
-
-interface Product {
-  id: number
-  name: string
-  description: string | null
-  sku: string | null
-  barcode: string | null
-  sale_mode: 'unit' | 'weight' | 'service'
-  price_per_unit_usd: number
-  /** Precio por kg (productos por peso): price_per_unit_usd viene null en ellos. */
-  price_per_kg_usd?: number | null
-  variants?: { sku: string | null; valor: string }[]
-  cost_per_unit_usd: number | null
-  wholesale_price_usd?: number | null
-  wholesale_price_per_kg_usd?: number | null
-  location?: string | null
-  notes?: string | null
-  stock_quantity: number
-  min_stock: number | null
-  category: Category | null
-  category_id: number | null
-  image_path?: string | null
-  is_available?: boolean
-  has_variants?: boolean
-  show_in_catalog?: boolean
-  catalog_visibility?: 'visible' | 'on_request' | 'hidden'
-  availability?: 'in_stock' | 'low_stock' | 'out_of_stock' | 'discontinued'
-  images?: string[] | null
-  badge?: string | null
-  subcategory?: string | null
-  gender?: string | null
-  is_featured?: boolean
-  is_favorite?: boolean
-  is_fixed_price?: boolean
-  cost_unknown?: boolean
-  product_type?: 'simple' | 'combo' | 'fabricable'
-  unit_type?: 'unit' | 'weight' | 'volume' | 'length'
-  unit_label?: string
-  unit_step?: number
-}
 
 /* ── Helpers ── */
 
@@ -221,16 +176,12 @@ export default function ProductosPage() {
   const [scanToast, setScanToast]         = useState<string | null>(null)
 
   /* ── Status filter ── */
-  type StatusFilter = 'all' | 'active' | 'inactive'
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
 
   /* ── Filtro de visibilidad en el catálogo público (Product.catalog_visibility) ── */
-  type CatalogFilter = 'all' | 'visible' | 'hidden' | 'on_request'
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all')
 
   /* ── Sort state (FIX 4) ── */
-  type ProdSortKey = 'name' | 'price' | 'stock' | 'utility' | 'category'
-  type SortDir = 'asc' | 'desc'
   const [sortKey, setSortKey] = useState<ProdSortKey | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
@@ -244,8 +195,6 @@ export default function ProductosPage() {
   }
 
   /* ── Delete modal state (FIX 2) ── */
-  type DeletePhase = 'confirm' | 'has_history'
-  interface DeleteModal { product: Product; phase: DeletePhase; saving: boolean; error: string | null }
   /** Mensaje que devuelve la API ({ error }) o uno genérico. */
   const apiMessage = async (res: Response, fallback: string): Promise<string> => {
     const j = await res.json().catch(() => ({})) as { error?: string }

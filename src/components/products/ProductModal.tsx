@@ -15,130 +15,13 @@ import { CatalogUpgradeModal } from './CatalogUpgradeModal'
 import mStyles from './modals.module.css'
 import styles from './ProductModal.module.css'
 import { useBcvRate } from '@/hooks/useBcvRate'
+import type {
+  ApiProduct, Availability, CatalogVisibility, CompProduct, ComponentEntry, DbVariant, EditableProduct, ModalCategory,
+  ProductFormData, ProductKind, ProductVariantInput,
+} from '@/types/products'
 
-/* ── Exported types ── */
-
-export interface ProductVariantInput {
-  id?: number
-  name: string
-  price_extra_usd: number
-  stock: number
-  tipo?: 'talla' | 'color' | 'personalizado'
-  variant_group?: string | null
-  // Equivalencia de talla escrita a mano (ej. "US 8.5") — reutiliza el campo
-  // sku de ProductVariant, solo se muestra junto a chips de preset de calzado.
-  sku?: string | null
-  /** EAN/UPC propio de esta variante (el POS lo escanea y abre esa talla). */
-  barcode?: string | null
-  /** Precio propio en USD; null/ausente = usa el precio del producto. */
-  price_usd?: number | null
-  /** Precio Divisa propio en USD; null/ausente = usa el Divisa del producto. */
-  divisa_price_usd?: number | null
-  /** Solo Duplicar: datos de la variante original que la tabla no edita (color, costo, clave y tipo combinado). */
-  color_hex?: string | null
-  cost_usd?: number | null
-  combination_key?: string | null
-  tipo_combinado?: string | null
-}
-
-type CatalogVisibility = 'visible' | 'on_request' | 'hidden'
-type Availability      = 'in_stock' | 'low_stock' | 'out_of_stock' | 'discontinued'
-
-export interface ProductFormData {
-  name: string
-  description?: string | null
-  barcode: string
-  /** SKU / referencia del producto; '' = sin SKU. Lo envían /nuevo y /editar (el modal rápido no lo usa). */
-  sku?: string
-  saleMode: 'unit' | 'weight' | 'service'
-  categoryId: number | null
-  costPerUnitUsd: number
-  costUnknown: boolean
-  pricePerUnitUsd: number
-  wholesalePriceUsd?: number | null
-  wholesalePricePerKgUsd?: number | null
-  location?: string
-  notes?: string
-  stockInitial: number
-  stockAlertThreshold: number
-  isAvailable: boolean
-  catalogVisibility: CatalogVisibility
-  availability: Availability
-  hasVariants: boolean
-  images: string[]
-  variants: ProductVariantInput[]
-  variantDimensions?: Array<{ tipo: string; valores: string[] }>
-  variantCombinations?: Array<{ combination_key: string; stock: number; precio_extra: number }>
-  badge: string
-  subcategory: string
-  /** '' = sin clasificar (se envía como null). */
-  gender: string
-  isFeatured: boolean
-  /** Fijado en la pestaña Favoritos del POS (Product.is_favorite). Opcional: el modal viejo no lo edita. */
-  isFavorite?: boolean
-  isFixedPrice: boolean
-  financingExcluded?: boolean
-  /** Solo edición: true si el usuario modificó la existencia respecto a la cargada. */
-  stockChanged?: boolean
-  productType: 'simple' | 'combo' | 'fabricable'
-  unitType: 'unit' | 'weight' | 'volume' | 'length'
-  unitLabel: string
-  unitStep: number
-  components: Array<{ component_id: number; quantity: number }>
-}
-
-export interface ModalCategory {
-  id: number
-  name: string
-  color: string
-}
-
-export interface EditableProduct {
-  id: number
-  name: string
-  description?: string | null
-  barcode: string | null
-  /** SKU / referencia del producto (products.sku). */
-  sku?: string | null
-  sale_mode: 'unit' | 'weight' | 'service'
-  category_id: number | null
-  cost_per_unit_usd: number | null
-  cost_unknown?: boolean
-  price_per_unit_usd: number
-  wholesale_price_usd?: number | null
-  wholesale_price_per_kg_usd?: number | null
-  location?: string | null
-  notes?: string | null
-  is_available?: boolean
-  catalog_visibility?: CatalogVisibility
-  availability?: Availability
-  has_variants?: boolean
-  images?: string[]
-  variants?: ProductVariantInput[]
-  badge?: string | null
-  subcategory?: string | null
-  gender?: string | null
-  is_featured?: boolean
-  is_favorite?: boolean
-  is_fixed_price?: boolean
-  product_type?: 'simple' | 'combo' | 'fabricable'
-  unit_type?: 'unit' | 'weight' | 'volume' | 'length'
-  unit_label?: string
-  unit_step?: number
-  stock_alert_threshold?: number | null
-  stock_quantity?: number
-  financing_excluded?: boolean
-}
-
-interface DbVariant {
-  id: number
-  tipo: string
-  valor: string
-  sku: string | null
-  precio_extra: number
-  price_usd: number | null
-  stock: number
-}
+/* ── Tipos: viven en src/types/products.ts; se re-exportan para los importadores de siempre ── */
+export type { ProductVariantInput, ProductFormData, ModalCategory, EditableProduct } from '@/types/products'
 
 interface ProductModalProps {
   isOpen: boolean
@@ -151,28 +34,6 @@ interface ProductModalProps {
 }
 
 /* ── Constants ── */
-
-type ProductKind = 'simple' | 'weight' | 'service' | 'combo'
-
-interface ComponentEntry {
-  component_id: number
-  component_name: string
-  quantity: number
-  unit_label: string
-}
-
-interface CompProduct {
-  id: number
-  name: string
-  unit_label: string
-}
-
-interface ApiProduct {
-  id: number
-  name: string
-  unit_label?: string
-  base_unit_label?: string
-}
 
 const TIPO_DEFS: Array<{
   value: ProductKind

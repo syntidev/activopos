@@ -12,14 +12,12 @@ import { CategoryModal } from '@/components/products/CategoryModal'
 import { ProductFormLayout } from '@/components/products/ProductFormLayout'
 import { ProductOptionsEditor } from '@/components/products/ProductOptionsEditor'
 import { SaveBar } from '@/components/products/SaveBar'
-import type { ProductFormData, ModalCategory, EditableProduct } from '@/components/products/ProductModal'
+import type { ProductFormData, ModalCategory, EditableProduct, ProductCollectionOption as CollectionOption } from '@/types/products'
 import { toEditable, type ApiProductDetail } from '@/lib/product-editable'
 import m from '@/components/products/modals.module.css'
 import s from '../../nuevo/NuevoProducto.module.css'
 
 const FORM_ID = 'editar-producto-form'
-
-interface CollectionOption { id: number; name: string }
 
 export default function EditarProductoPage({ params }: { params: { id: string } }) {
   const router = useRouter()

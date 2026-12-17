@@ -1,4 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
+import { readFileSync } from 'fs'
+import path from 'path'
 import { sql } from './alta-helpers'
 import {
   BASE, BUSINESS_ID as BID, apiAs, assertOwnTenant, cashSnapshot, ensureOwnCategory, purgeCashSince, removeOwnCategory, type CashSnapshot,
@@ -198,5 +200,20 @@ test('P2-7) producto por peso: el ticket HTML y el ESC/POS dicen "0,5 kg × nomb
   for (const paper of ['58mm', '80mm'] as const) {
     const txt = renderPreview(layoutSaleTicket(data.ticket, paper), paper)
     expect(txt.replace(/\s+/g, ' '), paper).toContain(`0.5 kg x ${N('Queso')}`)
+  }
+})
+
+test('P2-10) los tipos del listado, editar y ProductModal viven en src/types/products.ts', () => {
+  const leer = (f: string): string => readFileSync(path.join(__dirname, '..', f), 'utf8')
+  // Declaraciones de tipo locales (interface X / type X =), sin contar re-exports `export type { … } from`.
+  const locales = (f: string): string[] =>
+    [...leer(f).matchAll(/^\s*(?:export\s+)?(?:interface\s+(\w+)|type\s+(\w+)\s*[=<])/gm)].map(m => m[1] ?? m[2])
+  expect(locales('src/app/(dashboard)/productos/page.tsx')).toEqual([])
+  expect(locales('src/app/(dashboard)/productos/[id]/editar/page.tsx')).toEqual([])
+  // Las props del componente se quedan con el componente.
+  expect(locales('src/components/products/ProductModal.tsx')).toEqual(['ProductModalProps'])
+  const tipos = leer('src/types/products.ts')
+  for (const t of ['ProductFormData', 'EditableProduct', 'ModalCategory', 'ProductVariantInput', 'ProductListItem', 'ProductListCategory', 'ProductCollectionOption']) {
+    expect(tipos, t).toMatch(new RegExp(`export (interface|type) ${t}\\b`))
   }
 })

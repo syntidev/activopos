@@ -53,9 +53,11 @@ test.beforeAll(async () => {
   }
   const mk = async (name: string, price: number, divisa: number | null) => {
     const r = await api.post('/api/products', {
-      data: { name, cost_per_unit_usd: 10, price_per_unit_usd: price, is_fixed_price: true, stock_quantity: 10, images: [FOTO], ...(divisa ? { wholesale_price_usd: divisa } : {}) },
+      data: { name, cost_per_unit_usd: 10, price_per_unit_usd: price, is_fixed_price: true, stock_quantity: 10, ...(divisa ? { wholesale_price_usd: divisa } : {}) },
     })
     expect(r.status(), await r.text()).toBe(201)
+    // La API solo acepta fotos de /storage/tenants/<id>/ (P2-1), que `next dev` no sirve: la foto de prueba va por SQL.
+    sql(`UPDATE products SET images='["${FOTO}"]' WHERE business_id=${BUSINESS_ID} AND name='${name}'`)
   }
   await mk(NAME_A, 100, 80)
   await mk(NAME_B, 50, null)

@@ -9,6 +9,7 @@ import { GENEROS } from '@/lib/genero'
 import { findBarcodeConflict } from '@/lib/product-barcodes'
 import { matchVariant, parseSearch, productSearchWhere } from '@/lib/product-search'
 import { canSeeCosts, redactFields } from '@/lib/redact'
+import { tenantImagesSchema } from '@/lib/product-images'
 
 const productSchema = z.object({
   name:               z.string().min(1).max(120),
@@ -242,6 +243,9 @@ export async function POST(req: NextRequest) {
     if (!DECIMAL_STOCK_MODES.has(data.sale_mode) && !Number.isInteger(data.stock_quantity)) {
       return NextResponse.json({ error: 'El stock inicial de un producto por unidad debe ser entero', field: 'stock_quantity' }, { status: 400 })
     }
+    // Fotos: solo rutas subidas a este negocio, máx. 6 (lib/product-images).
+    const imgs = tenantImagesSchema(session.businessId).safeParse(data.images)
+    if (!imgs.success) return NextResponse.json({ error: 'Foto inválida', field: 'images', issues: imgs.error.issues }, { status: 422 })
 
     // service sale_mode always available in_stock
     if (data.sale_mode === 'service') {

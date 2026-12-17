@@ -11,6 +11,7 @@ import { Prisma } from '@prisma/client'
 import { logError } from '@/lib/safe-log'
 import { CARTA_ALLERGENS, CARTA_TAGS } from '@/lib/carta/vocab'
 import { todayDateValue } from '@/lib/carta/options'
+import { storedImages, tenantImagesSchema } from '@/lib/product-images'
 
 const patchSchema = z.object({
   name:               z.string().min(1).max(120).optional(),
@@ -140,6 +141,10 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
       where: { id }, // business_id inyectado por el tenant layer
     })
     if (!existing) return NextResponse.json({ error: 'No encontrado' }, { status: 404 })
+
+    // Fotos: solo rutas subidas a este negocio, máx. 6; las que el producto ya tenía se conservan (lib/product-images).
+    const imgs = tenantImagesSchema(session.businessId, storedImages(existing.images)).safeParse(data.images)
+    if (!imgs.success) return NextResponse.json({ error: 'Foto inválida', field: 'images', issues: imgs.error.issues }, { status: 422 })
 
     // Marca: el id llega del body, así que debe pertenecer a este negocio.
     if (data.brand_id) {

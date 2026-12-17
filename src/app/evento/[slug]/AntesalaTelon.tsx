@@ -10,6 +10,8 @@ const UNIDADES = [['días', 86400], ['horas', 3600], ['min', 60], ['seg', 1]] as
 interface Props {
   /** Sin enlace (telón del kit apagado) no se pinta "Reserva tu cupo": llevaría a la misma página. */
   reservaHref?: string
+  /** Telón del kit visto desde la tienda: botón para volver a ella (el menú "Próximamente" trae al cliente aquí). */
+  tiendaHref?: string
   /** null = el negocio no tiene un teléfono válido: no se pinta un botón que no abre ningún chat. */
   avisarUrl: string | null
   patrocinarUrl: string | null
@@ -19,7 +21,7 @@ interface Props {
   ahora: number
 }
 
-export default function AntesalaTelon({ reservaHref, avisarUrl, patrocinarUrl, revelacion, ahora: inicio }: Props) {
+export default function AntesalaTelon({ reservaHref, tiendaHref, avisarUrl, patrocinarUrl, revelacion, ahora: inicio }: Props) {
   const escena = useRef<HTMLElement>(null)
   const polvo = useRef<HTMLCanvasElement>(null)
   const espera = useRef<number>()
@@ -139,6 +141,7 @@ export default function AntesalaTelon({ reservaHref, avisarUrl, patrocinarUrl, r
           )}
           {/* <a> y no <Link>: así no se precarga nada de la reserva desde la antesala. */}
           {reservaHref && <a className={`${styles.btn} ${styles.secundario}`} href={reservaHref}>Reserva tu cupo</a>}
+          {tiendaHref && <a className={`${styles.btn} ${styles.secundario}`} href={tiendaHref} data-testid="telon-volver-tienda">Volver a la tienda</a>}
         </div>
       </section>
 

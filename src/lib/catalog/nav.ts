@@ -16,6 +16,8 @@ export interface NavNegocio {
   /** Evento 200K activo (pie) y, además, con enlace en el encabezado (menú). */
   kit:       boolean
   kitMenu:   boolean
+  /** Texto del enlace del kit en el menú (Configuración › Kit 200K): "200K" abierto, "Próximamente…" con el telón. */
+  kitEtiqueta?: string
   /** Páginas de ayuda con texto cargado. */
   paginas:   PaginaAyuda[]
   /** Hay tienda (la Carta no la tiene). */
@@ -28,6 +30,8 @@ export interface NavLink {
   etiqueta:  string
   /** Etiqueta más corta para la barra inferior. */
   etiquetaBarra?: string
+  /** Etiqueta que depende del negocio (gana sobre `etiqueta` en el menú). */
+  etiquetaDe?: (n: NavNegocio) => string | undefined
   ruta:      string
   grupo:     NavGrupo
   mostrarEn: NavDonde[]
@@ -51,7 +55,7 @@ export const NAV: NavLink[] = [
   { id: 'marcas', etiqueta: 'Marcas', ruta: '/marcas', grupo: 'tienda', mostrarEn: ['menu', 'pie', 'sitemap'], sitemap: { freq: 'weekly', prioridad: 0.5 }, visible: n => n.hayMarcas },
   { id: 'buscar', etiqueta: 'Búsqueda', etiquetaBarra: 'Buscar', ruta: '/productos', grupo: 'tienda', mostrarEn: ['pie', 'barra'], accion: 'buscar', visible: n => n.tienda },
   { id: 'info', etiqueta: 'Info y horario', etiquetaBarra: 'Info', ruta: '', grupo: 'info', mostrarEn: ['pie', 'barra'], accion: 'info', visible: siempre },
-  { id: '200k', etiqueta: '200K', ruta: '', grupo: 'evento', mostrarEn: ['menu', 'pie'], accion: 'kit', visible: (n, donde) => (donde === 'menu' ? n.kitMenu : n.kit) },
+  { id: '200k', etiqueta: '200K', etiquetaDe: n => n.kitEtiqueta, ruta: '', grupo: 'evento', mostrarEn: ['menu', 'pie'], accion: 'kit', visible: (n, donde) => (donde === 'menu' ? n.kitMenu : n.kit) },
   { id: 'guia-garmin', etiqueta: 'Guía Garmin', ruta: '/guia/garmin', grupo: 'tienda', mostrarEn: ['sitemap'], sitemap: { freq: 'monthly', prioridad: 0.6 }, visible: n => n.garmin },
   { id: 'pagos', etiqueta: 'Formas de pago', ruta: '/pagos', grupo: 'legal', mostrarEn: ['pie', 'sitemap'], sitemap: { freq: 'yearly', prioridad: 0.3 }, visible: n => n.paginas.includes('pagos') },
   { id: 'envios', etiqueta: 'Envíos y retiro', ruta: '/envios', grupo: 'legal', mostrarEn: ['pie', 'sitemap'], sitemap: { freq: 'yearly', prioridad: 0.3 }, visible: n => n.paginas.includes('envios') },

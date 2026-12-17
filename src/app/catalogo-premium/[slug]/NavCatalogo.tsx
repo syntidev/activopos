@@ -52,7 +52,7 @@ export function EntradasNav({ slug, showKitLink, variante, onElegir }: Props) {
           ) : <Desplegable key={l.id} etiqueta={l.etiqueta} hijos={hijos.map(h => ({ etiqueta: h.etiqueta, href: href(h.ruta) }))} />
         }
         const destino = l.accion === 'kit' ? kitHref : href(l.ruta)
-        return <Link key={l.id} href={destino} {...item} aria-current={aqui(destino)}>{l.etiqueta}</Link>
+        return <Link key={l.id} href={destino} {...item} aria-current={aqui(destino)}>{l.etiquetaDe?.(datos) ?? l.etiqueta}</Link>
       })}
     </>
   )

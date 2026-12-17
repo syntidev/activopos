@@ -5,7 +5,7 @@ import { Ticket } from 'lucide-react'
 import { BarraGuardar, Campo, CampoConAccion, FilaSwitch, GrupoChips, Seccion } from '@/components/ui'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
-import { MAX_CORTES, MAX_TALLAS_CORTE, type FranelaCorte, type KitConfig } from '@/lib/kit-config'
+import { ETIQUETA_MENU_CERRADO, MAX_CORTES, MAX_TALLAS_CORTE, type FranelaCorte, type KitConfig } from '@/lib/kit-config'
 import styles from '../configuracion.module.css'
 import own from './TabKit200k.module.css'
 
@@ -49,7 +49,7 @@ function VistaPrevia() {
 
 const EMPTY: KitConfig = {
   nombre_evento: '', fecha_texto: '', badge_hero: '', seo_title: '', seo_description: '',
-  activo: false, mostrar_en_header: false,
+  activo: false, mostrar_en_header: false, etiqueta_menu: ETIQUETA_MENU_CERRADO,
   franela_cortes: [{ nombre: 'Dama', tallas: ['S', 'M', 'L'] }, { nombre: 'Caballero', tallas: ['S', 'M', 'L', 'XL', 'XXL'] }],
 }
 
@@ -216,9 +216,19 @@ export function TabKit200k({ businessId: _b }: Props) {
         />
         <FilaSwitch
           etiqueta="Mostrar enlace en el menú"
-          ayuda={'El enlace "200K" del menú del catálogo. Con la venta cerrada lleva al telón.'}
+          ayuda={'Abierta, el enlace dice "200K" y lleva al kit. Cerrada, lleva al telón con el texto de abajo.'}
           activo={config.mostrar_en_header}
           onChange={mostrar_en_header => setConfig(prev => ({ ...prev, mostrar_en_header }))}
+        />
+        <Campo
+          id="kit-etiqueta-menu"
+          label="Texto del enlace mientras la venta está cerrada"
+          value={config.etiqueta_menu}
+          onChange={e => setConfig(prev => ({ ...prev, etiqueta_menu: e.target.value }))}
+          maxLength={40}
+          placeholder={ETIQUETA_MENU_CERRADO}
+          hint="Lo que ve el cliente en el menú de la tienda mientras está el telón. Al abrir la venta cambia solo a «200K»."
+          data-testid="kit-etiqueta-menu"
         />
         <p className={styles.toggleHint} data-testid="kit-estado-publico" role="status">
           Hoy el público ve: {config.activo ? 'la tienda del kit' : 'el telón (Muy pronto)'}

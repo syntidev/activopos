@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import AntesalaTelon from '@/app/evento/[slug]/AntesalaTelon'
 import { ANTESALA_DESCRIPCION, ANTESALA_TITULO, fechaRevelacion, loadEvento } from '@/lib/evento'
+import { getStoreDomains } from '@/lib/custom-domains'
 import { prisma } from '@/lib/prisma'
 import { whatsappUrl } from '@/lib/whatsapp-message'
 
@@ -14,6 +15,12 @@ export const TELON_KIT_META: Metadata = {
   robots:      { index: false, follow: false },
 }
 
+/** Inicio de la tienda del negocio: su dominio propio si lo tiene (absoluto: el telón también se ve en el subdominio del evento). */
+function tiendaDe(slug: string): string {
+  const dominio = getStoreDomains().find(d => d.slug === slug)
+  return dominio ? `https://${dominio.host}/` : `/catalogo-premium/${slug}`
+}
+
 export default async function TelonKit({ slug }: { slug: string }) {
   const evento = await loadEvento(slug)
   const negocio = evento ? null : await prisma.business.findFirst({ where: { catalog_slug: slug, active: true }, select: { phone: true } })
@@ -23,6 +30,7 @@ export default async function TelonKit({ slug }: { slug: string }) {
     <AntesalaTelon
       avisarUrl={whatsappUrl(telefono, 'Hola, avísenme cuando revelen el maillot del 200K VDV 2027')}
       patrocinarUrl={whatsappUrl(telefono, 'Quiero ser patrocinante fundador del 200K VDV 2027')}
+      tiendaHref={tiendaDe(slug)}
       revelacion={fechaRevelacion(ahora)}
       ahora={ahora}
     />

@@ -983,6 +983,16 @@ export const helpContent = {
     faqs: [{ q: '¿Los pedidos van directo a cocina?', a: 'No. Entran a Pedidos y van a cocina tras confirmar el pago o autorizar el crédito.' }],
     tip: 'Pausa los pedidos si la cocina se satura: la carta sigue visible.',
   },
+  'config-kit200k': {
+    title: 'Kit 200K',
+    steps: [
+      { title: 'Telón o venta', body: 'Con «Venta del kit abierta» apagada, el público ve el telón (Muy pronto) y el maillot no se muestra en ninguna parte. Al encenderla aparece la tienda del kit.' },
+      { title: 'Enlace del menú', body: 'Con «Mostrar enlace en el menú», la tienda muestra un enlace que lleva al telón con el texto que escribas (por ejemplo «Próximamente: Maillot 2027»). El telón tiene un botón para volver a la tienda. Al abrir la venta, el enlace pasa a decir «200K» solo.' },
+      { title: 'Vista previa', body: 'El enlace privado de vista previa (7 días) te deja probar el kit sin quitar el telón.' },
+    ],
+    faqs: [{ q: '¿Cómo revelo el maillot?', a: 'Sube las fotos reales del kit y enciende «Venta del kit abierta». No hace falta tocar nada más.' }],
+    tip: 'Deja el enlace del menú encendido durante la campaña: genera expectativa y lleva a «Avísame cuando se revele».',
+  },
   'config-equipo': {
     title: 'Equipo y accesos',
     steps: [

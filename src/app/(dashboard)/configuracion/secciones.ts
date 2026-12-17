@@ -211,7 +211,7 @@ export const SECCIONES: readonly Seccion[] = [
     descripcion: 'Google y métricas del catálogo.', ajustes: [{ texto: 'SEO y Analítica', claves: 'google analytics pixel meta' }],
   },
   {
-    id: 'kit200k', grupo: 'catalogo', label: 'Kit 200K', Icon: Ticket, ayuda: 'configuracion', visible: f => f.kitEnabled,
+    id: 'kit200k', grupo: 'catalogo', label: 'Kit 200K', Icon: Ticket, ayuda: 'config-kit200k', visible: f => f.kitEnabled,
     descripcion: 'Kit de la carrera 200K.', ajustes: [{ texto: 'Kit 200K', claves: 'kit carrera' }],
   },
   {

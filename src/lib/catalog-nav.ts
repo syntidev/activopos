@@ -2,7 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { CATALOG_WHERE_FILTER } from '@/lib/catalog'
 import { deportesConMinimo } from '@/lib/catalog-deportes'
 import { garminGuideEnabled } from '@/lib/garmin-guide'
-import { parseKitConfig } from '@/lib/kit-config'
+import { parseKitConfig, etiquetaMenuKit } from '@/lib/kit-config'
 import { paginasPublicadas } from '@/lib/paginas-legales'
 import { NAV_NEGOCIO_BASE, type NavNegocio } from '@/lib/catalog/nav'
 
@@ -34,6 +34,7 @@ export async function loadCatalogNav(slug: string): Promise<CatalogNavData> {
     hayMarcas:   products.some(p => p.brand?.visible),
     kit:         kit.activo,
     kitMenu:     kit.mostrar_en_header,
+    kitEtiqueta: etiquetaMenuKit(kit),
     paginas:     paginasPublicadas(business.settings),
     tienda:      business.catalog_template !== 'carta',
     garmin:      business.catalog_template === 'premium' && garminGuideEnabled(business.settings),

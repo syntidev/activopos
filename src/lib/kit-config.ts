@@ -29,6 +29,13 @@ export const DEFAULT_FRANELA_CORTES: FranelaCorte[] = [
   { nombre: 'Caballero', tallas: ['S', 'M', 'L', 'XL', 'XXL'] },
 ]
 
+/** Texto por defecto del enlace del menú con el kit cerrado. */
+export const ETIQUETA_MENU_CERRADO = 'Próximamente: Maillot 2027'
+
+/** Lo que dice el enlace del menú: "200K" con la venta abierta; con el telón, el texto de Configuración (o el de siempre si está vacío). */
+export const etiquetaMenuKit = (c: { activo: boolean; etiqueta_menu: string }): string =>
+  c.activo ? '200K' : (c.etiqueta_menu.trim() || ETIQUETA_MENU_CERRADO)
+
 export const KitConfigSchema = z.object({
   nombre_evento:     z.string().trim().max(120),
   fecha_texto:       z.string().trim().max(60),
@@ -37,6 +44,9 @@ export const KitConfigSchema = z.object({
   seo_description:   z.string().trim().max(300),
   activo:            z.boolean(),
   mostrar_en_header: z.boolean(),
+  // Texto del enlace del menú mientras la venta está cerrada (el público ve el telón). Abierta, el enlace dice "200K".
+  // OPCIONAL con default por el mismo motivo que franela_cortes.
+  etiqueta_menu:     z.string().trim().max(40).default(ETIQUETA_MENU_CERRADO),
   // OPCIONAL con default: la config ya guardada en producción no trae este campo y el schema es .strict(): nunca debe quedar inválida.
   franela_cortes:    z.array(FranelaCorteSchema).min(1).max(MAX_CORTES)
     .refine(a => new Set(a.map(c => slugCorte(c.nombre))).size === a.length, 'Cortes repetidos')
@@ -55,6 +65,7 @@ export const EMPTY_KIT_CONFIG: KitConfig = {
   seo_description:   '',
   activo:            false,
   mostrar_en_header: false,
+  etiqueta_menu:     ETIQUETA_MENU_CERRADO,
   franela_cortes:    DEFAULT_FRANELA_CORTES,
 }
 

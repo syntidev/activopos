@@ -266,7 +266,8 @@ test('M03 — rol mesero: 403 en ventas, caja, reportes y configuración; produc
 
     // Dinero: ni precio manual, ni descuento, ni borrar la cuenta, ni imprimir la cuenta, ni anular.
     expect((await api.patch(`/api/pos/drafts/${draft.id}`, { data: { items: [{ product_id: menu.smash, quantity: 2, unit_price_override: 1 }] } })).status()).toBe(403)
-    expect((await api.patch(`/api/pos/drafts/${draft.id}`, { data: { items: [{ product_id: menu.smash, quantity: 2, discount_usd: 1 }] } })).status()).toBe(403)
+    // 400 desde la certificación del POS: el esquema de borradores rechaza todo discount_usd > 0 antes del chequeo de rol (403). Ambos = rechazado.
+    expect([400, 403]).toContain((await api.patch(`/api/pos/drafts/${draft.id}`, { data: { items: [{ product_id: menu.smash, quantity: 2, discount_usd: 1 }] } })).status())
     expect((await api.delete(`/api/pos/drafts/${draft.id}`)).status()).toBe(403)
     expect((await api.post(`/api/pos/cuentas/${draft.id}/comanda`, { data: { accion: 'cuenta', items: [] } })).status()).toBe(403)
     expect((await api.post(`/api/pos/cuentas/${draft.id}/comanda`, { data: { accion: 'anular', etiqueta: 'ZZ Mesa 9' } })).status()).toBe(403)

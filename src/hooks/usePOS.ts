@@ -397,6 +397,9 @@ export function usePOS() {
       const err = Object.assign(new Error(data.error ?? 'Error'), { status: res.status })
       throw err
     }
+    // Si el ticket termina a crédito o en cotización (POST /api/sales con el descuento repartido en las líneas), el servidor
+    // vuelve a pedir el PIN por encima de max_discount_pct: se reenvía el ya validado. No pisa un PIN de precio manual.
+    pendingOverridePinRef.current ??= pin
     setTicket(prev => aplicarDescuentoGlobal(prev, discountPct))
   }
 

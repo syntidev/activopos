@@ -149,6 +149,49 @@ class FuentePixabay(FuentePexels):
         return foto
 
 
+OPENVERSE_URL = 'https://api.openverse.org/v1/images/'
+# Solo dominio publico (CC0/PDM): uso comercial sin atribucion. Solo bancos de foto de producto (StockSnap, rawpixel).
+NO_FOTO = re.compile(r'\b(png|sticker|clipart|illustration|vector|icon|drawing|cartoon|mockup|logo|template|psd)\b', re.I)
+MARCAS = re.compile(r'\b(lipton|coca|pepsi|nestea|nestle|starbucks|heineken|corona|polar|red bull|gatorade|fanta|sprite|'
+                    r'oreo|nutella|kitkat|mcdonald|burger king|kfc|subway|heinz|kellogg)\b', re.I)
+MIN_LADO_OPENVERSE = 600   # sus URLs entregan ~1000 px de ancho; el WebP sale igual a 900x900
+
+
+class FuenteOpenverse(FuentePexels):
+    """Openverse (WordPress): sin clave, sin registro. Fuente por defecto cuando no hay --carpeta ni claves."""
+    def __init__(self, cache_dir: Path):
+        super().__init__('', cache_dir)
+
+    def buscar(self, termino: str) -> Optional[Foto]:
+        meta = self._ruta('openverse-' + termino, '.json')
+        if meta.exists():
+            d = json.loads(meta.read_text(encoding='utf-8'))
+            return Foto(**d) if d else None
+        r = self._requests.get(OPENVERSE_URL, params={'q': termino, 'license': 'cc0,pdm', 'category': 'photograph',
+                               'source': 'stocksnap,rawpixel', 'page_size': 20},
+                               headers={'User-Agent': 'ActivoPOS-fotos-genericas/1.0'}, timeout=20)
+        r.raise_for_status()
+        foto = None
+        for h in r.json().get('results', []):
+            ancho, alto, titulo = h.get('width') or 0, h.get('height') or 0, h.get('title') or ''
+            if ancho < alto or alto < MIN_LADO_OPENVERSE or NO_FOTO.search(titulo) or MARCAS.search(titulo):
+                continue
+            foto = Foto('ov-' + h['id'][:12], h.get('creator') or '', h.get('foreign_landing_url') or '', h['url'])
+            break
+        meta.write_text(json.dumps(foto.__dict__ if foto else None), encoding='utf-8')
+        return foto
+
+    def descargar(self, foto: Foto) -> bytes:
+        # StockSnap responde 403 al User-Agent por defecto de requests.
+        archivo = self._cache / f'{foto.id}.jpg'
+        if archivo.exists():
+            return archivo.read_bytes()
+        r = self._requests.get(foto.url_descarga, headers={'User-Agent': 'Mozilla/5.0 (ActivoPOS fotos genericas)'}, timeout=60)
+        r.raise_for_status()
+        archivo.write_bytes(r.content)
+        return r.content
+
+
 class FuenteCarpeta:
     """Fotos propias en una carpeta del servidor, sin internet. El NOMBRE del archivo dice a que productos va:
     'brownie.jpg', 'brownie con helado.jpg', 'agua.png'. Gana el nombre mas largo que aparezca como palabras
@@ -253,9 +296,8 @@ def ejecutar(argv: list[str], fuente_factory: Optional[Callable[[], object]] = N
         elif pexels:
             fuente_factory = lambda: FuentePexels(pexels, SALIDA / 'cache_pexels')  # noqa: E731
         else:
-            salida('Falta una fuente: --carpeta /ruta/fotos, o PIXABAY_API_KEY (gratis en https://pixabay.com/api/docs/),'
-                   ' o PEXELS_API_KEY. No se hizo nada.')
-            return 2
+            # Sin clave: Openverse, dominio publico.
+            fuente_factory = lambda: FuenteOpenverse(SALIDA / 'cache_openverse')  # noqa: E731
 
     entradas = cargar_diccionario()
     conn = conectar(leer_database_url())

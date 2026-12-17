@@ -216,15 +216,12 @@ class IntegracionTest(unittest.TestCase):
 
 
 class SinClaveTest(unittest.TestCase):
-    def test_sin_clave_termina_sin_hacer_nada(self):
-        viejo = os.environ.pop('PEXELS_API_KEY', None)
-        try:
-            lineas = []
-            self.assertEqual(fg.ejecutar(['--negocio', '1'], salida=lineas.append), 2)
-            self.assertIn('PEXELS_API_KEY', lineas[0])
-        finally:
-            if viejo is not None:
-                os.environ['PEXELS_API_KEY'] = viejo
+    def test_sin_clave_usa_openverse_y_filtra(self):
+        # Sin claves ya no se detiene: la fuente por defecto es Openverse (dominio publico).
+        self.assertTrue(issubclass(fg.FuenteOpenverse, fg.FuentePexels))
+        self.assertTrue(fg.NO_FOTO.search('Strawberry milkshake png sticker'))
+        self.assertTrue(fg.MARCAS.search('Lipton ice tea tin can'))
+        self.assertIsNone(fg.MARCAS.search('Lemon iced tea'))
 
 
 class WebpTest(unittest.TestCase):

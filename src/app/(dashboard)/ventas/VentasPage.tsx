@@ -25,7 +25,7 @@ import { ShippingActions } from '@/components/comprobante/ShippingActions'
 type SaleStatus = 'draft' | 'quote' | 'pending' | 'paid' | 'cancelled' | 'credit'
 type SortDir    = 'asc' | 'desc'
 type SortKey    = 'ticket' | 'date' | 'client' | 'items' | 'total' | 'method' | 'status' | 'utilidad'
-type Period     = 'today' | '7d' | 'month' | 'custom'
+type Period     = 'today' | '7d' | 'month' | 'all' | 'custom'
 type StatusFilt = '' | 'paid' | 'pending' | 'cancelled'
 
 interface SaleItemRow {
@@ -91,6 +91,7 @@ const PERIOD_LABELS: Record<Period, string> = {
   today: 'Hoy',
   '7d':  '7 días',
   month: 'Este mes',
+  all:   'Todo',
   custom: 'Personalizado',
 }
 
@@ -101,6 +102,8 @@ function periodDates(p: Period): { from: string; to: string } {
   if (p === 'today') return { from: today, to: today }
   if (p === '7d') return { from: shiftDateKey(today, -6), to: today }
   if (p === 'month') return { from: `${today.slice(0, 7)}-01`, to: today }
+  // "Todo": desde el inicio del sistema. Pensado para buscar un producto o ticket viejo (una devolución, por ejemplo).
+  if (p === 'all') return { from: '2020-01-01', to: today }
   return { from: '', to: '' }
 }
 
@@ -200,6 +203,8 @@ function VentasContent({ isAdmin }: VentasContentProps) {
   const [pages,   setPages]   = useState(1)
   const [page,    setPage]    = useState(1)
   const [loading, setLoading] = useState(false)
+  /** Con búsqueda: unidades vendidas de los productos que coinciden, en el período (lo calcula el servidor). */
+  const [coinciden, setCoinciden] = useState<{ unidades: number; lineas: number } | null>(null)
 
   /* ── Sort ── */
   const [sortKey, setSortKey] = useState<SortKey | null>(null)
@@ -248,11 +253,13 @@ function VentasContent({ isAdmin }: VentasContentProps) {
       if (!res.ok) throw new Error()
       const json = await res.json() as {
         ok: boolean; sales: SaleRow[]; total: number; pages: number; page: number
+        productos_coincidentes?: { unidades: number; lineas: number }
       }
       if (json.ok) {
         setSales(json.sales)
         setTotal(json.total)
         setPages(json.pages)
+        setCoinciden(json.productos_coincidentes ?? null)
       }
     } catch {
       toast('Error al cargar las ventas', 'error')
@@ -329,7 +336,7 @@ function VentasContent({ isAdmin }: VentasContentProps) {
           <Search size={15} className={styles.searchIcon} aria-hidden="true" />
           <input
             type="search"
-            placeholder="Ticket, cliente o método de pago…"
+            placeholder="Producto, ticket, cliente, teléfono o referencia…"
             value={search}
             onChange={e => setSearch(e.target.value)}
             className={styles.searchInput}
@@ -352,7 +359,7 @@ function VentasContent({ isAdmin }: VentasContentProps) {
       <div className={styles.filterBar}>
         <div className={styles.filterRow}>
           <div className={styles.chipGroup} role="group" aria-label="Período">
-            {(['today', '7d', 'month', 'custom'] as Period[]).map(p => (
+            {(['today', '7d', 'month', 'all', 'custom'] as Period[]).map(p => (
               <button
                 key={p}
                 type="button"
@@ -434,6 +441,15 @@ function VentasContent({ isAdmin }: VentasContentProps) {
       <div className={styles.contentArea}>
 
         {/* Table region */}
+        {debSearch && !loading && coinciden && coinciden.lineas > 0 && (
+          <p className={styles.coinciden} role="status" data-testid="ventas-coinciden">
+            <strong>{coinciden.unidades.toLocaleString('es-VE', { maximumFractionDigits: 3 })}</strong>
+            {` ${coinciden.unidades === 1 ? 'unidad vendida' : 'unidades vendidas'} de productos con «${debSearch}» · ${PERIOD_LABELS[period].toLowerCase()}`}
+            {period !== 'all' && (
+              <Button size="sm" variant="ghost" onClick={() => { setPeriod('all'); setShowCustom(false) }}>Ver en todo el historial</Button>
+            )}
+          </p>
+        )}
         <div className={styles.tableRegion}>
           {loading ? (
             <div className={styles.loadingState}>
@@ -443,8 +459,11 @@ function VentasContent({ isAdmin }: VentasContentProps) {
           ) : sales.length === 0 ? (
             <div className={styles.emptyState}>
               <Receipt size={36} className={styles.emptyIcon} aria-hidden="true" />
-              <p className={styles.emptyTitle}>No hay ventas en este período</p>
-              <p className={styles.emptySub}>Prueba con otro rango de fechas o cambia los filtros.</p>
+              <p className={styles.emptyTitle}>{debSearch ? `Nada con «${debSearch}» en este período` : 'No hay ventas en este período'}</p>
+              <p className={styles.emptySub}>Busca por producto, SKU, ticket, cliente, teléfono, cédula o referencia de pago.</p>
+              {debSearch && period !== 'all' && (
+                <Button size="sm" variant="secondary" onClick={() => { setPeriod('all'); setShowCustom(false) }} data-testid="ventas-buscar-todo">Buscar en todo el historial</Button>
+              )}
             </div>
           ) : (
             <>

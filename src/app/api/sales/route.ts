@@ -8,6 +8,7 @@ import { getActiveRate } from '@/lib/bcv'
 import { generateTicketNumber } from '@/lib/ticket'
 import { createNotification } from '@/lib/notifications'
 import { computeReturnableLines, type ReturnableLine } from '@/lib/returns'
+import { salesBySearch, saleItemBySearch, salesSearchTokens } from '@/lib/sales-search'
 import type { SaleStatus } from '@prisma/client'
 import { checkAndIncrementPinAttempts, clearPinAttempts, verifyPin } from '@/lib/pin-rate-limit'
 import { redactSaleForRole } from '@/lib/redact'
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
   const cashierId    = params.get('cashier_id')
   const clientId     = params.get('client_id')
   const ticket       = params.get('ticket')
-  const search       = params.get('search')
+  const searchTokens = salesSearchTokens(params.get('search'))
   const useCreatedAt = params.get('use_created_at') === '1'
   const priceMode    = priceModeSchema.safeParse(params.get('price_mode')).data
   // ?financing=cashea → solo ventas con financiamiento; ?financing=none → solo las que no lo usan.
@@ -111,15 +112,8 @@ export async function GET(req: NextRequest) {
     // business_id inyectado por el tenant layer
     ...(ticket
       ? { ticket_number: { contains: ticket } }
-      : search
-      ? {
-          OR: [
-            { ticket_number: { contains: search } },
-            { client_name:   { contains: search } },
-            { client:        { name: { contains: search } } },
-            { payments: { some: { payment_method: { name: { contains: search } } } } },
-          ],
-        }
+      : searchTokens
+      ? salesBySearch(searchTokens)
       : {}),
     // status admite lista: ?status=paid,partial_return -- la pantalla de
     // devoluciones necesita ambos (una venta ya parcialmente devuelta sigue
@@ -155,6 +149,19 @@ export async function GET(req: NextRequest) {
     }),
     db.sale.count({ where }),
   ])
+
+  // Con búsqueda: cuántas unidades del producto buscado salieron en el período (ventas vivas; lo devuelto se resta
+  // en la pantalla de devoluciones, aquí es el conteo bruto de lo vendido). Responde "¿cuántos se han vendido?".
+  const coincidencias = searchTokens
+    ? await prisma.saleItem.aggregate({
+        where: {
+          ...saleItemBySearch(searchTokens),
+          sale: { ...where, business_id: session.businessId, ...(status ? {} : { status: { in: ['paid', 'credit', 'partial_return'] as SaleStatus[] } }) },
+        },
+        _sum: { quantity: true },
+        _count: { _all: true },
+      })
+    : null
 
   // Devuelto por línea de estas ventas (una sola query, sin N+1). Alimenta
   // qty_returned/qty_returnable de cada ítem: es lo que la pantalla de
@@ -222,7 +229,10 @@ export async function GET(req: NextRequest) {
     return { ...sale, items: sale.items.map(item => withReturnable(sale.id, item)), utilidad_usd }
   })
 
-  return NextResponse.json({ ok: true, sales: salesWithUtilidad, total, page, pages: Math.ceil(total / limit) })
+  return NextResponse.json({
+    ok: true, sales: salesWithUtilidad, total, page, pages: Math.ceil(total / limit),
+    ...(coincidencias ? { productos_coincidentes: { unidades: Number(coincidencias._sum.quantity ?? 0), lineas: coincidencias._count._all } } : {}),
+  })
   } catch (e) {
     if (e instanceof TenantError) return NextResponse.json({ error: e.message }, { status: e.status })
     throw e

@@ -737,7 +737,7 @@ export const helpContent = {
     steps: [
       {
         title: 'Busca el ticket a revertir',
-        body:  'Busca la venta por número de ticket, fecha o cliente.',
+        body:  'En Historial de ventas escribe lo que recuerdes: el producto («cloudmonster black»), su SKU o código, el ticket, el cliente, su teléfono o cédula, o la referencia del pago. Si no aparece, toca «Buscar en todo el historial» (o el período «Todo»).',
       },
       {
         title: 'Selecciona los ítems a devolver',
@@ -753,6 +753,10 @@ export const helpContent = {
       },
     ],
     faqs: [
+      {
+        q: '¿Cómo encuentro en qué ticket se vendió un producto?',
+        a: 'En Historial de ventas escribe el nombre del producto (no hace falta completo ni en orden), su SKU o su código de barras. Salen las ventas que lo tienen y, arriba, cuántas unidades se vendieron en el período. Con «Todo» buscas en toda la historia del negocio.',
+      },
       {
         q: '¿Puedo devolver solo parte de una venta?',
         a: 'Sí. El flujo de 3 pasos te permite elegir exactamente qué ítems del ticket se devuelven, no la venta completa obligatoriamente.',

@@ -923,3 +923,19 @@
     margin-right: var(--space-2);
   }
 }
+
+/* Con búsqueda: cuántas unidades del producto buscado salieron (responde "¿cuántos se han vendido?"). */
+.coinciden {
+  display:     flex;
+  flex-wrap:   wrap;
+  align-items: center;
+  gap:         var(--space-2);
+  margin:      0 0 var(--space-3);
+  font-size:   var(--text-sm);
+  color:       var(--color-text-secondary);
+}
+.coinciden strong {
+  font-size:   var(--text-base);
+  color:       var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}

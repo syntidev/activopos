@@ -5,6 +5,7 @@ import { PIE_ACTIVOPOS } from '@/lib/print-settings'
 import { printSaleThermal } from '@/lib/thermal-print'
 import { buildWhatsAppMessage, isValidWaPhone, whatsappUrl } from '@/lib/whatsapp-message'
 import type { ThermalTicketData } from '@/types/thermal'
+import QRCode from 'qrcode'
 
 export type ComprobanteTicket = ThermalTicketData
 
@@ -82,6 +83,19 @@ function bs(n: number): string {
   return `Bs. ${i.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${d}`
 }
 
+/** QR de opinión del cliente al pie (Configuración › Opinión del cliente). */
+const QR_OPINION = 168
+const TEXTO_OPINION = '¿Cómo te atendimos? Escanea y opina'
+
+async function qrOpinion(path: string | null | undefined): Promise<HTMLCanvasElement | null> {
+  if (!path) return null
+  try {
+    const c = document.createElement('canvas')
+    await QRCode.toCanvas(c, `${window.location.origin}${path}`, { width: QR_OPINION, margin: 1, errorCorrectionLevel: 'M' })
+    return c
+  } catch { return null }
+}
+
 const LOGO_MAX_W = 240
 const LOGO_MAX_H = 96
 
@@ -98,7 +112,7 @@ function cargarLogo(url: string | null): Promise<HTMLImageElement | null> {
 
 /** Dibuja el comprobante en un canvas y lo devuelve como PNG. Marca del NEGOCIO: su logo arriba y su sitio al pie. */
 export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob> {
-  const logo = await cargarLogo(t.business.logo_url)
+  const [logo, qr] = await Promise.all([cargarLogo(t.business.logo_url), qrOpinion(t.sale.opinion_path)])
   const s = t.sale
   const rows: { left: string; right?: string; bold?: boolean; muted?: boolean; gap?: number }[] = [
     { left: t.business.name, bold: true },
@@ -150,7 +164,8 @@ export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob
   const logoH = logo ? Math.round(logo.naturalHeight * escala) : 0
   const logoBloque = logo ? logoH + 12 : 0
 
-  const height = PAD * 2 + logoBloque + rows.reduce((a, r) => a + LINE + (r.gap ?? 0), 0)
+  const qrBloque = qr ? LINE + 8 + QR_OPINION + 8 : 0
+  const height = PAD * 2 + logoBloque + rows.reduce((a, r) => a + LINE + (r.gap ?? 0), 0) + qrBloque
   const canvas = document.createElement('canvas')
   canvas.width = IMG_W
   canvas.height = height
@@ -174,6 +189,14 @@ export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob
       ctx.textAlign = 'right'
       ctx.fillText(r.right, IMG_W - PAD, y - 8)
     }
+  }
+  if (qr) {
+    y += LINE + 8
+    ctx.font = `700 20px ${FONT}`
+    ctx.fillStyle = INK
+    ctx.textAlign = 'center'
+    ctx.fillText(TEXTO_OPINION, IMG_W / 2, y - 8)
+    ctx.drawImage(qr, Math.round((IMG_W - QR_OPINION) / 2), y + 4, QR_OPINION, QR_OPINION)
   }
 
   return new Promise((resolve, reject) => {

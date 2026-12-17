@@ -149,6 +149,8 @@ const MESERO_ALLOWED: readonly OperadorRule[] = [
   { path: '/api/products/search', exact: true, methods: ['GET'] },
   { path: '', pattern: /^\/api\/products\/\d+\/variants$/, methods: ['GET'] },
   { path: '/api/pos/favoritos', exact: true, methods: ['GET'] },
+  // Opinión del cliente: "Pásale la tableta" tras el cobro de una cuenta (solo el token de una venta ya cobrada).
+  { path: '/api/opinion/token', exact: true, methods: ['GET'] },
 ]
 
 const RESTRICTED_ROLES: Record<string, { rules: readonly OperadorRule[]; home: string }> = {

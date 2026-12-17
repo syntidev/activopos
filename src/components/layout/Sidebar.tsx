@@ -39,6 +39,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   type LucideIcon,
+  MessageSquareHeart,
 } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { ADDON_DISPLAY, MODULE_DISPLAY } from '@/lib/plan-limits'
@@ -135,6 +136,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/caja',     icon: Calculator, label: 'Gestión de Caja', moduleKey: 'caja',     colorKey: 'caja' },
       { href: '/reportes', icon: BarChart2,  label: 'Reportes',        moduleKey: 'reportes', colorKey: 'caja', adminOnly: true },
+      // Opinión privada de los clientes (servicio F3). Solo admin: la API responde 403 a cajero y mesero.
+      { href: '/reportes/opiniones', icon: MessageSquareHeart, label: 'Opiniones', colorKey: 'caja', adminOnly: true },
       { href: '/metricas', icon: Target,     label: 'Métricas',        moduleKey: 'reportes', colorKey: 'caja', adminOnly: true },
     ],
   },
@@ -354,8 +357,10 @@ function NavContent({
               {visibleItems.map((item) => {
                 const Icon = item.icon
                 const isActive =
-                  pathname === item.href ||
-                  (item.href !== '/' && pathname.startsWith(item.href + '/'))
+                  (pathname === item.href ||
+                  (item.href !== '/' && pathname.startsWith(item.href + '/'))) &&
+                  // /reportes/opiniones: se marca solo el ítem más específico, no también Reportes.
+                  !visibleItems.some(o => o.href.length > item.href.length && o.href.startsWith(item.href + '/') && (pathname === o.href || pathname.startsWith(o.href + '/')))
 
                 return (
                   <li key={item.href}>

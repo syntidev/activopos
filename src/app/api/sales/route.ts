@@ -393,6 +393,15 @@ export async function POST(req: NextRequest) {
 
     const { rate } = await getActiveRate(session.businessId)
 
+    // Opinión del cliente (servicio F3): la cuenta del Modo Caja/mesero que se cobra deja en la venta su etiqueta y quién la
+    // abrió (interno, para el panel del dueño), y su id para que la tableta encuentre la venta. Siempre del propio negocio.
+    const atencion = body.draft_id != null
+      ? await prisma.sale.findFirst({
+          where:  { id: body.draft_id, business_id: session.businessId, status: 'draft' },
+          select: { id: true, draft_label: true, cashier_id: true },
+        })
+      : null
+
     const { sale, componentAlertIds } = await prisma.$transaction(async (tx) => {
       const productIds = body.items.map(i => i.product_id)
       const products = await tx.product.findMany({
@@ -617,6 +626,9 @@ export async function POST(req: NextRequest) {
           credit_days:        body.credit_days ?? null,
           credit_notes:       body.credit_notes ?? null,
           sold_at: body.status === 'paid' ? new Date() : null,
+          atencion_draft_id:  atencion?.id ?? null,
+          atencion_label:     atencion?.draft_label?.slice(0, 40) ?? null,
+          atendio_id:         atencion?.cashier_id ?? session.userId,
           items: { create: saleItems },
           ...(body.status === 'paid' && body.payments
             ? {

@@ -5,6 +5,7 @@ import type { ThermalTicketData } from '@/types/thermal'
 import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 import { marcaTicket } from '@/lib/marca-ticket'
 import { ticketQtyUnit } from '@/lib/printing/qty-unit'
+import { readOpinionSettings, rutaOpinionTicket } from '@/lib/opinion'
 
 type RouteContext = { params: { id: string } }
 
@@ -46,6 +47,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
           // Cliente elegido del listado: guarda client_id pero deja
           // client_name/client_phone en null en la venta.
           client:   { select: { name: true, phone: true } },
+          // Opinión del cliente: si ya opinó, el QR no se vuelve a imprimir.
+          opinion:  { select: { id: true } },
         },
       }),
       // Business es la raíz del tenant (no tiene business_id) → no se filtra.
@@ -135,6 +138,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         payments: sale.payments.map(p => ({ method: p.payment_method.name, amount_usd: Number(p.amount_usd) })),
         table: sale.table_order ? { label: sale.table_order.table?.label ?? '', waiter_name: sale.table_order.waiter?.name ?? null } : null,
         tips:  sale.tips.map(t => ({ method: methodName.get(t.payment_method_id) ?? '', amount_usd: Number(t.amount_usd), amount_bs: Number(t.amount_bs) })),
+        // QR de opinión (opcional por ajuste): la misma ruta para la térmica y el comprobante imagen.
+        opinion_path: rutaOpinionTicket(readOpinionSettings(business.settings), sale, sale.opinion !== null),
       },
     }
 

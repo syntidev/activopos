@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, X } from 'lucide-react'
+import { ArrowRight, TabletSmartphone, X } from 'lucide-react'
 import styles from './SuccessTicketPanel.module.css'
 import { buildWhatsAppMessage } from '@/lib/whatsapp-message'
 import { ComprobanteActions } from '@/components/comprobante/ComprobanteActions'
 import { PriceModeSwitch } from './PriceModeSwitch'
 import type { PriceMode } from '@/lib/pos'
+import { PasaTableta, pedirTokenOpinion } from '@/components/opinion/PasaTableta'
+import type { OpinionTokenRespuesta } from '@/types/opinion'
 
 type PosMode = 'ticket' | 'invoice'
 
@@ -66,6 +68,16 @@ function buildWhatsappMessage(sale: SaleSummary, businessName: string): string {
 
 export function SuccessTicketPanel({ sale, businessName, onClose }: Props) {
   const [posMode, setPosMode] = useState<PosMode>('ticket')
+  // Opinión del cliente: el botón solo aparece si el negocio la tiene activa y la venta está cobrada (el token ya viene listo).
+  const [opinion, setOpinion] = useState<OpinionTokenRespuesta | null>(null)
+  const [tableta, setTableta] = useState(false)
+
+  useEffect(() => {
+    if (sale.status !== 'paid') return
+    let vivo = true
+    void pedirTokenOpinion({ sale: sale.id }).then(r => { if (vivo) setOpinion(r) })
+    return () => { vivo = false }
+  }, [sale.id, sale.status])
 
   useEffect(() => {
     fetch('/api/config/business')
@@ -169,6 +181,13 @@ export function SuccessTicketPanel({ sale, businessName, onClose }: Props) {
               whatsappMensaje={buildWhatsappMessage(sale, businessName)}
             />
 
+            {opinion && (
+              <button type="button" className={styles.btnTableta} onClick={() => setTableta(true)} data-testid="pasa-tableta-abrir">
+                <TabletSmartphone size={16} strokeWidth={2} aria-hidden="true" />
+                <span>Pásale la tableta</span>
+              </button>
+            )}
+
             <button
               type="button"
               className={styles.btnNew}
@@ -181,6 +200,7 @@ export function SuccessTicketPanel({ sale, businessName, onClose }: Props) {
           </div>
         </motion.div>
       </motion.div>
+      {tableta && opinion && <PasaTableta datos={opinion} onCerrar={() => { setTableta(false); setOpinion(null) }} />}
     </AnimatePresence>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { LayoutList, Receipt, ShoppingBasket, Tablet, UtensilsCrossed } from 'lucide-react'
+import { LayoutList, Receipt, ShoppingBasket, Tablet, TabletSmartphone, UtensilsCrossed, X } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { agregarItem, agregarItemConVariante, calcularTotales, limpiarTicket, removeLine, updateLineQty } from '@/lib/pos'
 import type { ProductForPOS, TicketState } from '@/lib/pos'
@@ -17,6 +17,8 @@ import { CuentaMesero } from './CuentaMesero'
 import { ListaMesero } from './ListaMesero'
 import type { FiltroMesero } from './ListaMesero'
 import { useCuentasMesero } from './useCuentasMesero'
+import { PasaTableta, pedirTokenOpinion } from '@/components/opinion/PasaTableta'
+import type { OpinionTokenRespuesta } from '@/types/opinion'
 import s from '@/components/pos/cuentas/ModoCaja.module.css'
 import m from './Mesero.module.css'
 
@@ -57,10 +59,17 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
   const [conVariantes, setConVariantes] = useState<ProductForPOS | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  // Opinión del cliente: la cuenta que se acaba de cobrar ofrece "Pásale la tableta" (solo si el negocio la tiene activa).
+  const [cobrada, setCobrada] = useState<{ etiqueta: string; datos: OpinionTokenRespuesta } | null>(null)
+  const [tableta, setTableta] = useState(false)
 
   const cuentasApi = useCuentasMesero({
     rate,
-    onCerrada: etiqueta => toast(`${etiqueta} ya se cobró en caja`, 'info'),
+    onCerrada: (etiqueta, id) => {
+      toast(`${etiqueta} ya se cobró en caja`, 'info')
+      // Anulada en vez de cobrada, o ajuste apagado: el servidor responde 404 y no aparece nada.
+      void pedirTokenOpinion({ draft: Number(id) }).then(datos => { if (datos) setCobrada({ etiqueta, datos }) })
+    },
     onError:   mensaje => toast(mensaje, 'error'),
   })
   const { cuentas, selId, mutar } = cuentasApi
@@ -290,6 +299,20 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
         onSelect={onVariante}
       />
       {aviso && <div className={m.aviso} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
+      {cobrada && !tableta && (
+        <div className={m.opinion} role="status" data-testid="mesero-opinion">
+          <span className={m.opinionTexto}>{cobrada.etiqueta} ya se cobró</span>
+          {/* ui-ok: acción principal del aviso de cuenta cobrada (abre la opinión del cliente a pantalla completa) */}
+          <button type="button" className={m.opinionBoton} onClick={() => setTableta(true)} data-testid="mesero-pasa-tableta">
+            <TabletSmartphone size={18} aria-hidden="true" />Pásale la tableta
+          </button>
+          {/* ui-ok: cierra el aviso sin pedir opinión */}
+          <button type="button" className={m.opinionCerrar} onClick={() => setCobrada(null)} aria-label="Cerrar aviso">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {tableta && cobrada && <PasaTableta datos={cobrada.datos} onCerrar={() => { setTableta(false); setCobrada(null) }} />}
     </div>
   )
 }

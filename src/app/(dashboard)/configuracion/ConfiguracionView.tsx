@@ -22,6 +22,7 @@ import {
   Globe,
   BarChart3,
   CalendarDays,
+  MessageSquareHeart,
 } from 'lucide-react'
 import type { SessionUser } from '@/types'
 import { HelpButton } from '@/components/help/HelpButton'
@@ -46,11 +47,12 @@ import { TabCarta }           from './tabs/TabCarta'
 import { TabIdentidadWeb }    from './tabs/TabIdentidadWeb'
 import { TabSeoAnalitica }    from './tabs/TabSeoAnalitica'
 import { TabRestaurante }     from './tabs/TabRestaurante'
+import { TabOpinion }         from './tabs/TabOpinion'
 import type { ConfigSection } from '../restaurante/GuiaPrimerosPasos'
 import type { SalonSnapshot } from '@/types/restaurante'
 import { MODULE_DISPLAY } from '@/lib/plan-limits'
 
-type TabKey = 'evento' | 'seo' | 'identidad' | 'cobroprecios' | 'envios' | 'carta' | 'general' | 'empresa' | 'impresion' | 'cobros' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'kit200k' | 'usuarios' | 'modulos' | 'notificaciones' | 'plan' | 'restaurante'
+type TabKey = 'opinion' | 'evento' | 'seo' | 'identidad' | 'cobroprecios' | 'envios' | 'carta' | 'general' | 'empresa' | 'impresion' | 'cobros' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'kit200k' | 'usuarios' | 'modulos' | 'notificaciones' | 'plan' | 'restaurante'
 
 interface Tab {
   key: TabKey
@@ -65,6 +67,7 @@ const NEGOCIO_TABS: Tab[] = [
   { key: 'cobros',    label: 'Medios de Cobro', Icon: CreditCard },
   { key: 'cobroprecios', label: 'Cobro y precios', Icon: Wallet  },
   { key: 'envios',    label: 'Envíos',          Icon: Truck      },
+  { key: 'opinion',   label: 'Opinión del cliente', Icon: MessageSquareHeart },
 ]
 
 // Todo lo que forma la vitrina pública vive junto: texto+banners (Tema),
@@ -128,7 +131,8 @@ export function ConfiguracionView({
   restauranteEnabled, salon, restauranteFontClass, initialTab, initialSection,
 }: ConfiguracionViewProps) {
   const startTab: TabKey | null = initialTab === 'restaurante' && restauranteEnabled ? 'restaurante'
-    : initialTab === 'evento' && eventoEnabled ? 'evento' : null
+    : initialTab === 'evento' && eventoEnabled ? 'evento'
+    : initialTab === 'opinion' ? 'opinion' : null
   const [activeTab, setActiveTab] = useState<TabKey>(startTab ?? 'general')
   // Móvil: 'menu' = lista de grupos; 'tab' = contenido de la opción elegida (con "Volver"). En escritorio se ven ambos y esto no aplica.
   const [vista, setVista] = useState<'menu' | 'tab'>(startTab ? 'tab' : 'menu')
@@ -202,6 +206,7 @@ export function ConfiguracionView({
         {activeTab === 'cobros'         && <TabCobros         businessId={session.businessId} />}
         {activeTab === 'cobroprecios'   && <TabCobroPrecios   businessId={session.businessId} />}
         {activeTab === 'envios'         && <TabEnvios         businessId={session.businessId} />}
+        {activeTab === 'opinion'        && <TabOpinion />}
         {activeTab === 'carta'          && isCarta && <TabCarta />}
         {activeTab === 'tema'           && !isCarta && <TabTema          businessId={session.businessId} />}
         {activeTab === 'landing'     && landingSectionsEnabled && <TabLanding     businessId={session.businessId} />}

@@ -20,7 +20,7 @@ export type PrintLine =
   // big = doble ancho y alto (GS ! 0x11): en esa letra caben la mitad de columnas.
   | { kind: 'text'; text: string; bold?: boolean; align?: 'left' | 'center'; big?: boolean }
   | { kind: 'logo' }
-  | { kind: 'qr'; data: string }
+  | { kind: 'qr'; data: string; label?: string }
 
 /** Imagen monocroma ya rasterizada (GS v 0): 1 bit por punto, filas de ceil(width/8) bytes. */
 export interface RasterImage {
@@ -100,7 +100,12 @@ export interface SaleLayoutOptions {
   catalogUrl?: string | null
   /** Copia de un ticket ya impreso: sale "REIMPRESIÓN" arriba. */
   reimpresion?: boolean
+  /** URL absoluta de la opinión del cliente (Configuración › Opinión del cliente, QR en el ticket). null = no se imprime. */
+  opinionUrl?: string | null
 }
+
+/** Texto corto sobre el QR de opinión (sin acentos raros: sale igual en cualquier térmica). */
+export const TEXTO_QR_OPINION = 'Como te atendimos? Opina aqui:'
 
 /** Encabezado de toda copia (comanda, cuenta o ticket): nadie confunde una copia con el original. */
 export const REIMPRESION = 'REIMPRESIÓN'
@@ -194,7 +199,11 @@ export function layoutSaleTicket(
   if (b.footer) for (const l of wrap(sanitize(b.footer), cols)) L.push(txt(l, false, 'center'))
   if (p.show_catalog_qr && opts.catalogUrl) {
     L.push(txt('Nuestro catalogo:', false, 'center'))
-    L.push({ kind: 'qr', data: opts.catalogUrl })
+    L.push({ kind: 'qr', data: opts.catalogUrl, label: 'catalogo' })
+  }
+  if (opts.opinionUrl) {
+    L.push(txt(TEXTO_QR_OPINION, false, 'center'))
+    L.push({ kind: 'qr', data: opts.opinionUrl, label: 'opinion' })
   }
   L.push(txt('Documento no fiscal', true, 'center'))
   L.push(txt('Gracias por su compra!', false, 'center'))
@@ -269,7 +278,7 @@ export function renderPreview(lines: PrintLine[], paper: ThermalPaper): string {
   const centered = (s: string, big = false): string => ' '.repeat(Math.max(0, Math.floor((cols - s.length * (big ? 2 : 1)) / 2))) + s
   return lines.map(l => {
     if (l.kind === 'logo') return centered('[ LOGO ]')
-    if (l.kind === 'qr')   return centered('[ QR catalogo ]')
+    if (l.kind === 'qr')   return centered(`[ QR ${l.label ?? ''} ]`.replace('  ', ' '))
     return l.align === 'center' ? centered(l.text, l.big) : l.text
   }).join('\n')
 }

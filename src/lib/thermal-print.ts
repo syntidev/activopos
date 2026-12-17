@@ -40,11 +40,12 @@ export async function printSaleThermal(saleId: number, opts: { auto?: boolean; r
     const catalogUrl = ticket.business.site_custom && ticket.business.site
       ? `https://${ticket.business.site}`
       : ticket.business.catalog_slug ? `${window.location.origin}/catalogo/${ticket.business.catalog_slug}` : null
+    const opinionUrl = ticket.sale.opinion_path ? `${window.location.origin}${ticket.sale.opinion_path}` : null
     const logo = ticket.print.show_logo && ticket.business.logo_url
       ? await loadLogoRaster(ticket.business.logo_url, LOGO_WIDTH[paper])
       : null
 
-    const bytes = encodeTicket(layoutSaleTicket(ticket, paper, { catalogUrl, reimpresion: opts.reimpresion }), {
+    const bytes = encodeTicket(layoutSaleTicket(ticket, paper, { catalogUrl, reimpresion: opts.reimpresion, opinionUrl }), {
       codepage: ticket.print.codepage, openDrawer: ticket.print.open_drawer, logo,
     })
     const result = await printBytes(settings.printer, toBase64(bytes))

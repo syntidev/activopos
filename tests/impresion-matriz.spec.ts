@@ -5,7 +5,7 @@
  * Si un interruptor se agrega o deja de respetarse, esta prueba falla.
  */
 import { test, expect } from '@playwright/test'
-import { layoutSaleTicket, renderPreview, colsForPaper } from '../src/lib/printing/escpos'
+import { layoutSaleTicket, renderPreview, colsForPaper, encodeTicket, TEXTO_QR_OPINION } from '../src/lib/printing/escpos'
 import { layoutCuenta } from '../src/lib/printing/comanda-layout'
 import { DEFAULT_PRINT_SETTINGS, type ThermalPaper, type ThermalTicketData, type ThermalTicketFlags } from '../src/types/thermal'
 import type { CuentaImpresion } from '../src/types/comanda'
@@ -63,6 +63,27 @@ for (const paper of PAPELES) {
       expect(txt, caso).toContain('Documento no fiscal')
       // Nada se sale del papel.
       for (const l of txt.split('\n')) expect(l.length, `${caso} línea larga: «${l}»`).toBeLessThanOrEqual(cols)
+    }
+  })
+
+  test(`ticket de venta ${paper}: QR de opinión del cliente según ajuste × simple`, () => {
+    const cols = colsForPaper(paper)
+    const url = 'https://activopos.com/opina/2n.tdx9xs.q.AbCdEfGhIjKlMnOpQrStUv'
+    for (const ticket_simple of bool) for (const conQr of bool) {
+      const L = layoutSaleTicket(venta({}, { ticket_simple }, null), paper, { opinionUrl: conQr ? url : null })
+      const txt = renderPreview(L, paper)
+      const caso = JSON.stringify({ paper, ticket_simple, conQr })
+      expect(txt.includes(TEXTO_QR_OPINION), caso).toBe(conQr)
+      expect(txt.includes('[ QR opinion ]'), caso).toBe(conQr)
+      expect(L.filter(l => l.kind === 'qr' && l.data === url).length, caso).toBe(conQr ? 1 : 0)
+      // El QR no cambia nada de lo demás: totales y pie siguen.
+      expect(txt, caso).toContain('TOTAL $:')
+      expect(txt, caso).toContain('Powered by ActivoPOS.com')
+      for (const l of txt.split('\n')) expect(l.length, `${caso} línea larga: «${l}»`).toBeLessThanOrEqual(cols)
+      // Bytes ESC/POS: el QR nativo (GS ( k) solo si el ajuste lo pide.
+      const bytes = Array.from(encodeTicket(L, { codepage: 'ascii', openDrawer: false }))
+      const gsk = bytes.some((b, i) => b === 0x1D && bytes[i + 1] === 0x28 && bytes[i + 2] === 0x6B)
+      expect(gsk, caso).toBe(conQr)
     }
   })
 

@@ -1,12 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { LayoutList, Receipt, ShoppingBasket, Tablet, UtensilsCrossed } from 'lucide-react'
+import { BellRing, LayoutList, Plus, Receipt, ShoppingBasket, Tablet, UtensilsCrossed } from 'lucide-react'
 import { useToast } from '@/components/ui'
 import { agregarItem, agregarItemConVariante, calcularTotales, limpiarTicket, removeLine, updateLineQty } from '@/lib/pos'
 import type { ProductForPOS, TicketState } from '@/lib/pos'
 import { minutosDesde } from '@/lib/pos-modo-cuentas'
-import { formatUsd } from '@/lib/restaurante'
+import { formatBs, formatUsd } from '@/lib/restaurante'
+import { firmaCuenta } from '@/hooks/useDraftTabs'
+import type { CuentaServicio } from '@/lib/servicio/motor'
+import { AntonioTarjeta } from '@/components/pos/servicio/AntonioTarjeta'
+import { ChecklistServicio } from '@/components/pos/servicio/ChecklistServicio'
+import { useServicio } from '@/components/pos/servicio/useServicio'
 import { ProductosCaja } from '@/components/pos/cuentas/ProductosCaja'
 import { NuevaCuenta } from '@/components/pos/cuentas/NuevaCuenta'
 import { useComanda } from '@/components/pos/cuentas/useComanda'
@@ -79,6 +84,33 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
   // Cada lectura del salón relee también la comanda de la cuenta abierta (la caja pudo marchar o anular lo marchado).
   const recargarComanda = comanda.recargar
   useEffect(() => { if (cuentasApi.version > 0) void recargarComanda() }, [cuentasApi.version, recargarComanda])
+
+  /* ── Servicio (Antonio): el motor ve todas las cuentas del salón; la marcha se conoce de la cuenta abierta ── */
+  // Última marcha conocida por cuenta. Solo cambia cuando cambia la hora de la comanda (no al cambiar de cuenta: en ese
+  // instante la comanda todavía es la de la anterior).
+  const [marchas, setMarchas] = useState<Record<string, number>>({})
+  const selVivo = useRef(selId)
+  selVivo.current = selId
+  useEffect(() => {
+    const id = selVivo.current
+    const at = comanda.ultimaAt ? Date.parse(comanda.ultimaAt) : NaN
+    if (id && Number.isFinite(at)) setMarchas(prev => (prev[id] === at ? prev : { ...prev, [id]: at }))
+  }, [comanda.ultimaAt])
+  // Antonio habla de TUS mesas (las que abriste) y de la que tienes abierta en pantalla: las de otro mesero no te avisan.
+  const cuentasServicio: CuentaServicio[] = useMemo(() => cuentas.filter(c => c.abiertaPor?.id === usuario.id || c.id === selId).map(c => ({
+    id: c.id, etiqueta: c.etiqueta, creada: c.creada, productos: c.ticket.items.map(i => i.product_id),
+    firma: firmaCuenta(c.ticket), pideCuenta: !!c.pideCuenta, marchadaAt: marchas[c.id] ?? null,
+  })), [cuentas, marchas, usuario.id, selId])
+  const servicio = useServicio(cuentasServicio, selId)
+  // Una cuenta que sale del salón es una cuenta cobrada en la caja: Antonio puede recordar la despedida.
+  const antes = useRef<Map<string, string> | null>(null)
+  const registrarCobrada = servicio.cobrada
+  useEffect(() => {
+    if (cuentasApi.cargando) return
+    const ahoraIds = new Map(cuentas.filter(c => c.abiertaPor?.id === usuario.id).map(c => [c.id, c.etiqueta]))
+    antes.current?.forEach((etiqueta, id) => { if (!ahoraIds.has(id)) registrarCobrada(id, etiqueta) })
+    antes.current = ahoraIds
+  }, [cuentas, cuentasApi.cargando, registrarCobrada, usuario.id])
 
   useEffect(() => {
     const t = setInterval(() => setAhora(new Date()), RELOJ_MS)
@@ -177,6 +209,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
       data-shell={shellPropio ? 'mesero' : 'panel'}
       data-vista={vista}
       data-drawer={drawer ? '1' : '0'}
+      data-cuenta={actual ? '1' : '0'}
       data-testid="modo-mesero"
       aria-busy={ocupado}
     >
@@ -191,9 +224,29 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
           {/* El rol mesero ya lo lee en la cabecera de su shell (MeseroShell); admin y cajero, aquí. */}
           <span>{MODO_MESERO_INFO.encabezado}{!shellPropio && <span className={m.lema}>{` — ${MODO_MESERO_INFO.lema}`}</span>}</span>
         </span>
-        <p className={s.negocio}>{negocio}</p>
+        <p className={m.negocio} title="Modo mesero"><Tablet size={16} aria-hidden="true" className={m.negocioIcono} /><span>{negocio}</span></p>
         <span className={m.barraDerecha}>
-          {actual ? <span className={m.barraCuenta} data-testid="mesero-barra-cuenta">{actual.etiqueta}</span> : <span>Sin cuenta abierta</span>}
+          {actual ? (
+            // ui-ok: la cuenta abierta en la barra (mesa y total); en el teléfono lleva a la vista de la cuenta
+            <button type="button" className={m.barraCuenta} onClick={() => setVista('cuenta')} data-testid="mesero-barra-cuenta" aria-label={`${actual.etiqueta}, total ${formatUsd(totals.total_usd)}`}>
+              <span className={m.barraMesa}>{actual.etiqueta}</span>
+              <span className={m.barraTotal}>
+                <span className={m.barraUsd}>{formatUsd(totals.total_usd)}</span>
+                <span className={m.barraBs}>{formatBs(totals.total_bs)}</span>
+              </span>
+            </button>
+          ) : (
+            // ui-ok: atajo "Nueva cuenta" en la barra cuando no hay ninguna abierta
+            <button type="button" className={m.barraNueva} onClick={abrirNueva} data-testid="mesero-barra-nueva">
+              <Plus size={18} aria-hidden="true" />Nueva cuenta
+            </button>
+          )}
+          {servicio.apagadoPorMi && (
+            // ui-ok: vuelve a encender a Antonio para este usuario (pastilla de la barra)
+            <button type="button" className={m.barraAntonio} onClick={() => { void servicio.preferencia(true) }} data-testid="antonio-encender" aria-label="Encender a Antonio">
+              <BellRing size={16} aria-hidden="true" /><span className={m.ocultableVertical}>Antonio</span>
+            </button>
+          )}
           <span className={m.ocultableVertical}>Tasa {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           <HelpButton module="mesero" variante="barra" />
         </span>
@@ -225,7 +278,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
         </section>
 
         <section className={`${s.columna} ${m.productos}`} aria-label="Productos">
-          <ProductosCaja ref={buscarRef} rate={rate} mode={ticket.price_mode} puedeFijar={false} onProducto={onProducto} onExtra={onExtra} />
+          <ProductosCaja ref={buscarRef} rate={rate} mode={ticket.price_mode} puedeFijar={false} onProducto={onProducto} onExtra={onExtra} grillaClassName={m.grilla} />
         </section>
 
         <section className={`${s.columna} ${m.cuentaCol}`} aria-label="Cuenta abierta" data-testid="mesero-panel-cuenta">
@@ -246,6 +299,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               onMarchar={() => { void marchar() }}
               onPedirCuenta={pide => { void pedirCuenta(pide) }}
               ocupado={ocupado}
+              servicio={<ChecklistServicio items={servicio.checklist} onMarcar={i => servicio.marcar(i.ritual)} />}
             />
           ) : (
             <div className={m.sinCuenta}>
@@ -295,6 +349,21 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
         mode={ticket.price_mode}
         rate={rate}
         onSelect={onVariante}
+      />
+      <AntonioTarjeta
+        tip={servicio.tip}
+        rate={rate}
+        mode={ticket.price_mode}
+        donde="mesero"
+        onHecho={servicio.hecho}
+        onAhoraNo={servicio.ahoraNo}
+        onApagar={() => { void servicio.preferencia(false) }}
+        onAgregar={(p, tip) => {
+          // Solo en la cuenta de la tarjeta: si el mesero está en otra, primero se abre aquella.
+          if (tip.cuentaId !== selId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
+          onProducto(p)
+          servicio.hecho(tip)
+        }}
       />
       {aviso && <div className={m.aviso} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
     </div>

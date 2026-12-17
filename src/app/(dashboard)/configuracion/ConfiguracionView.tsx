@@ -20,6 +20,8 @@ import { TabTema }            from './tabs/TabTema'
 import { TabEquipo }          from './tabs/TabEquipo'
 import { TabModulos }         from './tabs/TabModulos'
 import { TabNotificaciones }  from './tabs/TabNotificaciones'
+import { TabServicio }        from './tabs/TabServicio'
+import { TabOpinion }         from './tabs/TabOpinion'
 import { TabCobros }          from './tabs/TabCobros'
 import { TabCobroPrecios }    from './tabs/TabCobroPrecios'
 import { TabPlan }            from './tabs/TabPlan'
@@ -241,6 +243,8 @@ export function ConfiguracionView({ session, salon, restauranteFontClass, initia
             {seccion.id === 'plan'           && <TabPlan businessId={session.businessId} />}
             {seccion.id === 'modulos'        && <TabModulos businessId={session.businessId} canManageRestaurante={esAdmin} restauranteEnabled={f.restauranteEnabled} />}
             {seccion.id === 'notificaciones' && <TabNotificaciones businessId={session.businessId} />}
+            {seccion.id === 'servicio'       && <TabServicio />}
+            {seccion.id === 'opinion'        && <TabOpinion />}
           </GuardadoSeccion>
         </div>
       </div>

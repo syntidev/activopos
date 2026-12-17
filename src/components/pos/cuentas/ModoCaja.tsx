@@ -23,6 +23,11 @@ import { SepararCaja } from './SepararCaja'
 import { NuevaCuenta } from './NuevaCuenta'
 import type { CuentaFila, Seleccion } from './tipos'
 import { HelpButton } from '@/components/help/HelpButton'
+import { firmaCuenta } from '@/hooks/useDraftTabs'
+import type { CuentaServicio } from '@/lib/servicio/motor'
+import { AntonioTarjeta } from '@/components/pos/servicio/AntonioTarjeta'
+import { ChecklistServicio } from '@/components/pos/servicio/ChecklistServicio'
+import { useServicio } from '@/components/pos/servicio/useServicio'
 import s from './ModoCaja.module.css'
 
 /* ── Etiqueta de la cuenta en "Cobradas hoy" ──────────────────────────────────────────────────────────
@@ -205,6 +210,36 @@ export function ModoCaja(props: ModoCajaProps) {
   const modoMesero = datos?.modo_mesero === true
   useEffect(() => { if (modoMesero) void releerCuentas() }, [drafts.activeId, modoMesero, releerCuentas])
 
+  /* ── Servicio (Antonio): solo las cuentas del salón (con etiqueta); la marcha se conoce de la cuenta activa ── */
+  const [marchas, setMarchas] = useState<Record<string, number>>({})
+  const activaViva = useRef(drafts.activeId)
+  activaViva.current = drafts.activeId
+  useEffect(() => {
+    const id = activaViva.current
+    const at = comanda.ultimaAt ? Date.parse(comanda.ultimaAt) : NaN
+    if (Number.isFinite(at)) setMarchas(prev => (prev[id] === at ? prev : { ...prev, [id]: at }))
+  }, [comanda.ultimaAt])
+  // Las mesas que lleva un mesero en su tableta le avisan a él; la caja recibe las suyas y la que tiene abierta.
+  const cuentasServicio: CuentaServicio[] = useMemo(() => drafts.tabs.filter(t => t.named && (t.abiertaPor?.rol !== 'mesero' || t.id === drafts.activeId)).map(t => {
+    const snap = t.id === drafts.activeId ? ticket : t.snapshot
+    return {
+      id: t.id, etiqueta: t.label, creada: t.createdAt ?? null, productos: snap.items.map(i => i.product_id),
+      firma: firmaCuenta(snap), pideCuenta: !!t.pideCuenta, marchadaAt: marchas[t.id] ?? null,
+    }
+  }), [drafts.tabs, drafts.activeId, ticket, marchas])
+  const servicio = useServicio(cuentasServicio, drafts.activeId)
+  // Una cuenta del salón que desaparece se cobró (o la cerró otra pantalla): Antonio puede recordar la despedida.
+  // Las que anula ESTA caja no cuentan (no hubo cliente que despedir).
+  const anuladas = useRef(new Set<string>())
+  const salonAntes = useRef<Map<string, string> | null>(null)
+  const registrarCobrada = servicio.cobrada
+  useEffect(() => {
+    if (drafts.loading) return
+    const ahoraIds = new Map(drafts.tabs.filter(t => t.named && t.abiertaPor?.rol !== 'mesero').map(t => [t.id, t.label]))
+    salonAntes.current?.forEach((etiqueta, id) => { if (!ahoraIds.has(id) && !anuladas.current.has(id)) registrarCobrada(id, etiqueta) })
+    salonAntes.current = ahoraIds
+  }, [drafts.tabs, drafts.loading, registrarCobrada])
+
   /** La comanda lleva la etiqueta grande (Mesa 4 / Llevar · Dani): sin etiqueta, primero se nombra la cuenta. */
   const marchar = (): void => {
     if (etiquetaActiva === null) { setEditando(true); setErrorEtiqueta('Ponle una etiqueta antes de marchar: mesa, nombre o «Para llevar».'); return }
@@ -372,6 +407,7 @@ export function ModoCaja(props: ModoCajaProps) {
   }
 
   const anular = async (): Promise<void> => {
+    anuladas.current.add(drafts.activeId)
     await props.onAnular(comanda.hayMarchado ? comanda.anularMarchado : undefined)
     setIrVacia(true)
   }
@@ -500,6 +536,7 @@ export function ModoCaja(props: ModoCajaProps) {
               comanda={comanda}
               onMarchar={marchar}
               onDividir={() => { void abrirSeparar() }}
+              servicio={etiquetaActiva !== null ? <ChecklistServicio items={servicio.checklist} onMarcar={i => servicio.marcar(i.ritual)} /> : null}
             />
           )}
         </section>
@@ -542,6 +579,20 @@ export function ModoCaja(props: ModoCajaProps) {
           soloPartes={ticket.items.reduce((a, i) => a + (i.sale_mode === 'weight' ? 1 : i.quantity), 0) < 2}
         />
       )}
+      <AntonioTarjeta
+        tip={servicio.tip}
+        rate={rate}
+        mode={mode}
+        donde="caja"
+        onHecho={servicio.hecho}
+        onAhoraNo={servicio.ahoraNo}
+        onApagar={() => { void servicio.preferencia(false) }}
+        onAgregar={(p, tip) => {
+          if (tip.cuentaId !== drafts.activeId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
+          onProducto(p)
+          servicio.hecho(tip)
+        }}
+      />
       {(ocupado || preparandoSeparar) && <div className={s.bloqueo} aria-hidden="true" />}
       {aviso && vista === 'productos' && <div className={s.avisoAgregado} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
       {props.children}

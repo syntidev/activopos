@@ -1,0 +1,36 @@
+/* Configuración › Servicio (Antonio). Una tarjeta por sección (Seccion); dentro, solo espacio y separadores. */
+
+.tab { display: flex; flex-direction: column; min-width: 0; }
+.cargando, .vacio { margin: 0; font-size: var(--text-sm); color: var(--color-text-secondary); }
+
+.tiempos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+
+.rituales { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ritual {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: var(--border-width-thin) solid var(--color-border-subtle);
+}
+.ritual:first-child { border-top: 0; padding-top: 0; }
+.ritual[data-activo='0'] .ritualTexto,
+.ritual[data-activo='0'] .ritualMomento { opacity: 0.6; }
+.ritualTexto, .ritualMomento { min-width: 0; }
+.ritualAcciones { display: flex; align-items: center; gap: var(--space-1); }
+.ritualAcciones > button:first-child { width: auto; margin-right: var(--space-2); }
+
+.botones { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+.categorias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+
+@media (max-width: 1023px) {
+  .ritual { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ritualTexto { grid-column: 1 / -1; }
+}
+@media (max-width: 639px) {
+  .tiempos, .categorias { grid-template-columns: minmax(0, 1fr); }
+  .ritual { grid-template-columns: minmax(0, 1fr); }
+  .ritualAcciones { flex-wrap: wrap; }
+}

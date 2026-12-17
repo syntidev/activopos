@@ -1,0 +1,165 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ID_QUIETA, aplica, anotarMostrado, memoriaVacia, observar, registrarCobrada, reglasDe, resolver, siguienteTip } from '@/lib/servicio/motor'
+import type { CuentaServicio, Tip } from '@/lib/servicio/motor'
+import type { CheckDTO, EstadoCheck, RitualDTO, ServicioContexto } from '@/types/servicio'
+
+/**
+ * Antonio en una pantalla de cuentas (/mesero o Modo Caja): carga el contexto del negocio, observa las cuentas, pide al
+ * motor UNA tarjeta a la vez y guarda en el servidor lo que el equipo marca (Hecho / Ahora no). Nunca bloquea: si la red
+ * falla, la tarjeta se cierra igual y el servicio sigue.
+ */
+
+/** Cada cuánto se reevalúa (minutos tras marchar, mesa quieta). */
+const TICK_MS = 5_000
+/** El contexto (rituales, sugerencias, stock) se relee cada 5 min. */
+const CONTEXTO_MS = 5 * 60_000
+/** Una tarjeta sin tocar se aparta sola al minuto (no se guarda nada). */
+const AUTOCIERRE_MS = 60_000
+
+export type EstadoRitual = EstadoCheck | 'ahora' | 'luego'
+export interface ItemChecklist { ritual: RitualDTO; estado: EstadoRitual; quien: string | null; hora: string | null }
+
+export interface ServicioUi {
+  activo:       boolean
+  apagadoPorMi: boolean
+  tip:          Tip | null
+  checklist:    ItemChecklist[]
+  hecho:        (tip: Tip) => void
+  ahoraNo:      (tip: Tip) => void
+  /** Desde el checklist de la cuenta abierta: marca el ritual como hecho. */
+  marcar:       (ritual: RitualDTO) => void
+  /** El usuario apaga (o vuelve a encender) a Antonio para sí mismo. */
+  preferencia:  (activo: boolean) => Promise<void>
+  /** La cuenta se cobró o se cerró: puede salir la despedida. */
+  cobrada:      (id: string, etiqueta: string) => void
+}
+
+const reglaDeCheck = (c: CheckDTO): string | null => (c.ritual_id !== null ? `r:${c.ritual_id}` : c.momento === 'quieta' ? ID_QUIETA : null)
+const horaCorta = (iso: string): string => new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', hour12: false })
+
+export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null): ServicioUi {
+  const [ctx, setCtx] = useState<ServicioContexto | null>(null)
+  const [tip, setTip] = useState<Tip | null>(null)
+  const [checks, setChecks] = useState<CheckDTO[]>([])
+  const [ahora, setAhora] = useState(() => Date.now())
+  const mem = useRef(memoriaVacia())
+  const vivo = useRef({ cuentas, ctx })
+  vivo.current = { cuentas, ctx }
+
+  const cargarContexto = useCallback(async (): Promise<void> => {
+    try {
+      const r = await fetch('/api/servicio/contexto', { cache: 'no-store' })
+      if (r.ok) setCtx(await r.json() as ServicioContexto)
+    } catch { /* sin red: Antonio espera al próximo ciclo */ }
+  }, [])
+
+  useEffect(() => {
+    void cargarContexto()
+    const t = setInterval(() => { void cargarContexto() }, CONTEXTO_MS)
+    const reloj = setInterval(() => setAhora(Date.now()), TICK_MS)
+    return () => { clearInterval(t); clearInterval(reloj) }
+  }, [cargarContexto])
+
+  const reglas = useMemo(() => reglasDe(ctx?.rituales ?? []), [ctx])
+  const activo = ctx?.activo === true
+
+  // Checklist del servidor de las cuentas a la vista (otra tableta pudo marcar algo): se relee al cambiar el conjunto.
+  const ids = useMemo(() => cuentas.map(c => c.id).filter(id => /^\d+$/.test(id)).sort().join(','), [cuentas])
+  useEffect(() => {
+    if (!activo || !ids) return
+    let vigente = true
+    fetch(`/api/servicio/checks?cuenta=${ids}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() as Promise<{ checks: CheckDTO[] }> : null))
+      .then(d => {
+        if (!d || !vigente) return
+        const t = Date.now()
+        for (const c of d.checks) { const r = reglaDeCheck(c); if (r) resolver(mem.current, String(c.cuenta_id), [r], t) }
+        setChecks(d.checks)
+      })
+      .catch(() => { /* sin red: se queda lo local */ })
+    return () => { vigente = false }
+  }, [activo, ids])
+
+  // Observa las cuentas y, si no hay tarjeta a la vista, pide la siguiente (máx. 1 visible).
+  useEffect(() => {
+    if (!ctx) return
+    const t = Date.now()
+    observar(mem.current, cuentas, t)
+    if (tip || !ctx.activo) return
+    const siguiente = siguienteTip(ctx, reglas, cuentas, mem.current, t, abiertaId)
+    if (!siguiente) return
+    anotarMostrado(mem.current, siguiente, t)
+    setTip(siguiente)
+  }, [ctx, reglas, cuentas, abiertaId, ahora, tip])
+
+  useEffect(() => {
+    if (!tip) return
+    const t = setTimeout(() => setTip(actual => (actual?.clave === tip.clave ? null : actual)), AUTOCIERRE_MS)
+    return () => clearTimeout(t)
+  }, [tip])
+
+  const guardar = useCallback((cuentaId: string, etiqueta: string, ritual: { ritualId: number | null; texto: string; momento: RitualDTO['momento'] }, estado: EstadoCheck): void => {
+    const id = Number(cuentaId)
+    if (!Number.isInteger(id) || id <= 0) return
+    const local: CheckDTO = {
+      cuenta_id: id, ritual_id: ritual.ritualId, ritual_texto: ritual.texto, momento: ritual.momento, estado, usuario: 'Tú', created_at: new Date().toISOString(),
+    }
+    setChecks(prev => {
+      const previo = prev.find(c => c.cuenta_id === id && c.ritual_id !== null && c.ritual_id === ritual.ritualId)
+      if (previo?.estado === 'hecho' && estado === 'omitido') return prev // "Hecho" gana (igual que el servidor)
+      return [...prev.filter(c => c !== previo), local]
+    })
+    void fetch('/api/servicio/checks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cuenta_id: id, cuenta_etiqueta: etiqueta.slice(0, 60), ritual_id: ritual.ritualId, ritual_texto: ritual.texto, momento: ritual.momento, estado }),
+    }).catch(() => { /* sin red: la marca queda solo en esta pantalla */ })
+  }, [])
+
+  const cerrar = (t: Tip, estado: EstadoCheck): void => {
+    setTip(actual => (actual?.clave === t.clave ? null : actual))
+    guardar(t.cuentaId, t.etiqueta, { ritualId: t.regla.ritualId, texto: t.regla.texto, momento: t.regla.momento }, estado)
+  }
+
+  const marcar = (ritual: RitualDTO): void => {
+    if (!abiertaId) return
+    const c = cuentas.find(x => x.id === abiertaId)
+    if (!c) return
+    resolver(mem.current, abiertaId, [`r:${ritual.id}`], Date.now())
+    if (tip?.cuentaId === abiertaId && tip.regla.ritualId === ritual.id) setTip(null)
+    guardar(abiertaId, c.etiqueta, { ritualId: ritual.id, texto: ritual.texto, momento: ritual.momento }, 'hecho')
+  }
+
+  const preferencia = async (encender: boolean): Promise<void> => {
+    if (!encender) setTip(null)
+    setCtx(prev => (prev ? { ...prev, activo: encender && (prev.activo || prev.apagadoPorMi), apagadoPorMi: !encender } : prev))
+    try {
+      await fetch('/api/servicio/preferencia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activo: encender }) })
+    } finally {
+      void cargarContexto()
+    }
+  }
+
+  const cobrada = useCallback((id: string, etiqueta: string): void => {
+    registrarCobrada(mem.current, id, etiqueta, Date.now())
+    setAhora(Date.now())
+  }, [])
+
+  // Checklist de la cuenta abierta: cada ritual con su estado (hecho / ahora no / toca ahora / más adelante).
+  const abierta = abiertaId ? cuentas.find(c => c.id === abiertaId) ?? null : null
+  const checklist: ItemChecklist[] = !ctx?.activo || !abierta ? [] : ctx.rituales.map(r => {
+    const marca = checks.filter(c => String(c.cuenta_id) === abierta.id && c.ritual_id === r.id)
+      .sort((a, b) => (a.estado === 'hecho' ? -1 : 1) - (b.estado === 'hecho' ? -1 : 1))[0]
+    if (marca) return { ritual: r, estado: marca.estado, quien: marca.usuario, hora: horaCorta(marca.created_at) }
+    const regla = reglas.find(x => x.ritualId === r.id)
+    const m = mem.current.cuentas[abierta.id]
+    const ya = !!regla && !!m && aplica(regla, abierta, m, ctx, ahora)
+    return { ritual: r, estado: ya ? 'ahora' : 'luego', quien: null, hora: null }
+  })
+
+  return {
+    activo, apagadoPorMi: ctx?.apagadoPorMi === true, tip, checklist,
+    hecho: t => cerrar(t, 'hecho'), ahoraNo: t => cerrar(t, 'omitido'), marcar, preferencia, cobrada,
+  }
+}

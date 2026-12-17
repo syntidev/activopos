@@ -93,6 +93,7 @@ const ADMIN_ONLY = [
   '/inventario',
   '/reservas',
   '/api/reservas',
+  '/api/servicio/config',
 ]
 
 // Rol restringido `operador_reservas`: a diferencia de cashier (que solo pierde
@@ -149,6 +150,10 @@ const MESERO_ALLOWED: readonly OperadorRule[] = [
   { path: '/api/products/search', exact: true, methods: ['GET'] },
   { path: '', pattern: /^\/api\/products\/\d+\/variants$/, methods: ['GET'] },
   { path: '/api/pos/favoritos', exact: true, methods: ['GET'] },
+  // Servicio inteligente (Antonio): contexto del motor, checklist de la cuenta y apagarlo para sí mismo. NO la configuración.
+  { path: '/api/servicio/contexto', exact: true, methods: ['GET'] },
+  { path: '/api/servicio/checks', exact: true, methods: ['GET', 'POST'] },
+  { path: '/api/servicio/preferencia', exact: true, methods: ['POST'] },
 ]
 
 const RESTRICTED_ROLES: Record<string, { rules: readonly OperadorRule[]; home: string }> = {

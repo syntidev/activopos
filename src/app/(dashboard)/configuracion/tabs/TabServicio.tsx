@@ -1,0 +1,246 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, ConciergeBell, ListChecks, Plus, Shapes, Trash2, Users, Wand2 } from 'lucide-react'
+import { BarraGuardar, Button, Campo, FilaSwitch, Seccion, useToast } from '@/components/ui'
+import {
+  CHEQUEO_MIN, MOMENTOS, MOMENTO_ETIQUETA, PLANTILLA_COMIDA, QUIETA_MIN, RITUALES_MAX, TEXTO_MAX, TIPOS_CATEGORIA,
+  TIPO_CATEGORIA_ETIQUETA, TOPE_CUENTA,
+} from '@/lib/servicio/momentos'
+import type { Momento, ServicioAjustes, TipoCategoria } from '@/lib/servicio/momentos'
+import type { ServicioConfigDTO } from '@/types/servicio'
+import styles from '../configuracion.module.css'
+import own from './TabServicio.module.css'
+
+/** Ritual en edición: `id` ausente = nuevo (se crea al guardar); `clave` solo identifica la fila en pantalla. */
+interface RitualForm { clave: string; id?: number; texto: string; momento: Momento; activo: boolean }
+
+const ROL: Record<string, string> = { admin: 'Administrador', cashier: 'Cajero', mesero: 'Mesero' }
+let secuencia = 0
+const nuevaClave = (): string => `n${++secuencia}`
+const sinAcentos = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+
+/** Número del campo dentro de su rango; fuera de rango o vacío devuelve null (no se guarda). */
+function enRango(texto: string, r: { min: number; max: number }): number | null {
+  const n = Number(texto)
+  return Number.isInteger(n) && n >= r.min && n <= r.max ? n : null
+}
+
+/**
+ * Configuración › Servicio: Antonio (el asistente de servicio de /mesero y del Modo Caja). El dueño lo enciende, decide los
+ * tiempos y el tope de tarjetas, edita los rituales de su operación (con la plantilla de comida a un toque), corrige qué
+ * categoría es plato fuerte, postre o bebida, y lo apaga para quien no lo quiera. Todo se guarda junto (PUT /api/servicio/config).
+ */
+export function TabServicio() {
+  const { toast } = useToast()
+  const [datos, setDatos] = useState<ServicioConfigDTO | null>(null)
+  const [error, setError] = useState('')
+  const [ajustes, setAjustes] = useState<ServicioAjustes | null>(null)
+  const [tiempos, setTiempos] = useState({ chequeo: '', quieta: '', tope: '' })
+  const [rituales, setRituales] = useState<RitualForm[]>([])
+  const [guardando, setGuardando] = useState(false)
+  const [sucio, setSucio] = useState(false)
+
+  const cargarForm = useCallback((d: ServicioConfigDTO): void => {
+    setDatos(d)
+    setAjustes(d.ajustes)
+    setTiempos({ chequeo: String(d.ajustes.chequeo_min), quieta: String(d.ajustes.quieta_min), tope: String(d.ajustes.max_por_cuenta) })
+    setRituales(d.rituales.map(r => ({ clave: `r${r.id}`, id: r.id, texto: r.texto, momento: r.momento, activo: r.activo })))
+    setSucio(false)
+  }, [])
+
+  useEffect(() => {
+    fetch('/api/servicio/config', { cache: 'no-store' })
+      .then(async r => { if (!r.ok) throw new Error(); return r.json() as Promise<ServicioConfigDTO> })
+      .then(cargarForm)
+      .catch(() => setError('No se pudo cargar la configuración de servicio. Recarga la página.'))
+  }, [cargarForm])
+
+  const cambiar = (fn: (a: ServicioAjustes) => ServicioAjustes): void => { setAjustes(a => (a ? fn(a) : a)); setSucio(true) }
+  const cambiarRituales = (fn: (r: RitualForm[]) => RitualForm[]): void => { setRituales(fn); setSucio(true) }
+
+  const faltantesPlantilla = useMemo(() => {
+    const ya = new Set(rituales.map(r => sinAcentos(r.texto)))
+    return PLANTILLA_COMIDA.filter(p => !ya.has(sinAcentos(p.texto)))
+  }, [rituales])
+
+  const aplicarPlantilla = (): void => {
+    const espacio = RITUALES_MAX - rituales.length
+    const nuevos = faltantesPlantilla.slice(0, Math.max(0, espacio)).map(p => ({ clave: nuevaClave(), texto: p.texto, momento: p.momento, activo: true }))
+    if (nuevos.length === 0) return
+    cambiarRituales(r => [...r, ...nuevos])
+    toast(`${nuevos.length === 1 ? 'Se agregó 1 ritual' : `Se agregaron ${nuevos.length} rituales`} de la plantilla. Revisa y guarda.`, 'success')
+  }
+
+  const mover = (i: number, d: -1 | 1): void => cambiarRituales(r => {
+    const j = i + d
+    if (j < 0 || j >= r.length) return r
+    const copia = [...r]
+    ;[copia[i], copia[j]] = [copia[j], copia[i]]
+    return copia
+  })
+
+  const guardar = async (): Promise<void> => {
+    if (!ajustes) return
+    const chequeo = enRango(tiempos.chequeo, CHEQUEO_MIN)
+    const quieta = enRango(tiempos.quieta, QUIETA_MIN)
+    const tope = enRango(tiempos.tope, TOPE_CUENTA)
+    if (chequeo === null || quieta === null || tope === null) { toast('Revisa los números: hay uno fuera de rango.', 'warning'); return }
+    if (rituales.some(r => !r.texto.trim())) { toast('Hay un ritual sin texto: escríbelo o quítalo.', 'warning'); return }
+    setGuardando(true)
+    try {
+      const r = await fetch('/api/servicio/config', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ajustes: { ...ajustes, chequeo_min: chequeo, quieta_min: quieta, max_por_cuenta: tope },
+          rituales: rituales.map(x => ({ ...(x.id ? { id: x.id } : {}), texto: x.texto.trim(), momento: x.momento, activo: x.activo })),
+        }),
+      })
+      const body = await r.json().catch(() => null) as (ServicioConfigDTO & { error?: string }) | null
+      if (!r.ok || !body) { toast(body?.error ?? 'No se pudo guardar', 'error'); return }
+      cargarForm(body)
+      toast('Servicio guardado', 'success')
+    } catch {
+      toast('Sin conexión: no se guardó', 'error')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  if (error) return <p className={styles.errorMsg} role="alert">{error}</p>
+  if (!datos || !ajustes) return <p className={own.cargando}>Cargando…</p>
+
+  const usuariosOff = new Set(ajustes.usuarios_off)
+  const campoTiempo = (clave: keyof typeof tiempos, label: string, hint: string, r: { min: number; max: number }) => (
+    <Campo
+      label={label} hint={hint} type="number" inputMode="numeric" min={r.min} max={r.max} step={1}
+      value={tiempos[clave]}
+      error={tiempos[clave] !== '' && enRango(tiempos[clave], r) === null ? `Entre ${r.min} y ${r.max}` : undefined}
+      onChange={e => { setTiempos(t => ({ ...t, [clave]: e.target.value })); setSucio(true) }}
+      data-testid={`servicio-${clave}`}
+    />
+  )
+
+  return (
+    <div className={own.tab} data-testid="tab-servicio">
+      <Seccion
+        titulo="Antonio, tu asistente de servicio"
+        descripcion="En el Modo mesero y en el Modo Caja, Antonio recuerda con una tarjeta discreta lo que toca en cada mesa: saludar, llevar las salsas, preguntar cómo está todo, ofrecer el postre. Nunca tapa Cobrar ni Marchar."
+        icono={<ConciergeBell size={18} aria-hidden="true" />}
+      >
+        <FilaSwitch
+          etiqueta="Encender a Antonio"
+          ayuda="Apagado, no sale ninguna tarjeta ni el checklist de la cuenta."
+          activo={ajustes.activo}
+          onChange={v => cambiar(a => ({ ...a, activo: v }))}
+        />
+        <div className={own.tiempos}>
+          {campoTiempo('chequeo', 'Pasar a preguntar a los (min)', 'Minutos después de marchar.', CHEQUEO_MIN)}
+          {campoTiempo('quieta', 'Mesa sin movimiento a los (min)', 'Cuenta sin cambios.', QUIETA_MIN)}
+          {campoTiempo('tope', 'Máximo de tarjetas por cuenta', 'Para no saturar a nadie.', TOPE_CUENTA)}
+        </div>
+      </Seccion>
+
+      <Seccion
+        titulo="Rituales de tu operación"
+        descripcion="Lo que tu equipo hace en cada momento de la mesa. Antonio los recuerda en orden y cada mesa lleva su checklist: quién lo hizo y a qué hora."
+        icono={<ListChecks size={18} aria-hidden="true" />}
+      >
+        {rituales.length === 0 && (
+          <p className={own.vacio}>Aún no tienes rituales. Empieza con la plantilla de comida y ajústala a tu negocio.</p>
+        )}
+        <ol className={own.rituales} data-testid="servicio-rituales">
+          {rituales.map((r, i) => (
+            <li key={r.clave} className={own.ritual} data-activo={r.activo ? '1' : '0'}>
+              <div className={own.ritualTexto}>
+                <Campo
+                  label={`Ritual ${i + 1}`} value={r.texto} maxLength={TEXTO_MAX} placeholder="Ej.: Lleva agua y servilletas"
+                  onChange={e => { const v = e.target.value; cambiarRituales(l => l.map(x => (x.clave === r.clave ? { ...x, texto: v } : x))) }}
+                />
+              </div>
+              <div className={own.ritualMomento}>
+                <Campo
+                  as="select" label="Cuándo" value={r.momento}
+                  onChange={e => { const v = e.target.value as Momento; cambiarRituales(l => l.map(x => (x.clave === r.clave ? { ...x, momento: v } : x))) }}
+                >
+                  {MOMENTOS.map(m => <option key={m} value={m}>{MOMENTO_ETIQUETA[m]}</option>)}
+                </Campo>
+              </div>
+              <div className={own.ritualAcciones}>
+                <FilaSwitch
+                  etiqueta={r.activo ? 'Activo' : 'Pausado'} activo={r.activo}
+                  onChange={v => cambiarRituales(l => l.map(x => (x.clave === r.clave ? { ...x, activo: v } : x)))}
+                />
+                <Button variant="ghost" size="md" aria-label={`Subir ${r.texto || 'ritual'}`} disabled={i === 0} onClick={() => mover(i, -1)}><ArrowUp size={18} aria-hidden="true" /></Button>
+                <Button variant="ghost" size="md" aria-label={`Bajar ${r.texto || 'ritual'}`} disabled={i === rituales.length - 1} onClick={() => mover(i, 1)}><ArrowDown size={18} aria-hidden="true" /></Button>
+                <Button variant="ghost" size="md" aria-label={`Quitar ${r.texto || 'ritual'}`} onClick={() => cambiarRituales(l => l.filter(x => x.clave !== r.clave))}><Trash2 size={18} aria-hidden="true" /></Button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className={own.botones}>
+          <Button
+            variant="secondary" leftIcon={<Plus size={18} aria-hidden="true" />} disabled={rituales.length >= RITUALES_MAX}
+            onClick={() => cambiarRituales(l => [...l, { clave: nuevaClave(), texto: '', momento: 'abrir', activo: true }])}
+          >
+            Agregar ritual
+          </Button>
+          <Button
+            variant="secondary" leftIcon={<Wand2 size={18} aria-hidden="true" />} disabled={faltantesPlantilla.length === 0}
+            onClick={aplicarPlantilla} data-testid="servicio-plantilla"
+          >
+            {faltantesPlantilla.length === 0 ? 'Plantilla de comida aplicada' : 'Aplicar plantilla de comida'}
+          </Button>
+        </div>
+      </Seccion>
+
+      <Seccion
+        titulo="Qué es cada categoría"
+        descripcion="Antonio sugiere el postre o la bebida cuando una mesa pidió plato fuerte y no tiene. Solo ofrece productos que de verdad tienes (nunca agotados), empezando por los que más vendes."
+        icono={<Shapes size={18} aria-hidden="true" />}
+      >
+        {datos.categorias.length === 0 ? <p className={own.vacio}>Aún no tienes categorías activas.</p> : (
+          <div className={own.categorias}>
+            {datos.categorias.map(c => {
+              const elegido = ajustes.tipos_categoria[String(c.id)]
+              return (
+                <Campo
+                  key={c.id} as="select" label={c.nombre} value={elegido ?? c.deducido}
+                  hint={elegido && elegido !== c.deducido ? `Tú lo elegiste (por el nombre sería ${TIPO_CATEGORIA_ETIQUETA[c.deducido].toLowerCase()})` : 'Por el nombre de la categoría'}
+                  onChange={e => {
+                    const v = e.target.value as TipoCategoria
+                    cambiar(a => {
+                      const t = { ...a.tipos_categoria }
+                      if (v === c.deducido) delete t[String(c.id)]; else t[String(c.id)] = v
+                      return { ...a, tipos_categoria: t }
+                    })
+                  }}
+                >
+                  {TIPOS_CATEGORIA.map(t => <option key={t} value={t}>{TIPO_CATEGORIA_ETIQUETA[t]}</option>)}
+                </Campo>
+              )
+            })}
+          </div>
+        )}
+      </Seccion>
+
+      <Seccion
+        titulo="Por persona"
+        descripcion="Apaga a Antonio para quien no lo necesite. Cada quien también puede apagarlo desde la tarjeta y volver a encenderlo en la barra de la tableta."
+        icono={<Users size={18} aria-hidden="true" />}
+      >
+        {datos.usuarios.length === 0 ? <p className={own.vacio}>No hay usuarios activos.</p> : datos.usuarios.map(u => (
+          <FilaSwitch
+            key={u.id}
+            etiqueta={u.nombre}
+            ayuda={ROL[u.rol] ?? u.rol}
+            activo={!usuariosOff.has(u.id)}
+            onChange={v => cambiar(a => ({ ...a, usuarios_off: v ? a.usuarios_off.filter(id => id !== u.id) : [...a.usuarios_off, u.id] }))}
+          />
+        ))}
+      </Seccion>
+
+      <BarraGuardar onGuardar={() => { void guardar() }} guardando={guardando} disabled={!sucio} estado={sucio ? 'Cambios sin guardar' : undefined} etiqueta="Guardar servicio" />
+    </div>
+  )
+}

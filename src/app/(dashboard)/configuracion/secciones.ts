@@ -1,6 +1,6 @@
 import {
   Building2, RefreshCw, Store, CreditCard, Wallet, ShieldCheck, Printer, LayoutTemplate, Type, UtensilsCrossed, Palette,
-  Layers, Tag, Truck, Globe, BarChart3, Ticket, CalendarDays, Users, Crown, Puzzle, Bell, type LucideIcon,
+  Layers, Tag, Truck, Globe, BarChart3, Ticket, CalendarDays, Users, Crown, Puzzle, Bell, ConciergeBell, MessageSquareHeart, type LucideIcon,
 } from 'lucide-react'
 import type { HelpModule } from '@/lib/help-content'
 
@@ -19,7 +19,7 @@ export type GrupoId = 'negocio' | 'vender' | 'tickets' | 'catalogo' | 'salon' | 
 
 export type SeccionId =
   | 'negocio' | 'tasa'
-  | 'punto-venta' | 'cobros' | 'precios' | 'permisos'
+  | 'punto-venta' | 'cobros' | 'precios' | 'permisos' | 'servicio' | 'opinion'
   | 'impresion'
   | 'plantilla' | 'vitrina' | 'carta' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'envios' | 'identidad' | 'seo' | 'kit200k' | 'evento'
   | 'restaurante'
@@ -118,6 +118,24 @@ export const SECCIONES: readonly Seccion[] = [
     ajustes: [
       { texto: 'Cajeros cambian precios sin PIN', claves: 'precio modificar', ancla: 'precios-sin-pin' },
       { texto: 'Descuento máximo de un cajero', claves: 'porcentaje descuento', ancla: 'descuento-maximo' },
+    ],
+  },
+  {
+    id: 'servicio', grupo: 'vender', label: 'Servicio (Antonio)', Icon: ConciergeBell, ayuda: 'servicio',
+    descripcion: 'Antonio, el asistente del mesero y la caja: rituales de servicio, chequeo de mesa y sugerencias de postre o bebida.',
+    ajustes: [
+      { texto: 'Activar Antonio', claves: 'tips asistente servicio avisos' },
+      { texto: 'Rituales de servicio', claves: 'saludar servilletas salsas limpiar mesa checklist plantilla' },
+      { texto: 'Minutos del chequeo de mesa', claves: 'como esta todo tiempo' },
+    ],
+  },
+  {
+    id: 'opinion', grupo: 'vender', label: 'Opinión del cliente', Icon: MessageSquareHeart, ayuda: 'opinion',
+    descripcion: 'Opinión privada por QR o en la tableta, enlace para reseñar en Google y alertas de opiniones bajas.',
+    ajustes: [
+      { texto: 'Activar opinión del cliente', claves: 'encuesta calificacion' },
+      { texto: 'Enlace para reseñar en Google', claves: 'google reseña review place id' },
+      { texto: 'QR de opinión en el ticket', claves: 'qr ticket' },
     ],
   },
   {

@@ -266,6 +266,8 @@ model Business {
   inventory_entries    InventoryEntry[]
   gastos               Gasto[]
   orders               Order[]
+  servicio_rituales    ServicioRitual[]
+  servicio_checks      ServicioCheck[]
   dollar_rates         DollarRate[]
   monthly_reports      MonthlyReport[]
   quotations           Quotation[]
@@ -518,6 +520,7 @@ model User {
   // Restaurante (R2): cuentas de mesa atendidas por este mesonero y estaciones asignadas al cocinero.
   waited_orders      Order[]            @relation("OrderWaiter")
   stations           UserStation[]
+  servicio_checks    ServicioCheck[]
 
   @@unique([business_id, email])
   @@unique([email])
@@ -2291,4 +2294,50 @@ model PatrocinioPago {
   @@index([cuota_id])
   @@index([business_id])
   @@map("patrocinio_pagos")
+}
+
+// ── Servicio inteligente (F1, 2026-12-17) ──────────────────────────────────────────────────────────────────────────────
+// Rituales del negocio: lo que el equipo hace en cada momento de la cuenta (saludar, salsas al marchar, despedida…).
+// Los edita el dueño en Configuración › Servicio. `momento` es uno de MOMENTOS (src/lib/servicio/momentos.ts).
+model ServicioRitual {
+  id          Int      @id @default(autoincrement())
+  business_id Int
+  texto       String   @db.VarChar(120)
+  momento     String   @db.VarChar(20)
+  activo      Boolean  @default(true)
+  orden       Int      @default(0)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  business Business        @relation(fields: [business_id], references: [id])
+  checks   ServicioCheck[]
+
+  @@index([business_id, orden])
+  @@map("servicio_rituales")
+}
+
+// Checklist cumplido por cuenta (base de "Mi turno", F4): quién marcó qué ritual, en qué cuenta y a qué hora.
+// `cuenta_id` es el Sale.id del borrador SIN llave foránea: al cobrar, el borrador se borra y el registro queda.
+// El texto y el momento del ritual se copian: si el dueño lo edita o lo borra, la historia no cambia.
+model ServicioCheck {
+  id              Int      @id @default(autoincrement())
+  business_id     Int
+  cuenta_id       Int
+  cuenta_etiqueta String   @db.VarChar(60)
+  ritual_id       Int?
+  ritual_texto    String   @db.VarChar(120)
+  momento         String   @db.VarChar(20)
+  estado          String   @db.VarChar(10)
+  user_id         Int
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  business Business        @relation(fields: [business_id], references: [id])
+  user     User            @relation(fields: [user_id], references: [id])
+  ritual   ServicioRitual? @relation(fields: [ritual_id], references: [id], onDelete: SetNull)
+
+  @@unique([cuenta_id, ritual_id])
+  @@index([business_id, user_id, created_at])
+  @@index([business_id, cuenta_id])
+  @@map("servicio_checks")
 }

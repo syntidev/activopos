@@ -151,7 +151,9 @@ export function layoutSaleTicket(
     // Mismo formato que la cuenta de Modo Caja: "2 x Blue Cheese      $24.00" en una línea (coherencia entre papeles).
     // Monto por línea: sigue al mismo interruptor que los totales -- si el negocio apagó divisas, sale en Bs.
     const amount = showForeign ? foreign(item.subtotal_usd) : fmtBs(item.subtotal_bs)
-    const partes = wrap(sanitize(`${fmtQty(item.quantity)} x ${label}`), cols - amount.length - 1)
+    // Por peso / medida: "0.5 kg x Queso" (la cantidad sola no dice si son kilos).
+    const qty    = item.unit_label ? `${fmtQty(item.quantity)} ${item.unit_label}` : fmtQty(item.quantity)
+    const partes = wrap(sanitize(`${qty} x ${label}`), cols - amount.length - 1)
     partes.forEach((pt, i) => L.push(txt(i === partes.length - 1 ? row(pt, amount, cols) : pt)))
     if (f.show_description && item.description) {
       for (const l of wrap(sanitize(item.description).slice(0, 60), cols - 2)) L.push(txt(`  ${l}`))

@@ -1,6 +1,10 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sql } from './alta-helpers'
-import { BASE, BUSINESS_ID as BID, apiAs, assertOwnTenant, ensureOwnCategory, removeOwnCategory } from './d-tenant'
+import {
+  BASE, BUSINESS_ID as BID, apiAs, assertOwnTenant, cashSnapshot, ensureOwnCategory, purgeCashSince, removeOwnCategory, type CashSnapshot,
+} from './d-tenant'
+import { layoutSaleTicket, renderPreview } from '../src/lib/printing/escpos'
+import type { ThermalTicketData } from '../src/types/thermal'
 
 /**
  * Cierre de los P2 de la certificación de PRODUCTOS (claude/CERTIFICACION_Productos.md, sección P2).
@@ -16,6 +20,8 @@ test.describe.configure({ mode: 'serial', timeout: 90_000 })
 
 let admin: APIRequestContext
 let ownCat = 0
+let snap: CashSnapshot = { register: 0, log: 0, sale: 0 }
+let abriCaja = false
 
 function cleanup(): void {
   const ids = sql(`SELECT id FROM products WHERE business_id=${BID} AND name LIKE 'ZZ P2 %'`).split('\n').filter(Boolean).join(',')
@@ -42,6 +48,7 @@ async function crear(data: Record<string, unknown>): Promise<number> {
 test.beforeAll(async () => {
   assertOwnTenant()
   cleanup()
+  snap = cashSnapshot()
   ownCat = ensureOwnCategory()
   admin = await apiAs()
 })
@@ -49,6 +56,8 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   cleanup()
   removeOwnCategory()
+  if (abriCaja && admin) await admin.post('/api/cash/close', { data: { closing_amount_usd: 0, closing_amount_bs: 0, close_notes: 'ZZ productos-p2' } })
+  purgeCashSince(snap)
   await admin?.dispose()
 })
 
@@ -159,4 +168,35 @@ test('P2-6) search?limit=abc usa el valor por defecto (no una lista vacía)', as
   }
   for (const limit of ['abc', '', '-5', '0']) expect(await nombres(limit), `limit=${limit}`).toContain(N('Buscable'))
   expect(await nombres('1')).toHaveLength(1)
+})
+
+test('P2-7) producto por peso: el ticket HTML y el ESC/POS dicen "0,5 kg × nombre"', async () => {
+  if (Number(sql(`SELECT COUNT(*) FROM cash_registers WHERE business_id=${BID} AND closed_at IS NULL`)) === 0) {
+    const open = await admin.post('/api/cash/open', { data: { opening_amount_usd: 0, opening_amount_bs: 0 } })
+    expect(open.status(), await open.text()).toBe(201)
+    abriCaja = true
+  }
+  const pid = await crear({
+    name: N('Queso'), sale_mode: 'weight', unit_type: 'weight', unit_label: 'kg', unit_step: 0.001,
+    price_per_kg_usd: 8, price_per_unit_usd: null,
+  })
+  expect((await admin.post(`/api/products/${pid}/stock`, { data: { type: 'entry', quantity: 10.5 } })).status()).toBe(201)
+  const efectivo = Number(sql(`SELECT id FROM payment_methods WHERE business_id=${BID} AND name='Efectivo USD'`))
+  const rate = Number(sql(`SELECT rate FROM dollar_rates WHERE is_active=1 AND source='bcv' AND (business_id=${BID} OR business_id IS NULL) ORDER BY business_id IS NULL, id DESC LIMIT 1`))
+  const v = await admin.post('/api/sales', { data: {
+    items: [{ product_id: pid, quantity: 0.5, sale_mode: 'weight', discount_usd: 0 }], status: 'paid', origin: 'pos',
+    payments: [{ payment_method_id: efectivo, amount_usd: 4, amount_bs: Math.round(4 * rate * 100) / 100 }],
+  } })
+  expect(v.status(), await v.text()).toBe(201)
+  const saleId = ((await v.json()) as { sale: { id: number } }).sale.id
+
+  const html = await (await admin.get(`/api/sales/${saleId}/ticket`)).text()
+  expect(html).toContain(`0,5 kg &times; ${N('Queso')}`)
+
+  const data = (await (await admin.get(`/api/sales/${saleId}/ticket-data`)).json()) as { ticket: ThermalTicketData }
+  expect(data.ticket.sale.items[0].unit_label).toBe('kg')
+  for (const paper of ['58mm', '80mm'] as const) {
+    const txt = renderPreview(layoutSaleTicket(data.ticket, paper), paper)
+    expect(txt.replace(/\s+/g, ' '), paper).toContain(`0.5 kg x ${N('Queso')}`)
+  }
 })

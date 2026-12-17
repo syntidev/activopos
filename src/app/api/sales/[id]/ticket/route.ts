@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 import { marcaTicket } from '@/lib/marca-ticket'
+import { ticketQtyUnit } from '@/lib/printing/qty-unit'
 
 type RouteContext = { params: { id: string } }
 
@@ -179,10 +180,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
         ? `<div class="row" style="font-size:0.9em"><span>  Desc.:</span><span>-${fForeign(disc)}</span></div>`
         : ''
       // Por peso / medida: "0,5 kg × nombre" (la cantidad sola no dice si son kilos); por unidad sigue "2× nombre".
-      const measured = item.product.sale_mode === 'weight' || item.product.sale_mode === 'length' || item.product.sale_mode === 'volume'
-      const lbl      = item.product.unit_label
-      const unit     = item.product.sale_mode === 'weight' && (!lbl || lbl === 'und') ? 'kg' : lbl
-      const qtyLabel = measured
+      const unit     = ticketQtyUnit(item.product.sale_mode, item.product.unit_label)
+      const qtyLabel = unit
         ? `${qty.toLocaleString('es-VE', { maximumFractionDigits: 3 })} ${esc(unit)} &times;`
         : `${qty}&times;`
       return `<div class="row"><span>${qtyLabel} ${name}</span><span>${amount}</span></div>${descLine}${discLine}`

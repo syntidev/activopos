@@ -48,7 +48,6 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     if (!existing) return NextResponse.json({ error: 'Variante no encontrada' }, { status: 404 })
 
     const body     = patchSchema.parse(await req.json())
-    const oldStock = existing.stock
 
     // Barcode: vacío lo borra; uno nuevo no puede ser de otro producto/variante del negocio.
     const barcode = body.barcode?.trim() || null
@@ -59,7 +58,11 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
 
     // $transaction en prisma base: update de la variante + InventoryEntry de ajuste
     // atómicos (business_id manual — la extension tenant no propaga al tx).
+    // El stock anterior se lee DENTRO de la transacción con la fila bloqueada (FOR UPDATE): dos ajustes a la vez se
+    // ordenan y cada delta sale del stock que dejó el anterior (antes se leía afuera y los movimientos se desviaban).
     const variant = await prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<Array<{ stock: number }>>`SELECT stock FROM product_variants WHERE id = ${variantId} AND product_id = ${productId} FOR UPDATE`
+      const oldStock = Number(locked?.stock ?? existing.stock)
       const v = await tx.productVariant.update({
         where: { id: variantId },
         data:  { ...body, ...(body.barcode !== undefined && { barcode }) },

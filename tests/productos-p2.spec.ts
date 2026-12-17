@@ -121,3 +121,30 @@ test('P2-2) topes Zod: precio, stock, sort_order y notes fuera de rango → vali
   expect(borde.status(), await borde.text()).toBe(200)
   expect(sql(`SELECT CONCAT(CAST(price_per_unit_usd AS UNSIGNED),' ',sort_order) FROM products WHERE id=${id}`)).toBe('1000000 100000')
 })
+
+test('P2-3) ajustes de stock concurrentes: el existente final es uno de los pedidos (producto y variante)', async () => {
+  const net = (pid: number): number =>
+    Number(sql(`SELECT COALESCE(SUM(quantity)-SUM(waste),0) FROM inventory_entries WHERE product_id=${pid} AND entry_type<>'reservation'`))
+  const metas = Array.from({ length: 8 }, (_, i) => 20 + i * 7)
+
+  // Producto sin variantes: 8 ediciones a la vez con existencias distintas. Leer y escribir en transacciones
+  // separadas sumaba deltas calculados sobre la misma lectura vieja (p. ej. 10 → 20 y 10 → 27 = 37).
+  const pid = await crear({ name: N('Ajuste'), stock_quantity: 10 })
+  const rs = await Promise.all(metas.map(m => admin.patch(`/api/products/${pid}`, { data: { stock_quantity: m } })))
+  for (const r of rs) expect(r.status()).toBe(200)
+  expect(metas, `stock final ${net(pid)}`).toContain(net(pid))
+
+  // Variante: el stock de la fila y la suma de movimientos deben coincidir.
+  const r = await admin.post('/api/products', { data: {
+    name: N('Ajuste var'), price_per_unit_usd: 5, category_id: ownCat, has_variants: true,
+    variants: [{ tipo: 'talla', valor: 'S', stock: 5 }],
+  } })
+  expect(r.status(), await r.text()).toBe(201)
+  const p = ((await r.json()) as { product: { id: number; variants: Array<{ id: number }> } }).product
+  const vid = p.variants[0].id
+  const rv = await Promise.all(metas.map(m => admin.patch(`/api/products/${p.id}/variants/${vid}`, { data: { stock: m } })))
+  for (const x of rv) expect(x.status()).toBe(200)
+  const fila = Number(sql(`SELECT stock FROM product_variants WHERE id=${vid}`))
+  expect(metas).toContain(fila)
+  expect(net(p.id), 'movimientos = stock de la variante').toBe(fila)
+})

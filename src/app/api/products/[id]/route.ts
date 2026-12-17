@@ -188,18 +188,23 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     })
 
     // Con variantes el stock vive en cada variante (PATCH /variants/[variantId]).
+    // Lectura y escritura en la MISMA transacción, con la fila del producto bloqueada (FOR UPDATE): dos ajustes a la vez
+    // se ordenan y el segundo calcula su delta sobre lo que dejó el primero (antes sumaban deltas de una lectura vieja).
     if (stock_quantity !== undefined && !product.has_variants) {
-      const current = await getNetStock(prisma, session.businessId, id)
-      const delta   = stock_quantity - current
-      if (delta !== 0) {
-        await createStockAdjustment(prisma, {
-          businessId: session.businessId,
-          productId:  id,
-          userId:     session.userId,
-          quantity:   delta,
-          notes:      'Ajuste desde edición de producto',
-        })
-      }
+      await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM products WHERE id = ${id} AND business_id = ${session.businessId} FOR UPDATE`
+        const current = await getNetStock(tx, session.businessId, id)
+        const delta   = stock_quantity - current
+        if (delta !== 0) {
+          await createStockAdjustment(tx, {
+            businessId: session.businessId,
+            productId:  id,
+            userId:     session.userId,
+            quantity:   delta,
+            notes:      'Ajuste desde edición de producto',
+          })
+        }
+      })
     }
 
     await revalidateCatalogCache(session.businessId)

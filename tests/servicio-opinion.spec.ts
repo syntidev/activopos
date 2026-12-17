@@ -359,7 +359,8 @@ test('O08 — /mesero: la caja cobra la cuenta abierta y la tableta ofrece «Pá
     await page.goto('/mesero')
     await expect(page.getByTestId('modo-mesero')).toBeVisible({ timeout: 60_000 })
     await page.getByTestId('mesero-cuenta-fila').filter({ hasText: 'ZZ Mesa 7' }).click()
-    await expect(page.getByTestId('mesero-barra-cuenta')).toHaveText('ZZ Mesa 7')
+    // Desde F1 la barra muestra la mesa y además el total ($ y Bs): basta con que nombre la mesa.
+    await expect(page.getByTestId('mesero-barra-cuenta')).toContainText('ZZ Mesa 7')
 
     // La caja cobra (otra sesión) y borra el borrador, como el cobro real del Modo Caja.
     const saleId = await ventaPagada(admin, draftId)

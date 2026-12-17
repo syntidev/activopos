@@ -148,3 +148,15 @@ test('P2-3) ajustes de stock concurrentes: el existente final es uno de los pedi
   expect(metas).toContain(fila)
   expect(net(p.id), 'movimientos = stock de la variante').toBe(fila)
 })
+
+test('P2-6) search?limit=abc usa el valor por defecto (no una lista vacía)', async () => {
+  await crear({ name: N('Buscable'), stock_quantity: 1 })
+  const q = encodeURIComponent(N('Buscable'))
+  const nombres = async (limit: string): Promise<string[]> => {
+    const r = await admin.get(`/api/products/search?q=${q}&limit=${limit}`)
+    expect(r.status()).toBe(200)
+    return ((await r.json()) as { products: Array<{ name: string }> }).products.map(p => p.name)
+  }
+  for (const limit of ['abc', '', '-5', '0']) expect(await nombres(limit), `limit=${limit}`).toContain(N('Buscable'))
+  expect(await nombres('1')).toHaveLength(1)
+})

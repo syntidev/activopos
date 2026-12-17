@@ -11,6 +11,7 @@
 import { MODULE_DISPLAY, PLAN_LIMITS } from './plan-limits'
 import { KDS_COLA_MAX, KDS_FAQ_PREGUNTA, kdsFaqRespuesta } from './kds-oferta'
 import { LOGIN_UNICO, MODO_CAJA_INFO, MODO_MESERO_INFO, ROLES_INFO, ROLES_ORDEN } from './roles-info'
+import { DEFINICION_ASISTENTE, VERSIONES_ASISTENTE } from './servicio/asistente'
 
 export interface HelpStep {
   title: string
@@ -1305,29 +1306,45 @@ export const helpContent = {
     tip: `Si se cae el internet, la pantalla avisa SIN CONEXIÓN y guarda hasta ${KDS_COLA_MAX} acciones para enviarlas cuando vuelva.`,
   },
 
-  /* ── Servicio (Antonio) ───────────────────────────────── */
+  /* ── Servicio (el asistente) ───────────────────────────────── */
   servicio: {
-    title: 'Servicio y Antonio',
+    title: 'Servicio y asistente',
     steps: [
       {
-        title: 'Qué es Antonio',
-        body:  'Un asistente que, en el Modo mesero y en el Modo Caja, te recuerda con una tarjeta pequeña lo que toca en cada mesa: saludar, llevar agua y servilletas, las salsas al marchar, preguntar cómo está todo, ofrecer el postre, limpiar la mesa y despedir. Sale una tarjeta a la vez y nunca tapa Cobrar ni Marchar.',
+        title: 'Qué es el asistente',
+        body:  'Un asistente que, en el Modo mesero y en el Modo Caja, te recuerda con una tarjeta pequeña lo que toca en cada mesa: saludar, llevar agua y servilletas, las salsas al marchar, preguntar cómo está todo, ofrecer el postre, limpiar la mesa y despedir. También sale en el POS de siempre (tienda) y en Pedidos (pedidos web). Sale una tarjeta a la vez y nunca tapa Cobrar ni Marchar.',
       },
       {
         title: 'Encenderlo',
-        body:  '1. Ve a Configuración › Servicio.\n2. Activa «Encender a Antonio».\n3. Toca «Aplicar plantilla de comida» y ajusta los rituales a tu negocio.\n4. Toca «Guardar servicio».',
+        body:  '1. Ve a Configuración › Servicio.\n2. Activa «Encender al asistente» (el botón dice su nombre: «Encender a …»).\n3. Toca la plantilla de tu negocio (comida, tienda o pedidos web) y ajusta los rituales.\n4. Toca «Guardar servicio».',
+      },
+      {
+        title: 'Cambiarle el nombre y el tono',
+        body:  `En Configuración › Servicio › Nombre y tono eliges entre tres versiones, con una tarjeta de muestra:\n${VERSIONES_ASISTENTE.map(id => `• ${DEFINICION_ASISTENTE[id].titulo}: ${DEFINICION_ASISTENTE[id].descripcion}`).join('\n')}\nLa primera es la de siempre.\nEn «Nombre propio» (opcional, hasta 20 caracteres) le pones otro nombre y mantiene el tono de la versión. El tono (tú o usted) cambia las tarjetas, «Combina con…», tus avisos del día, los consejos, «Mi turno» y los rituales que siguen igual que en la plantilla; lo que escribiste a mano no se toca. Toca «Guardar servicio».`,
+      },
+      {
+        title: 'En la tienda (POS de siempre)',
+        body:  'Con la plantilla de tienda, el asistente acompaña cada ticket: al primer producto te recuerda saludar y preguntar para qué uso lo necesita; si el cliente lleva algo que en tus ventas casi siempre va con otro producto, te sugiere ese accesorio («Ofrece un accesorio compatible») y lo agregas con un toque; al cobrar, explicar la garantía y los cuidados e invitarlo a volver. El accesorio sale de tus tickets reales y nunca está agotado.',
+      },
+      {
+        title: 'En Pedidos (pedidos web)',
+        body:  'Con la plantilla de pedidos web: cuando entra un pedido, «Confirma el pedido al cliente»; cuando pasa a Listo, «Avísale que está listo»; cuando sale (Despachado), «Pídele su opinión». Solo avisa de los pedidos que cambian mientras tienes Pedidos abierto (o que entraron hace menos de 30 min).',
+      },
+      {
+        title: 'El asistente para ti (el dueño)',
+        body:  'En tu Escritorio y en Tu Día, hasta 3 avisos del día sacados de tus datos: lo más vendido que se está acabando, opiniones de 1 o 2 estrellas, un ritual que el equipo casi no cumple, venta sugerida poco aceptada y cuentas abiertas hace más de 3 horas. Cada uno lleva a su pantalla y se descarta por hoy. De vez en cuando, un consejo para usar mejor ActivoPOS. Se apagan en Configuración › Servicio, en la sección de avisos para ti.',
       },
       {
         title: 'Responder una tarjeta',
-        body:  'Hecho: lo marca en el checklist de la mesa con tu nombre y la hora.\nAhora no: la aparta.\nAgregar: si Antonio sugiere un producto (lo que combina, un postre o una bebida), lo suma a la cuenta con un toque.\nLa campana tachada la apaga solo para ti; se vuelve a encender en la barra de la tableta.',
+        body:  'Hecho: lo marca en el checklist de la mesa con tu nombre y la hora.\nAhora no: la aparta.\nAgregar: si el asistente sugiere un producto (lo que combina, un postre o una bebida), lo suma a la cuenta con un toque.\nLa campana tachada la apaga solo para ti; se vuelve a encender en la barra de la tableta.',
       },
       {
         title: 'Combina con…',
-        body:  'Antonio mira tus ventas de los últimos 60 días. Si la mesa pide algo que casi siempre va con otro producto (la hamburguesa con las papas), te lo recuerda: «Ofrece Papas» y por qué («el 70 % de quienes piden Hamburguesa también lleva Papas»). Distingue mañana, mediodía, tarde y noche. Se ajusta en Configuración › Servicio › Combina con…: mínimo de tickets juntos y confianza.',
+        body:  'El asistente mira tus ventas de los últimos 60 días. Si la mesa pide algo que casi siempre va con otro producto (la hamburguesa con las papas), te lo recuerda: «Ofrece Papas» y por qué («el 70 % de quienes piden Hamburguesa también lleva Papas»). Distingue mañana, mediodía, tarde y noche. Se ajusta en Configuración › Servicio › Combina con…: mínimo de tickets juntos y confianza.',
       },
       {
         title: 'Cuánto vende lo sugerido',
-        body:  'Reportes › Venta sugerida (solo el dueño): cuántas sugerencias salieron, cuántas se agregaron, lo cobrado por ellas en $ y Bs, lo que más se acepta y los pares que Antonio ve hoy.',
+        body:  'Reportes › Venta sugerida (solo el dueño): cuántas sugerencias salieron, cuántas se agregaron, lo cobrado por ellas en $ y Bs, lo que más se acepta y los pares que el asistente ve hoy.',
       },
       {
         title: 'El checklist de la mesa',
@@ -1337,7 +1354,11 @@ export const helpContent = {
     faqs: [
       {
         q: '¿Cuándo sale cada tarjeta?',
-        a: 'Al abrir la mesa, al tomar el primer pedido, cuando la mesa pide algo que combina con otro producto, al marchar, a los minutos que elijas después de marchar, cuando hay plato fuerte sin postre o bebida, al pedir la cuenta, cuando se cobra y si una mesa lleva rato sin movimiento.',
+        a: 'Al abrir la mesa, al tomar el primer pedido, cuando la mesa pide algo que combina con otro producto, al marchar, a los minutos que elijas después de marchar, cuando hay plato fuerte sin postre o bebida, al pedir la cuenta, cuando se cobra y si una mesa lleva rato sin movimiento. En el POS de tienda: al primer producto, cuando lleva algo que combina y al cobrar. En Pedidos: pedido nuevo, listo y despachado.',
+      },
+      {
+        q: '¿Los avisos del dueño los ve el cajero?',
+        a: 'No. Los avisos del día y los consejos solo los ve el administrador. Un aviso sale únicamente cuando tus datos lo justifican; sin motivo, no hay aviso.',
       },
       {
         q: '¿Puede sugerir algo que no tengo?',
@@ -1372,7 +1393,7 @@ export const helpContent = {
       },
       {
         title: 'Qué mide',
-        body:  'Rituales cumplidos (los que marcaste «Hecho» en el checklist de tus mesas), sugerencias de Antonio que agregaste y lo cobrado por ellas en $ y Bs, la opinión privada de tus mesas, tu ticket promedio y las mesas que atendiste.',
+        body:  'Rituales cumplidos (los que marcaste «Hecho» en el checklist de tus mesas), sugerencias del asistente que agregaste y lo cobrado por ellas en $ y Bs, la opinión privada de tus mesas, tu ticket promedio y las mesas que atendiste.',
       },
       {
         title: 'Reconocimientos de la semana',
@@ -1394,7 +1415,7 @@ export const helpContent = {
       },
       {
         q: '¿Qué es «Ahora no» en los rituales?',
-        a: 'Las tarjetas que apartaste para después. No restan nada: el porcentaje dice cuántos de los rituales que Antonio te recordó marcaste hechos.',
+        a: 'Las tarjetas que apartaste para después. No restan nada: el porcentaje dice cuántos de los rituales que el asistente te recordó marcaste hechos. Si el dueño eligió la versión formal, «Mi turno» te trata de usted.',
       },
       {
         q: '¿Cómo se calcula el ticket promedio?',

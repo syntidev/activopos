@@ -1,5 +1,5 @@
 /* ============================================================
-   Servicio inteligente: "Antonio" (tarjeta de tips) y checklist de rituales de la cuenta.
+   Servicio inteligente: la tarjeta del asistente (tips) y checklist de rituales de la cuenta.
    La tarjeta flota en la esquina inferior izquierda de la COLUMNA DE PRODUCTOS (las coordenadas repiten el armazón de
    Mesero.module.css y ModoCaja.module.css): nunca cae sobre Cobrar, Marchar ni la cuenta. En el teléfono va arriba, bajo la
    barra navy (abajo están Marchar y la barra de pestañas). El ancla no captura toques: solo la tarjeta.
@@ -33,6 +33,32 @@
 @media (max-width: 1023px) {
   .enMesero { left: calc(var(--space-3) * 2); width: min(var(--antonio-w), calc(100% - var(--pos-col-cuenta-tab) - var(--space-3) * 5)); }
 }
+/* POS clásico (tienda): esquina inferior de la columna de productos (.leftArea es relativa). El ticket con Cobrar es otra
+   columna; en el teléfono la tarjeta queda POR ENCIMA de la barra inferior de Cobrar, nunca encima de ella. */
+.enPos {
+  left: var(--space-3);
+  bottom: var(--space-3);
+  width: min(var(--antonio-w), calc(100% - var(--space-3) * 2));
+}
+/* Pedidos: esquina inferior izquierda del contenido, encima del tablero; el botón de ayuda queda a la derecha. */
+.enPedidos {
+  position: fixed;
+  left: calc(var(--sidebar-width) + var(--space-4));
+  bottom: var(--space-4);
+  width: min(var(--antonio-w), calc(100vw - var(--sidebar-width) - var(--space-4) * 2));
+}
+@media (max-width: 1023px) {
+  .enPedidos { left: var(--space-3); width: min(var(--antonio-w), calc(100vw - var(--space-3) * 2)); }
+}
+@media (max-width: 767px) {
+  .enPos { left: var(--space-2); right: var(--space-2); bottom: calc(var(--pos-barra-movil-h) + var(--space-2)); width: auto; max-width: none; }
+  .enPedidos { left: var(--space-2); right: var(--space-2); bottom: var(--space-2); width: auto; max-width: none; }
+}
+
+/* Vista previa en Configuración › Servicio: en el flujo de la página, sin flotar ni animarse. */
+.enVista { position: static; width: 100%; }
+.enVista .tarjeta { animation: none; }
+
 /* Teléfono: arriba, bajo la barra navy, a lo ancho. */
 @media (max-width: 767px) {
   .enMesero, .enCaja {

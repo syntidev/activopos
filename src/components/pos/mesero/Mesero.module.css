@@ -87,7 +87,7 @@
 }
 .barraCuenta:focus-visible,
 .barraNueva:focus-visible,
-.barraAntonio:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-on-navy); outline-offset: var(--ctl-focus-offset); }
+.barraAsistente:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-on-navy); outline-offset: var(--ctl-focus-offset); }
 .barraMesa { font-weight: var(--weight-bold); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .barraTotal {
   display: flex;
@@ -102,7 +102,7 @@
 .barraUsd { font-weight: var(--weight-extrabold); }
 .barraBs { font-size: var(--text-xs); }
 .barraNueva,
-.barraAntonio {
+.barraAsistente {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -117,7 +117,7 @@
   font-weight: var(--weight-bold);
   cursor: pointer;
 }
-.barraAntonio { background: var(--pos-navy-pill); color: var(--pos-on-navy); padding: 0 var(--space-3); }
+.barraAsistente { background: var(--pos-navy-pill); color: var(--pos-on-navy); padding: 0 var(--space-3); }
 /* En horizontal "Nueva" ya está a la vista en la columna de cuentas: la barra solo lo ofrece cuando la lista desliza. */
 .barraNueva { display: none; }
 

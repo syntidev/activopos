@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { generateTuDiaNarrative, type TuDiaData } from '@/lib/tudia-narrative'
 import { netByProduct, netSales } from '@/lib/sales-returns'
+import { AvisosDueno } from '@/components/servicio/AvisosDueno'
 import styles from './tu-dia.module.css'
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -164,6 +165,9 @@ export default async function TuDiaPage() {
           )
         })}
       </div>
+
+      {/* ── El asistente para el dueño: avisos del día y consejo (la API solo responde al dueño) ── */}
+      <div className={styles.antonio}><AvisosDueno /></div>
 
       {/* ── Cierre ───────────────────────────────────────────── */}
       {closingPar && (

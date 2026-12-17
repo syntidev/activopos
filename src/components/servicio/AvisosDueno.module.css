@@ -1,0 +1,75 @@
+/* ============================================================
+   El asistente para el dueño (F5): avisos del día y consejo, en Escritorio y Tu Día.
+   Una sola tarjeta (sin tarjeta dentro de tarjeta): cabecera, lista de avisos separados por línea y el consejo al pie.
+   Todo valor sale de tokens.css.
+   ============================================================ */
+
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-kpi);
+  padding: var(--space-3-5) var(--space-5);
+  display: grid;
+  gap: var(--space-3);
+  color: var(--text-primary);
+}
+
+.cabeza { display: flex; align-items: center; gap: var(--space-3); }
+.avatar {
+  display: grid;
+  place-items: center;
+  width: var(--antonio-avatar);
+  height: var(--antonio-avatar);
+  flex: 0 0 var(--antonio-avatar);
+  border-radius: var(--radius-full);
+  background: var(--pos-navy);
+  color: var(--pos-on-navy);
+}
+.quien { min-width: 0; }
+.titulo { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-bold); line-height: 1.2; }
+.sub { margin: 0; font-size: var(--text-xs); color: var(--text-secondary); }
+
+.lista { list-style: none; margin: 0; padding: 0; display: grid; }
+.aviso, .tip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: var(--border-width-thin) solid var(--color-border);
+}
+.lista .aviso:first-child { border-top: none; padding-top: 0; }
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: var(--space-9);
+  height: var(--space-9);
+  border-radius: var(--radius-full);
+}
+.i_opiniones, .i_cuentas { background: var(--color-danger-subtle); color: var(--color-danger-text); }
+.i_stock { background: var(--color-warning-subtle); color: var(--color-warning-text); }
+.i_ritual, .i_sugerida { background: var(--color-brand-subtle); color: var(--color-brand); }
+.i_tip { background: var(--color-warning-subtle); color: var(--color-warning-text); }
+
+.texto { min-width: 0; display: grid; gap: var(--space-1); }
+.avisoTitulo { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.detalle { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); line-height: 1.45; }
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-brand);
+  text-decoration: none;
+  width: fit-content;
+}
+.enlace:hover { text-decoration: underline; }
+.tipAcciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.cerrar { flex-shrink: 0; }
+
+@media (max-width: 639px) {
+  .card { padding: var(--space-3) var(--space-3-5); }
+}

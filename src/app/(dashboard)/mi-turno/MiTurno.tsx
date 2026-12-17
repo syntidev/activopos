@@ -9,19 +9,21 @@ import { EmptyState, Pestanas } from '@/components/ui'
 import { formatBs, formatUsd } from '@/lib/restaurante'
 import { etiquetaSemana } from '@/lib/servicio/semana'
 import type { MiTurnoDTO } from '@/types/servicio'
+import { ASISTENTE_DEFECTO, quien, v } from '@/lib/servicio/asistente'
+import type { Asistente } from '@/lib/servicio/asistente'
 import s from './MiTurno.module.css'
 
 const PERIODOS = [{ id: 'hoy', label: 'Hoy' }, { id: 'semana', label: 'Esta semana' }]
 const coma = (x: number): string => x.toLocaleString('es-VE', { maximumFractionDigits: 1 })
 
-/** Mensaje de ánimo según lo que ya hizo: siempre en positivo, nunca comparado con nadie. */
-function animo(d: MiTurnoDTO): string {
+/** Mensaje de ánimo según lo que ya hizo: siempre en positivo, nunca comparado con nadie. En el trato del asistente. */
+function animo(d: MiTurnoDTO, a: Asistente): string {
   const y = d.yo
   if (y.mesas_perfectas > 0) return `${y.mesas_perfectas === 1 ? 'Una mesa perfecta' : `${y.mesas_perfectas} mesas perfectas`}: así se hace.`
-  if (y.opinion.promedio !== null && y.opinion.promedio >= 4.5) return 'Tus mesas se van contentas. Sigue así.'
-  if (y.sugerencias.agregadas > 0) return 'Tus sugerencias están sumando a la cuenta.'
-  if (y.rituales.hechos > 0) return 'Cada ritual cuenta: vas construyendo un gran servicio.'
-  return d.periodo === 'hoy' ? 'Tu turno empieza aquí: cada mesa es una oportunidad.' : 'La semana apenas arranca.'
+  if (y.opinion.promedio !== null && y.opinion.promedio >= 4.5) return v(a, 'Tus mesas se van contentas. Sigue así.', 'Sus mesas se van contentas. Siga así.')
+  if (y.sugerencias.agregadas > 0) return v(a, 'Tus sugerencias están sumando a la cuenta.', 'Sus sugerencias están sumando a la cuenta.')
+  if (y.rituales.hechos > 0) return v(a, 'Cada ritual cuenta: vas construyendo un gran servicio.', 'Cada ritual cuenta: va construyendo un gran servicio.')
+  return d.periodo === 'hoy' ? v(a, 'Tu turno empieza aquí: cada mesa es una oportunidad.', 'Su turno empieza aquí: cada mesa es una oportunidad.') : 'La semana apenas arranca.'
 }
 
 function Dato({ icono: Icono, titulo, valor, sub, testid, children }: {
@@ -59,6 +61,8 @@ export function MiTurno({ nombre, volver }: { nombre: string; volver: string }) 
   useEffect(() => { void cargar(periodo) }, [cargar, periodo])
 
   const y = datos?.yo
+  /** Quién le habla (versión del asistente que eligió el dueño): nombre y trato tú / usted. */
+  const a = datos?.asistente ?? ASISTENTE_DEFECTO
   const totalRituales = y ? y.rituales.hechos + y.rituales.ahora_no : 0
   const pctRituales = y && totalRituales > 0 ? Math.round((y.rituales.hechos / totalRituales) * 100) : null
   const mios = datos?.reconocimientos.lista.filter(r => r.user_id === y?.user_id) ?? []
@@ -69,7 +73,7 @@ export function MiTurno({ nombre, volver }: { nombre: string; volver: string }) 
         <Link href={volver} className={s.volver}><ArrowLeft size={18} aria-hidden="true" />Volver</Link>
         <div className={s.saludo}>
           <h1 className={s.titulo}>Mi turno</h1>
-          <p className={s.sub}>Hola, {nombre}. {datos ? animo(datos) : 'Así va tu servicio.'}</p>
+          <p className={s.sub}>{v(a, 'Hola', 'Buen día')}, {nombre}. {datos ? animo(datos, a) : v(a, 'Así va tu servicio.', 'Así va su servicio.')}</p>
         </div>
       </header>
 
@@ -82,7 +86,7 @@ export function MiTurno({ nombre, volver }: { nombre: string; volver: string }) 
           <Dato
             icono={ListChecks} titulo="Rituales cumplidos" testid="mt-rituales"
             valor={String(y.rituales.hechos)}
-            sub={totalRituales === 0 ? 'Marca los rituales en el checklist de cada mesa.' : `${pctRituales} % de lo que Antonio te recordó${y.rituales.ahora_no > 0 ? ` · ${y.rituales.ahora_no} para después` : ''}`}
+            sub={totalRituales === 0 ? v(a, 'Marca los rituales en el checklist de cada mesa.', 'Marque los rituales en el checklist de cada mesa.') : `${pctRituales} % de lo que ${quien(a)} ${v(a, 'te', 'le')} recordó${y.rituales.ahora_no > 0 ? ` · ${y.rituales.ahora_no} para después` : ''}`}
           >
             {pctRituales !== null && (
               <span className={s.medidor} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctRituales} aria-label="Rituales cumplidos">
@@ -93,18 +97,18 @@ export function MiTurno({ nombre, volver }: { nombre: string; volver: string }) 
           <Dato
             icono={HandPlatter} titulo="Sugerencias aceptadas" testid="mt-sugerencias"
             valor={String(y.sugerencias.agregadas)}
-            sub={y.sugerencias.mostradas === 0 ? 'Cuando Antonio sugiera algo, agrégalo con un toque.' : `de ${y.sugerencias.mostradas} que te sugirió Antonio`}
+            sub={y.sugerencias.mostradas === 0 ? `Cuando ${quien(a)} sugiera algo, ${v(a, 'agrégalo', 'agréguelo')} con un toque.` : `de ${y.sugerencias.mostradas} que ${v(a, 'te', 'le')} sugirió ${quien(a)}`}
           >
             <p className={s.monto} data-usd={y.sugerencias.generado.usd}>
               <span>{formatUsd(y.sugerencias.generado.usd)}</span>
               <span className={s.bs}>{formatBs(y.sugerencias.generado.bs)}</span>
-              <span className={s.montoNota}>cobrados por tus sugerencias</span>
+              <span className={s.montoNota}>{v(a, 'cobrados por tus sugerencias', 'cobrados por sus sugerencias')}</span>
             </p>
           </Dato>
           <Dato
-            icono={MessageSquareHeart} titulo="Opinión de tus mesas" testid="mt-opinion"
+            icono={MessageSquareHeart} titulo={v(a, 'Opinión de tus mesas', 'Opinión de sus mesas')} testid="mt-opinion"
             valor={y.opinion.promedio === null ? '—' : `${coma(y.opinion.promedio)} de 5`}
-            sub={y.opinion.cantidad === 0 ? 'Aún sin opiniones en este periodo.' : `${y.opinion.cantidad} ${y.opinion.cantidad === 1 ? 'opinión privada' : 'opiniones privadas'} de tus clientes`}
+            sub={y.opinion.cantidad === 0 ? 'Aún sin opiniones en este periodo.' : `${y.opinion.cantidad} ${y.opinion.cantidad === 1 ? 'opinión privada' : 'opiniones privadas'} de ${v(a, 'tus', 'sus')} clientes`}
           />
           <Dato
             icono={Receipt} titulo="Ticket promedio" testid="mt-ticket"
@@ -130,7 +134,7 @@ export function MiTurno({ nombre, volver }: { nombre: string; volver: string }) 
             <Award size={18} aria-hidden="true" />Reconocimientos · semana del {etiquetaSemana(datos.reconocimientos.semana)}
           </h2>
           {mios.length > 0 && (
-            <p className={s.tuyo}>¡Te ganaste {mios.length === 1 ? 'un reconocimiento' : `${mios.length} reconocimientos`}! {mios.map(r => r.detalle).filter(Boolean).join(' · ')}</p>
+            <p className={s.tuyo}>{v(a, '¡Te ganaste', '¡Se ganó')} {mios.length === 1 ? 'un reconocimiento' : `${mios.length} reconocimientos`}! {mios.map(r => r.detalle).filter(Boolean).join(' · ')}</p>
           )}
           {datos.reconocimientos.lista.length === 0 ? (
             <EmptyState icon={Award} title="Esta semana se definen los próximos" description="Mejor servicio, más postres ofrecidos y mesa perfecta: salen solos de los rituales y la opinión privada de los clientes." />

@@ -26,7 +26,7 @@ import type { CuentaFila, Seleccion } from './tipos'
 import { HelpButton } from '@/components/help/HelpButton'
 import { firmaCuenta } from '@/hooks/useDraftTabs'
 import type { CuentaServicio } from '@/lib/servicio/motor'
-import { AntonioTarjeta } from '@/components/pos/servicio/AntonioTarjeta'
+import { AsistenteTarjeta } from '@/components/pos/servicio/AsistenteTarjeta'
 import { ChecklistServicio } from '@/components/pos/servicio/ChecklistServicio'
 import { useServicio } from '@/components/pos/servicio/useServicio'
 import s from './ModoCaja.module.css'
@@ -211,7 +211,7 @@ export function ModoCaja(props: ModoCajaProps) {
   const modoMesero = datos?.modo_mesero === true
   useEffect(() => { if (modoMesero) void releerCuentas() }, [drafts.activeId, modoMesero, releerCuentas])
 
-  /* ── Servicio (Antonio): solo las cuentas del salón (con etiqueta); la marcha se conoce de la cuenta activa ── */
+  /* ── Servicio (el asistente): solo las cuentas del salón (con etiqueta); la marcha se conoce de la cuenta activa ── */
   const [marchas, setMarchas] = useState<Record<string, number>>({})
   const activaViva = useRef(drafts.activeId)
   activaViva.current = drafts.activeId
@@ -229,7 +229,7 @@ export function ModoCaja(props: ModoCajaProps) {
     }
   }), [drafts.tabs, drafts.activeId, ticket, marchas])
   const servicio = useServicio(cuentasServicio, drafts.activeId)
-  // Una cuenta del salón que desaparece se cobró (o la cerró otra pantalla): Antonio puede recordar la despedida.
+  // Una cuenta del salón que desaparece se cobró (o la cerró otra pantalla): el asistente puede recordar la despedida.
   // Las que anula ESTA caja no cuentan (no hubo cliente que despedir).
   const anuladas = useRef(new Set<string>())
   const salonAntes = useRef<Map<string, string> | null>(null)
@@ -581,8 +581,9 @@ export function ModoCaja(props: ModoCajaProps) {
           soloPartes={ticket.items.reduce((a, i) => a + (i.sale_mode === 'weight' ? 1 : i.quantity), 0) < 2}
         />
       )}
-      <AntonioTarjeta
+      <AsistenteTarjeta
         tip={servicio.tip}
+        asistente={servicio.asistente}
         rate={rate}
         mode={mode}
         donde="caja"

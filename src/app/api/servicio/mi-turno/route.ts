@@ -4,6 +4,7 @@ import { businessDateKey } from '@/lib/business-day'
 import { metricasEquipo, semanaDelEquipo } from '@/lib/servicio/equipo'
 import { diasDeSemana, lunesDe, lunesSemanaPasada } from '@/lib/servicio/semana'
 import { puedeUsarServicio } from '@/lib/servicio/server'
+import { asistenteDe } from '@/lib/servicio/momentos'
 import type { MiTurnoDTO } from '@/types/servicio'
 
 /**
@@ -33,6 +34,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     r.user_id === session.userId ? r : { ...r, detalle: null }
   ))
 
-  const body: MiTurnoDTO = { periodo, desde, hasta, yo, reconocimientos: { semana, visibles, lista } }
+  const body: MiTurnoDTO = { periodo, desde, hasta, yo, reconocimientos: { semana, visibles, lista }, asistente: asistenteDe(equipo.ajustes) }
   return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } })
 }

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Check, ChevronDown, ConciergeBell, Minus } from 'lucide-react'
 import { MOMENTO_ETIQUETA } from '@/lib/servicio/momentos'
 import type { ItemChecklist } from './useServicio'
-import a from './Antonio.module.css'
+import a from './Asistente.module.css'
 
 interface ChecklistServicioProps {
   items:    ItemChecklist[]

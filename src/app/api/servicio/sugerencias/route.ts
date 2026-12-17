@@ -8,7 +8,7 @@ import { FRANJAS, franjaDeHora } from '@/lib/servicio/momentos'
 import { puedeUsarServicio } from '@/lib/servicio/server'
 
 /**
- * POST /api/servicio/sugerencias — medición de la venta sugerida (servicio_sugerencias): la tarjeta de Antonio con producto
+ * POST /api/servicio/sugerencias — medición de la venta sugerida (servicio_sugerencias): la tarjeta del asistente con producto
  * salió ("mostrada") o se resolvió ("agregada" con un toque, "ignorada" con Hecho / Ahora no / se cerró sola).
  * Una fila por (cuenta, producto); "agregada" gana: nunca se rebaja a "mostrada" o "ignorada".
  * business_id y user_id SIEMPRE de la sesión. Los productos deben ser de este negocio y los nombres y el precio se toman de

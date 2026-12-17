@@ -4,9 +4,10 @@ import type { RitualDTO, ServicioContexto, TipoSugerencia } from '@/types/servic
 import { MOMENTO_PRIORIDAD, franjaDeHora } from './momentos'
 import type { Momento } from './momentos'
 import { mejorPar } from './pares'
+import type { Trato } from './asistente'
 
 /**
- * Motor de tips de servicio ("Antonio"). Puro y sin red: recibe el estado de las cuentas abiertas y una memoria, y devuelve
+ * Motor de tips de servicio (el asistente). Puro y sin red: recibe el estado de las cuentas abiertas y una memoria, y devuelve
  * a lo sumo UNA tarjeta. Las reglas son declarativas ({ id, momento, texto, prioridad, cooldown }) y salen de los rituales
  * del dueño más un tip del sistema (mesa quieta). Corre en el cliente (/mesero y Modo Caja); nunca bloquea nada.
  *
@@ -28,6 +29,8 @@ export interface CuentaServicio {
   pideCuenta: boolean
   /** Última marcha conocida (ms). null = no se ha marchado (o no se sabe en esta pantalla). */
   marchadaAt: number | null
+  /** Solo pedidos web (pantalla Pedidos): la etapa del pedido. Ausente en mesas y tickets. */
+  etapa?:     'nuevo' | 'listo' | 'despachado'
 }
 
 export interface Regla {
@@ -45,7 +48,7 @@ export interface Tip {
   cuentaId:   string
   etiqueta:   string
   regla:      Regla
-  /** Línea de contexto en la voz de Antonio ("Mesa 3 lleva 6 min con su pedido."). */
+  /** Línea de contexto en la voz del asistente ("Mesa 3 lleva 6 min con su pedido."). */
   contexto:   string
   /** Qué decirle al equipo cuando la regla lo arma con datos ("Ofrece Papas"); sin él, el texto de la regla. */
   texto?:     string
@@ -85,15 +88,18 @@ const COBRADA_VENTANA_MS = 10 * 60_000
 const BONO_ABIERTA = 5
 
 export const ID_QUIETA = 'sistema:quieta'
-const TEXTO_QUIETA = 'Pasa por la mesa por si quieren algo más'
+/** Textos de los tips del sistema en cada trato del asistente (tú / usted). */
+const TEXTO_QUIETA: Record<Trato, string> = { tu: 'Pasa por la mesa por si quieren algo más', usted: 'Pase por la mesa por si desean algo más' }
 export const ID_COMBINA = 'sistema:combina'
 const TEXTO_COMBINA = 'Combina con…'
 
 /**
  * Reglas declarativas del negocio: cada ritual activo es una regla; más los tips del sistema "mesa quieta" y, con la venta
  * sugerida encendida, "Combina con…" (si el dueño no escribió su propio ritual para ese momento).
+ * `quieta = false`: la pantalla no tiene mesas (POS clásico de tienda, Pedidos) y la "mesa quieta" del sistema no aplica.
+ * `trato`: el del asistente elegido; solo cambia los textos del sistema (los rituales llegan ya en su texto final).
  */
-export function reglasDe(rituales: RitualDTO[], combina = false): Regla[] {
+export function reglasDe(rituales: RitualDTO[], combina = false, quieta = true, trato: Trato = 'tu'): Regla[] {
   const delDueno = rituales.filter(r => r.activo).map(r => ({
     id: `r:${r.id}`, ritualId: r.id, momento: r.momento, texto: r.texto,
     // Dentro del mismo momento manda el orden del dueño (el primero de la lista, primero).
@@ -101,8 +107,8 @@ export function reglasDe(rituales: RitualDTO[], combina = false): Regla[] {
     cooldownMs: r.momento === 'quieta' ? COOLDOWN_QUIETA_MS : COOLDOWN_MS,
   }))
   const sistema: Regla[] = []
-  if (!delDueno.some(r => r.momento === 'quieta')) sistema.push({
-    id: ID_QUIETA, ritualId: null, momento: 'quieta', texto: TEXTO_QUIETA, prioridad: MOMENTO_PRIORIDAD.quieta, cooldownMs: COOLDOWN_QUIETA_MS,
+  if (quieta && !delDueno.some(r => r.momento === 'quieta')) sistema.push({
+    id: ID_QUIETA, ritualId: null, momento: 'quieta', texto: TEXTO_QUIETA[trato], prioridad: MOMENTO_PRIORIDAD.quieta, cooldownMs: COOLDOWN_QUIETA_MS,
   })
   if (combina && !delDueno.some(r => r.momento === 'combina')) sistema.push({
     id: ID_COMBINA, ritualId: null, momento: 'combina', texto: TEXTO_COMBINA, prioridad: MOMENTO_PRIORIDAD.combina, cooldownMs: COOLDOWN_MS,
@@ -157,7 +163,7 @@ function evaluarRegla(regla: Regla, c: CuentaServicio, mem: MemoriaCuenta, ctx: 
       const origen = ctx.combina.nombres[String(m.origen)] ?? 'eso'
       return {
         contexto:   `${e} pidió ${origen}: el ${Math.round(m.par.confianza * 100)} % de quienes lo piden también lleva ${producto.name}.`,
-        texto:      regla.ritualId === null ? `Ofrece ${producto.name}` : undefined,
+        texto:      regla.ritualId === null ? `${ctx.asistente.trato === 'usted' ? 'Ofrezca' : 'Ofrece'} ${producto.name}` : undefined,
         sugerencia: { tipo: 'combina', producto, origenId: m.origen },
       }
     }
@@ -170,6 +176,12 @@ function evaluarRegla(regla: Regla, c: CuentaServicio, mem: MemoriaCuenta, ctx: 
     }
     case 'cobrada':
       return null // solo desde memoria.cobradas (la cuenta ya no está abierta)
+    case 'pedido_nuevo':
+      return c.etapa === 'nuevo' ? { contexto: `${e} entró y espera confirmación.`, sugerencia: null } : null
+    case 'pedido_listo':
+      return c.etapa === 'listo' ? { contexto: `${e} ya está listo.`, sugerencia: null } : null
+    case 'pedido_despachado':
+      return c.etapa === 'despachado' ? { contexto: `${e} ya salió.`, sugerencia: null } : null
   }
 }
 

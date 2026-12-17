@@ -1,12 +1,20 @@
 import { z } from 'zod'
+import { VERSIONES_ASISTENTE, VERSION_DEFECTO, nombrePropioSchema, resolverAsistente } from './asistente'
+import type { Asistente, Trato, VersionAsistente } from './asistente'
 
 /**
  * Servicio inteligente — vocabulario común (cliente y servidor): los momentos de una cuenta, la plantilla de rituales de un
  * negocio de comida y los ajustes del dueño (business.settings.servicio_tips). Nada de esto toca dinero ni stock.
  */
 
-/** Momentos de la cuenta en los que Antonio puede recordar un ritual. El orden es el de la vida de una mesa. */
-export const MOMENTOS = ['abrir', 'primer_plato', 'combina', 'marchar', 'chequeo', 'plato_fuerte', 'pedir_cuenta', 'cobrada', 'quieta'] as const
+/**
+ * Momentos en los que el asistente puede recordar un ritual. El orden es el de la vida de una mesa (o de un ticket de tienda: abrir,
+ * primer producto, combina, cobrada); los tres últimos son de un pedido web en Pedidos (F5).
+ */
+export const MOMENTOS = [
+  'abrir', 'primer_plato', 'combina', 'marchar', 'chequeo', 'plato_fuerte', 'pedir_cuenta', 'cobrada', 'quieta',
+  'pedido_nuevo', 'pedido_listo', 'pedido_despachado',
+] as const
 export type Momento = typeof MOMENTOS[number]
 
 export const momentoSchema = z.enum(MOMENTOS)
@@ -22,27 +30,71 @@ export const MOMENTO_ETIQUETA: Record<Momento, string> = {
   pedir_cuenta: 'Al pedir la cuenta',
   cobrada:      'Cuenta cobrada',
   quieta:       'Mesa sin movimiento',
+  pedido_nuevo:      'Pedido web nuevo (Pedidos)',
+  pedido_listo:      'Pedido web listo (Pedidos)',
+  pedido_despachado: 'Pedido web despachado (Pedidos)',
 }
 
 /** Prioridad del momento: cuando dos tarjetas compiten, sale la de mayor número (lo que no espera va primero). */
 export const MOMENTO_PRIORIDAD: Record<Momento, number> = {
   cobrada: 90, pedir_cuenta: 80, chequeo: 70, plato_fuerte: 60, combina: 55, marchar: 50, abrir: 40, primer_plato: 30, quieta: 20,
+  // Pedidos web: no compiten con los de una mesa (salen en otra pantalla); lo listo para entregar va primero.
+  pedido_listo: 78, pedido_nuevo: 75, pedido_despachado: 72,
 }
 
 /** Largos máximos (iguales a las columnas de servicio_rituales / servicio_checks). */
 export const TEXTO_MAX = 120
 export const RITUALES_MAX = 30
 
+/** Ritual de plantilla: `texto` tutea, `usted` es el mismo ritual en trato formal (versión "Asistente"). */
+export interface RitualPlantilla { texto: string; usted: string; momento: Momento }
+
 /** Plantilla de un negocio de comida (Café): se aplica con un botón y queda editable. */
-export const PLANTILLA_COMIDA: ReadonlyArray<{ texto: string; momento: Momento }> = [
-  { texto: 'Saluda y preséntate', momento: 'abrir' },
-  { texto: 'Lleva agua y servilletas', momento: 'abrir' },
-  { texto: 'Lleva salsas y cubiertos', momento: 'marchar' },
-  { texto: 'Pasa a preguntar cómo está todo', momento: 'chequeo' },
-  { texto: 'Ofrece postre o café', momento: 'plato_fuerte' },
-  { texto: 'Limpia la mesa', momento: 'pedir_cuenta' },
-  { texto: 'Despídete e invítalos a volver', momento: 'cobrada' },
+export const PLANTILLA_COMIDA: ReadonlyArray<RitualPlantilla> = [
+  { texto: 'Saluda y preséntate', usted: 'Salude y preséntese', momento: 'abrir' },
+  { texto: 'Lleva agua y servilletas', usted: 'Lleve agua y servilletas', momento: 'abrir' },
+  { texto: 'Lleva salsas y cubiertos', usted: 'Lleve salsas y cubiertos', momento: 'marchar' },
+  { texto: 'Pasa a preguntar cómo está todo', usted: 'Pase a preguntar cómo está todo', momento: 'chequeo' },
+  { texto: 'Ofrece postre o café', usted: 'Ofrezca postre o café', momento: 'plato_fuerte' },
+  { texto: 'Limpia la mesa', usted: 'Limpie la mesa', momento: 'pedir_cuenta' },
+  { texto: 'Despídete e invítalos a volver', usted: 'Despídase e invítelos a volver', momento: 'cobrada' },
 ]
+
+/** Plantilla de una tienda (POS clásico): saludar, para qué lo necesita, accesorio compatible, garantía y cuidados, volver. */
+export const PLANTILLA_RETAIL: ReadonlyArray<RitualPlantilla> = [
+  { texto: 'Saluda y pregunta qué busca', usted: 'Salude y pregunte qué busca', momento: 'abrir' },
+  { texto: 'Pregunta para qué uso lo necesita', usted: 'Pregunte para qué uso lo necesita', momento: 'primer_plato' },
+  { texto: 'Ofrece un accesorio compatible', usted: 'Ofrezca un accesorio compatible', momento: 'combina' },
+  { texto: 'Explica la garantía y los cuidados', usted: 'Explique la garantía y los cuidados', momento: 'cobrada' },
+  { texto: 'Invítalo a volver', usted: 'Invítelo a volver', momento: 'cobrada' },
+]
+
+/** Plantilla de catálogo / pedidos web (pantalla Pedidos): confirmar, avisar que está listo y pedir la opinión. */
+export const PLANTILLA_CATALOGO: ReadonlyArray<RitualPlantilla> = [
+  { texto: 'Confirma el pedido al cliente', usted: 'Confirme el pedido al cliente', momento: 'pedido_nuevo' },
+  { texto: 'Avísale al cliente que su pedido está listo', usted: 'Avísele al cliente que su pedido está listo', momento: 'pedido_listo' },
+  { texto: 'Pídele su opinión sobre el pedido', usted: 'Pídale su opinión sobre el pedido', momento: 'pedido_despachado' },
+]
+
+export type ClavePlantilla = 'comida' | 'retail' | 'catalogo'
+/** Las plantillas que el dueño aplica con un botón en Configuración › Servicio (quedan editables). */
+export const PLANTILLAS: ReadonlyArray<{ clave: ClavePlantilla; nombre: string; rituales: ReadonlyArray<RitualPlantilla> }> = [
+  { clave: 'comida', nombre: 'comida', rituales: PLANTILLA_COMIDA },
+  { clave: 'retail', nombre: 'tienda', rituales: PLANTILLA_RETAIL },
+  { clave: 'catalogo', nombre: 'pedidos web', rituales: PLANTILLA_CATALOGO },
+]
+
+/** El texto de un ritual de plantilla según el trato. */
+export const textoPlantilla = (r: RitualPlantilla, trato: Trato): string => (trato === 'usted' ? r.usted : r.texto)
+
+/**
+ * Un ritual guardado tal cual salió de una plantilla (en cualquiera de los dos tratos) se dice en el trato del asistente
+ * elegido; cualquier otro texto lo escribió el dueño y se respeta letra por letra.
+ */
+export function textoEnTrato(texto: string, trato: Trato): string {
+  for (const p of PLANTILLAS) for (const r of p.rituales) if (r.texto === texto || r.usted === texto) return textoPlantilla(r, trato)
+  return texto
+}
 
 /** Tipo de una categoría para el motor: decide "plato fuerte sin postre/bebida" y qué se sugiere. */
 export const TIPOS_CATEGORIA = ['fuerte', 'postre', 'bebida', 'otro'] as const
@@ -66,17 +118,17 @@ export const MIN_OPINIONES = { min: 1, max: 20, defecto: 3 } as const
 export interface ServicioAjustes {
   /** Apagado por defecto: el dueño lo enciende en Configuración › Servicio. */
   activo:          boolean
-  /** "N min después de marchar": cuándo Antonio recuerda pasar a preguntar. */
+  /** "N min después de marchar": cuándo el asistente recuerda pasar a preguntar. */
   chequeo_min:     number
   /** Cuenta abierta sin cambios durante X min. */
   quieta_min:      number
   /** Máximo de tarjetas por cuenta (las de más no salen). */
   max_por_cuenta:  number
-  /** Usuarios con Antonio apagado (lo apaga el dueño o el propio usuario desde la tarjeta). */
+  /** Usuarios con el asistente apagado (lo apaga el dueño o el propio usuario desde la tarjeta). */
   usuarios_off:    number[]
   /** Tipo por categoría elegido por el dueño (id → tipo). Sin entrada = se deduce del nombre (tipoPorNombre). */
   tipos_categoria: Record<string, TipoCategoria>
-  /** "Combina con…" (venta sugerida por pares reales de ventas). Encendido por defecto cuando Antonio está encendido. */
+  /** "Combina con…" (venta sugerida por pares reales de ventas). Encendido por defecto cuando el asistente está encendido. */
   combina_activo:  boolean
   /** Tickets mínimos en que el par salió junto (SOPORTE_MIN). */
   soporte_min:     number
@@ -88,6 +140,14 @@ export interface ServicioAjustes {
   equipo_min_opiniones:   number
   /** Resumen semanal del equipo en Notificaciones del dueño. */
   equipo_resumen:         boolean
+  /** F5: hasta 3 avisos del día para el dueño en Escritorio y Tu Día (datos reales). Encendido por defecto. */
+  avisos_dueno:           boolean
+  /** F5: un consejo de uso de ActivoPOS al día para el dueño. Encendido por defecto. */
+  tips_sistema:           boolean
+  /** Versión del asistente (ver asistente.ts). Por defecto la de siempre. */
+  asistente_version:      VersionAsistente
+  /** Nombre propio opcional (máx. NOMBRE_PROPIO_MAX); vacío = el de la versión. Mantiene el tono de la versión. */
+  asistente_nombre:       string
 }
 
 const entero = (r: { min: number; max: number; defecto: number }) => z.number().int().min(r.min).max(r.max).catch(r.defecto)
@@ -105,6 +165,10 @@ export const ajustesSchema = z.object({
   equipo_reconocimientos: z.boolean().catch(true),
   equipo_min_opiniones:   entero(MIN_OPINIONES),
   equipo_resumen:         z.boolean().catch(true),
+  avisos_dueno:           z.boolean().catch(true),
+  tips_sistema:           z.boolean().catch(true),
+  asistente_version:      z.enum(VERSIONES_ASISTENTE).catch(VERSION_DEFECTO),
+  asistente_nombre:       nombrePropioSchema.catch(''),
 })
 
 /** Lee los ajustes de business.settings tolerando datos viejos o rotos (cada campo cae a su valor por defecto). */
@@ -115,11 +179,16 @@ export function readServicioAjustes(settings: unknown): ServicioAjustes {
     activo: false, chequeo_min: CHEQUEO_MIN.defecto, quieta_min: QUIETA_MIN.defecto, max_por_cuenta: TOPE_CUENTA.defecto,
     usuarios_off: [], tipos_categoria: {}, combina_activo: true, soporte_min: SOPORTE_MIN.defecto, confianza_min: CONFIANZA_MIN.defecto,
     equipo_reconocimientos: true, equipo_min_opiniones: MIN_OPINIONES.defecto, equipo_resumen: true,
+    avisos_dueno: true, tips_sistema: true, asistente_version: VERSION_DEFECTO, asistente_nombre: '',
     ...base,
   })
 }
 
-/** Antonio sale para este usuario: encendido en el negocio y no apagado para él. */
+/** El asistente elegido por el dueño (versión + nombre propio). */
+export const asistenteDe = (a: Pick<ServicioAjustes, 'asistente_version' | 'asistente_nombre'>): Asistente =>
+  resolverAsistente(a.asistente_version, a.asistente_nombre)
+
+/** El asistente sale para este usuario: encendido en el negocio y no apagado para él. */
 export function servicioParaUsuario(a: ServicioAjustes, userId: number): boolean {
   return a.activo && !a.usuarios_off.includes(userId)
 }

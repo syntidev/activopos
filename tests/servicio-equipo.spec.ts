@@ -264,7 +264,8 @@ test('E03 · "Mi turno" del mesero cuadra con la DB (hoy) y solo trae sus númer
   expect(Number(one(`SELECT COUNT(*) FROM servicio_checks WHERE business_id=${t.businessId} AND user_id=${leo} AND estado='hecho' AND momento NOT IN ('quieta','combina') AND created_at>='${hoy}'`))).toBe(d.yo.rituales.hechos)
 
   // Nada de otra persona en la respuesta: ni su id fuera de los reconocimientos, ni el detalle de sus reconocimientos.
-  expect(Object.keys(d).sort()).toEqual(['desde', 'hasta', 'periodo', 'reconocimientos', 'yo'])
+  // `asistente` (nombre y trato del negocio, rama servicio-asistente-nombre) no es de ninguna persona.
+  expect(Object.keys(d).sort()).toEqual(['asistente', 'desde', 'hasta', 'periodo', 'reconocimientos', 'yo'])
   expect(d.reconocimientos.semana).toBe(SEMANA)
   expect(d.reconocimientos.visibles).toBe(true)
   for (const x of d.reconocimientos.lista) {

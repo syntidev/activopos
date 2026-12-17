@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { businessHour } from '@/lib/business-day'
 import { franjaDeHora } from '@/lib/servicio/momentos'
+import { ASISTENTE_DEFECTO } from '@/lib/servicio/asistente'
+import type { Asistente } from '@/lib/servicio/asistente'
 import { ID_QUIETA, aplica, anotarMostrado, memoriaVacia, observar, registrarCobrada, reglasDe, resolver, siguienteTip } from '@/lib/servicio/motor'
 import type { CuentaServicio, Tip } from '@/lib/servicio/motor'
 import type { CheckDTO, EstadoCheck, ResultadoSugerencia, RitualDTO, ServicioContexto, SugerenciaPost } from '@/types/servicio'
 
 /**
- * Antonio en una pantalla de cuentas (/mesero o Modo Caja): carga el contexto del negocio, observa las cuentas, pide al
+ * El asistente en una pantalla de cuentas (/mesero o Modo Caja): carga el contexto del negocio, observa las cuentas, pide al
  * motor UNA tarjeta a la vez y guarda en el servidor lo que el equipo marca (Hecho / Ahora no). Nunca bloquea: si la red
  * falla, la tarjeta se cierra igual y el servicio sigue.
  */
@@ -26,6 +28,8 @@ export interface ItemChecklist { ritual: RitualDTO; estado: EstadoRitual; quien:
 export interface ServicioUi {
   activo:       boolean
   apagadoPorMi: boolean
+  /** Quién habla en la tarjeta (versión del dueño). Hasta cargar el contexto, el de siempre. */
+  asistente:    Asistente
   tip:          Tip | null
   checklist:    ItemChecklist[]
   hecho:        (tip: Tip) => void
@@ -34,7 +38,7 @@ export interface ServicioUi {
   agregado:     (tip: Tip) => void
   /** Desde el checklist de la cuenta abierta: marca el ritual como hecho. */
   marcar:       (ritual: RitualDTO) => void
-  /** El usuario apaga (o vuelve a encender) a Antonio para sí mismo. */
+  /** El usuario apaga (o vuelve a encender) al asistente para sí mismo. */
   preferencia:  (activo: boolean) => Promise<void>
   /** La cuenta se cobró o se cerró: puede salir la despedida. */
   cobrada:      (id: string, etiqueta: string) => void
@@ -43,7 +47,12 @@ export interface ServicioUi {
 const reglaDeCheck = (c: CheckDTO): string | null => (c.ritual_id !== null ? `r:${c.ritual_id}` : c.momento === 'quieta' ? ID_QUIETA : null)
 const horaCorta = (iso: string): string => new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', hour12: false })
 
-export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null): ServicioUi {
+/** Pantallas sin mesas (POS clásico, Pedidos): sin "mesa quieta" del sistema; en Pedidos tampoco "Combina con…". */
+export interface OpcionesServicio { quieta?: boolean; combina?: boolean }
+
+export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null, opciones: OpcionesServicio = {}): ServicioUi {
+  const conQuieta = opciones.quieta !== false
+  const conCombina = opciones.combina !== false
   const [ctx, setCtx] = useState<ServicioContexto | null>(null)
   const [tip, setTip] = useState<Tip | null>(null)
   const [checks, setChecks] = useState<CheckDTO[]>([])
@@ -56,7 +65,7 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
     try {
       const r = await fetch('/api/servicio/contexto', { cache: 'no-store' })
       if (r.ok) setCtx(await r.json() as ServicioContexto)
-    } catch { /* sin red: Antonio espera al próximo ciclo */ }
+    } catch { /* sin red: el asistente espera al próximo ciclo */ }
   }, [])
 
   useEffect(() => {
@@ -66,7 +75,7 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
     return () => { clearInterval(t); clearInterval(reloj) }
   }, [cargarContexto])
 
-  const reglas = useMemo(() => reglasDe(ctx?.rituales ?? [], ctx?.combina.activo === true), [ctx])
+  const reglas = useMemo(() => reglasDe(ctx?.rituales ?? [], conCombina && ctx?.combina.activo === true, conQuieta, ctx?.asistente.trato), [ctx, conCombina, conQuieta])
   const activo = ctx?.activo === true
 
   // Checklist del servidor de las cuentas a la vista (otra tableta pudo marcar algo): se relee al cambiar el conjunto.
@@ -182,7 +191,7 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null)
   })
 
   return {
-    activo, apagadoPorMi: ctx?.apagadoPorMi === true, tip, checklist,
+    activo, apagadoPorMi: ctx?.apagadoPorMi === true, asistente: ctx?.asistente ?? ASISTENTE_DEFECTO, tip, checklist,
     hecho: t => cerrar(t, 'hecho'), ahoraNo: t => cerrar(t, 'omitido'), agregado: t => cerrar(t, 'hecho', 'agregada'), marcar, preferencia, cobrada,
   }
 }

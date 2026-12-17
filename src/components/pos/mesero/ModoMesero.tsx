@@ -10,7 +10,8 @@ import { minutosDesde } from '@/lib/pos-modo-cuentas'
 import { formatBs, formatUsd } from '@/lib/restaurante'
 import { firmaCuenta } from '@/hooks/useDraftTabs'
 import type { CuentaServicio } from '@/lib/servicio/motor'
-import { AntonioTarjeta } from '@/components/pos/servicio/AntonioTarjeta'
+import { AsistenteTarjeta } from '@/components/pos/servicio/AsistenteTarjeta'
+import { aQuien, nombreVisible } from '@/lib/servicio/asistente'
 import { ChecklistServicio } from '@/components/pos/servicio/ChecklistServicio'
 import { useServicio } from '@/components/pos/servicio/useServicio'
 import { ProductosCaja } from '@/components/pos/cuentas/ProductosCaja'
@@ -95,7 +96,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
   const recargarComanda = comanda.recargar
   useEffect(() => { if (cuentasApi.version > 0) void recargarComanda() }, [cuentasApi.version, recargarComanda])
 
-  /* ── Servicio (Antonio): el motor ve todas las cuentas del salón; la marcha se conoce de la cuenta abierta ── */
+  /* ── Servicio (el asistente): el motor ve todas las cuentas del salón; la marcha se conoce de la cuenta abierta ── */
   // Última marcha conocida por cuenta. Solo cambia cuando cambia la hora de la comanda (no al cambiar de cuenta: en ese
   // instante la comanda todavía es la de la anterior).
   const [marchas, setMarchas] = useState<Record<string, number>>({})
@@ -106,13 +107,13 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
     const at = comanda.ultimaAt ? Date.parse(comanda.ultimaAt) : NaN
     if (id && Number.isFinite(at)) setMarchas(prev => (prev[id] === at ? prev : { ...prev, [id]: at }))
   }, [comanda.ultimaAt])
-  // Antonio habla de TUS mesas (las que abriste) y de la que tienes abierta en pantalla: las de otro mesero no te avisan.
+  // El asistente habla de TUS mesas (las que abriste) y de la que tienes abierta en pantalla: las de otro mesero no te avisan.
   const cuentasServicio: CuentaServicio[] = useMemo(() => cuentas.filter(c => c.abiertaPor?.id === usuario.id || c.id === selId).map(c => ({
     id: c.id, etiqueta: c.etiqueta, creada: c.creada, productos: c.ticket.items.map(i => i.product_id),
     firma: firmaCuenta(c.ticket), pideCuenta: !!c.pideCuenta, marchadaAt: marchas[c.id] ?? null,
   })), [cuentas, marchas, usuario.id, selId])
   const servicio = useServicio(cuentasServicio, selId)
-  // Una cuenta que sale del salón es una cuenta cobrada en la caja: Antonio puede recordar la despedida.
+  // Una cuenta que sale del salón es una cuenta cobrada en la caja: el asistente puede recordar la despedida.
   const antes = useRef<Map<string, string> | null>(null)
   const registrarCobrada = servicio.cobrada
   useEffect(() => {
@@ -252,9 +253,9 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
             </button>
           )}
           {servicio.apagadoPorMi && (
-            // ui-ok: vuelve a encender a Antonio para este usuario (pastilla de la barra)
-            <button type="button" className={m.barraAntonio} onClick={() => { void servicio.preferencia(true) }} data-testid="antonio-encender" aria-label="Encender a Antonio">
-              <BellRing size={16} aria-hidden="true" /><span className={m.ocultableVertical}>Antonio</span>
+            // ui-ok: vuelve a encender al asistente para este usuario (pastilla de la barra)
+            <button type="button" className={m.barraAsistente} onClick={() => { void servicio.preferencia(true) }} data-testid="antonio-encender" aria-label={`Encender ${aQuien(servicio.asistente)}`}>
+              <BellRing size={16} aria-hidden="true" /><span className={m.ocultableVertical}>{nombreVisible(servicio.asistente)}</span>
             </button>
           )}
           <span className={m.ocultableVertical}>Tasa {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
@@ -361,8 +362,9 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
         rate={rate}
         onSelect={onVariante}
       />
-      <AntonioTarjeta
+      <AsistenteTarjeta
         tip={servicio.tip}
+        asistente={servicio.asistente}
         rate={rate}
         mode={ticket.price_mode}
         donde="mesero"

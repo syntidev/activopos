@@ -140,7 +140,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/reportes', icon: BarChart2,  label: 'Reportes',        moduleKey: 'reportes', colorKey: 'caja', adminOnly: true },
       // Opinión privada de los clientes (servicio F3). Solo admin: la API responde 403 a cajero y mesero.
       { href: '/reportes/opiniones', icon: MessageSquareHeart, label: 'Opiniones', colorKey: 'caja', adminOnly: true },
-      // Venta sugerida (servicio F2): qué sugiere Antonio y cuánto vende. Solo admin: la API responde 403 al mesero.
+      // Venta sugerida (servicio F2): qué sugiere el asistente y cuánto vende. Solo admin: la API responde 403 al mesero.
       { href: '/reportes/venta-sugerida', icon: HandPlatter, label: 'Venta sugerida', colorKey: 'caja', adminOnly: true },
       // Equipo › Desempeño del servicio (servicio F4): por persona y semana, exportable. Solo admin (la API responde 403 al resto).
       { href: '/reportes/equipo', icon: Award, label: 'Desempeño del servicio', colorKey: 'caja', adminOnly: true },

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { AvisosDueno } from '@/components/servicio/AvisosDueno'
 import Link from 'next/link'
 import {
   DollarSign,
@@ -422,6 +423,9 @@ export default function EscritorioPage() {
           Nueva compra
         </Link>
       </div>
+
+      {/* ── El asistente para el dueño: avisos del día y consejo (la API solo responde al dueño) ── */}
+      <AvisosDueno />
 
       {/* ── Alerta gastos por vencer ── */}
       {gastosAlert && gastosAlert.count > 0 && (

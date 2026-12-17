@@ -39,7 +39,7 @@ interface CuentaPanelProps {
   onMarchar:     () => void
   /** Abre "Separar cuenta" (elegir qué sale y qué se queda). */
   onDividir:     () => void
-  /** Checklist de rituales del negocio (Antonio); null/undefined = apagado. */
+  /** Checklist de rituales del negocio (el asistente); null/undefined = apagado. */
   servicio?:     ReactNode
 }
 

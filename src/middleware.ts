@@ -150,7 +150,7 @@ const MESERO_ALLOWED: readonly OperadorRule[] = [
   { path: '/api/products/search', exact: true, methods: ['GET'] },
   { path: '', pattern: /^\/api\/products\/\d+\/variants$/, methods: ['GET'] },
   { path: '/api/pos/favoritos', exact: true, methods: ['GET'] },
-  // Servicio inteligente (Antonio): contexto del motor, checklist de la cuenta y apagarlo para sí mismo. NO la configuración.
+  // Servicio inteligente (el asistente): contexto del motor, checklist de la cuenta y apagarlo para sí mismo. NO la configuración.
   { path: '/api/servicio/contexto', exact: true, methods: ['GET'] },
   { path: '/api/servicio/checks', exact: true, methods: ['GET', 'POST'] },
   { path: '/api/servicio/preferencia', exact: true, methods: ['POST'] },

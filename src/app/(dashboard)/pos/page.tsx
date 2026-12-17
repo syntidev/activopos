@@ -35,6 +35,7 @@ import { useConfirm } from '@/context/ConfirmContext'
 import { useHardwareScanner } from '@/hooks/useHardwareScanner'
 import type { PaymentInput, ProductForPOS, SaleResult } from '@/lib/pos'
 import { ModoCaja, recordarEtiquetaCobrada } from '@/components/pos/cuentas/ModoCaja'
+import { AsistentePOS, type CobroPOS } from '@/components/pos/servicio/AsistentePOS'
 import { MODO_CUENTAS_MAX_TICKETS } from '@/lib/pos-modo-cuentas'
 import styles from './pos.module.css'
 
@@ -70,6 +71,8 @@ function POSView() {
   const [ddConfig, setDdConfig] = useState<{ pct: number; divisaMethodIds: number[] } | null>(null)
   // Modo Caja › Partes iguales: la venta cobrada (UNA venta con N pagos) para el mismo panel de éxito del cobro normal.
   const [exitoPartes, setExitoPartes] = useState<SaleSummary | null>(null)
+  // POS clásico: el último ticket cobrado (o vendido a crédito), para la despedida del asistente.
+  const [cobroPOS, setCobroPOS] = useState<CobroPOS | null>(null)
 
   useEffect(() => {
     fetch('/api/config/business')
@@ -247,6 +250,7 @@ function POSView() {
     const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
     const result = await pos.procesarPago(payments, cedula, financingSaleId, dd, draftId)
     if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
+    if (!modoCuentas && activeTab) setCobroPOS({ id: activeTab.id, etiqueta: activeTab.label, at: Date.now() })
     // Impresión térmica automática (QZ Tray, config por equipo). Sin await
     // y sin lanzar: una falla de impresión nunca debe demorar ni afectar
     // una venta ya cobrada, solo avisar. Apagada en este equipo = no hace nada.
@@ -404,8 +408,10 @@ function POSView() {
         totalUsd={totals.total_usd}
         onConfirm={async (terms) => {
           pos.setShowCreditoModal(false)
+          const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
           try {
             const result = await pos.venderACredito(terms)
+            if (!modoCuentas && activeTab) setCobroPOS({ id: activeTab.id, etiqueta: activeTab.label, at: Date.now() })
             await handlePaymentComplete()
             toast(`Crédito #${result.ticket_number} registrado`, 'success')
           } catch (e) {
@@ -510,6 +516,17 @@ function POSView() {
           onScannerOpen={() => setScannerOpen(true)}
           puedeFijar={userRole !== 'cashier'}
         />
+        {!drafts.loading && (
+          <AsistentePOS
+            tabs={drafts.tabs}
+            activeId={drafts.activeId}
+            ticket={pos.ticket}
+            rate={pos.rate}
+            mode={pos.ticket.price_mode}
+            cobro={cobroPOS}
+            onAgregar={handleProductClick}
+          />
+        )}
       </div>
 
       {/* Mobile: barra inferior con el resumen del ticket (oculta solo si TODAS las pestañas están vacías) */}

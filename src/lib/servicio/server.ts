@@ -5,7 +5,7 @@ import { isSoldOutToday } from '@/lib/carta/options'
 import { REALIZED_SALE_STATUSES } from '@/lib/sales-returns'
 import type { ApiPOSProduct } from '@/lib/pos-products'
 import type { RitualDTO, ServicioContexto } from '@/types/servicio'
-import { MOMENTOS, franjaDeHora, readServicioAjustes, servicioParaUsuario, tipoPorNombre } from './momentos'
+import { MOMENTOS, asistenteDe, franjaDeHora, readServicioAjustes, servicioParaUsuario, textoEnTrato, tipoPorNombre } from './momentos'
 import type { Momento, ServicioAjustes, TipoCategoria } from './momentos'
 import { calcularPares } from './pares'
 import type { Cesta, ParesPorFranja } from './pares'
@@ -112,11 +112,12 @@ export async function tiposDeCategoria(businessId: number, ajustes: ServicioAjus
   })
 }
 
-/** Contexto completo del motor para el usuario de la sesión. Con Antonio apagado no se calcula nada más. */
+/** Contexto completo del motor para el usuario de la sesión. Con el asistente apagado no se calcula nada más. */
 export async function contextoServicio(businessId: number, userId: number): Promise<ServicioContexto> {
   const ajustes = await leerAjustes(businessId)
   const base: ServicioContexto = {
     activo:       servicioParaUsuario(ajustes, userId),
+    asistente:    asistenteDe(ajustes),
     apagadoPorMi: ajustes.activo && ajustes.usuarios_off.includes(userId),
     ajustes:      { chequeo_min: ajustes.chequeo_min, quieta_min: ajustes.quieta_min, max_por_cuenta: ajustes.max_por_cuenta },
     rituales:     [],
@@ -127,7 +128,8 @@ export async function contextoServicio(businessId: number, userId: number): Prom
   if (!base.activo) return base
 
   const [rituales, categorias, pares] = await Promise.all([
-    leerRituales(businessId, true),
+    // Un ritual tal cual salió de una plantilla se dice en el trato del asistente; los escritos por el dueño no se tocan.
+    leerRituales(businessId, true).then(rs => rs.map(r => ({ ...r, texto: textoEnTrato(r.texto, base.asistente.trato) }))),
     tiposDeCategoria(businessId, ajustes),
     ajustes.combina_activo ? paresDelNegocio(businessId, ajustes) : Promise.resolve(null),
   ])

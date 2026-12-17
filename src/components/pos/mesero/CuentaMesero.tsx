@@ -32,7 +32,7 @@ interface CuentaMeseroProps {
   onMarchar:    () => void
   onPedirCuenta: (pide: boolean) => void
   ocupado:      boolean
-  /** Checklist de rituales del negocio (Antonio); null/undefined = apagado. */
+  /** Checklist de rituales del negocio (el asistente); null/undefined = apagado. */
   servicio?:    ReactNode
 }
 

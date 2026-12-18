@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
 import { redactSaleForRole } from '@/lib/redact'
 import { maxOpenTicketsFor, readModoCuentas } from '@/lib/pos-modo-cuentas'
-import { alcanceCuentas, readModoMesero } from '@/lib/pos-modo-mesero'
+import { SIN_PERMISO_ACCIONES, alcanceCuentas, permiteAccionesCuenta, readModoMesero } from '@/lib/pos-modo-mesero'
 import { ACCION_MARCHADO_AJUSTE, ACCIONES_MARCHADO, claveLinea, parseMarchado } from '@/lib/comanda'
 import { ACCION_SEPARADA, SepararError, moverMarchado, repartir, subtotalLinea } from '@/lib/separar-cuenta'
 import type { Marchado } from '@/types/comanda'
@@ -65,6 +65,13 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<NextRespo
 
   const business = await prisma.business.findUnique({ where: { id: businessId }, select: { settings: true, max_open_tickets: true } })
   if (!business || !readModoCuentas(business.settings)) return NextResponse.json({ error: 'Modo Caja no activo' }, { status: 404 })
+  // Mesero: solo con el Modo mesero y con «El mesero puede dividir y mover cuentas» encendido (default). Reparte líneas, no cobra.
+  if (session.role === 'mesero') {
+    if (!readModoMesero(business.settings)) return NextResponse.json({ error: 'Modo mesero no activo' }, { status: 404 })
+    if (!permiteAccionesCuenta(session.role, business.settings)) return NextResponse.json({ error: SIN_PERMISO_ACCIONES }, { status: 403 })
+    // Sin etiqueta la cuenta nueva no se compartiría con la caja (igual que POST /api/pos/drafts del mesero).
+    if (body.destino === 'nueva' && !body.etiqueta) return NextResponse.json({ error: 'Ponle mesa o nombre a la cuenta nueva' }, { status: 400 })
+  }
   const destinoId = body.destino === 'nueva' ? null : body.destino.draft_id
   if (destinoId === origenId) return NextResponse.json({ error: 'Elige otra cuenta de destino' }, { status: 422 })
 

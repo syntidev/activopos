@@ -443,7 +443,7 @@ export function ModoCaja(props: ModoCajaProps) {
       return {
         id: t.id, etiqueta: t.label, platos, total_usd: tot.total_usd, total_bs: tot.total_bs,
         usuario: t.abiertaPor?.nombre ?? usuario, minutos, edad: edadFila(platos, minutos),
-        tableta: t.abiertaPor?.rol === 'mesero', pideCuenta: !!t.pideCuenta,
+        tableta: t.abiertaPor?.rol === 'mesero', pideCuenta: !!t.pideCuenta, pidePartes: t.pidePartes ?? null,
       }
     })
     // Vacías de más de 24 h: fuera de la lista (y del contador), salvo la que el cajero tiene abierta ahora.
@@ -576,10 +576,9 @@ export function ModoCaja(props: ModoCajaProps) {
           onSeparada={separada}
           totalUsd={totals.total_usd}
           totalBs={totals.total_bs}
-          metodos={props.metodosPartes}
-          cobroBloqueado={cobroBloqueado}
-          onCobrarPartes={async pagos => { if (await props.onCobrarPartes(pagos)) setSeparar(null) }}
+          partes={{ tipo: 'cobrar', metodos: props.metodosPartes, bloqueado: cobroBloqueado, onCobrar: async pagos => { if (await props.onCobrarPartes(pagos)) setSeparar(null) } }}
           soloPartes={ticket.items.reduce((a, i) => a + (i.sale_mode === 'weight' ? 1 : i.quantity), 0) < 2}
+          partesPedidas={activa.pidePartes ?? null}
         />
       )}
       <AsistenteSeguro>

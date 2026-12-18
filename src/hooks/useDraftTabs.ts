@@ -19,6 +19,8 @@ export interface DraftTab {
   abiertaPor?: AbiertaPor
   /** Modo mesero: el mesero pidió la cuenta (ISO). null/ausente = no. */
   pideCuenta?: string | null
+  /** Modo mesero: la pidió «en N partes iguales» (la caja abre Partes iguales con ese N). null/ausente = sin partes. */
+  pidePartes?: number | null
 }
 
 export interface AbiertaPor { id: number; nombre: string; rol: string }
@@ -61,6 +63,7 @@ export interface ApiDraft extends FinancingColumns {
   /** Modo mesero (GET /api/pos/drafts): quién abrió la cuenta y si pidieron la cuenta. */
   abierta_por?:    AbiertaPor
   pide_cuenta_at?: string | null
+  pide_cuenta_partes?: number | null
 }
 
 // ── Converters ────────────────────────────────────────────────────────────
@@ -158,6 +161,7 @@ function draftToTab(d: ApiDraft, rate: number, ivaPct: number, fallbackLabel: st
     createdAt:  d.created_at,
     abiertaPor: d.abierta_por,
     pideCuenta: d.pide_cuenta_at ?? null,
+    pidePartes: d.pide_cuenta_partes ?? null,
   }
 }
 
@@ -277,7 +281,7 @@ function fusionarCuentas(
       continue
     }
     const remota = draftToTab(d, o.rate, o.ivaPct, t.label)
-    const meta: DraftTab = { ...t, label: remota.named ? remota.label : t.label, named: remota.named || !!t.named, abiertaPor: remota.abiertaPor, pideCuenta: remota.pideCuenta }
+    const meta: DraftTab = { ...t, label: remota.named ? remota.label : t.label, named: remota.named || !!t.named, abiertaPor: remota.abiertaPor, pideCuenta: remota.pideCuenta, pidePartes: remota.pidePartes }
     const cambio = firmaCuenta(remota.snapshot) !== firmaCuenta(t.snapshot)
     if (!cambio) { tabs.push(meta); continue }
     if (t.id === o.activeId) {

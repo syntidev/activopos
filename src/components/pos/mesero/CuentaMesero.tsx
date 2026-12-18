@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ChefHat, HandCoins, MessageSquarePlus, Minus, Plus, Trash2, Undo2, UtensilsCrossed, X } from 'lucide-react'
+import { ArrowRightLeft, ChefHat, ChevronDown, HandCoins, MessageSquarePlus, Minus, Pencil, Plus, Split, Trash2, Undo2, Users, UtensilsCrossed, X } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
 import { claveLinea } from '@/lib/comanda'
 import { agruparExtras, formatoMinutos } from '@/lib/pos-modo-cuentas'
@@ -15,6 +15,11 @@ import m from './Mesero.module.css'
 
 /** Largo máximo de la nota de cocina de una línea (SaleItem.nota). */
 export const NOTA_MAX = 80
+/** Largo máximo de la etiqueta de la cuenta (Sale.draft_label). */
+const ETIQUETA_MAX = 20
+
+/** Acciones del menú «Cuenta» (armar la cuenta): separar, partes iguales, mover platos y renombrar. */
+export type AccionCuenta = 'separar' | 'partes' | 'mover' | 'renombrar'
 
 interface CuentaMeseroProps {
   etiqueta:     string
@@ -24,6 +29,8 @@ interface CuentaMeseroProps {
   minutos:      number | null
   abiertaPor:   string | null
   pideCuenta:   boolean
+  /** Pidió la cuenta en N partes iguales. */
+  pidePartes:   number | null
   guardando:    boolean
   comanda:      ComandaUi
   onCantidad:   (productId: number, variantId: number | null | undefined, qty: number) => void
@@ -36,6 +43,16 @@ interface CuentaMeseroProps {
   servicio?:    ReactNode
   /** La tarjeta del asistente, arriba del total (en la tableta nunca flota sobre productos ni categorías). */
   asistente?:   ReactNode
+  /** «El mesero puede dividir y mover cuentas» (Configuración): sin él no hay menú «Cuenta». */
+  accionesCuenta: boolean
+  /** Hay otra cuenta abierta en el salón a la que pasar platos. */
+  hayOtras:     boolean
+  onAccion:     (accion: Exclude<AccionCuenta, 'renombrar'>) => void
+  /** Renombrar en el sitio: el título se vuelve un campo. */
+  renombrando:  boolean
+  errorEtiqueta: string | null
+  onRenombrando: (abierto: boolean) => void
+  onRenombrar:  (etiqueta: string) => void
 }
 
 const horaCorta = (iso: string): string => new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -44,18 +61,42 @@ const cantidadTexto = (i: TicketItem): string => (i.sale_mode === 'weight' ? `${
 
 /**
  * La cuenta abierta en la tableta: líneas, cantidades y nota de cocina por plato; Marchar (la misma acción del Modo Caja) y
- * "Pedir la cuenta". Sin dinero que mover: no hay Cobrar, Separar, descuento ni anular lo marchado (eso es de la caja). El
- * total se ve, solo informativo, en $ y Bs.
+ * "Pedir la cuenta". Menú «Cuenta» (si el dueño lo permite): separar, partes iguales, mover platos y renombrar, con los mismos
+ * endpoints de la caja. Nunca cobro, descuento ni anular lo marchado (eso es de la caja). El total se ve, solo informativo,
+ * en $ y Bs.
  */
 export function CuentaMesero(props: CuentaMeseroProps) {
   const { etiqueta, ticket, totals, rate, comanda, pideCuenta } = props
   const [notaDe, setNotaDe] = useState<string | null>(null)
+  const [menu, setMenu] = useState(false)
+  const [borradorEtiqueta, setBorradorEtiqueta] = useState(etiqueta)
+  const menuRef = useRef<HTMLDivElement | null>(null)
   const [borradorNota, setBorradorNota] = useState('')
   const reducir = useReducedMotion()
   const vacia = ticket.items.length === 0
   const grupos = agruparExtras(ticket.items)
   /** Cantidad ya marchada de la línea: el mesero no baja de ahí (anular lo marchado es de la caja, con merma). */
   const enCocina = (i: TicketItem): number => comanda.marchado[claveLinea(i.product_id, i.variant_id)]?.q ?? 0
+
+  /** Unidades de la cuenta: separar o mover pide al menos 2 (con 1 sola, todo saldría: eso es Partes iguales o renombrar). */
+  const unidades = ticket.items.reduce((a, i) => a + (i.sale_mode === 'weight' ? 1 : i.quantity), 0)
+
+  useEffect(() => { if (props.renombrando) setBorradorEtiqueta(etiqueta) }, [props.renombrando, etiqueta])
+  useEffect(() => {
+    if (!menu) return
+    const cerrar = (e: MouseEvent | KeyboardEvent): void => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false)
+    }
+    document.addEventListener('mousedown', cerrar)
+    document.addEventListener('keydown', cerrar)
+    return () => { document.removeEventListener('mousedown', cerrar); document.removeEventListener('keydown', cerrar) }
+  }, [menu])
+  const elegir = (a: AccionCuenta): void => {
+    setMenu(false)
+    if (a === 'renombrar') props.onRenombrando(true)
+    else props.onAccion(a)
+  }
+  const guardarEtiqueta = (e: FormEvent): void => { e.preventDefault(); props.onRenombrar(borradorEtiqueta.trim()) }
 
   const abrirNota = (i: TicketItem): void => { setNotaDe(claveLinea(i.product_id, i.variant_id)); setBorradorNota(i.nota ?? '') }
   const guardarNota = (e: FormEvent, i: TicketItem): void => {
@@ -73,7 +114,65 @@ export function CuentaMesero(props: CuentaMeseroProps) {
     <>
       <div className={`${s.cabezaColumna} ${s.cuentaCabecera} ${m.cabecera}`}>
         <div className={s.cuentaTituloFila}>
-          <h2 className={`${s.cuentaTitulo} ${m.titulo}`}><span data-testid="mesero-cuenta-titulo">{etiqueta}</span></h2>
+          {props.renombrando ? (
+            <form className={s.etiquetaForm} onSubmit={guardarEtiqueta} aria-label="Renombrar la cuenta">
+              <div className={s.etiquetaFila}>
+                <Input
+                  value={borradorEtiqueta}
+                  onChange={e => { setBorradorEtiqueta(e.target.value.slice(0, ETIQUETA_MAX)); if (props.errorEtiqueta) props.onRenombrando(true) }}
+                  placeholder="Mesa 4, Ana o Para llevar"
+                  aria-label="Nuevo nombre de la cuenta"
+                  error={props.errorEtiqueta ?? undefined}
+                  maxLength={ETIQUETA_MAX}
+                  enterKeyHint="done"
+                  autoFocus
+                  data-testid="mesero-renombrar-campo"
+                />
+                <Button type="submit" variant="primary" size="md" loading={props.ocupado} data-testid="mesero-renombrar-guardar">Guardar</Button>
+                <Button type="button" variant="ghost" size="md" aria-label="Cancelar" onClick={() => props.onRenombrando(false)}><X size={18} aria-hidden="true" /></Button>
+              </div>
+            </form>
+          ) : (
+            <h2 className={`${s.cuentaTitulo} ${m.titulo}`}><span data-testid="mesero-cuenta-titulo">{etiqueta}</span></h2>
+          )}
+          {props.accionesCuenta && !props.renombrando && (
+            // Menú «Cuenta»: las acciones para armar la cuenta en un solo lugar (no botones sueltos que roben espacio).
+            <div className={s.menuWrap} ref={menuRef}>
+              <Button
+                variant="secondary" size="md" aria-haspopup="menu" aria-expanded={menu}
+                rightIcon={<ChevronDown size={16} aria-hidden="true" />}
+                onClick={() => setMenu(v => !v)} disabled={props.ocupado}
+                data-testid="mesero-menu-cuenta"
+              >
+                Cuenta
+              </Button>
+              {menu && (
+                <div className={s.menu} role="menu" aria-label="Acciones de la cuenta">
+                  {/* ui-ok: opción de menú */}
+                  <button type="button" role="menuitem" className={s.menuItem} disabled={unidades < 2} onClick={() => elegir('separar')} data-testid="mesero-accion-separar">
+                    Separar cuenta<Split size={16} aria-hidden="true" />
+                  </button>
+                  {/* ui-ok: opción de menú */}
+                  <button type="button" role="menuitem" className={s.menuItem} disabled={vacia} onClick={() => elegir('partes')} data-testid="mesero-accion-partes">
+                    Partes iguales<Users size={16} aria-hidden="true" />
+                  </button>
+                  {/* ui-ok: opción de menú */}
+                  <button type="button" role="menuitem" className={s.menuItem} disabled={unidades < 2 || !props.hayOtras} onClick={() => elegir('mover')} data-testid="mesero-accion-mover">
+                    Mover platos<ArrowRightLeft size={16} aria-hidden="true" />
+                  </button>
+                  {/* ui-ok: opción de menú */}
+                  <button type="button" role="menuitem" className={s.menuItem} onClick={() => elegir('renombrar')} data-testid="mesero-accion-renombrar">
+                    Renombrar<Pencil size={16} aria-hidden="true" />
+                  </button>
+                  {vacia
+                    ? <p className={s.menuNota}>Agrega un plato para separar o repartir la cuenta</p>
+                    : unidades < 2
+                      ? <p className={s.menuNota}>Con un solo plato: usa Partes iguales</p>
+                      : !props.hayOtras && <p className={s.menuNota}>Para mover platos abre otra cuenta primero</p>}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className={s.cuentaMetaFila}>
           <span className={s.cuentaMeta}>{meta}</span>
@@ -85,7 +184,7 @@ export function CuentaMesero(props: CuentaMeseroProps) {
           </span>
         )}
         {pideCuenta && (
-          <span className={`${s.badgePideCuenta} ${m.pideEnCabecera}`} data-testid="mesero-cuenta-pedida"><HandCoins size={12} aria-hidden="true" />Cuenta pedida: la caja la cobra</span>
+          <span className={`${s.badgePideCuenta} ${m.pideEnCabecera}`} data-testid="mesero-cuenta-pedida"><HandCoins size={12} aria-hidden="true" />{props.pidePartes ? `Cuenta pedida en ${props.pidePartes} partes: la caja la cobra` : 'Cuenta pedida: la caja la cobra'}</span>
         )}
       </div>
 

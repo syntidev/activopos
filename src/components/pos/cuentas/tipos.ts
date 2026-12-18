@@ -14,6 +14,8 @@ export interface CuentaFila {
   tableta?:   boolean
   /** Modo mesero: el mesero pidió la cuenta (badge y sube arriba de la lista). */
   pideCuenta?: boolean
+  /** Modo mesero: pidió la cuenta en N partes iguales. */
+  pidePartes?: number | null
 }
 
 /** Qué muestra el panel derecho: la cuenta activa (un borrador) o un pedido web por cobrar. */

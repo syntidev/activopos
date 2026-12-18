@@ -24,6 +24,9 @@ import { QtyInput } from '@/components/pos/QtyInput'
 import { VariantSelector } from '@/components/products/VariantSelector'
 import type { ProductVariant } from '@/components/products/VariantSelector'
 import { CuentaMesero } from './CuentaMesero'
+import type { AccionCuenta } from './CuentaMesero'
+import { SepararCaja } from '@/components/pos/cuentas/SepararCaja'
+import type { ApiDraft } from '@/hooks/useDraftTabs'
 import { ListaMesero } from './ListaMesero'
 import type { FiltroMesero } from './ListaMesero'
 import { useCuentasMesero } from './useCuentasMesero'
@@ -40,6 +43,8 @@ interface ModoMeseroProps {
   rateInicial: number
   /** Rol `mesero` (MeseroShell): la pantalla ocupa el shell mínimo. Admin y cajero la ven dentro del panel. */
   shellPropio: boolean
+  /** Menú «Cuenta» (separar, partes iguales, mover platos, renombrar). Rol mesero: según el ajuste del dueño; admin/cajero: sí. */
+  accionesCuenta: boolean
 }
 
 type Vista = 'cuentas' | 'productos' | 'cuenta'
@@ -60,7 +65,7 @@ const RELOJ_MS = 60_000
  * El asistente nunca flota sobre productos ni categorías en la tableta: va dentro de la columna de la cuenta, arriba del total
  * (sin cuenta abierta en vertical, al pie de la columna de productos). Solo en el teléfono flota, bajo la barra navy.
  */
-export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoMeseroProps) {
+export function ModoMesero({ negocio, usuario, rateInicial, shellPropio, accionesCuenta }: ModoMeseroProps) {
   const { toast } = useToast()
   const salida = useSalidaShell()
   const telefono = useMediaQuery('(max-width: 767px)')
@@ -80,6 +85,10 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
   // Opinión del cliente: la cuenta que se acaba de cobrar ofrece "Pásale la tableta" (solo si el negocio la tiene activa).
   const [cobrada, setCobrada] = useState<{ etiqueta: string; datos: OpinionTokenRespuesta } | null>(null)
   const [tableta, setTableta] = useState(false)
+  // Armar la cuenta (menú «Cuenta»): qué diálogo está abierto y los ids de línea del servidor con que se separa.
+  const [armar, setArmar] = useState<{ accion: Exclude<AccionCuenta, 'renombrar'>; itemIds: Map<string, number> } | null>(null)
+  const [renombrando, setRenombrando] = useState(false)
+  const [errorEtiqueta, setErrorEtiqueta] = useState<string | null>(null)
 
   const cuentasApi = useCuentasMesero({
     rate,
@@ -220,6 +229,45 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
     if (ok) toast(pide ? `${actual?.etiqueta ?? 'La cuenta'}: la caja ya la ve para cobrar` : 'Listo: ya no pide la cuenta', 'success')
   }
 
+  /* ── Armar la cuenta (menú «Cuenta»): los MISMOS endpoints del Modo Caja; nunca cobra ── */
+
+  const abrirAccion = async (accion: Exclude<AccionCuenta, 'renombrar'>): Promise<void> => {
+    setOcupado(true)
+    // Se separa sobre lo que tiene el servidor: primero se guarda y se relee la cuenta (ids de línea al día).
+    const itemIds = await cuentasApi.prepararSeparar()
+    setOcupado(false)
+    if (itemIds) setArmar({ accion, itemIds })
+  }
+
+  const separada = (r: { origen: ApiDraft; destino: ApiDraft }, _accion: 'cobrar' | 'nueva' | 'otra', etiquetaDestino: string): void => {
+    setArmar(null)
+    cuentasApi.aplicarSeparacion(r.origen, r.destino)
+    void comanda.recargar()
+    toast(`Pasado a ${etiquetaDestino}`, 'success')
+  }
+
+  const pedirEnPartes = async (n: number): Promise<void> => {
+    const ok = await cuentasApi.pedirCuenta(true, n)
+    if (!ok) return
+    setArmar(null)
+    toast(`${actual?.etiqueta ?? 'La cuenta'}: la caja la ve para cobrar en ${n} partes`, 'success')
+  }
+
+  const renombrar = async (raw: string): Promise<void> => {
+    const etiqueta = raw.trim()
+    if (!etiqueta) { setErrorEtiqueta('Ponle mesa o nombre a la cuenta'); return }
+    if (etiqueta === actual?.etiqueta) { setRenombrando(false); setErrorEtiqueta(null); return }
+    if (cuentas.some(c => c.id !== selId && c.etiqueta.toLocaleLowerCase('es') === etiqueta.toLocaleLowerCase('es'))) {
+      setErrorEtiqueta(`Ya hay una cuenta «${etiqueta}» abierta`); return
+    }
+    setOcupado(true)
+    const ok = await cuentasApi.renombrar(etiqueta)
+    setOcupado(false)
+    if (!ok) return
+    setRenombrando(false); setErrorEtiqueta(null)
+    toast(`Ahora se llama ${etiqueta}`, 'success')
+  }
+
   /** Dónde va el asistente, siempre en el flujo (nunca flota encima de productos ni categorías): en la tableta, en la columna
    *  de la cuenta, arriba del total (o al pie de los productos en vertical sin cuenta abierta, porque esa columna no se
    *  muestra); en el teléfono, en la vista que esté a la vista. Un solo lugar a la vez: nunca dos tarjetas. */
@@ -350,6 +398,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               minutos={minutosActual}
               abiertaPor={quien}
               pideCuenta={!!actual.pideCuenta}
+              pidePartes={actual.pidePartes}
               guardando={cuentasApi.guardando}
               comanda={comanda}
               onCantidad={onCantidad}
@@ -360,6 +409,13 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               ocupado={ocupado}
               servicio={<ChecklistServicio items={servicio.checklist} onMarcar={i => servicio.marcar(i.ritual)} />}
               asistente={lugarAsistente === 'cuenta' ? asistente : null}
+              accionesCuenta={accionesCuenta}
+              hayOtras={cuentas.some(c => c.id !== selId)}
+              onAccion={a => { void abrirAccion(a) }}
+              renombrando={renombrando}
+              errorEtiqueta={errorEtiqueta}
+              onRenombrando={v => { setRenombrando(v); setErrorEtiqueta(null) }}
+              onRenombrar={e => { void renombrar(e) }}
             />
           ) : (
             <div className={m.sinCuenta}>
@@ -424,6 +480,26 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
             <X size={18} aria-hidden="true" />
           </button>
         </div>
+      )}
+      {armar && actual && cuentasApi.ticket && (
+        <SepararCaja
+          draftId={actual.id}
+          ticket={ticket}
+          itemIds={armar.itemIds}
+          etiqueta={actual.etiqueta}
+          rate={rate}
+          destinos={cuentas.filter(c => c.id !== actual.id).map(c => ({ id: c.id, etiqueta: c.etiqueta }))}
+          onCerrar={() => setArmar(null)}
+          onSeparada={separada}
+          totalUsd={totals.total_usd}
+          totalBs={totals.total_bs}
+          partes={{ tipo: 'pedir', onPedir: pedirEnPartes }}
+          soloPartes={armar.accion === 'partes'}
+          soloItems={armar.accion !== 'partes'}
+          acciones={armar.accion === 'mover' ? ['otra'] : ['nueva']}
+          partesPedidas={actual.pidePartes}
+          titulo={armar.accion === 'partes' ? `Partes iguales · ${actual.etiqueta}` : armar.accion === 'mover' ? `Mover platos · ${actual.etiqueta}` : undefined}
+        />
       )}
       {tableta && cobrada && <PasaTableta datos={cobrada.datos} onCerrar={() => { setTableta(false); setCobrada(null) }} />}
     </div>

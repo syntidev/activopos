@@ -55,7 +55,7 @@ export const ROLES_INFO: Record<UserRole, RolInfo> = {
   mesero: {
     rol: 'mesero', nombre: 'Mesero (tableta)', entra: '/mesero', entraPin: '/mesero',
     entraDetalle: 'Solo la pantalla Modo mesero, con su correo y clave o con su PIN en la tableta del local.',
-    puede: 'abrir cuentas con mesa o nombre, agregar productos, nota por plato, marchar a cocina, pedir la cuenta y ver «Mi turno» (solo sus números)',
+    puede: 'abrir cuentas con mesa o nombre, agregar productos, nota por plato, marchar a cocina, pedir la cuenta (entera o en partes iguales), separar la cuenta, mover platos a otra cuenta y renombrarla (si el dueño lo permite) y ver «Mi turno» (solo sus números)',
     noPuede: 'cobrar, dar descuentos, cambiar precios, anular cuentas ni lo ya marchado, imprimir la cuenta, ver costos, caja, reportes ni configuración',
     requiere: 'Modo Caja y Modo mesero encendidos (Configuración › Vender y cobrar › Punto de venta)',
   },

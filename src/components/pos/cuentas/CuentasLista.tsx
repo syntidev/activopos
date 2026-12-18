@@ -132,7 +132,7 @@ export function CuentasLista({ cuentas, porCobrar, cobradas, cobradoTotal, etiqu
                       </span>
                       <span className={s.filaBs}>{formatBs(c.total_bs)}</span>
                       {c.pideCuenta && (
-                        <span className={s.badgePideCuenta} data-testid="cuenta-pide"><HandCoins size={12} aria-hidden="true" />Pide la cuenta</span>
+                        <span className={s.badgePideCuenta} data-testid="cuenta-pide"><HandCoins size={12} aria-hidden="true" />Pide la cuenta{c.pidePartes ? ` · ${c.pidePartes} partes` : ''}</span>
                       )}
                       {c.edad === 'rojo' && (
                         <span className={s.alertaVieja} data-testid="cuenta-alerta"><AlertTriangle size={12} aria-hidden="true" />Sin cobrar hace más de 1 h</span>

@@ -1517,15 +1517,15 @@ export const helpContent = {
       },
       {
         title: 'Vender a Crédito Kredix',
-        body:  'En el cobro elige «Crédito Kredix» (o úsalo en pago mixto junto a la inicial en efectivo, Zelle, Pago Móvil…). Busca al cliente en Kredix por nombre, cédula o teléfono y vincúlalo; verás su saldo y si está en mora. Elige la frecuencia y el plazo (Kredix sugiere el plazo según el monto) y confirma. La parte a Crédito Kredix no entra al efectivo esperado de la caja ni a tus cuentas por cobrar.',
+        body:  'En el cobro elige «Crédito Kredix» (o úsalo en pago mixto junto a la inicial en efectivo, Zelle, Pago Móvil…). Busca al cliente en Kredix por nombre, cédula o teléfono y vincúlalo; verás su saldo y si está en mora. Elige la frecuencia y el plazo: solo se ofrecen los meses que Kredix permite para ese monto (sugiere el máximo), y si Kredix exige inicial para ese monto, cobra una parte aquí con otro método (pago mixto). La parte a Crédito Kredix no entra al efectivo esperado de la caja ni a tus cuentas por cobrar. Crédito Kredix se cobra desde el POS (no desde Pedidos ni desde la mesa). Con el puente encendido, un producto con serial no se vende con el crédito propio de ActivoPOS: «Este producto se financia con Crédito Kredix».',
       },
       {
         title: 'Cliente nuevo en Kredix',
         body:  'Si no aparece, toca «Crear en Kredix» con el nombre y la cédula o el teléfono. Si Kredix ya tiene clientes parecidos te los muestra: elige el correcto o toca «Es otra persona». La cédula decide quién es quién; el mismo teléfono solo sugiere.',
       },
       {
-        title: 'Productos con serial (Garmin)',
-        body:  'Los productos marcados «Se registra en Kredix con su serial» van a Kredix aunque se vendan de contado, porque la garantía va a nombre del cliente. Por eso el cobro pide el cliente de Kredix y un serial por unidad (puedes escanearlo con la cámara o la pistola). El serial es opcional: si no lo tienes, déjalo vacío y se carga después en Kredix. Se marcan en el editor del producto o, por marca, en Productos › «Marcar que llevan serial».',
+        title: 'Casilla «Lleva serial (garantía)» por línea (Garmin)',
+        body:  'En el cobro (POS, Pedidos y mesa) cada línea tiene la casilla «Lleva serial (garantía)». Nace tildada si el producto lleva serial; destíldala cuando no aplica (por ejemplo, un Garmin usado) o tíldala en cualquier otra línea. Tildada pide el cliente de Kredix, cantidad en unidades enteras y un serial por unidad (escáner de cámara o pistola); el serial es opcional: vacío se carga después en Kredix. Tildarla en un producto lo marca para la próxima venta; destildarla no lo desmarca (eso se hace en el producto). El valor por defecto se pone en «Nuevo producto» o en el editor (se guarda con el formulario) o, por marca, en Productos › «Marcar que llevan serial». Un Garmin destildado igual se registra en Kredix si eliges el cliente.',
       },
       {
         title: 'Si Kredix no responde',
@@ -1542,7 +1542,7 @@ export const helpContent = {
     ],
     faqs: [
       { q: '¿Qué NO se sincroniza?', a: 'Nombre, teléfono o cédula cambiados en ActivoPOS no llegan a Kredix: corrígelos en Kredix (manda) y ActivoPOS los toma en la próxima búsqueda. Abonos, renegociaciones y mora viven solo en Kredix. Un serial cargado o corregido en Kredix no vuelve aquí (ActivoPOS no guarda seriales). Una venta registrada directo en Kredix NO descuenta el stock de ActivoPOS: ajústalo aquí con la lista «Ventas solo en Kredix».' },
-      { q: '¿Qué SÍ llega a Kredix?', a: 'Las ventas a Crédito Kredix, las ventas de productos con serial (contado), y las devoluciones y anulaciones de esas ventas (como pendientes de aplicar). Un cliente fusionado en Kredix se actualiza solo aquí al consultarlo.' },
+      { q: '¿Qué SÍ llega a Kredix?', a: 'Las ventas a Crédito Kredix, las ventas de contado con alguna línea tildada «Lleva serial» o de un producto que lo lleva (POS, Pedidos y mesa), y las devoluciones y anulaciones de esas ventas (como pendientes de aplicar). Un cliente fusionado en Kredix se actualiza solo aquí al consultarlo.' },
       { q: '¿Por qué no veo «Crédito Kredix» en el cobro?', a: 'Lo ve el administrador. Un cajero solo si el administrador enciende «Cajeros pueden vender a Crédito Kredix» en Configuración › Integraciones › Kredix.' },
       { q: '¿La inicial cuenta dos veces?', a: 'No. La inicial cobrada aquí entra a tu caja y en Kredix queda como «Cobrado en ActivoPOS» (informativo), fuera de su cobrado del día y de su conciliación.' },
     ],

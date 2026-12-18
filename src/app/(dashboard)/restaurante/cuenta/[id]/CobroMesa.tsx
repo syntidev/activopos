@@ -8,6 +8,7 @@ import type { PaymentInput, SaleResult } from '@/lib/pos'
 import { callApi } from '@/lib/restaurante-client'
 import { formatBs, formatUsd, itemLabel } from '@/lib/restaurante'
 import type { AccountDTO, AccountItemDTO } from '@/types/restaurante'
+import type { KredixCobroInput, KredixResultadoCobro } from '@/types/kredix'
 import { DividirCuenta, type SplitChoice } from './DividirCuenta'
 import { PreCuenta, pendingUsd } from './PreCuenta'
 import { Propina } from './Propina'
@@ -86,16 +87,16 @@ export function CobroMesa({ open, account, isAdmin, onClose, onAccount }: Props)
 
   const current = queue[idx]
 
-  const pay = useCallback(async (payments: PaymentInput[], cedula?: string | null, descuento?: DescuentoDivisaPedido): Promise<SaleResult> => {
+  const pay = useCallback(async (payments: PaymentInput[], cedula?: string | null, descuento?: DescuentoDivisaPedido, kredix?: KredixCobroInput): Promise<SaleResult> => {
     if (!current) throw new Error('No hay venta por cobrar')
-    const res = await callApi<{ sale: { id: number; ticket_number: string; total_usd: number | string; total_bs: number | string } }>(
-      `/api/sales/${current.ref.id}/pay`, 'PATCH', { payments, ...(cedula ? { client_cedula: cedula } : {}), ...(descuento ? { descuento_divisa: descuento } : {}) })
+    const res = await callApi<{ sale: { id: number; ticket_number: string; total_usd: number | string; total_bs: number | string }; kredix?: KredixResultadoCobro }>(
+      `/api/sales/${current.ref.id}/pay`, 'PATCH', { payments, ...(cedula ? { client_cedula: cedula } : {}), ...(descuento ? { descuento_divisa: descuento } : {}), ...(kredix ? { kredix } : {}) })
     if (!res.ok) throw new Error(res.error)
     paid.current = true
     const s = res.data.sale
     const totalUsd = Number(s.total_usd), totalBs = Number(s.total_bs)
     cobrado.current = { usd: totalUsd, bs: totalBs }
-    return { id: s.id, ticket_number: s.ticket_number, status: 'paid', total_usd: totalUsd, total_bs: totalBs }
+    return { id: s.id, ticket_number: s.ticket_number, status: 'paid', total_usd: totalUsd, total_bs: totalBs, ...(res.data.kredix ? { kredix: res.data.kredix } : {}) }
   }, [current])
 
   const finish = useCallback(async (): Promise<void> => {
@@ -168,6 +169,8 @@ export function CobroMesa({ open, account, isAdmin, onClose, onAccount }: Props)
           totals={{ subtotal_usd: current.ref.total_usd, discount_usd: 0, cargo_usd: 0, iva_usd: 0, total_usd: current.ref.total_usd, total_bs: current.ref.total_bs }}
           onConfirm={pay}
           descuentoDivisa={dd ? { ...dd, esCajero: !isAdmin } : null}
+          // Puente Kredix: casilla «Lleva serial» por línea de ESTA venta (líneas del servidor). Mesa = contado: sin Crédito Kredix.
+          kredix={{ documento: { sale_id: current.ref.id }, onCliente: () => {}, credito: false }}
         />
       )}
     </>

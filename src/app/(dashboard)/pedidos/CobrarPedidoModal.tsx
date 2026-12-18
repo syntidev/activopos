@@ -11,6 +11,8 @@ import type { CobrarPedidoData } from '@/types/pedidos'
 import { ClienteResumen } from './ClienteResumen'
 import { dual } from './money'
 import type { PedidoClienteResumen } from './pago'
+import { KredixCobroPanel, type KredixPanelEstado } from '@/components/kredix/KredixCobroPanel'
+import type { KredixCobroInput } from '@/types/kredix'
 import styles from './CobrarPedidoModal.module.css'
 import d from './PedidoPago.module.css'
 
@@ -20,6 +22,7 @@ interface PaymentMethod {
   type: string
   is_active: boolean
   is_financing?: boolean
+  is_kredix?: boolean
 }
 
 /** Inicial recibida con un método REAL al cobrar con el método financiador; el saldo (total − inicial) queda asignado a Cashea. */
@@ -34,7 +37,7 @@ interface CobrarPedidoModalProps {
   order: CobrarPedidoData | null
   onClose: () => void
   /** Cobra el pedido y devuelve el id de la venta creada. Lanza (con el mensaje del servidor) si falla. */
-  onConfirm: (paymentMethodId: number, reference: string, cedula: string | null, initial: InicialCobro | null) => Promise<number>
+  onConfirm: (paymentMethodId: number, reference: string, cedula: string | null, initial: InicialCobro | null, kredix: KredixCobroInput | null) => Promise<number>
 }
 
 const REFERENCE_TYPES = new Set(['pago_movil', 'zelle', 'transfer', 'binance', 'binance_usdt'])
@@ -61,6 +64,8 @@ export function CobrarPedidoModal({ open, order, onClose, onConfirm }: CobrarPed
   const [initialAmount, setInitialAmount] = useState('')
   const [initialRef, setInitialRef]       = useState('')
   const [client, setClient]               = useState<PedidoClienteResumen | null>(null)
+  // Puente Kredix (contado): casilla «Lleva serial» por línea del pedido y cliente de Kredix.
+  const [kredixEstado, setKredixEstado]   = useState<KredixPanelEstado>({ requerido: false, listo: true, input: null, motivo: '' })
 
   useEffect(() => {
     if (!open) {
@@ -82,7 +87,8 @@ export function CobrarPedidoModal({ open, order, onClose, onConfirm }: CobrarPed
     fetch('/api/payment-methods')
       .then(r => r.json() as Promise<{ methods?: PaymentMethod[] }>)
       .then(data => {
-        const active = (data.methods ?? []).filter(m => m.is_active)
+        // «Crédito Kredix» se cobra desde el POS (pago mixto con la inicial, plazo y frecuencia): aquí no se ofrece.
+        const active = (data.methods ?? []).filter(m => m.is_active && !m.is_kredix)
         setMethods(active)
         // El método es solo registro: se ofrecen TODOS los activos (Cashea no es compuerta de aprobación).
         const real = active.filter(m => !m.is_financing)
@@ -149,13 +155,14 @@ export function CobrarPedidoModal({ open, order, onClose, onConfirm }: CobrarPed
     if (!selected) return
     if (cedulaRequired && !cedulaCheck.ok) { setError(cedulaCheck.message); return }
     if (initialFalta) { setError('Indica la inicial recibida y el método con el que entró.'); return }
+    if (kredixEstado.requerido && !kredixEstado.listo) { setError(kredixEstado.motivo); return }
     setLoading(true)
     setError(null)
     try {
       const initial: InicialCobro | null = cashea && initialMethod !== null
         ? { payment_method_id: initialMethod, amount_usd: Math.round(initialUsd * 100) / 100, ...(initialRef.trim() ? { reference: initialRef.trim() } : {}) }
         : null
-      setSaleId(await onConfirm(selected, reference.trim(), cedulaCheck.ok ? cedulaCheck.value : null, initial))
+      setSaleId(await onConfirm(selected, reference.trim(), cedulaCheck.ok ? cedulaCheck.value : null, initial, kredixEstado.requerido ? kredixEstado.input : null))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cobrar el pedido.')
     } finally {
@@ -346,6 +353,21 @@ export function CobrarPedidoModal({ open, order, onClose, onConfirm }: CobrarPed
                     )}
                   </section>
 
+                  <KredixCobroPanel
+                    open={open}
+                    usaCredito={false}
+                    montoCreditoUsd={0}
+                    totalUsd={totalUsd}
+                    rate={rate}
+                    documento={{ order_id: order.id }}
+                    clientId={null}
+                    onCliente={() => {}}
+                    onChange={setKredixEstado}
+                  />
+                  {kredixEstado.requerido && !kredixEstado.listo && kredixEstado.motivo && (
+                    <p className={styles.error} data-testid="kredix-falta">{kredixEstado.motivo}</p>
+                  )}
+
                   {error && <p className={styles.error} role="alert" data-testid="cobro-error">{error}</p>}
                 </>
               )}
@@ -371,7 +393,7 @@ export function CobrarPedidoModal({ open, order, onClose, onConfirm }: CobrarPed
                     type="button"
                     className={styles.confirmBtn}
                     onClick={handleConfirm}
-                    disabled={loading || !selected || loadingPm || initialFalta || (cedulaRequired && !cedulaCheck.ok)}
+                    disabled={loading || !selected || loadingPm || initialFalta || (cedulaRequired && !cedulaCheck.ok) || (kredixEstado.requerido && !kredixEstado.listo)}
                   >
                     {loading ? <span className={styles.spinner} aria-hidden="true" /> : null}
                     {loading ? 'Procesando...' : 'Confirmar cobro'}

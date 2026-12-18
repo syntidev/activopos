@@ -1,8 +1,8 @@
 import { prisma } from '@/lib/prisma'
 import { normalizeCedula } from '@/lib/cedula'
 import { kredixFetch } from './http'
-import type { KredixCliente, KredixClienteLocal, KredixReglas } from '@/types/kredix'
-import { KREDIX_FRECUENCIAS, KREDIX_MODALIDADES } from '@/types/kredix'
+import type { KredixCliente, KredixClienteLocal, KredixReglaPlazo, KredixReglas } from '@/types/kredix'
+import { KREDIX_FRECUENCIAS, KREDIX_METODOS, KREDIX_MODALIDADES } from '@/types/kredix'
 
 /**
  * Identidad del cliente de crédito: Kredix es el maestro (contrato, decisión 3). ActivoPOS guarda el vínculo kredix_cliente_id y
@@ -94,25 +94,36 @@ export async function obtenerDeKredix(businessId: number, id: number): Promise<{
 const CACHE_MS = 10 * 60_000
 const cacheReglas = new Map<number, { at: number; reglas: KredixReglas }>()
 
+/**
+ * GET /reglas-credito real de Kredix: { frecuencias, modalidades, metodos_inicial, plazos_por_monto: [{ monto_min, monto_max,
+ * plazo_min_meses, plazo_max_meses, requiere_abono }] }. Sin respuesta: frecuencias/modalidades/métodos del contrato y sin tramos.
+ */
 export function parseReglas(v: unknown): KredixReglas {
   const o = obj(v)
-  const frecuencias = Array.isArray(o.frecuencias)
-    ? o.frecuencias.filter((f): f is KredixReglas['frecuencias'][number] => typeof f === 'string' && (KREDIX_FRECUENCIAS as readonly string[]).includes(f))
-    : [...KREDIX_FRECUENCIAS]
-  const modalidades = Array.isArray(o.modalidades)
-    ? o.modalidades.filter((m): m is KredixReglas['modalidades'][number] => typeof m === 'string' && (KREDIX_MODALIDADES as readonly string[]).includes(m))
-    : [...KREDIX_MODALIDADES]
-  const plazosRaw = Array.isArray(o.plazos) ? o.plazos : Array.isArray(o.plazos_sugeridos) ? o.plazos_sugeridos : []
-  const plazos = plazosRaw.map(p => {
+  const de = <T extends string>(lista: unknown, validos: readonly T[]): T[] => {
+    const r = Array.isArray(lista) ? lista.filter((x): x is T => typeof x === 'string' && (validos as readonly string[]).includes(x)) : []
+    return r.length ? r : [...validos]
+  }
+  const plazos_por_monto = (Array.isArray(o.plazos_por_monto) ? o.plazos_por_monto : []).map(p => {
     const x = obj(p)
-    const f = str(x.frecuencia)
+    const min = Math.max(1, Math.round(n(x.plazo_min_meses, 1)))
     return {
-      monto_desde_usd: n(x.monto_desde_usd ?? x.desde_usd), monto_hasta_usd: x.monto_hasta_usd ?? x.hasta_usd ? n(x.monto_hasta_usd ?? x.hasta_usd) : null,
-      plazo_meses: Math.max(1, Math.round(n(x.plazo_meses, 1))),
-      ...(f && (KREDIX_FRECUENCIAS as readonly string[]).includes(f) ? { frecuencia: f as KredixReglas['frecuencias'][number] } : {}),
+      monto_min: n(x.monto_min), monto_max: n(x.monto_max, Number.MAX_SAFE_INTEGER),
+      plazo_min_meses: min, plazo_max_meses: Math.max(min, Math.round(n(x.plazo_max_meses, min))),
+      requiere_abono: x.requiere_abono === true,
     }
   })
-  return { frecuencias: frecuencias.length ? frecuencias : [...KREDIX_FRECUENCIAS], plazos, modalidades: modalidades.length ? modalidades : [...KREDIX_MODALIDADES] }
+  return {
+    frecuencias: de(o.frecuencias, KREDIX_FRECUENCIAS),
+    modalidades: de(o.modalidades, KREDIX_MODALIDADES),
+    metodos_inicial: de(o.metodos_inicial, KREDIX_METODOS),
+    plazos_por_monto,
+  }
+}
+
+/** Tramo de Kredix para el monto financiado (monto_min ≤ monto ≤ monto_max). null = sin regla (plazo libre 1-24). */
+export function tramoPara(reglas: KredixReglas, montoUsd: number): KredixReglaPlazo | null {
+  return reglas.plazos_por_monto.find(p => montoUsd >= p.monto_min - 0.005 && montoUsd <= p.monto_max + 0.005) ?? null
 }
 
 export async function reglasCredito(businessId: number, forzar = false): Promise<{ reglas: KredixReglas; conectado: boolean; mensaje?: string }> {

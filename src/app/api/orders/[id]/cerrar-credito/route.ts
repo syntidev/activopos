@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { KredixCobroError, bloquearCreditoLocalConSerial } from '@/lib/kredix/cobro'
 import { z } from 'zod'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
@@ -50,6 +51,9 @@ export async function POST(req: NextRequest, { params }: Context) {
     const { session } = await getAuthenticatedTenant()
     const blocked = await rejectIfTableOrder(orderId)
     if (blocked) return blocked
+    // Puente Kredix encendido: un producto con serial no se fía con el crédito local (se financia con Crédito Kredix en el POS).
+    const lineasPedido = await prisma.orderItem.findMany({ where: { order_id: orderId, order: { business_id: session.businessId } }, select: { product_id: true } })
+    await bloquearCreditoLocalConSerial(session.businessId, lineasPedido.map(i => i.product_id))
     const { rate } = await getActiveRate(session.businessId) // red fuera del $transaction
 
     const now = Date.now()
@@ -124,6 +128,7 @@ export async function POST(req: NextRequest, { params }: Context) {
   } catch (err) {
     if (err instanceof TenantError) return NextResponse.json({ error: err.message }, { status: err.status })
     if (err instanceof PriceModeError) return NextResponse.json({ error: err.message }, { status: err.status })
+    if (err instanceof KredixCobroError) return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
     if (err instanceof CreditError) return NextResponse.json({ error: err.message, field: err.field, code: err.code, ...err.extra }, { status: err.status })
     if (err instanceof Error && err.message === 'PRODUCTS_CHANGED') {
       return NextResponse.json({ error: 'Uno o más productos del pedido ya no están disponibles', field: 'items', code: 'PRODUCTS_CHANGED' }, { status: 422 })

@@ -6,6 +6,7 @@ import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 import { marcaTicket } from '@/lib/marca-ticket'
 import { ticketQtyUnit } from '@/lib/printing/qty-unit'
 import { readOpinionSettings, rutaOpinionTicket } from '@/lib/opinion'
+import { serialesDelTicket } from '@/lib/kredix/ticket'
 
 type RouteContext = { params: { id: string } }
 
@@ -39,7 +40,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
             },
             orderBy: { id: 'asc' },
           },
-          payments: { include: { payment_method: { select: { name: true } } } },
+          payments: { include: { payment_method: { select: { name: true, is_kredix: true } } } },
           cashier:  { select: { name: true } },
           // Restaurante (R4): mesa, mesonero y propinas de una venta de cuenta de mesa.
           table_order: { select: { table: { select: { label: true } }, waiter: { select: { name: true } } } },
@@ -78,6 +79,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     if (!business) return NextResponse.json({ error: 'Negocio no encontrado' }, { status: 404 })
 
     const dd = await readDescuentoDivisaVenta(session.businessId, sale.id)
+    // Puente Kredix: estado del serial por línea (mismo dato que el ticket HTML; ActivoPOS no guarda el serial).
+    const kredixSerial = await serialesDelTicket(session.businessId, sale.id)
     // Marca del negocio (lib/marca-ticket): la misma para la térmica, la imagen PNG y el ticket HTML.
     const marca = marcaTicket(business, session.businessId)
     const ticket: ThermalTicketData = {
@@ -133,9 +136,10 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
             subtotal_usd:       Math.round((Number(item.subtotal_usd) + share) * 10000) / 10000,
             subtotal_bs:        Math.round((Number(item.subtotal_bs) + share * Number(sale.rate_used)) * 100) / 100,
             discount_usd:       Math.max(0, Math.round((Number(item.discount_usd) - share) * 10000) / 10000),
+            ...(kredixSerial.has(item.id) ? { kredix_serial: kredixSerial.get(item.id) } : {}),
           }
         }),
-        payments: sale.payments.map(p => ({ method: p.payment_method.name, amount_usd: Number(p.amount_usd) })),
+        payments: sale.payments.map(p => ({ method: p.payment_method.name, amount_usd: Number(p.amount_usd), ...(p.payment_method.is_kredix ? { kredix: true } : {}) })),
         table: sale.table_order ? { label: sale.table_order.table?.label ?? '', waiter_name: sale.table_order.waiter?.name ?? null } : null,
         tips:  sale.tips.map(t => ({ method: methodName.get(t.payment_method_id) ?? '', amount_usd: Number(t.amount_usd), amount_bs: Number(t.amount_bs) })),
         // QR de opinión (opcional por ajuste): la misma ruta para la térmica y el comprobante imagen.

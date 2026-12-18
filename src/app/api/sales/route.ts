@@ -22,7 +22,7 @@ import {
   aplicarDescuentoDivisa, autorizarDescuentoDivisa, pctEfectivo, registrarDescuentoDivisa,
   type DescuentoDivisaAutorizado, type RegistroDescuentoDivisa,
 } from '@/lib/descuento-divisa-cobro'
-import { KredixCobroError, encolarVentaKredixTx, kredixCobroSchema, validarCobroKredix, type KredixPlan } from '@/lib/kredix/cobro'
+import { KredixCobroError, bloquearCreditoLocalConSerial, encolarVentaKredixTx, kredixCobroSchema, validarCobroKredix, type KredixPlan } from '@/lib/kredix/cobro'
 import { enviarEnvio } from '@/lib/kredix/outbox'
 import type { KredixResultadoCobro } from '@/types/kredix'
 
@@ -409,7 +409,10 @@ export async function POST(req: NextRequest) {
     // Puente Kredix: Crédito Kredix y/o productos con serial. Se valida antes de la transacción; se encola dentro.
     let kredixPlan: KredixPlan | null = null
     if (body.status === 'paid') {
-      kredixPlan = await validarCobroKredix(session, payMethodIds, body.items.map(i => i.product_id), body.kredix)
+      kredixPlan = await validarCobroKredix(session, payMethodIds, body.items.map(i => ({ product_id: i.product_id, quantity: i.quantity })), body.kredix, body.client_id ?? null)
+    } else if (body.status === 'credit') {
+      // Crédito local (CxC de ActivoPOS) con el puente encendido: un producto con serial se financia con Crédito Kredix.
+      await bloquearCreditoLocalConSerial(session.businessId, body.items.map(i => i.product_id))
     }
 
     const { rate } = await getActiveRate(session.businessId)

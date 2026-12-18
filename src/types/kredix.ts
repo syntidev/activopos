@@ -38,22 +38,31 @@ export interface KredixCliente {
   ya_existia?: boolean
 }
 
-export interface KredixReglaPlazo { monto_desde_usd: number; monto_hasta_usd: number | null; plazo_meses: number; frecuencia?: KredixFrecuencia }
+/** Tramo de GET /reglas-credito (`plazos_por_monto` de Kredix, ReglaPlazo): plazo permitido según el monto financiado. */
+export interface KredixReglaPlazo { monto_min: number; monto_max: number; plazo_min_meses: number; plazo_max_meses: number; requiere_abono: boolean }
 
+/** GET /reglas-credito tal como lo devuelve Kredix (ActivoPosController::reglasCredito). */
 export interface KredixReglas {
   frecuencias: KredixFrecuencia[]
-  plazos: KredixReglaPlazo[]
   modalidades: KredixModalidad[]
+  /** Métodos con los que Kredix acepta la inicial: valida el mapeo de Configuración. */
+  metodos_inicial: KredixMetodo[]
+  plazos_por_monto: KredixReglaPlazo[]
 }
 
 /** Lo que el cobro manda al servidor de ActivoPOS (POST /api/sales y PATCH /api/sales/[id]/pay). */
 export interface KredixCobroInput {
-  /** Cliente LOCAL de ActivoPOS (vinculado a Kredix, o con cédula/teléfono si Kredix no respondía). */
-  client_id: number
+  /** Cliente LOCAL de ActivoPOS (vinculado a Kredix, o con cédula/teléfono si Kredix no respondía). Obligatorio con una línea tildada o Crédito Kredix. */
+  client_id?: number
   credito?: { plazo_meses: number; frecuencia_pago: KredixFrecuencia; modalidad?: KredixModalidad }
-  /** Seriales por producto (en el orden de las unidades). Vacío = «Lo cargo después en Kredix». */
-  seriales?: { product_id: number; seriales: string[] }[]
+  /**
+   * Casilla «Lleva serial (garantía)» POR LÍNEA (contrato v1.1). `indice` = posición de la línea en la venta (orden de creación);
+   * `product_id` la confirma. Un serial por unidad, en orden; '' = «lo cargo después en Kredix». Línea ausente = default del producto.
+   */
+  lineas?: KredixLineaCobro[]
 }
+
+export interface KredixLineaCobro { indice: number; product_id: number; lleva_serial: boolean; seriales: string[] }
 
 /** Resultado del envío que el cobro devuelve al POS para el recibo. */
 export interface KredixResultadoCobro {
@@ -66,9 +75,15 @@ export interface KredixResultadoCobro {
 export interface KredixCobroContexto {
   configurado: boolean
   puede_credito: boolean
+  /** Productos del cobro cuyo default es «lleva serial» (Product.lleva_serial): su casilla nace tildada. */
   productos_serial: number[]
   cliente: KredixClienteLocal | null
+  /** Con `sale_id` (cobro de una venta ya creada: mesa, venta pendiente): sus líneas en el orden del servidor. */
+  lineas?: KredixLineaVenta[]
 }
+
+/** Línea de una venta tal como la ordena el servidor (por id): base de la casilla por línea en cobros de ventas ya creadas. */
+export interface KredixLineaVenta { product_id: number; name: string; qty: number }
 
 export interface KredixClienteLocal {
   id: number

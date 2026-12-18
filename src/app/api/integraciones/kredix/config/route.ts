@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { reglasCredito } from '@/lib/kredix/clientes'
 import { requireKredixAccess, respuestaError } from '@/lib/kredix/acceso'
 import { kredixEnv } from '@/lib/kredix/config'
 import { KREDIX_METODOS, KREDIX_MODALIDADES } from '@/types/kredix'
@@ -34,6 +35,10 @@ export async function PATCH(req: NextRequest) {
       const ids = Object.keys(body.mapeo_metodos).map(Number)
       const propios = await prisma.paymentMethod.count({ where: { id: { in: ids }, business_id: a.session.businessId } })
       if (propios !== ids.length) return NextResponse.json({ error: 'Método de pago no válido' }, { status: 422 })
+      // Kredix dice con qué métodos acepta la inicial (GET /reglas-credito → metodos_inicial). Sin conexión: los del contrato.
+      const { reglas } = await reglasCredito(a.session.businessId)
+      const fuera = Object.values(body.mapeo_metodos).find(m => !reglas.metodos_inicial.includes(m))
+      if (fuera) return NextResponse.json({ error: `Kredix no acepta «${fuera}» como método de la inicial.` }, { status: 422 })
     }
     const kredix = { ...a.settings, ...body }
     const base = typeof a.rawSettings === 'object' && a.rawSettings !== null && !Array.isArray(a.rawSettings) ? a.rawSettings : {}

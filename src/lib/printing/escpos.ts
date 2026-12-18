@@ -167,6 +167,8 @@ export function layoutSaleTicket(
       const disc = showForeign ? foreign(item.discount_usd) : fmtBs(item.discount_usd * s.rate)
       L.push(txt(row('  Desc.:', `-${disc}`, cols)))
     }
+    // Puente Kredix: estado del serial de la línea (mismo texto que el ticket HTML).
+    if (item.kredix_serial) L.push(txt(`  ${sanitize(item.kredix_serial)}`))
   }
   if (!p.ticket_simple) L.push(txt(hr))
 
@@ -183,6 +185,7 @@ export function layoutSaleTicket(
     for (const pay of s.payments) {
       const amount = showForeign ? foreign(pay.amount_usd) : fmtBs(pay.amount_usd * s.rate)
       L.push(txt(row(sanitize(`Metodo: ${pay.method}`), amount, cols)))
+      if (pay.kredix) L.push(txt('Financiado por Kredix'))
     }
   }
   // Propina: aparte del total, con su monto en USD y Bs.

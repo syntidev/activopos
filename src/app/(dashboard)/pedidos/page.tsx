@@ -23,6 +23,7 @@ import { ErrorBoundary } from '@/components/ui/ErrorBoundary'
 import { ToastProvider, useToast } from '@/components/ui/Toast'
 import { NuevoPedidoModal, type CreatedOrder } from './NuevoPedidoModal'
 import { CobrarPedidoModal, type InicialCobro } from './CobrarPedidoModal'
+import type { KredixCobroInput, KredixResultadoCobro } from '@/types/kredix'
 import { CobrarDeudaModal } from './CobrarDeudaModal'
 import { DespachoBloqueadoModal } from './DespachoBloqueadoModal'
 import { PagoBadge } from './PagoBadge'
@@ -556,20 +557,20 @@ function PedidosContent() {
 
   // Devuelve el id de la venta: el modal pasa al paso Comprobante y se cierra
   // solo cuando el cajero pulsa "Listo".
-  const handleCobrarConfirm = async (paymentMethodId: number, reference: string, cedula: string | null, initial: InicialCobro | null): Promise<number> => {
+  const handleCobrarConfirm = async (paymentMethodId: number, reference: string, cedula: string | null, initial: InicialCobro | null, kredix: KredixCobroInput | null): Promise<number> => {
     if (!cobrarOrder) throw new Error('No hay pedido seleccionado')
     const res = await fetch(`/api/orders/${cobrarOrder.id}/cobrar`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ payment_method_id: paymentMethodId, reference: reference || undefined, cedula: cedula || undefined, ...(initial ? { initial } : {}) }),
+      body:    JSON.stringify({ payment_method_id: paymentMethodId, reference: reference || undefined, cedula: cedula || undefined, ...(initial ? { initial } : {}), ...(kredix ? { kredix } : {}) }),
     })
-    const data = await res.json().catch(() => null) as { ok?: boolean; sale_id?: number; error?: string } | null
+    const data = await res.json().catch(() => null) as { ok?: boolean; sale_id?: number; error?: string; kredix?: KredixResultadoCobro } | null
     if (!res.ok || typeof data?.sale_id !== 'number') {
       throw new Error(data?.error ?? 'Error al cobrar el pedido') // 422/409 del servidor, tal cual
     }
     // Cobrar ya no cambia la etapa: la tarjeta se queda y pasa a "Cobrado" (solo sale si estaba despachado y quedó entregado).
     void fetchOrders()
-    toast(`Pedido ${cobrarOrder.order_number} cobrado`, 'success')
+    toast(`Pedido ${cobrarOrder.order_number} cobrado${data.kredix ? ` · ${data.kredix.mensaje}` : ''}`, 'success')
     return data.sale_id
   }
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, Link2, PlugZap, RotateCw } from 'lucide-react'
 import { Badge, BarraBusqueda, Button, Campo, FilaSwitch, Pestanas, Seccion, useToast } from '@/components/ui'
-import { KREDIX_METODOS, KREDIX_MODALIDADES, type KredixEnvioFila, type KredixMetodo, type KredixModalidad, type KredixSettings } from '@/types/kredix'
+import { KREDIX_METODOS, KREDIX_MODALIDADES, type KredixEnvioFila, type KredixMetodo, type KredixReglas, type KredixModalidad, type KredixSettings } from '@/types/kredix'
 import styles from '@/components/kredix/Kredix.module.css'
 
 interface MetodoPago { id: number; name: string; type: string }
@@ -37,10 +37,15 @@ export function TabKredix() {
   const [q, setQ] = useState('')
   const [envios, setEnvios] = useState<KredixEnvioFila[] | null>(null)
   const [reintentando, setReintentando] = useState<number | null>(null)
+  // Métodos con los que Kredix acepta la inicial (GET /reglas-credito → metodos_inicial). Sin conexión: los del contrato.
+  const [metodosKredix, setMetodosKredix] = useState<KredixMetodo[]>([...KREDIX_METODOS])
 
   useEffect(() => {
     fetch('/api/integraciones/kredix/config').then(r => r.ok ? r.json() as Promise<{ configurado: boolean; settings: KredixSettings; metodos: MetodoPago[] }> : null)
       .then(j => { if (j) { setConfigurado(j.configurado); setSettings(j.settings); setMetodos(j.metodos) } })
+      .catch(() => {})
+    fetch('/api/integraciones/kredix/reglas').then(r => r.ok ? r.json() as Promise<{ reglas: KredixReglas }> : null)
+      .then(j => { if (j?.reglas.metodos_inicial.length) setMetodosKredix(j.reglas.metodos_inicial) })
       .catch(() => {})
   }, [])
 
@@ -111,14 +116,19 @@ export function TabKredix() {
       <div data-ajuste="kredix-metodos">
         <Seccion titulo="Inicial y modalidad" descripcion="Con qué método queda registrada en Kredix la inicial (o la venta de contado) cobrada aquí. Kredix la marca «Cobrado en ActivoPOS»: no la cuenta dos veces.">
           <div className={styles.mapeo}>
-            {metodos.map(m => (
-              <Campo key={m.id} as="select" label={m.name}
-                value={settings?.mapeo_metodos[String(m.id)] ?? sugerido(m.type)}
-                disabled={!settings || guardando}
-                onChange={e => settings && void guardar({ mapeo_metodos: { ...settings.mapeo_metodos, [String(m.id)]: e.target.value as KredixMetodo } })}>
-                {KREDIX_METODOS.map(k => <option key={k} value={k}>{METODO_LABEL[k]}</option>)}
-              </Campo>
-            ))}
+            {metodos.map(m => {
+              const valor = settings?.mapeo_metodos[String(m.id)] ?? sugerido(m.type)
+              const aceptado = metodosKredix.includes(valor)
+              return (
+                <Campo key={m.id} as="select" label={m.name} value={valor}
+                  disabled={!settings || guardando}
+                  error={aceptado ? undefined : `Kredix no acepta «${METODO_LABEL[valor]}» para la inicial: elige otro.`}
+                  data-testid={`kredix-mapeo-${m.id}`}
+                  onChange={e => settings && void guardar({ mapeo_metodos: { ...settings.mapeo_metodos, [String(m.id)]: e.target.value as KredixMetodo } })}>
+                  {(aceptado ? metodosKredix : [valor, ...metodosKredix]).map(k => <option key={k} value={k}>{METODO_LABEL[k]}</option>)}
+                </Campo>
+              )
+            })}
             <Campo as="select" label="Modalidad por defecto del crédito" value={settings?.modalidad ?? 'divisa'} disabled={!settings || guardando}
               onChange={e => void guardar({ modalidad: e.target.value as KredixModalidad })}>
               {KREDIX_MODALIDADES.map(k => <option key={k} value={k}>{MODALIDAD_LABEL[k]}</option>)}

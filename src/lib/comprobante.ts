@@ -131,6 +131,7 @@ export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob
     rows.push({ left: label, right: `$${i.subtotal_usd.toFixed(2)}` })
     rows.push({ left: i.quantity !== 1 ? `$${i.price_per_unit_usd.toFixed(2)} c/u` : '', right: bs(i.subtotal_bs), muted: true })
     if (i.discount_usd > 0) rows.push({ left: '   Descuento', right: `−$${i.discount_usd.toFixed(2)}`, muted: true })
+    if (i.kredix_serial) rows.push({ left: `   ${i.kredix_serial}`, muted: true })
     subtotalUsd += i.subtotal_usd
   }
   rows.push({ left: '', gap: 8 })
@@ -147,7 +148,10 @@ export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob
   }
   rows.push({ left: 'Total', right: `$${s.total_usd.toFixed(2)}`, bold: true })
   rows.push({ left: `Tasa BCV ${s.rate.toFixed(2)}`, right: bs(s.total_bs), muted: true })
-  for (const p of s.payments) rows.push({ left: `Pagó con ${p.method}`, right: `$${p.amount_usd.toFixed(2)}`, muted: true })
+  for (const p of s.payments) {
+    rows.push({ left: `Pagó con ${p.method}`, right: `$${p.amount_usd.toFixed(2)}`, muted: true })
+    if (p.kredix) rows.push({ left: 'Financiado por Kredix', muted: true })
+  }
   if (s.tips && s.tips.length > 0) {
     const usd = s.tips.reduce((a, t) => a + t.amount_usd, 0)
     const tbs = s.tips.reduce((a, t) => a + t.amount_bs, 0)

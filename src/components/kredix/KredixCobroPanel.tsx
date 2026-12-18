@@ -2,28 +2,36 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { BadgeCheck, ScanLine } from 'lucide-react'
-import { Badge, Button, Campo, CampoConAccion } from '@/components/ui'
+import { Badge, Button, Campo, CampoConAccion, FilaSwitch } from '@/components/ui'
 import { SelectorClienteKredix } from './SelectorClienteKredix'
 import { EscanerSerial } from './EscanerSerial'
 import {
   KREDIX_FRECUENCIAS, type KredixCliente, type KredixClienteLocal, type KredixCobroContexto, type KredixCobroInput,
-  type KredixFrecuencia, type KredixReglas,
+  type KredixFrecuencia, type KredixReglaPlazo, type KredixReglas,
 } from '@/types/kredix'
 import styles from './Kredix.module.css'
 
+/** Línea del cobro (POS: en el orden del ticket, que es el orden en que el servidor crea las líneas de la venta). */
 export interface KredixItemCobro { product_id: number; name: string; qty: number }
 
 /** Estado que el panel entrega al cobro: si hace falta, si está listo y lo que se manda al servidor. */
 export interface KredixPanelEstado { requerido: boolean; listo: boolean; input: KredixCobroInput | null; motivo: string }
 
+/** Documento ya creado que se cobra: sus líneas y su cliente salen del servidor (cobro-contexto). */
+export type KredixDocumento = { sale_id: number } | { order_id: number }
+
 interface Props {
   open: boolean
   /** El cobro usa «Crédito Kredix» (método elegido o en el pago mixto con monto). */
   usaCredito: boolean
-  /** Monto a Crédito Kredix (USD): sugiere el plazo según las reglas de Kredix. */
+  /** Monto a Crédito Kredix (USD): tramo de plazo según las reglas de Kredix. */
   montoCreditoUsd: number
+  /** Total del cobro (USD): la inicial = total − parte Kredix. */
+  totalUsd: number
   rate: number
-  items: KredixItemCobro[]
+  /** Líneas del ticket (POS). Si viene `documento`, se usan las del servidor. */
+  items?: KredixItemCobro[]
+  documento?: KredixDocumento
   clientId: number | null
   onCliente: (c: KredixClienteLocal) => void
   onChange: (e: KredixPanelEstado) => void
@@ -32,13 +40,24 @@ interface Props {
 const FRECUENCIA_LABEL: Record<KredixFrecuencia, string> = { semanal: 'Semanal', quincenal: 'Quincenal', mensual: 'Mensual' }
 const fmtUsd = (n: number): string => `$${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fmtBs = (n: number): string => `Bs. ${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const fmtQty = (n: number): string => Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000)
+const meses = (m: number): string => `${m} ${m === 1 ? 'mes' : 'meses'}`
+const MSG_CANTIDAD = 'Indica la cantidad (unidades enteras) para ingresar los seriales.'
+
+/** Tramo de Kredix (plazos_por_monto) para el monto financiado; null = sin regla. Mismo criterio que lib/kredix/clientes. */
+function tramoPara(reglas: KredixReglas | null, monto: number): KredixReglaPlazo | null {
+  return reglas?.plazos_por_monto.find(p => monto >= p.monto_min - 0.005 && monto <= p.monto_max + 0.005) ?? null
+}
 
 /**
- * Panel Kredix dentro del cobro. Aparece si el cobro usa Crédito Kredix o el ticket lleva productos con serial (Garmin):
- * cliente de Kredix (la garantía y el crédito van a su nombre), frecuencia y plazo del crédito, y un serial por unidad (opcional).
- * Si el negocio no tiene el puente (404), no hace nada.
+ * Panel Kredix dentro del cobro (contrato v1.1, copia de «Nueva compra» de Kredix):
+ *  - Casilla «Lleva serial (garantía)» POR LÍNEA: nace tildada si el producto la lleva por defecto, se destilda (Garmin usado) o se
+ *    tilda en cualquier línea. Tildada → cantidad entera y un campo por unidad (escáner). Vacío = «lo cargo después en Kredix».
+ *    Tildar enseña al producto para la próxima venta; destildar no lo desmarca (eso, desde el editor del producto).
+ *  - Cliente de Kredix obligatorio con Crédito Kredix o alguna línea tildada. Frecuencia y plazo dentro del tramo de Kredix.
+ * Si el negocio no tiene el puente (404 del contexto), no aparece.
  */
-export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, rate, items, clientId, onCliente, onChange }: Props) {
+export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, totalUsd, rate, items, documento, clientId, onCliente, onChange }: Props) {
   const [ctx, setCtx] = useState<KredixCobroContexto | null>(null)
   const [kredix, setKredix] = useState<KredixCliente | null>(null)
   const [cambiar, setCambiar] = useState(false)
@@ -46,20 +65,31 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, rate, item
   const [reglas, setReglas] = useState<KredixReglas | null>(null)
   const [frecuencia, setFrecuencia] = useState<KredixFrecuencia | ''>('')
   const [plazo, setPlazo] = useState('')
+  /** Casilla elegida por el cajero, por índice de línea (ausente = default del producto). */
+  const [marcas, setMarcas] = useState<Record<number, boolean>>({})
   const [seriales, setSeriales] = useState<Record<string, string>>({})
+  const [mostrarLineas, setMostrarLineas] = useState(false)
   const [escaneando, setEscaneando] = useState<string | null>(null)
-  const productIds = items.map(i => i.product_id).join(',')
 
-  // Contexto: productos con serial del ticket y el cliente local con su vínculo.
+  const docKey = documento ? ('sale_id' in documento ? `sale_id=${documento.sale_id}` : `order_id=${documento.order_id}`) : ''
+  const productIds = (items ?? []).map(i => i.product_id).join(',')
+
+  // Contexto: productos con serial por defecto, cliente local con su vínculo y (documento) las líneas del servidor.
   useEffect(() => {
     if (!open) return
     let vivo = true
-    fetch(`/api/integraciones/kredix/cobro-contexto?product_ids=${productIds}${clientId ? `&client_id=${clientId}` : ''}`)
+    const q = docKey ? docKey : `product_ids=${productIds}`
+    fetch(`/api/integraciones/kredix/cobro-contexto?${q}${clientId ? `&client_id=${clientId}` : ''}`)
       .then(r => r.ok ? r.json() as Promise<KredixCobroContexto> : null)
       .then(j => { if (vivo) setCtx(j) })
       .catch(() => { if (vivo) setCtx(null) })
     return () => { vivo = false }
-  }, [open, productIds, clientId])
+  }, [open, docKey, productIds, clientId])
+
+  // Si cambian las líneas (otro ticket u otra parte de la cuenta), las casillas vuelven a su default.
+  const lineas: KredixItemCobro[] = useMemo(() => ctx?.lineas ?? items ?? [], [ctx?.lineas, items])
+  const firma = lineas.map(l => `${l.product_id}x${l.qty}`).join(',')
+  useEffect(() => { setMarcas({}); setSeriales({}) }, [firma])
 
   // Ficha del cliente vinculado en Kredix (saldo y mora). Si Kredix no responde, se sigue con el vínculo local.
   const vinculoId = ctx?.cliente?.kredix_cliente_id ?? null
@@ -79,44 +109,52 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, rate, item
       .then(j => { if (j) setReglas(j.reglas) }).catch(() => {})
   }, [open, usaCredito, reglas])
 
-  // Plazo y frecuencia sugeridos por Kredix según el monto financiado (el cajero puede cambiarlos).
-  const sugerido = useMemo(() => reglas?.plazos.find(p => montoCreditoUsd >= p.monto_desde_usd && (p.monto_hasta_usd === null || montoCreditoUsd < p.monto_hasta_usd)) ?? null,
-    [reglas, montoCreditoUsd])
+  // Plazo dentro del tramo de Kredix para el monto financiado (sugerido = el máximo del tramo).
+  const tramo = useMemo(() => tramoPara(reglas, montoCreditoUsd), [reglas, montoCreditoUsd])
+  const plazoMin = tramo?.plazo_min_meses ?? 1
+  const plazoMax = tramo?.plazo_max_meses ?? 24
   useEffect(() => {
-    if (!sugerido) return
-    setPlazo(p => p || String(sugerido.plazo_meses))
-    setFrecuencia(f => f || sugerido.frecuencia || '')
-  }, [sugerido])
+    if (!tramo) return
+    setPlazo(p => (p && Number(p) >= tramo.plazo_min_meses && Number(p) <= tramo.plazo_max_meses) ? p : String(tramo.plazo_max_meses))
+  }, [tramo])
 
-  const serialIds = new Set(ctx?.productos_serial ?? [])
-  const unidades = items.filter(i => serialIds.has(i.product_id))
-    .flatMap(i => Array.from({ length: Math.max(0, Math.floor(i.qty)) }, (_, k) => ({ key: `${i.product_id}:${k}`, product_id: i.product_id, label: `${i.name}${i.qty > 1 ? ` (${k + 1} de ${Math.floor(i.qty)})` : ''}` })))
-  const requerido = ctx !== null && (usaCredito || unidades.length > 0)
+  const defaults = new Set(ctx?.productos_serial ?? [])
+  const lleva = (i: number): boolean => marcas[i] ?? defaults.has(lineas[i].product_id)
+  const tildadas = lineas.map((_, i) => i).filter(i => lleva(i))
+  const hayDefault = lineas.some(l => defaults.has(l.product_id))
+  const noEnteras = tildadas.filter(i => !Number.isInteger(lineas[i].qty) || lineas[i].qty < 1)
+  const requerido = ctx !== null && (usaCredito || tildadas.length > 0 || hayDefault)
+  const requiereCliente = usaCredito || tildadas.length > 0
   const local = ctx?.cliente ?? null
   const vinculado = local?.kredix_cliente_id != null
   const localSirveSinConexion = local !== null && sinConexion && Boolean(local.cedula?.trim() || local.phone?.trim())
-  const clienteListo = vinculado || localSirveSinConexion
-  const terminosListos = !usaCredito || (frecuencia !== '' && Number(plazo) >= 1)
-  const motivo = !clienteListo ? 'Elige el cliente de Kredix.' : !terminosListos ? 'Elige la frecuencia y el plazo del crédito.' : ''
+  const clienteListo = !requiereCliente || vinculado || localSirveSinConexion
+  const inicialUsd = Math.max(0, Math.round((totalUsd - montoCreditoUsd) * 100) / 100)
+  const plazoOk = Number(plazo) >= plazoMin && Number(plazo) <= plazoMax
+  const terminosListos = !usaCredito || (frecuencia !== '' && plazoOk)
+  const abonoOk = !usaCredito || !tramo?.requiere_abono || inicialUsd > 0
+  const motivo = noEnteras.length > 0 ? MSG_CANTIDAD
+    : !clienteListo ? 'Elige el cliente de Kredix.'
+    : !terminosListos ? 'Elige la frecuencia y el plazo del crédito.'
+    : !abonoOk ? 'Para este monto Kredix exige una inicial: cobra una parte aquí con otro método (pago mixto).'
+    : ''
 
-  const serialesTxt = JSON.stringify(seriales)
+  const estadoTxt = JSON.stringify([marcas, seriales])
   useEffect(() => {
-    if (!requerido || !local) { onChange({ requerido, listo: !requerido, input: null, motivo: requerido ? 'Elige el cliente de Kredix.' : '' }); return }
-    const porProducto = new Map<number, string[]>()
-    for (const u of unidades) {
-      const s = (seriales[u.key] ?? '').trim()
-      if (s) porProducto.set(u.product_id, [...(porProducto.get(u.product_id) ?? []), s])
-    }
+    if (!requerido) { onChange({ requerido: false, listo: true, input: null, motivo: '' }); return }
     const input: KredixCobroInput = {
-      client_id: local.id,
+      ...(local ? { client_id: local.id } : {}),
       ...(usaCredito && frecuencia ? { credito: { plazo_meses: Number(plazo), frecuencia_pago: frecuencia } } : {}),
-      ...(porProducto.size > 0 ? { seriales: Array.from(porProducto, ([product_id, s]) => ({ product_id, seriales: s })) } : {}),
+      lineas: lineas.map((l, i) => {
+        const n = lleva(i) && Number.isInteger(l.qty) ? l.qty : 0
+        return { indice: i, product_id: l.product_id, lleva_serial: lleva(i), seriales: Array.from({ length: n }, (_, k) => (seriales[`${i}:${k}`] ?? '').trim().toUpperCase()) }
+      }),
     }
-    onChange({ requerido, listo: clienteListo && terminosListos, input, motivo })
+    onChange({ requerido: true, listo: motivo === '', input, motivo })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requerido, local?.id, clienteListo, terminosListos, usaCredito, frecuencia, plazo, serialesTxt, unidades.length])
+  }, [requerido, local?.id, motivo, usaCredito, frecuencia, plazo, estadoTxt, firma])
 
-  if (!requerido) return null
+  if (ctx === null || lineas.length === 0) return null
 
   const alVincular = (c: KredixClienteLocal, k: KredixCliente): void => {
     setKredix(k); setCambiar(false); setSinConexion(false)
@@ -124,16 +162,61 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, rate, item
     onCliente(c)
   }
 
+  const verLineas = requerido || mostrarLineas
   return (
     <div className={styles.panel} data-testid="kredix-panel">
       <p className={styles.panelTitulo}>
         <BadgeCheck size={18} aria-hidden="true" />
         {usaCredito ? 'Crédito Kredix' : 'Garantía en Kredix'}
-        {!ctx?.configurado && <Badge variant="warning" size="sm">Sin conectar: se enviará después</Badge>}
+        {requerido && !ctx.configurado && <Badge variant="warning" size="sm">Sin conectar: se enviará después</Badge>}
       </p>
-      {!usaCredito && <p className={styles.muted}>Este ticket lleva productos con serial: se registran en Kredix a nombre del cliente.</p>}
 
-      {vinculado && !cambiar ? (
+      {!verLineas && (
+        <Button size="sm" variant="ghost" onClick={() => setMostrarLineas(true)} data-testid="kredix-mostrar-lineas">
+          ¿Alguna línea lleva serial (garantía)?
+        </Button>
+      )}
+
+      {verLineas && (
+        <div className={styles.seriales} data-testid="kredix-lineas">
+          {lineas.map((l, i) => (
+            <div key={`${i}:${l.product_id}`} className={styles.lineaSerial} data-testid={`kredix-linea-${i}`}>
+              <span className={styles.resultadoNombre}>{l.name} <span className={styles.resultadoMeta}>× {fmtQty(l.qty)}</span></span>
+              <FilaSwitch
+                etiqueta="Lleva serial (garantía)"
+                ayuda={lleva(i) && !defaults.has(l.product_id) ? 'Se marcará este producto para la próxima venta.' : undefined}
+                activo={lleva(i)}
+                onChange={v => setMarcas(m => ({ ...m, [i]: v }))}
+              />
+              {lleva(i) && (!Number.isInteger(l.qty) || l.qty < 1) && (
+                <p className={styles.aviso} role="alert" data-testid={`kredix-linea-${i}-entera`}>{MSG_CANTIDAD}</p>
+              )}
+              {lleva(i) && Number.isInteger(l.qty) && Array.from({ length: l.qty }, (_, k) => {
+                const key = `${i}:${k}`
+                return (
+                  <CampoConAccion
+                    key={key}
+                    label={l.qty > 1 ? `Serial de la unidad ${k + 1}` : 'Serial'}
+                    placeholder="Escanea o escribe el serial"
+                    value={seriales[key] ?? ''}
+                    onChange={e => setSeriales(s => ({ ...s, [key]: e.target.value.toUpperCase() }))}
+                    maxLength={60}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    data-testid={`kredix-serial-${i}-${k}`}
+                    accion={{ texto: 'Escanear', onClick: () => setEscaneando(key), ariaLabel: `Escanear serial de ${l.name}, unidad ${k + 1}` }}
+                  />
+                )
+              })}
+            </div>
+          ))}
+          {tildadas.length > 0 && (
+            <p className={styles.muted}><ScanLine size={14} aria-hidden="true" /> Opcional: si dejas un serial vacío, lo cargas después en Kredix.</p>
+          )}
+        </div>
+      )}
+
+      {requerido && (vinculado && !cambiar ? (
         <div className={styles.clienteCard} data-testid="kredix-cliente-vinculado">
           <div className={styles.resultadoDatos}>
             <span className={styles.resultadoNombre}>{kredix?.nombre ?? local?.name}</span>
@@ -150,10 +233,11 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, rate, item
         </div>
       ) : (
         <>
+          {!requiereCliente && <p className={styles.muted}>Elige el cliente para registrar el artículo en Kredix (opcional sin serial).</p>}
           <SelectorClienteKredix clienteLocal={local} rate={rate} onVinculado={alVincular} onSinConexion={setSinConexion} />
           {localSirveSinConexion && <p className={styles.muted} data-testid="kredix-sin-conexion-ok">Se cobrará con {local?.name}; Kredix lo recibirá al reconectar.</p>}
         </>
-      )}
+      ))}
 
       {usaCredito && (
         <div className={styles.dosCol}>
@@ -162,39 +246,23 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, rate, item
             {(reglas?.frecuencias ?? [...KREDIX_FRECUENCIAS]).map(f => <option key={f} value={f}>{FRECUENCIA_LABEL[f]}</option>)}
           </Campo>
           <Campo as="select" label="Plazo" value={plazo} onChange={e => setPlazo(e.target.value)} data-testid="kredix-plazo"
-            hint={sugerido ? `Kredix sugiere ${sugerido.plazo_meses} ${sugerido.plazo_meses === 1 ? 'mes' : 'meses'} para ${fmtUsd(montoCreditoUsd)}.` : undefined}>
+            hint={tramo ? `Kredix permite de ${meses(tramo.plazo_min_meses)} a ${meses(tramo.plazo_max_meses)} para ${fmtUsd(montoCreditoUsd)}.` : undefined}>
             <option value="">Elegir…</option>
-            {Array.from({ length: 24 }, (_, i) => i + 1).map(m => <option key={m} value={m}>{m} {m === 1 ? 'mes' : 'meses'}</option>)}
+            {Array.from({ length: plazoMax - plazoMin + 1 }, (_, i) => plazoMin + i).map(m => <option key={m} value={m}>{meses(m)}</option>)}
           </Campo>
         </div>
       )}
       {usaCredito && montoCreditoUsd > 0 && (
-        <p className={styles.muted}>A crédito en Kredix: {fmtUsd(montoCreditoUsd)} · {fmtBs(montoCreditoUsd * rate)}. La inicial se cobra aquí con los otros métodos (pago mixto).</p>
-      )}
-
-      {unidades.length > 0 && (
-        <div className={styles.seriales}>
-          {unidades.map(u => (
-            <CampoConAccion
-              key={u.key}
-              label={`Serial · ${u.label}`}
-              placeholder="Escanea o escribe el serial"
-              value={seriales[u.key] ?? ''}
-              onChange={e => setSeriales(s => ({ ...s, [u.key]: e.target.value }))}
-              maxLength={60}
-              autoComplete="off"
-              data-testid={`kredix-serial-${u.key}`}
-              accion={{ texto: 'Escanear', onClick: () => setEscaneando(u.key), ariaLabel: `Escanear serial de ${u.label}` }}
-            />
-          ))}
-          <p className={styles.muted}><ScanLine size={14} aria-hidden="true" /> Opcional: si lo dejas vacío, lo cargas después en Kredix.</p>
-        </div>
+        <p className={styles.muted}>
+          A crédito en Kredix: {fmtUsd(montoCreditoUsd)} · {fmtBs(montoCreditoUsd * rate)}.
+          {tramo?.requiere_abono ? ' Este monto exige inicial: cóbrala aquí con otro método (pago mixto).' : ' La inicial se cobra aquí con los otros métodos (pago mixto).'}
+        </p>
       )}
 
       <EscanerSerial
         open={escaneando !== null}
         onClose={() => setEscaneando(null)}
-        onSerial={s => { if (escaneando) setSeriales(prev => ({ ...prev, [escaneando]: s })); setEscaneando(null) }}
+        onSerial={s => { if (escaneando) setSeriales(prev => ({ ...prev, [escaneando]: s.toUpperCase() })); setEscaneando(null) }}
       />
     </div>
   )

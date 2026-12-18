@@ -13,7 +13,7 @@ import type { PaymentMethod } from '@/hooks/usePOS'
 import type { SaleResult } from '@/lib/pos'
 import { calcDescuentoDivisa, esMetodoDivisa, DESCUENTO_DIVISA_MAX_PCT } from '@/lib/descuento-divisa'
 import { esMetodoUsd, simboloMoneda } from '@/lib/payment-currency'
-import { KredixCobroPanel, type KredixItemCobro, type KredixPanelEstado } from '@/components/kredix/KredixCobroPanel'
+import { KredixCobroPanel, type KredixDocumento, type KredixItemCobro, type KredixPanelEstado } from '@/components/kredix/KredixCobroPanel'
 import type { KredixClienteLocal, KredixCobroInput } from '@/types/kredix'
 import styles from './CobroModal.module.css'
 
@@ -44,7 +44,15 @@ interface CobroModalProps {
   businessName: string
   descuentoDivisa?: DescuentoDivisaOferta | null
   /** Puente Kredix: líneas del ticket (para seriales) y qué hacer al vincular el cliente de Kredix. Sin esto el panel no existe. */
-  kredix?: { items: KredixItemCobro[]; onCliente: (c: KredixClienteLocal) => void } | null
+  kredix?: {
+    /** Líneas del ticket (POS). */
+    items?: KredixItemCobro[]
+    /** Venta ya creada que se cobra (mesa): sus líneas salen del servidor. */
+    documento?: KredixDocumento
+    onCliente: (c: KredixClienteLocal) => void
+    /** false = solo garantía/seriales de contado, sin «Crédito Kredix» (cobro de mesa). */
+    credito?: boolean
+  } | null
 }
 
 interface MixedEntry {
@@ -163,8 +171,8 @@ export function CobroModal({
   const cedulaToSend = cedulaCheck.ok ? cedulaCheck.value : null
 
   /* ── Puente Kredix: Crédito Kredix (método de sistema) y productos con serial ── */
-  // Sin el panel (p. ej. cobro de mesa) «Crédito Kredix» no se ofrece: no habría cómo elegir cliente ni plazo.
-  const metodos = kredix ? paymentMethods : paymentMethods.filter(m => !m.is_kredix)
+  // Sin el panel, o con credito=false (cobro de mesa: varias partes), «Crédito Kredix» no se ofrece.
+  const metodos = kredix && kredix.credito !== false ? paymentMethods : paymentMethods.filter(m => !m.is_kredix)
   const [kredixEstado, setKredixEstado] = useState<KredixPanelEstado>({ requerido: false, listo: true, input: null, motivo: '' })
   const [snapKredix, setSnapKredix] = useState('')
   const kredixEntry = isMixed ? mixedEntries.find(e => e.method.is_kredix && entryAmt(e) > 0) : undefined
@@ -642,8 +650,10 @@ export function CobroModal({
               open={open}
               usaCredito={usaKredix}
               montoCreditoUsd={montoKredixUsd}
+              totalUsd={totalUsd}
               rate={rate}
               items={kredix.items}
+              documento={kredix.documento}
               clientId={clientId ?? null}
               onCliente={kredix.onCliente}
               onChange={setKredixEstado}

@@ -10,6 +10,9 @@ import { DIVISA_BLOCKS_FINANCING_MESSAGE, FinancingError, assertFinancingEligibl
 import { checkCedula, type CedulaCheck } from '@/lib/cedula'
 import { lenientCheckoutCedula } from '@/lib/customer-identity'
 import { buildOrderSaleLines, deductOrderStockTx } from '@/lib/order-sale'
+import { KredixCobroError, encolarVentaKredixTx, kredixCobroSchema, validarCobroKredix } from '@/lib/kredix/cobro'
+import { enviarEnvio } from '@/lib/kredix/outbox'
+import type { KredixResultadoCobro } from '@/types/kredix'
 
 type Context = { params: { id: string } }
 
@@ -26,6 +29,8 @@ const cobrarSchema = z.object({
     amount_usd:        z.number().positive().max(99_999_999),
     reference:         z.string().max(100).optional(),
   }).optional(),
+  // Puente Kredix (lib/kredix/cobro): casilla «Lleva serial» por línea y cliente. Pedidos cobra de contado (Crédito Kredix va por el POS).
+  kredix:            kredixCobroSchema,
 })
 
 // PERMISOS — INTENCIONAL: sin guard de rol. cashier cobra pedidos como admin (es la
@@ -52,9 +57,11 @@ export async function POST(req: NextRequest, { params }: Context) {
     // Validar método de pago (fuera del $transaction) → tenant layer
     const pm = await db.paymentMethod.findFirst({
       where: { id: body.payment_method_id, is_active: true }, // business_id inyectado
-      select: { id: true, name: true, is_financing: true },
+      select: { id: true, name: true, is_financing: true, is_kredix: true },
     })
     if (!pm) return NextResponse.json({ error: 'Método de pago inválido' }, { status: 400 })
+    // Crédito Kredix necesita plazo, frecuencia e inicial (pago mixto): solo desde el cobro del POS. Aquí no se puede elegir.
+    if (pm.is_kredix) return NextResponse.json({ error: 'Crédito Kredix se cobra desde el POS (pago mixto con la inicial).' }, { status: 422 })
 
     // La inicial solo existe al cobrar con financiamiento y se recibe con un método REAL (activo, del negocio, no financiador).
     if (body.initial && !pm.is_financing) {
@@ -68,16 +75,27 @@ export async function POST(req: NextRequest, { params }: Context) {
       if (!initialMethod) return NextResponse.json({ error: 'La inicial debe recibirse con un método de pago real (no financiador).', field: 'initial' }, { status: 422 })
     }
 
+    // Puente Kredix: líneas vivas del pedido en orden de id (= orden de las líneas de la venta). Se revalida dentro del cerrojo.
+    const lineasPedido = await prisma.orderItem.findMany({
+      where: { order_id: orderId, order: { business_id: session.businessId }, ...LIVE_ITEMS.where },
+      select: { product_id: true, quantity: true }, orderBy: { id: 'asc' },
+    })
+    const ordenCliente = await prisma.order.findFirst({ where: { id: orderId, business_id: session.businessId }, select: { client_id: true } })
+    const kredixPlan = await validarCobroKredix(
+      session, [body.payment_method_id, ...(body.initial ? [body.initial.payment_method_id] : [])],
+      lineasPedido.map(i => ({ product_id: i.product_id, quantity: Number(i.quantity) })), body.kredix, ordenCliente?.client_id ?? null,
+    )
+
     // Network call must be outside the transaction
     const { rate } = await getActiveRate(session.businessId)
 
     // $transaction en prisma base: business_id manual adentro (la extension no se propaga al tx)
-    const { saleId } = await prisma.$transaction(async (tx) => {
+    const { saleId, kredixEnvioId } = await prisma.$transaction(async (tx) => {
       // Cerrojo de la fila del pedido: dos cobros (o un cobro y un cambio de modo) no corren a la vez.
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} AND business_id = ${session.businessId} FOR UPDATE`
       const order = await tx.order.findFirst({
         where: { id: orderId, business_id: session.businessId },
-        include: { items: LIVE_ITEMS },
+        include: { items: { ...LIVE_ITEMS, orderBy: { id: 'asc' } } },
       })
 
       if (!order)                                          throw new Error('ORDER_NOT_FOUND')
@@ -157,8 +175,20 @@ export async function POST(req: NextRequest, { params }: Context) {
           items:         { create: saleItems },
           payments: { create: paymentLines },
         },
-        select: { id: true },
+        select: { id: true, items: { select: { id: true, product_id: true, product_name: true, quantity: true, subtotal_usd: true }, orderBy: { id: 'asc' } } },
       })
+
+      // Outbox Kredix en la MISMA transacción (contado: garantía con seriales). El envío va fuera.
+      if (kredixPlan && newSale.items.map(i => i.product_id).join(',') !== lineasPedido.map(i => i.product_id).join(',')) {
+        throw new KredixCobroError(422, 'El pedido cambió mientras cobrabas: cierra el cobro y vuelve a abrirlo.', 'kredix_lineas')
+      }
+      const kredixEnvioId = kredixPlan
+        ? await encolarVentaKredixTx(tx, session.businessId, kredixPlan, {
+            saleId: newSale.id, ticket: ticket_number, cajero: session.name, rate, totalUsd: total_usd,
+            items: newSale.items.map(i => ({ id: i.id, product_id: i.product_id, product_name: i.product_name, quantity: Number(i.quantity), subtotal_usd: Number(i.subtotal_usd) })),
+            payments: paymentLines.map(p => ({ payment_method_id: p.payment_method_id, amount_usd: p.amount_usd })),
+          })
+        : null
 
       await deductOrderStockTx(tx, ctx, order, lines, ticket_number)
 
@@ -190,13 +220,18 @@ export async function POST(req: NextRequest, { params }: Context) {
         })
       }
 
-      return { saleId: newSale.id }
+      return { saleId: newSale.id, kredixEnvioId }
     })
 
-    return NextResponse.json({ ok: true, sale_id: saleId })
+    // Envío inmediato a Kredix fuera de la transacción (timeout 8 s); si falla, el cron reintenta. El pedido ya está cobrado.
+    const kredix: KredixResultadoCobro | null = kredixEnvioId !== null ? await enviarEnvio(kredixEnvioId) : null
+    return NextResponse.json({ ok: true, sale_id: saleId, ...(kredix ? { kredix } : {}) })
   } catch (err) {
     if (err instanceof TenantError) {
       return NextResponse.json({ error: err.message }, { status: err.status })
+    }
+    if (err instanceof KredixCobroError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
     }
     if (err instanceof FinancingError) {
       return NextResponse.json({ error: err.message }, { status: err.status })

@@ -1,5 +1,7 @@
 /**
- * Puente Kredix ↔ ActivoPOS (fase 1) contra un Kredix SIMULADO que implementa el contrato y verifica la firma (tests/helpers/kredix-simulado.ts).
+ * Puente Kredix ↔ ActivoPOS (fase 1 + fix v1.1) contra un Kredix SIMULADO con las respuestas reales de ActivoPosController y que verifica
+ * la firma (tests/helpers/kredix-simulado.ts). Seriales por LÍNEA (contrato v1.1), prorrateo exacto de la deuda, reglas plazos_por_monto,
+ * Pedidos, crédito local bloqueado.
  * Tenant propio «ZZ Kredix Pruebas» (slug zzkredix-pruebas). Nunca toca 33, 55 ni 87; el 267 (ZZ D) solo se LEE para el 404 sin flag.
  *
  * El dev server debe arrancar con las MISMAS variables de prueba (valores falsos, solo para esta spec):
@@ -13,7 +15,7 @@ import fs from 'fs'
 import path from 'path'
 import { envValue, sql } from './alta-helpers'
 import { closeOwnCashRegister, openOwnCashRegister } from './cash-helpers'
-import { iniciarKredixSimulado, type KredixSimulado } from './helpers/kredix-simulado'
+import { deudaKredix, iniciarKredixSimulado, type KredixSimulado } from './helpers/kredix-simulado'
 
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3001'
 const SECRET = process.env.KREDIX_TEST_SECRET ?? '0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0'
@@ -29,7 +31,7 @@ test.describe.configure({ mode: 'serial', timeout: 180_000 })
 let sim: KredixSimulado
 let bid = 0, adminId = 0, cajeroId = 0
 let efectivoId = 0, zelleId = 0, pagoMovilId = 0, kredixPmId = 0
-let biciId = 0, garminId = 0, marcaGarmin = 0
+let biciId = 0, garminId = 0, edgeId = 0, marcaGarmin = 0
 let rate = 0
 let abriCaja = false
 let anaLocalId = 0
@@ -75,6 +77,8 @@ function purgar(): void {
     sql(`DELETE FROM sale_items WHERE sale_id IN (${ids})`)
     sql(`DELETE FROM sales WHERE business_id=${bid}`)
   }
+  sql(`DELETE oi FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.business_id=${bid}`)
+  sql(`DELETE FROM orders WHERE business_id=${bid}`)
   sql(`DELETE FROM activity_logs WHERE business_id=${bid}`)
   sql(`DELETE FROM notifications WHERE business_id=${bid}`)
   sql(`DELETE FROM cash_movements WHERE cash_register_id IN (SELECT id FROM cash_registers WHERE business_id=${bid})`)
@@ -86,6 +90,7 @@ function purgar(): void {
 }
 
 test.beforeAll(async () => {
+  test.setTimeout(180_000) // primer arranque del dev server: compila rutas y corre los scripts con ts-node
   fs.mkdirSync(CAPTURAS, { recursive: true })
   sql(`INSERT INTO businesses (name, email, catalog_slug, catalog_active, catalog_title, onboarding_completed, segment, catalog_plan, catalog_template, settings, updated_at)
        SELECT '${NAME}', 'zzkredix@example.test', '${SLUG}', 0, '${NAME}', 1, 'pruebas', 'negocio_activo', 'generic', '{}', NOW(3)
@@ -125,12 +130,13 @@ test.beforeAll(async () => {
   rate = (await (await a.get('/api/rates/bcv')).json() as { rate: number }).rate
   sql(`INSERT INTO brands (business_id, name, search_term) VALUES (${bid}, 'Garmin', 'garmin')`)
   marcaGarmin = Number(one(`SELECT id FROM brands WHERE business_id=${bid} AND name='Garmin'`))
-  for (const [nombre, precio] of [['ZZK Bicicleta Urbana', 300], ['ZZK Garmin Forerunner 265', 449]] as const) {
-    const r = await a.post('/api/products', { data: { name: nombre, price_per_unit_usd: precio, cost_per_unit_usd: precio / 2, stock_quantity: 10, ...(nombre.includes('Garmin') ? { brand_id: marcaGarmin } : {}) } })
+  for (const [nombre, precio] of [['ZZK Bicicleta Urbana', 300], ['ZZK Garmin Forerunner 265', 449], ['ZZK Edge 1050', 599]] as const) {
+    const r = await a.post('/api/products', { data: { name: nombre, price_per_unit_usd: precio, cost_per_unit_usd: precio / 2, stock_quantity: 50, ...(nombre.includes('Garmin') ? { brand_id: marcaGarmin } : {}) } })
     expect(r.status(), await r.text()).toBe(201)
   }
   biciId = Number(one(`SELECT id FROM products WHERE business_id=${bid} AND name='ZZK Bicicleta Urbana'`))
   garminId = Number(one(`SELECT id FROM products WHERE business_id=${bid} AND name='ZZK Garmin Forerunner 265'`))
+  edgeId = Number(one(`SELECT id FROM products WHERE business_id=${bid} AND name='ZZK Edge 1050'`))
   sql(`UPDATE products SET brand_id=${marcaGarmin} WHERE id=${garminId}`)
   abriCaja = await openOwnCashRegister(a)
   await a.dispose()
@@ -197,7 +203,7 @@ test('(a) Crédito Kredix con inicial mixta → venta paid, efectivo solo sube l
     items: [{ product_id: biciId, quantity: 1, sale_mode: 'unit' }, { product_id: garminId, quantity: 1, sale_mode: 'unit' }],
     status: 'paid', origin: 'pos', price_mode: 'bcv', client_id: anaLocalId,
     payments: [pago(efectivoId, 100), pago(kredixPmId, total - 100)],
-    kredix: { client_id: anaLocalId, credito: { plazo_meses: 4, frecuencia_pago: 'quincenal' }, seriales: [{ product_id: garminId, seriales: ['SN-ZZK-0001'] }] },
+    kredix: { client_id: anaLocalId, credito: { plazo_meses: 4, frecuencia_pago: 'quincenal' }, lineas: [{ indice: 1, product_id: garminId, lleva_serial: true, seriales: ['SN-ZZK-0001'] }] },
   } })
   expect(r.status(), await r.text()).toBe(201)
   const j = await r.json() as { sale: { id: number; status: string }; kredix: { estado: string } }
@@ -213,7 +219,7 @@ test('(a) Crédito Kredix con inicial mixta → venta paid, efectivo solo sube l
   // Efectivo esperado: SOLO la inicial en efectivo.
   expect(Math.abs(await efectivoEsperado(a) - antes - 100 * rate)).toBeLessThan(0.05)
   // Stock descontado y venta fuera de CxC (status paid, no credit).
-  expect(stock(biciId)).toBe(9)
+  expect(stock(biciId)).toBe(49)
   expect(one(`SELECT status FROM sales WHERE id=${ventaCreditoId}`)).toBe('paid')
   expect(sim.firmasMal).toBe(0)
   // Badge de la venta.
@@ -233,7 +239,7 @@ test('(b) Garmin de contado con serial → envío contado; sin cliente no deja c
   const r = await a.post('/api/sales', { data: {
     items: [{ product_id: garminId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv',
     payments: [pago(zelleId, 449, 'ZZK-REF-2')],
-    kredix: { client_id: anaLocalId, seriales: [{ product_id: garminId, seriales: ['SN-ZZK-0002'] }] },
+    kredix: { client_id: anaLocalId, lineas: [{ indice: 0, product_id: garminId, lleva_serial: true, seriales: ['SN-ZZK-0002'] }] },
   } })
   expect(r.status(), await r.text()).toBe(201)
   ventaGarminId = (await r.json() as { sale: { id: number } }).sale.id
@@ -350,7 +356,7 @@ test('(g) backfill: venta con serial nunca enviada → dry-run la lista, --ejecu
   const a = await api()
   const r = await a.post('/api/sales', { data: {
     items: [{ product_id: garminId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv',
-    payments: [pago(efectivoId, 449)], kredix: { client_id: anaLocalId, seriales: [{ product_id: garminId, seriales: ['SN-ZZK-0099'] }] },
+    payments: [pago(efectivoId, 449)], kredix: { client_id: anaLocalId, lineas: [{ indice: 0, product_id: garminId, lleva_serial: true, seriales: ['SN-ZZK-0099'] }] },
   } })
   const id = (await r.json() as { sale: { id: number } }).sale.id
   // Simula una venta previa al puente: sin fila en el outbox.
@@ -369,6 +375,188 @@ test('(g) backfill: venta con serial nunca enviada → dry-run la lista, --ejecu
   expect(body.tipo).toBe('contado')
   expect((body.productos as { seriales: string[] }[])[0].seriales).toEqual([])
   expect(sim.ventas.get(`ap:${bid}:sale:${id}`)!.respuesta.seriales_pendientes).toBe(1)
+  await a.dispose()
+})
+
+test('(b2) casilla POR LÍNEA: 2 Garmin nuevos + 1 usado destildado + 1 sin default tildado; cantidad no entera no cobra', async () => {
+  const a = await api()
+  // Cantidad 1,5 en una línea tildada → no cobra (un serial por unidad entera).
+  const decimal = await a.post('/api/sales', { data: {
+    items: [{ product_id: biciId, quantity: 1.5, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv',
+    payments: [pago(efectivoId, 450)], kredix: { client_id: anaLocalId, lineas: [{ indice: 0, product_id: biciId, lleva_serial: true, seriales: [] }] },
+  } })
+  expect(decimal.status()).toBe(422)
+  expect(await decimal.json()).toMatchObject({ code: 'kredix_seriales' })
+  expect(one(`SELECT lleva_serial FROM products WHERE id=${biciId}`)).toBe('0')
+
+  // Una línea que no corresponde a la venta (ticket cambiado) → 422, nunca se reparten seriales a ciegas.
+  const cambiado = await a.post('/api/sales', { data: {
+    items: [{ product_id: garminId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv',
+    payments: [pago(zelleId, 449, 'ZZK-B2-X')], kredix: { client_id: anaLocalId, lineas: [{ indice: 0, product_id: biciId, lleva_serial: true, seriales: [] }] },
+  } })
+  expect(cambiado.status()).toBe(422)
+  expect(await cambiado.json()).toMatchObject({ code: 'kredix_lineas' })
+
+  expect(one(`SELECT lleva_serial FROM products WHERE id=${edgeId}`)).toBe('0')
+  const total = 449 * 2 + 449 + 599
+  const r = await a.post('/api/sales', { data: {
+    items: [
+      { product_id: garminId, quantity: 2, sale_mode: 'unit' },   // dos nuevos: tildada (default), 2 seriales
+      { product_id: garminId, quantity: 1, sale_mode: 'unit' },   // usado: destildado aunque el producto lleva serial
+      { product_id: edgeId, quantity: 1, sale_mode: 'unit' },     // sin default: el cajero lo tilda y deja el serial para después
+    ],
+    status: 'paid', origin: 'pos', price_mode: 'bcv', payments: [pago(zelleId, total, 'ZZK-B2')],
+    kredix: { client_id: anaLocalId, lineas: [
+      { indice: 0, product_id: garminId, lleva_serial: true, seriales: ['sn-b2-001', 'SN-B2-002'] },
+      { indice: 1, product_id: garminId, lleva_serial: false, seriales: [] },
+      { indice: 2, product_id: edgeId, lleva_serial: true, seriales: [''] },
+    ] },
+  } })
+  expect(r.status(), await r.text()).toBe(201)
+  const id = (await r.json() as { sale: { id: number } }).sale.id
+  const body = sim.ventas.get(`ap:${bid}:sale:${id}`)!.body
+  const prods = body.productos as { linea_ap: number; cantidad: number; lleva_serial: boolean; seriales: string[] }[]
+  expect(body.tipo).toBe('contado')
+  expect(prods.map(p => [p.cantidad, p.lleva_serial, p.seriales])).toEqual([[2, true, ['SN-B2-001', 'SN-B2-002']], [1, false, []], [1, true, ['']]])
+  const lineas = sql(`SELECT id FROM sale_items WHERE sale_id=${id} ORDER BY id`).split('\n').filter(Boolean).map(Number)
+  expect(prods.map(p => p.linea_ap)).toEqual(lineas)
+  expect(sim.ventas.get(`ap:${bid}:sale:${id}`)!.respuesta.seriales_pendientes).toBe(1)
+  // Aprendizaje SOLO al marcar: el Edge (tildado) queda marcado; el Forerunner destildado en una línea NO se desmarca.
+  expect(one(`SELECT lleva_serial FROM products WHERE id=${edgeId}`)).toBe('1')
+  expect(one(`SELECT lleva_serial FROM products WHERE id=${garminId}`)).toBe('1')
+  // Ticket térmico: estado del serial por línea.
+  const t = await (await a.get(`/api/sales/${id}/ticket-data`)).json() as { ticket: { sale: { items: { kredix_serial?: string }[] } } }
+  expect(t.ticket.sale.items.map(i => i.kredix_serial ?? null)).toEqual(['Serial registrado en Kredix', null, 'Serial pendiente en Kredix'])
+
+  // Solo un Garmin usado destildado (default) y SIN cliente → cobra y no se envía (Kredix exige cliente_id).
+  const usadoSinCliente = await a.post('/api/sales', { data: {
+    items: [{ product_id: garminId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', payments: [pago(efectivoId, 449)],
+    kredix: { lineas: [{ indice: 0, product_id: garminId, lleva_serial: false, seriales: [] }] },
+  } })
+  expect(usadoSinCliente.status(), await usadoSinCliente.text()).toBe(201)
+  expect(one(`SELECT COUNT(*) FROM kredix_envios WHERE sale_id=${(await usadoSinCliente.json() as { sale: { id: number } }).sale.id}`)).toBe('0')
+  // El mismo usado destildado CON cliente → se registra en Kredix con lleva_serial:false.
+  const usado = await a.post('/api/sales', { data: {
+    items: [{ product_id: garminId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', payments: [pago(efectivoId, 449)],
+    kredix: { client_id: anaLocalId, lineas: [{ indice: 0, product_id: garminId, lleva_serial: false, seriales: [] }] },
+  } })
+  const usadoId = (await usado.json() as { sale: { id: number } }).sale.id
+  expect((sim.ventas.get(`ap:${bid}:sale:${usadoId}`)!.body.productos as { lleva_serial: boolean }[])[0].lleva_serial).toBe(false)
+  await a.dispose()
+})
+
+test('(h) descuento por pago en divisa y cargo % con Crédito Kredix → Σ productos = total y deuda en Kredix = parte Kredix', async () => {
+  const a = await api()
+  sql(`UPDATE businesses SET settings=JSON_SET(COALESCE(settings,'{}'), '$.cobro_precios', JSON_OBJECT('descuento_divisa', JSON_OBJECT('activo', true, 'pct', 10))) WHERE id=${bid}`)
+  try {
+    // Descuento divisa 10 % sobre lo pagado en efectivo USD: el total de la venta baja; la parte Kredix es exacta.
+    const kredixUsd = 600.37
+    const r = await a.post('/api/sales', { data: {
+      items: [{ product_id: biciId, quantity: 1, sale_mode: 'unit' }, { product_id: garminId, quantity: 1, sale_mode: 'unit' }],
+      status: 'paid', origin: 'pos', price_mode: 'bcv', client_id: anaLocalId, descuento_divisa: { pct: 10 },
+      payments: [pago(efectivoId, 749 - kredixUsd), pago(kredixPmId, kredixUsd)],
+      kredix: { client_id: anaLocalId, credito: { plazo_meses: 3, frecuencia_pago: 'quincenal' }, lineas: [{ indice: 1, product_id: garminId, lleva_serial: true, seriales: ['SN-ZZK-H1'] }] },
+    } })
+    expect(r.status(), await r.text()).toBe(201)
+    const venta = (await r.json() as { sale: { id: number; total_usd: string | number } }).sale
+    expect(Number(venta.total_usd)).toBeLessThan(749) // hubo descuento
+    const body = sim.ventas.get(`ap:${bid}:sale:${venta.id}`)!.body
+    const k = deudaKredix(body)
+    expect(k.total).toBe(r2(Number(venta.total_usd)))
+    expect(k.deuda).toBe(kredixUsd)
+
+    // Cargo global 7 % (pago mixto efectivo + Crédito Kredix): mismo invariante.
+    const total = r2((449 * 3) * 1.07)
+    const kredix2 = r2(total - 113.11)
+    const c = await a.post('/api/sales', { data: {
+      items: [{ product_id: garminId, quantity: 3, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', cargo_pct: 7,
+      payments: [pago(efectivoId, 113.11), pago(kredixPmId, kredix2)],
+      kredix: { client_id: anaLocalId, credito: { plazo_meses: 4, frecuencia_pago: 'mensual' }, lineas: [{ indice: 0, product_id: garminId, lleva_serial: true, seriales: ['SN-ZZK-H2', '', 'SN-ZZK-H3'] }] },
+    } })
+    expect(c.status(), await c.text()).toBe(201)
+    const v2 = (await c.json() as { sale: { id: number; total_usd: string | number } }).sale
+    expect(Number(v2.total_usd)).toBe(total)
+    const k2 = deudaKredix(sim.ventas.get(`ap:${bid}:sale:${v2.id}`)!.body)
+    expect(k2.total).toBe(total)
+    expect(k2.deuda).toBe(kredix2)
+    expect(k2.inicial).toBe(113.11)
+  } finally {
+    sql(`UPDATE businesses SET settings=JSON_REMOVE(settings, '$.cobro_precios') WHERE id=${bid}`)
+  }
+  await a.dispose()
+})
+
+test('(i) reglas reales de Kredix: plazo fuera del tramo o tramo con requiere_abono sin inicial → no cobra', async () => {
+  const a = await api()
+  const original = sim.reglas.plazos_por_monto
+  sim.reglas.plazos_por_monto = [{ monto_min: 0, monto_max: 999999, plazo_min_meses: 2, plazo_max_meses: 6, requiere_abono: true }]
+  try {
+    const p = await (await a.post('/api/integraciones/kredix/probar')).json() as { reglas: { plazos_por_monto: unknown[]; metodos_inicial: string[] } }
+    expect(p.reglas.plazos_por_monto).toHaveLength(1) // el parseo entiende la forma real
+    expect(p.reglas.metodos_inicial).toContain('pago_movil')
+    const venta = (pagos: ReturnType<typeof pago>[], plazo: number) => a.post('/api/sales', { data: {
+      items: [{ product_id: biciId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', payments: pagos,
+      kredix: { client_id: anaLocalId, credito: { plazo_meses: plazo, frecuencia_pago: 'semanal' } },
+    } })
+    const sinInicial = await venta([pago(kredixPmId, 300)], 3)
+    expect(sinInicial.status()).toBe(422)
+    expect(await sinInicial.json()).toMatchObject({ code: 'kredix_inicial' })
+    const fuera = await venta([pago(efectivoId, 50), pago(kredixPmId, 250)], 12)
+    expect(fuera.status()).toBe(422)
+    expect(await fuera.json()).toMatchObject({ code: 'kredix_plazo' })
+    const ok = await venta([pago(efectivoId, 50), pago(kredixPmId, 250)], 6)
+    expect(ok.status(), await ok.text()).toBe(201)
+    // Mapeo de métodos: Kredix no acepta un método fuera de metodos_inicial.
+    sim.reglas.metodos_inicial = ['efectivo', 'zelle']
+    await a.post('/api/integraciones/kredix/probar')
+    const mal = await a.patch('/api/integraciones/kredix/config', { data: { mapeo_metodos: { [String(pagoMovilId)]: 'pago_movil' } } })
+    expect(mal.status()).toBe(422)
+  } finally {
+    sim.reglas.plazos_por_monto = original
+    sim.reglas.metodos_inicial = ['efectivo', 'zelle', 'binance', 'transferencia', 'pago_movil', 'punto_venta']
+    await a.post('/api/integraciones/kredix/probar')
+  }
+  await a.dispose()
+})
+
+test('(j) pedido del catálogo con un Garmin → el cobro de Pedidos encola y envía a Kredix; Crédito Kredix no se cobra ahí', async () => {
+  const a = await api()
+  const n = `ZZK-${Date.now() % 100000}`
+  sql(`INSERT INTO orders (business_id, order_number, status, origin, total_usd, total_bs, rate_used, client_id, client_name, client_phone, updated_at)
+       VALUES (${bid}, '${n}', 'received', 'catalog', 449, ${r2(449 * rate)}, ${rate}, ${anaLocalId}, 'Ana Pérez', '04141234567', NOW(3))`)
+  const orderId = Number(one(`SELECT id FROM orders WHERE business_id=${bid} AND order_number='${n}'`))
+  sql(`INSERT INTO order_items (order_id, product_id, product_name, quantity, price_per_unit_usd, subtotal_usd) VALUES (${orderId}, ${garminId}, 'ZZK Garmin Forerunner 265', 1, 449, 449)`)
+  const ctx = await (await a.get(`/api/integraciones/kredix/cobro-contexto?order_id=${orderId}`)).json() as { lineas: { product_id: number }[]; cliente: { id: number } }
+  expect(ctx.lineas.map(l => l.product_id)).toEqual([garminId])
+  expect(ctx.cliente.id).toBe(anaLocalId)
+  const conKredix = await a.post(`/api/orders/${orderId}/cobrar`, { data: { payment_method_id: kredixPmId } })
+  expect(conKredix.status()).toBe(422)
+  const r = await a.post(`/api/orders/${orderId}/cobrar`, { data: {
+    payment_method_id: zelleId, reference: 'ZZK-PED-1',
+    kredix: { lineas: [{ indice: 0, product_id: garminId, lleva_serial: true, seriales: ['SN-ZZK-PED1'] }] },
+  } })
+  expect(r.status(), await r.text()).toBe(200)
+  const j = await r.json() as { sale_id: number; kredix: { estado: string } }
+  expect(j.kredix.estado).toBe('enviado')
+  const body = sim.ventas.get(`ap:${bid}:sale:${j.sale_id}`)!.body
+  expect(body).toMatchObject({ tipo: 'contado', cliente_id: 500 })
+  expect((body.productos as { seriales: string[] }[])[0].seriales).toEqual(['SN-ZZK-PED1'])
+  await a.dispose()
+})
+
+test('(k) crédito local de ActivoPOS con un Garmin y el puente encendido → bloqueado', async () => {
+  const a = await api()
+  const r = await a.post('/api/sales', { data: {
+    items: [{ product_id: garminId, quantity: 1, sale_mode: 'unit' }], status: 'credit', origin: 'credit', price_mode: 'bcv',
+    client_id: anaLocalId, credit_days: 15,
+  } })
+  expect(r.status()).toBe(422)
+  expect((await r.json() as { error: string }).error).toBe('Este producto se financia con Crédito Kredix.')
+  // Sin serial, el crédito local sigue igual.
+  const bici = await a.post('/api/sales', { data: {
+    items: [{ product_id: biciId, quantity: 1, sale_mode: 'unit' }], status: 'credit', origin: 'credit', price_mode: 'bcv', client_id: anaLocalId, credit_days: 15,
+  } })
+  expect(bici.status(), await bici.text()).toBe(201)
   await a.dispose()
 })
 
@@ -414,7 +602,8 @@ for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
     await dlg.getByTestId('kredix-elegir-500').click()
     await expect(dlg.getByTestId('kredix-cliente-vinculado')).toContainText('Ana Pérez')
     await expect(dlg.getByTestId('kredix-cliente-vinculado')).toContainText('En mora')
-    await dlg.getByTestId(`kredix-serial-${garminId}:0`).fill(`SN-ZZK-UI-${vp.w}`)
+    await expect(dlg.getByTestId('kredix-linea-0').getByRole('button', { name: 'Lleva serial (garantía)' })).toHaveAttribute('aria-pressed', 'true')
+    await dlg.getByTestId('kredix-serial-0-0').fill(`sn-zzk-ui-${vp.w}`)
     await dlg.getByPlaceholder('Número de confirmación o referencia').fill(`ZZK-UI-${vp.w}`)
     await page.screenshot({ path: path.join(CAPTURAS, `cobro-serial-${vp.w}.png`), fullPage: false })
     const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -440,14 +629,52 @@ for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
     await dlg.getByTestId('kredix-elegir-500').click()
     await expect(dlg.getByTestId('kredix-cliente-vinculado')).toContainText('Ana Pérez')
     await expect(dlg.getByTestId('kredix-plazo')).toHaveValue('4', { timeout: 15_000 })
-    await expect(dlg.getByTestId('kredix-frecuencia')).toHaveValue('quincenal')
-    await dlg.getByTestId(`kredix-serial-${garminId}:0`).fill(`SN-ZZK-CR-${vp.w}`)
+    await dlg.getByTestId('kredix-frecuencia').selectOption('quincenal')
+    await dlg.getByTestId('kredix-serial-0-0').fill(`SN-ZZK-CR-${vp.w}`)
     await page.screenshot({ path: path.join(CAPTURAS, `cobro-credito-${vp.w}.png`), fullPage: false })
     await dlg.getByRole('button', { name: 'Confirmar Venta' }).click()
     await expect(page.getByTestId('success-kredix')).toContainText('Registrado en Kredix', { timeout: 20_000 })
     const credito = one(`SELECT e.sale_id FROM kredix_envios e JOIN sales s ON s.id=e.sale_id WHERE s.business_id=${bid} AND e.tipo='venta' ORDER BY e.id DESC LIMIT 1`)
     expect(one(`SELECT status FROM sales WHERE id=${credito}`)).toBe('paid')
     expect(sim.ventas.get(`ap:${bid}:sale:${credito}`)!.body).toMatchObject({ tipo: 'credito', inicial: { monto_usd: 49, metodo: 'efectivo' }, plazo_meses: 4, frecuencia_pago: 'quincenal', cliente_id: 500 })
+    await page.context().close()
+  })
+}
+
+for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
+  test(`UI ${vp.w}: casilla «Lleva serial» por línea — 2 Garmin nuevos + 1 usado destildado`, async ({ browser }) => {
+    const page = await abrirPos(browser, vp.w, vp.h)
+    await agregar(page, 'ZZK Garmin Forerunner 265')
+    await agregar(page, 'ZZK Garmin Forerunner 265')
+    await agregar(page, 'ZZK Edge 1050')
+    const dlg = await abrirCobro(page)
+    await expect(dlg.getByTestId('kredix-lineas')).toBeVisible({ timeout: 15_000 })
+    const l0 = dlg.getByTestId('kredix-linea-0'), l1 = dlg.getByTestId('kredix-linea-1')
+    await expect(l0).toContainText('× 2')
+    // Pre-tildadas por el default del producto (el Edge lo aprendió al marcarlo en (b2)).
+    await expect(l0.getByRole('button', { name: 'Lleva serial (garantía)' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(l1.getByRole('button', { name: 'Lleva serial (garantía)' })).toHaveAttribute('aria-pressed', 'true')
+    // El Edge de esta venta es usado: se destilda y desaparecen sus campos.
+    await l1.getByRole('button', { name: 'Lleva serial (garantía)' }).click()
+    await expect(l1.getByRole('button', { name: 'Lleva serial (garantía)' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(dlg.getByTestId('kredix-serial-1-0')).toHaveCount(0)
+    await dlg.getByRole('button', { name: /^Zelle$/ }).click()
+    await dlg.getByPlaceholder('Número de confirmación o referencia').fill(`ZZK-LIN-${vp.w}`)
+    await dlg.getByTestId('kredix-buscar').fill('Ana')
+    await dlg.getByTestId('kredix-elegir-500').click()
+    await expect(dlg.getByTestId('kredix-cliente-vinculado')).toContainText('Ana Pérez')
+    await dlg.getByTestId('kredix-serial-0-0').fill(`lin-${vp.w}-a`)
+    await dlg.getByTestId('kredix-serial-0-1').fill(`lin-${vp.w}-b`)
+    await dlg.getByTestId('kredix-lineas').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: path.join(CAPTURAS, `cobro-lineas-${vp.w}.png`), fullPage: false })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+    await dlg.getByRole('button', { name: 'Confirmar Venta' }).click()
+    await expect(page.getByTestId('success-kredix')).toContainText('Registrado en Kredix', { timeout: 20_000 })
+    const id = one(`SELECT e.sale_id FROM kredix_envios e JOIN sales s ON s.id=e.sale_id WHERE s.business_id=${bid} AND e.tipo='venta' ORDER BY e.id DESC LIMIT 1`)
+    const prods = sim.ventas.get(`ap:${bid}:sale:${id}`)!.body.productos as { cantidad: number; lleva_serial: boolean; seriales: string[] }[]
+    expect(prods.map(p => [p.cantidad, p.lleva_serial, p.seriales])).toEqual([[2, true, [`LIN-${vp.w}-A`, `LIN-${vp.w}-B`]], [1, false, []]])
+    // Destildar no desmarca el producto.
+    expect(one(`SELECT lleva_serial FROM products WHERE id=${edgeId}`)).toBe('1')
     await page.context().close()
   })
 }

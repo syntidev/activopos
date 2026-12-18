@@ -13,7 +13,7 @@ import { CategoryModal } from '@/components/products/CategoryModal'
 import { ProductFormLayout } from '@/components/products/ProductFormLayout'
 import { ProductOptionsEditor } from '@/components/products/ProductOptionsEditor'
 import { SaveBar } from '@/components/products/SaveBar'
-import { KredixSerialCard } from '@/components/kredix/KredixSerialCard'
+import { KredixSerialCard, useLlevaSerial } from '@/components/kredix/KredixSerialCard'
 import type { ProductFormData, ModalCategory, EditableProduct, ProductCollectionOption as CollectionOption } from '@/types/products'
 import { toEditable, type ApiProductDetail } from '@/lib/product-editable'
 import m from '@/components/products/modals.module.css'
@@ -135,6 +135,7 @@ export default function EditarProductoPage({ params }: { params: { id: string } 
   }, [productId])
 
   /* ── Guardar cambios — PATCH /api/products/[id] (único método update del route) ── */
+  const [llevaSerial, setLlevaSerial] = useLlevaSerial(Number(productId))
   const handleSave = useCallback(async (data: ProductFormData) => {
     const res = await guardedFetch(`/api/products/${productId}`, {
       method: 'PATCH',
@@ -171,6 +172,8 @@ export default function EditarProductoPage({ params }: { params: { id: string } 
         cost_unknown:       data.costUnknown,
         stock_alert_threshold: data.stockAlertThreshold,
         financing_excluded: data.financingExcluded,
+        // Puente Kredix: default de la casilla «Lleva serial» del cobro (solo si el negocio tiene el puente).
+        ...(llevaSerial !== null ? { lleva_serial: llevaSerial } : {}),
         // Servidor calcula delta vs. existencia actual y registra el ajuste.
         ...(data.hasVariants || data.saleMode === 'service' || !data.stockChanged ? {} : { stock_quantity: data.stockInitial }),
       }),
@@ -180,7 +183,7 @@ export default function EditarProductoPage({ params }: { params: { id: string } 
       throw new Error(err?.error ?? `Error ${res.status}`)
     }
     router.push('/productos')
-  }, [productId, router, guardedFetch])
+  }, [productId, router, guardedFetch, llevaSerial])
 
   const handleSaveCategory = useCallback(async (name: string, color: string, requiresPreparation: boolean) => {
     const res = await fetch('/api/products/categories', {
@@ -278,8 +281,8 @@ export default function EditarProductoPage({ params }: { params: { id: string } 
             <ProductOptionsEditor productId={Number(productId)} />
           </div>
 
-          {/* Puente Kredix: «Lleva serial», con su propio PATCH. Sin el módulo no se pinta. */}
-          <KredixSerialCard productId={Number(productId)} className={s.card} />
+          {/* Puente Kredix: «Lleva serial (garantía)», viaja en el mismo PATCH del formulario. Sin el módulo no se pinta. */}
+          <KredixSerialCard valor={llevaSerial} onChange={setLlevaSerial} className={s.card} />
         </>
       )}
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
+import { kredixActivo } from '@/lib/kredix/acceso'
 import { checkPlanLimit, planDenied } from '@/lib/plan-guard'
 import { getActiveRate } from '@/lib/bcv'
 import { revalidateCatalogCache } from '@/lib/catalog'
@@ -56,6 +57,8 @@ const productSchema = z.object({
   financing_eligible: z.boolean().default(false),
   // true = este producto NO entra al financiamiento aunque el negocio lo tenga activado (por defecto todos entran).
   financing_excluded: z.boolean().default(false),
+  // Puente Kredix: «Lleva serial (garantía)» por defecto en el cobro. Solo se guarda con Business.kredix_enabled.
+  lleva_serial: z.boolean().optional(),
   sort_order:         sortOrder().default(0),
   // Marca (tabla brands) del negocio; se valida que sea suya antes de guardar.
   brand_id:           z.number().int().positive().nullable().optional(),
@@ -322,8 +325,10 @@ export async function POST(req: NextRequest) {
       if (!cat) return NextResponse.json({ error: 'Categoría no encontrada', field: 'category_id' }, { status: 422 })
     }
 
+    const llevaSerial = data.lleva_serial !== undefined && (await kredixActivo(session.businessId)).activo ? data.lleva_serial : undefined
     const product = await db.product.create({
       data: {
+        ...(llevaSerial !== undefined ? { lleva_serial: llevaSerial } : {}),
         business_id:        session.businessId, // explícito: el tipo de create lo exige; la capa re-inyecta igual valor
         name:               data.name,
         category_id:        data.category_id        ?? null,

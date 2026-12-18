@@ -60,6 +60,8 @@ export interface ThermalTicketItem {
   subtotal_usd:       number
   subtotal_bs:        number
   discount_usd:       number
+  /** Puente Kredix: «Serial registrado en Kredix» / «Serial pendiente en Kredix» en la línea con serial. Ausente = no aplica. */
+  kredix_serial?:     string | null
 }
 
 export interface ThermalTicketData {
@@ -93,7 +95,8 @@ export interface ThermalTicketData {
     /** Descuento por pago en divisa (línea aparte antes del total). null/ausente = no hubo. */
     descuento_divisa?: { usd: number; pct: number } | null
     items:         ThermalTicketItem[]
-    payments:      { method: string; amount_usd: number }[]
+    /** `kredix`: método «Crédito Kredix» → se imprime «Financiado por Kredix» bajo el pago (igual que el ticket HTML). */
+    payments:      { method: string; amount_usd: number; kredix?: boolean }[]
     /** Restaurante (R4): solo en ventas de una cuenta de mesa. */
     table?:        { label: string; waiter_name: string | null } | null
     /** Propinas de la venta: van APARTE del total (no suman a total_usd). */

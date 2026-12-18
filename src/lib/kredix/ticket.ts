@@ -14,7 +14,7 @@ export async function serialesDelTicket(businessId: number, saleId: number): Pro
     if (typeof raw !== 'object' || raw === null) continue
     const l = raw as { linea_ap?: unknown; lleva_serial?: unknown; seriales?: unknown; cantidad?: unknown }
     if (l.lleva_serial !== true || typeof l.linea_ap !== 'number') continue
-    const n = Array.isArray(l.seriales) ? l.seriales.length : 0
+    const n = Array.isArray(l.seriales) ? l.seriales.filter(x => typeof x === 'string' && x.trim() !== '').length : 0 // '' = pendiente
     out.set(l.linea_ap, n > 0 && n >= Math.floor(Number(l.cantidad) || 0) ? 'Serial registrado en Kredix' : 'Serial pendiente en Kredix')
   }
   return out

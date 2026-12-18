@@ -11,6 +11,7 @@ import { UpgradeModal } from '@/components/ui/UpgradeModal'
 import { useToast } from '@/components/ui/Toast'
 import { CategoryModal } from '@/components/products/CategoryModal'
 import { ProductFormLayout } from '@/components/products/ProductFormLayout'
+import { KredixSerialCard, useLlevaSerial } from '@/components/kredix/KredixSerialCard'
 import { SaveBar } from '@/components/products/SaveBar'
 import type { ProductFormData, ModalCategory, EditableProduct } from '@/components/products/ProductModal'
 import { toEditable, duplicateExtras, type ApiProductDetail, type DuplicateExtras } from '@/lib/product-editable'
@@ -86,6 +87,7 @@ function NuevoProductoForm() {
   useEffect(() => { void fetchCategories() }, [fetchCategories])
 
   /* ── Guardar producto — mismo endpoint POST que el modal ── */
+  const [llevaSerial, setLlevaSerial] = useLlevaSerial()
   const handleSave = useCallback(async (data: ProductFormData) => {
     const res = await guardedFetch('/api/products', {
       method: 'POST',
@@ -143,6 +145,8 @@ function NuevoProductoForm() {
         cost_unknown:       data.costUnknown,
         stock_quantity:     data.stockInitial,
         stock_alert_threshold: data.stockAlertThreshold,
+        // Puente Kredix: default de la casilla «Lleva serial» del cobro (solo si el negocio tiene el puente).
+        ...(llevaSerial !== null ? { lleva_serial: llevaSerial } : {}),
         ...(extras ?? {}),
       }),
     })
@@ -151,7 +155,7 @@ function NuevoProductoForm() {
       throw new Error(err?.error ?? `Error ${res.status}`)
     }
     router.push('/productos')
-  }, [router, guardedFetch, extras])
+  }, [router, guardedFetch, extras, llevaSerial])
 
   const handleSaveCategory = useCallback(async (name: string, color: string, requiresPreparation: boolean) => {
     const res = await fetch('/api/products/categories', {
@@ -196,6 +200,8 @@ function NuevoProductoForm() {
             categories={categories}
             onNewCategory={() => setShowCategoryModal(true)}
           />
+          {/* Puente Kredix: «Lleva serial (garantía)», viaja en el mismo POST del formulario. Sin el módulo no se pinta. */}
+          <KredixSerialCard valor={llevaSerial} onChange={setLlevaSerial} className={s.card} />
         </form>
       )}
 

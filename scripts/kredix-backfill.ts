@@ -37,7 +37,7 @@ async function main(): Promise<void> {
       id: true, ticket_number: true, rate_used: true, total_usd: true, sold_at: true, created_at: true,
       cashier: { select: { name: true } },
       client: { select: { id: true, name: true, phone: true, cedula: true, kredix_cliente_id: true } },
-      items: { select: { id: true, product_id: true, product_name: true, quantity: true, subtotal_usd: true, product: { select: { lleva_serial: true } } } },
+      items: { select: { id: true, product_id: true, product_name: true, quantity: true, subtotal_usd: true, product: { select: { lleva_serial: true } } }, orderBy: { id: 'asc' } },
     },
   })
   const conCliente = ventas.filter(v => v.client && (v.client.kredix_cliente_id !== null || v.client.cedula?.trim() || v.client.phone?.trim()))
@@ -53,9 +53,10 @@ async function main(): Promise<void> {
   const settings = readKredixSettings(b.settings)
   let n = 0
   for (const v of conCliente) {
+    // Casilla por línea = default del producto (sin seriales: quedan pendientes en Kredix). Cantidad no entera → sin serial.
     const plan: KredixPlan = {
-      settings, usaCredito: false, kredixMethodIds: new Set(), credito: null, seriales: new Map(),
-      serialProductIds: new Set(v.items.filter(i => i.product.lleva_serial).map(i => i.product_id)),
+      settings, usaCredito: false, kredixMethodIds: new Set(), credito: null, aprender: [], reglas: null,
+      lineas: v.items.map(i => ({ lleva: i.product.lleva_serial && Number.isInteger(Number(i.quantity)), seriales: [] })),
       client: v.client!,
     }
     await prisma.$transaction(tx => encolarVentaKredixTx(tx, businessId, plan, {

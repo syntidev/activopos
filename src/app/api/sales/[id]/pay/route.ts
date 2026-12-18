@@ -134,7 +134,11 @@ export async function PATCH(
     }
 
     // Puente Kredix: Crédito Kredix y/o productos con serial. Se valida aquí; se encola dentro de la transacción.
-    const kredixPlan = await validarCobroKredix(session, paymentMethodIds, sale.items.map(i => i.product_id), body.kredix)
+    const kredixPlan = await validarCobroKredix(
+      session, paymentMethodIds,
+      [...sale.items].sort((a, b) => a.id - b.id).map(i => ({ product_id: i.product_id, quantity: Number(i.quantity) })),
+      body.kredix, sale.client_id ?? null,
+    )
 
     const { rate: rawRate } = await getActiveRate(session.businessId)
     const rate = Math.round(rawRate * 10000) / 10000 // la columna es Decimal(10,4): total_bs, pagos y rate_used usan la misma tasa

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
+import { kredixActivo } from '@/lib/kredix/acceso'
 import { getActiveRate } from '@/lib/bcv'
 import { revalidateCatalogCache } from '@/lib/catalog'
 import { prisma } from '@/lib/prisma'
@@ -61,6 +62,8 @@ const patchSchema = z.object({
   stock_alert_threshold:  stockQty().int().optional(),
   financing_eligible:     z.boolean().optional(),
   financing_excluded:     z.boolean().optional(),
+  // Puente Kredix: «Lleva serial (garantía)» por defecto en el cobro. Solo se guarda con Business.kredix_enabled.
+  lleva_serial:           z.boolean().optional(),
   // Existencia objetivo: el servidor calcula delta y lo registra como ajuste (nunca escribe stock directo).
   stock_quantity:         stockQty().optional(),
 })
@@ -165,8 +168,9 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     }
 
     // Recalculate price if margin provided and no explicit price override
-    const { images, ...rest } = data
+    const { images, lleva_serial, ...rest } = data
     const patchData: Record<string, unknown> = { ...rest }
+    if (lleva_serial !== undefined && (await kredixActivo(session.businessId)).activo) patchData.lleva_serial = lleva_serial
     if (carta_tags !== undefined) patchData.carta_tags = carta_tags === null ? Prisma.DbNull : carta_tags
     if (allergens !== undefined) patchData.allergens = allergens === null ? Prisma.DbNull : allergens
     if (sold_out_today !== undefined) patchData.sold_out_date = sold_out_today ? todayDateValue() : null

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { Badge } from '@/components/ui'
 import type { KredixEnvioFila } from '@/types/kredix'
+import { fechaCorta, textoFinanciado } from '@/lib/kredix/plan'
 import styles from './Kredix.module.css'
 
 const TEXTO: Record<KredixEnvioFila['estado'], { v: 'success' | 'warning' | 'danger' | 'neutral'; t: string }> = {
@@ -12,7 +13,12 @@ const TEXTO: Record<KredixEnvioFila['estado'], { v: 'success' | 'warning' | 'dan
 }
 const EVENTO: Record<string, string> = { devolucion: 'Devolución', anulacion: 'Anulación' }
 
-/** Ficha de la venta (Historial): estado de su envío a Kredix y de sus devoluciones. Nada si la venta no fue a Kredix o no hay puente. */
+const fmtUsd = (n: number): string => `$${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+/**
+ * Ficha de la venta (Historial): estado de su envío a Kredix y de sus devoluciones. Nada si la venta no fue a Kredix o no hay puente.
+ * Venta financiada con plan (adenda v1.2): «Financiado por Kredix · N cuotas» y, si Kredix ya respondió, sus cuotas con fecha.
+ */
 export function KredixEnvioBadge({ saleId }: { saleId: number }) {
   const [envios, setEnvios] = useState<KredixEnvioFila[]>([])
   useEffect(() => {
@@ -26,8 +32,13 @@ export function KredixEnvioBadge({ saleId }: { saleId: number }) {
     <div className={styles.badgeVenta} data-testid="kredix-badge-venta">
       {envios.map(e => (
         <span key={e.id} className={styles.badges}>
-          <Badge variant={TEXTO[e.estado].v} size="sm">{e.tipo === 'evento' ? `${EVENTO[e.subtipo] ?? 'Evento'}: ` : e.subtipo === 'credito' ? 'Financiado por Kredix · ' : ''}{TEXTO[e.estado].t}</Badge>
+          <Badge variant={TEXTO[e.estado].v} size="sm">{e.tipo === 'evento' ? `${EVENTO[e.subtipo] ?? 'Evento'}: ` : e.subtipo === 'credito' ? `${textoFinanciado(e.plan?.numero_cuotas)} · ` : ''}{TEXTO[e.estado].t}</Badge>
           {e.url && <a className={styles.enlace} href={e.url} target="_blank" rel="noopener noreferrer">Ver en Kredix <ExternalLink size={12} aria-hidden="true" /></a>}
+          {e.plan?.cuotas && (
+            <span className={styles.resultadoMeta} data-testid="kredix-badge-cuotas">
+              {e.plan.cuotas.map(c => `${c.numero}) ${fmtUsd(c.monto_usd)} · ${fechaCorta(c.vence)}`).join('  ')}
+            </span>
+          )}
         </span>
       ))}
     </div>

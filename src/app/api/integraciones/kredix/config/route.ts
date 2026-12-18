@@ -24,6 +24,8 @@ const PatchSchema = z.strictObject({
   cajeros_credito: z.boolean().optional(),
   modalidad: z.enum(KREDIX_MODALIDADES).optional(),
   mapeo_metodos: z.record(z.string().regex(/^\d+$/), z.enum(KREDIX_METODOS)).optional(),
+  // % de mora que se precarga al encender «Financiar con plan» en el cobro (adenda v1.2).
+  mora_sugerida: z.number().min(0).max(100).optional(),
 })
 
 export async function PATCH(req: NextRequest) {

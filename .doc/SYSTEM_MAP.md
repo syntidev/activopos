@@ -258,3 +258,10 @@ ActivoPOS = inventario y caja. Módulo por negocio: `Business.kredix_enabled` (l
 | Pruebas | `tests/puente-kredix.spec.ts` con `tests/helpers/kredix-simulado.ts` (verifica la firma) |
 
 Fix v1.1 (2026-12-18): Pedidos y mesa envían a Kredix (contado; Crédito Kredix solo desde el POS); el backfill (`scripts/kredix-backfill.ts`) sigue para ventas previas al puente.
+
+Adenda v1.2 (2026-12-18, rama `feat/puente-kredix-plan`, contrato `claude/CONTRATO_Puente_Kredix_v12_Plan.md`): «Financiar con plan» en el cobro a
+Crédito Kredix (`KredixCobroPanel`, apagado por defecto = crédito simple). `kredix.credito.plan = { numero_cuotas 1–cuotas_max, porcentaje_mora 0–100 }`
+viaja como `plan` en `POST /ventas` (solo crédito; con contado → 422 `kredix_plan`). Vista previa y lectura de la respuesta en `src/lib/kredix/plan.ts`
+(mismo reparto que `PlanFinanciamiento::repartirCuotas` y mismas fechas que `RegistrarCompra`). `settings.kredix.mora_sugerida` (0–100, por defecto 0) con
+control en Configuración › Integraciones › Kredix. Recibo HTML/térmico/imagen y badge de Historial: «Financiado por Kredix · N cuotas» + cuotas de la respuesta.
+Sin migración.

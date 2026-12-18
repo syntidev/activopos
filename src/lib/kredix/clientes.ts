@@ -3,6 +3,7 @@ import { normalizeCedula } from '@/lib/cedula'
 import { kredixFetch } from './http'
 import type { KredixCliente, KredixClienteLocal, KredixReglaPlazo, KredixReglas } from '@/types/kredix'
 import { KREDIX_FRECUENCIAS, KREDIX_METODOS, KREDIX_MODALIDADES } from '@/types/kredix'
+import { cuotasMax } from './plan'
 
 /**
  * Identidad del cliente de crédito: Kredix es el maestro (contrato, decisión 3). ActivoPOS guarda el vínculo kredix_cliente_id y
@@ -96,7 +97,7 @@ const cacheReglas = new Map<number, { at: number; reglas: KredixReglas }>()
 
 /**
  * GET /reglas-credito real de Kredix: { frecuencias, modalidades, metodos_inicial, plazos_por_monto: [{ monto_min, monto_max,
- * plazo_min_meses, plazo_max_meses, requiere_abono }] }. Sin respuesta: frecuencias/modalidades/métodos del contrato y sin tramos.
+ * plazo_min_meses, plazo_max_meses, requiere_abono }], plan: { cuotas_max } }. Sin respuesta: frecuencias/modalidades/métodos del contrato y sin tramos.
  */
 export function parseReglas(v: unknown): KredixReglas {
   const o = obj(v)
@@ -118,6 +119,8 @@ export function parseReglas(v: unknown): KredixReglas {
     modalidades: de(o.modalidades, KREDIX_MODALIDADES),
     metodos_inicial: de(o.metodos_inicial, KREDIX_METODOS),
     plazos_por_monto,
+    // Adenda v1.2: tope de cuotas del plan. Un Kredix anterior a la adenda no lo manda → 36 (el de su formulario web).
+    plan: { cuotas_max: cuotasMax(obj(o.plan).cuotas_max) },
   }
 }
 

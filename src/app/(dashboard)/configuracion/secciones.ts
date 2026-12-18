@@ -249,6 +249,7 @@ export const SECCIONES: readonly Seccion[] = [
       { texto: 'Conexión con Kredix (probar)', claves: 'kredix credito conectar', ancla: 'kredix-conexion' },
       { texto: 'Cajeros pueden vender a Crédito Kredix', claves: 'kredix cajero permiso credito', ancla: 'kredix-permisos' },
       { texto: 'Métodos de pago de la inicial en Kredix', claves: 'kredix inicial efectivo zelle pago movil', ancla: 'kredix-metodos' },
+      { texto: '% de mora sugerido para planes', claves: 'kredix plan cuotas mora financiar financiada', ancla: 'kredix-plan' },
       { texto: 'Bandeja de envíos a Kredix', claves: 'kredix error rechazado reintentar pendiente', ancla: 'kredix-envios' },
     ],
   },

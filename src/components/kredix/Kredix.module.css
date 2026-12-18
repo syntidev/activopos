@@ -240,3 +240,62 @@
     justify-content: flex-start;
   }
 }
+
+/* «Financiar con plan» (adenda v1.2): interruptor, cuotas/mora y vista previa de las cuotas. */
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cuotas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.cuota {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "numero monto" "fecha monto";
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  min-width: 0;
+}
+
+.cuotaNumero {
+  grid-area: numero;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cuotaFecha {
+  grid-area: fecha;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.cuotaMonto {
+  grid-area: monto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+@media (max-width: 639px) {
+  .cuotas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

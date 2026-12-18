@@ -6,7 +6,8 @@ import { marcaTicket } from '@/lib/marca-ticket'
 import { ticketQtyUnit } from '@/lib/printing/qty-unit'
 import QRCode from 'qrcode'
 import { readOpinionSettings, rutaOpinionTicket } from '@/lib/opinion'
-import { serialesDelTicket } from '@/lib/kredix/ticket'
+import { planDelTicket, serialesDelTicket } from '@/lib/kredix/ticket'
+import { fechaCorta, textoFinanciado } from '@/lib/kredix/plan'
 
 type RouteContext = { params: { id: string } }
 
@@ -128,6 +129,8 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     const dd = await readDescuentoDivisaVenta(bid, sale.id)
     // Puente Kredix: por línea con serial, «Serial registrado en Kredix» o «Serial pendiente en Kredix» (ActivoPOS no guarda el serial).
     const kredixSerial = await serialesDelTicket(bid, sale.id)
+    // Venta financiada con plan (adenda v1.2): «Financiado por Kredix · N cuotas» y las cuotas que devolvió Kredix.
+    const kredixPlan = await planDelTicket(bid, sale.id)
     if (!business) return new Response('Negocio no encontrado', { status: 404 })
 
     const fmt = FORMATS[business.ticket_format as keyof typeof FORMATS] ?? FORMATS['58mm']
@@ -206,7 +209,15 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     const paymentsHtml = business.ticket_show_payment_method
       ? sale.payments.map(p =>
           `<div class="row"><span>Método: ${esc(p.payment_method.name)}</span><span>${fForeign(Number(p.amount_usd))}</span></div>`
-          + (p.payment_method.is_kredix ? '<div style="font-size:0.85em" data-ticket-kredix>Financiado por Kredix</div>' : '')
+          + (p.payment_method.is_kredix ? `<div style="font-size:0.85em" data-ticket-kredix>${textoFinanciado(kredixPlan?.numero_cuotas)}</div>` : '')
+        ).join('')
+      : ''
+    // Plan de cuotas: siempre visible (aunque el ticket oculte los métodos), con cada cuota en $ y Bs a la tasa de la venta.
+    const kredixPlanHtml = kredixPlan
+      ? `<div class="hr"></div><div class="b" data-ticket-kredix-plan>${textoFinanciado(kredixPlan.numero_cuotas)}</div>`
+        + (kredixPlan.cuotas ?? []).map(c =>
+          `<div class="row" data-ticket-kredix-cuota><span>Cuota ${c.numero} · ${fechaCorta(c.vence)}</span><span>${showForeign ? fForeign(c.monto_usd) : fBs(c.monto_usd * rate)}</span></div>`
+          + (showForeign && showBs ? `<div class="row" style="font-size:0.85em"><span></span><span>${fBs(c.monto_usd * rate)}</span></div>` : '')
         ).join('')
       : ''
 
@@ -311,6 +322,7 @@ ${showBs      ? `<div class="row b"><span>TOTAL Bs:</span><span>${fBs(totalBs)}<
 ${business.ticket_show_bcv_rate ? `<div class="row"><span>Tasa BCV:</span><span>${fmt2(rate)}</span></div>` : ''}
 <div class="hr"></div>
 ${paymentsHtml}
+${kredixPlanHtml}
 ${tipsHtml}
 <div class="hr"></div>
 ${footerMsg}

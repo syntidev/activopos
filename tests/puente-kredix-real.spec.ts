@@ -183,3 +183,53 @@ test('contado con serial y pedido del catálogo: llegan a Kredix como contado si
   expect(r2(await saldoKredix(a) - antes)).toBe(0)
   await a.dispose()
 })
+
+test('adenda v1.2: crédito con plan (4 cuotas, mora 5 %, inicial 100) → compra FINANCIADA en Kredix con cuotas = parte Kredix', async () => {
+  const a = await api()
+  // 2 bicis = $600 → $100 en efectivo y $500 a Crédito Kredix (tramo hasta 500: 1-3 meses) en 4 cuotas mensuales.
+  const r = await a.post('/api/sales', { data: {
+    items: [{ product_id: biciId, quantity: 2, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', client_id: localId,
+    payments: [pago(efectivoId, 100), pago(kredixPmId, 500)],
+    kredix: { client_id: localId, credito: { plazo_meses: 3, frecuencia_pago: 'mensual', plan: { numero_cuotas: 4, porcentaje_mora: 5 } } },
+  } })
+  expect(r.status(), await r.text()).toBe(201)
+  const j = await r.json() as { sale: { id: number }; kredix: { estado: string } }
+  expect(j.kredix.estado).toBe('enviado')
+  const ref = `ap:${bid}:sale:${j.sale.id}`
+  const compra = k(`SELECT compra_id FROM movimientos_cuenta WHERE referencia_externa='${ref}' LIMIT 1`)
+  const plan = k(`SELECT p.id, p.numero_cuotas, p.porcentaje_mora, p.monto_inicial, p.frecuencia_pago FROM planes_financiamiento p
+                  JOIN movimientos_cuenta m ON m.id=p.movimiento_cuenta_id WHERE m.compra_id='${compra}' AND p.deleted_at IS NULL`).split('\t')
+  expect(plan.slice(1).map(String)).toEqual(['4', '5.00', '100.00', 'mensual'])
+  expect(k(`SELECT GROUP_CONCAT(monto_pactado ORDER BY numero) FROM cuotas WHERE plan_financiamiento_id=${plan[0]}`)).toBe('125.00,125.00,125.00,125.00')
+  // La inicial entra como abono inicial DEL PLAN (Kredix la enlaza por plan_financiamiento_id, sin compra_id), origen=activopos.
+  expect(k(`SELECT CONCAT(ROUND(SUM(monto),2), ':', MIN(es_inicial), ':', MIN(origen)) FROM movimientos_cuenta WHERE plan_financiamiento_id=${plan[0]} AND tipo='abono'`)).toBe('100.00:1:activopos')
+  // ActivoPOS guardó la respuesta con las cuotas: recibo y ficha.
+  const t = await (await a.get(`/api/sales/${j.sale.id}/ticket-data`)).json() as { ticket: { sale: { kredix_plan?: { numero_cuotas: number; cuotas: { monto_usd: number; vence: string }[] | null } } } }
+  expect(t.ticket.sale.kredix_plan?.numero_cuotas).toBe(4)
+  expect(t.ticket.sale.kredix_plan?.cuotas?.map(c => c.monto_usd)).toEqual([125, 125, 125, 125])
+  expect(t.ticket.sale.kredix_plan?.cuotas?.map(c => c.vence))
+    .toEqual(k(`SELECT GROUP_CONCAT(fecha_vencimiento ORDER BY numero) FROM cuotas WHERE plan_financiamiento_id=${plan[0]}`).split(','))
+  expect(await (await a.get(`/api/sales/${j.sale.id}/ticket`)).text()).toContain('Financiado por Kredix · 4 cuotas')
+
+  // Reparto con residuo: 1 bici ($300, tramo sin inicial) en 7 cuotas → la vista previa de ActivoPOS = las cuotas reales de Kredix.
+  const r7 = await a.post('/api/sales', { data: {
+    items: [{ product_id: biciId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', client_id: localId,
+    payments: [pago(kredixPmId, 300)],
+    kredix: { client_id: localId, credito: { plazo_meses: 3, frecuencia_pago: 'quincenal', plan: { numero_cuotas: 7, porcentaje_mora: 0 } } },
+  } })
+  expect(r7.status(), await r7.text()).toBe(201)
+  const id7 = (await r7.json() as { sale: { id: number } }).sale.id
+  const c7 = k(`SELECT GROUP_CONCAT(c.monto_pactado ORDER BY c.numero) FROM cuotas c JOIN planes_financiamiento p ON p.id=c.plan_financiamiento_id
+               JOIN movimientos_cuenta m ON m.id=p.movimiento_cuenta_id WHERE m.referencia_externa='ap:${bid}:sale:${id7}'`)
+  expect(c7).toBe('42.85,42.85,42.85,42.85,42.85,42.85,42.90')
+
+  // Sin plan (interruptor apagado) sigue siendo crédito simple: ningún plan nuevo en Kredix.
+  const s = await a.post('/api/sales', { data: {
+    items: [{ product_id: biciId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', client_id: localId,
+    payments: [pago(kredixPmId, 300)], kredix: { client_id: localId, credito: { plazo_meses: 3, frecuencia_pago: 'quincenal' } },
+  } })
+  expect(s.status(), await s.text()).toBe(201)
+  const idS = (await s.json() as { sale: { id: number } }).sale.id
+  expect(k(`SELECT COUNT(*) FROM planes_financiamiento p JOIN movimientos_cuenta m ON m.id=p.movimiento_cuenta_id WHERE m.referencia_externa='ap:${bid}:sale:${idS}'`)).toBe('0')
+  await a.dispose()
+})

@@ -97,6 +97,11 @@ export interface ThermalTicketData {
     items:         ThermalTicketItem[]
     /** `kredix`: método «Crédito Kredix» → se imprime «Financiado por Kredix» bajo el pago (igual que el ticket HTML). */
     payments:      { method: string; amount_usd: number; kredix?: boolean }[]
+    /**
+     * Venta a Crédito Kredix financiada con plan (adenda v1.2): «Financiado por Kredix · N cuotas» y, si Kredix ya respondió, sus
+     * cuotas con fecha (YYYY-MM-DD). Ausente/null = sin plan.
+     */
+    kredix_plan?:  { numero_cuotas: number; cuotas: { numero: number; monto_usd: number; vence: string }[] | null } | null
     /** Restaurante (R4): solo en ventas de una cuenta de mesa. */
     table?:        { label: string; waiter_name: string | null } | null
     /** Propinas de la venta: van APARTE del total (no suman a total_usd). */

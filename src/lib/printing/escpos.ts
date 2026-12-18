@@ -14,6 +14,7 @@
 //   imprimir un ticket sin un solo monto.
 
 import { PIE_ACTIVOPOS } from '@/lib/print-settings'
+import { fechaCorta, textoFinanciado } from '@/lib/kredix/plan'
 import type { ThermalCodepage, ThermalPaper, ThermalTicketData } from '@/types/thermal'
 
 export type PrintLine =
@@ -36,6 +37,9 @@ export function colsForPaper(paper: ThermalPaper): number {
 /* ── Texto ─────────────────────────────────────────────────────────────── */
 
 /** Normaliza tipografía "inteligente" que ninguna code page trae. */
+/** «Financiado por Kredix - 6 cuotas»: el punto medio no está en todas las páginas de código de la térmica. */
+const financiadoTermico = (cuotas: number | null | undefined): string => sanitize(textoFinanciado(cuotas).replace(/·/g, '-'))
+
 export function sanitize(s: string): string {
   return s
     .normalize('NFC')
@@ -185,7 +189,16 @@ export function layoutSaleTicket(
     for (const pay of s.payments) {
       const amount = showForeign ? foreign(pay.amount_usd) : fmtBs(pay.amount_usd * s.rate)
       L.push(txt(row(sanitize(`Metodo: ${pay.method}`), amount, cols)))
-      if (pay.kredix) L.push(txt('Financiado por Kredix'))
+      if (pay.kredix) L.push(txt(financiadoTermico(s.kredix_plan?.numero_cuotas)))
+    }
+  }
+  // Plan de cuotas de Kredix (adenda v1.2): siempre visible, cada cuota en $ y Bs (mismo bloque que el ticket HTML).
+  if (s.kredix_plan) {
+    L.push(txt(hr))
+    L.push(txt(financiadoTermico(s.kredix_plan.numero_cuotas), true))
+    for (const c of s.kredix_plan.cuotas ?? []) {
+      L.push(txt(row(`Cuota ${c.numero} ${fechaCorta(c.vence)}`, showForeign ? foreign(c.monto_usd) : fmtBs(c.monto_usd * s.rate), cols)))
+      if (showForeign && showBs) L.push(txt(row('', fmtBs(c.monto_usd * s.rate), cols)))
     }
   }
   // Propina: aparte del total, con su monto en USD y Bs.

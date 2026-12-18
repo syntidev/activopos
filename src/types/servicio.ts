@@ -63,7 +63,7 @@ export interface VentaSugeridaResumen {
   tasa:        number | null
   /** Lo cobrado de verdad por los productos agregados desde el asistente (1 unidad por sugerencia, cuentas ya cobradas). */
   generado:    { usd: number; bs: number; cobradas: number }
-  porTipo:     Array<{ tipo: TipoSugerencia; mostradas: number; agregadas: number; usd: number }>
+  porTipo:     Array<{ tipo: TipoSugerencia; mostradas: number; agregadas: number; usd: number; bs: number }>
   porFranja:   Array<{ franja: Franja; mostradas: number; agregadas: number }>
   /** Lo que más se aceptó: origen (si es "Combina con…") → producto sugerido. */
   top:         Array<{ tipo: TipoSugerencia; origen: string | null; producto: string; mostradas: number; agregadas: number; usd: number; bs: number }>

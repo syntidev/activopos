@@ -275,3 +275,147 @@ test('N4 Pedidos 1440 · API 500: «Enviar a cocina» envía el pedido cobrado',
     await ctx.close()
   }
 })
+
+/* ── Fix P1-3: el MOTOR lanza (contexto mal formado) y la pantalla sigue viva ──
+ * /api/servicio/contexto responde 200 con un ritual nulo: reglasDe() lanza un TypeError dentro de useServicio. Sin el
+ * límite (AsistenteSeguro) y sin la protección del hook, la pantalla entera se desmontaba. Ahora el asistente desaparece
+ * y Cobrar / Marchar / Enviar a cocina funcionan y quedan en la DB, sin errores de página. */
+async function romperMotor(page: Page): Promise<void> {
+  await page.route('**/api/servicio/contexto', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ activo: true, apagadoPorMi: false, rituales: [null], combina: { activo: true } }),
+  }))
+}
+function sinErrores(escenario: string): void {
+  expect(errores.filter(e => e.escenario === escenario), 'sin errores de página').toEqual([])
+}
+
+test('N5a POS clásico · motor roto: Cobrar funciona y la venta se registra', async ({ browser }) => {
+  limpiar()
+  settings(false)
+  const escenario = 'motor-pos'
+  const { ctx, page } = await contexto(browser, cajeroId, 'cashier', 'ZZ Cajera Cert', { width: 1280, height: 800 }, escenario)
+  const apiCajera = await pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { cookie: `activopos_session=${await token(cajeroId, 'cashier', 'ZZ Cajera Cert')}` } })
+  const abri = await openOwnCashRegister(apiCajera)
+  try {
+    await romperMotor(page)
+    const pagadasAntes = Number(one(`SELECT COUNT(*) FROM sales WHERE business_id=${t.businessId} AND status='paid'`))
+    await page.goto('/pos')
+    const box = page.getByPlaceholder('Buscar producto o código...')
+    await expect(box).toBeVisible({ timeout: 30_000 })
+    await box.fill('Coca')
+    await page.getByTestId('product-card').filter({ hasText: 'Coca Cola' }).first().click()
+    await expect(page.getByTestId('ticket-line')).toHaveCount(1, { timeout: 10_000 })
+    await expect(tarjeta(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Procesar Pago', exact: true }).click()
+    const dlg = page.getByRole('dialog', { name: 'Procesar Pago' })
+    await dlg.getByRole('button', { name: /^Efectivo USD$/ }).click()
+    await dlg.getByRole('button', { name: 'Confirmar Venta' }).click()
+    await expect(page.getByText('¡Venta registrada!')).toBeVisible({ timeout: 20_000 })
+    await expect.poll(() => Number(one(`SELECT COUNT(*) FROM sales WHERE business_id=${t.businessId} AND status='paid'`))).toBe(pagadasAntes + 1)
+    sinErrores(escenario)
+  } finally {
+    if (abri) await closeOwnCashRegister(apiCajera)
+    await apiCajera.dispose()
+    await ctx.close()
+  }
+})
+
+test('N5b Modo Caja · motor roto: Marchar y Cobrar funcionan', async ({ browser }) => {
+  limpiar()
+  settings(true)
+  const escenario = 'motor-caja'
+  const api = await apiCaja(t)
+  const abri = await openOwnCashRegister(api)
+  const etiqueta = 'ZZ Barra Motor'
+  const { ctx, page } = await contexto(browser, t.adminId, 'admin', 'ZZ Caja Admin', { width: 1280, height: 800 }, escenario)
+  try {
+    await romperMotor(page)
+    expect((await api.post('/api/pos/drafts', { data: { label: etiqueta, items: [{ product_id: menu.smash, quantity: 1 }] } })).status()).toBe(201)
+    await page.goto('/pos')
+    await expect(page.getByTestId('modo-caja')).toBeVisible({ timeout: 30_000 })
+    if (!(await page.getByTestId('cuenta-fila').first().isVisible())) await page.getByRole('button', { name: /^Cuentas/ }).first().click()
+    // Espera a que la pantalla termine de cargar (sin la tarjeta no hay otra señal): un toque antes de que la caja hidrate
+    // la cuenta activa la guarda vacía (carrera previa de Modo Caja, ver reporte; fuera del alcance de este fix).
+    const fila = page.getByTestId('cuenta-fila').filter({ hasText: etiqueta })
+    await expect(fila).toContainText('1 plato', { timeout: 15_000 })
+    await page.waitForLoadState('networkidle')
+    await fila.click()
+    await expect(page.getByTestId('cuenta-marchar')).toBeEnabled({ timeout: 15_000 })
+    await page.getByTestId('cuenta-marchar').click()
+    await expect(page.getByTestId('cuenta-marchado')).toContainText('Marchado', { timeout: 15_000 })
+    await expect(tarjeta(page)).toHaveCount(0)
+    await page.getByTestId('cuenta-cobrar').click()
+    const dlg = page.getByRole('dialog', { name: 'Procesar Pago' })
+    await dlg.getByRole('button', { name: /^Efectivo USD$/ }).click()
+    await dlg.getByRole('button', { name: 'Confirmar Venta' }).click()
+    await expect(page.getByText('¡Venta registrada!')).toBeVisible({ timeout: 20_000 })
+    await expect.poll(() => one(`SELECT COUNT(*) FROM sales WHERE business_id=${t.businessId} AND status='draft' AND draft_label='${etiqueta}'`)).toBe('0')
+    sinErrores(escenario)
+  } finally {
+    if (abri) await closeOwnCashRegister(api)
+    await api.dispose()
+    await ctx.close()
+  }
+})
+
+test('N5c /mesero · motor roto: Marchar y Pedir la cuenta funcionan', async ({ browser }) => {
+  limpiar()
+  settings(true)
+  const escenario = 'motor-mesero'
+  const etiqueta = 'ZZ Mesa Motor'
+  const { ctx, page } = await contexto(browser, meseroId, 'mesero', 'ZZ Mesero Cert', { width: 1194, height: 834 }, escenario)
+  try {
+    await romperMotor(page)
+    await page.goto('/mesero')
+    await expect(page.getByTestId('modo-mesero')).toBeVisible({ timeout: 30_000 })
+    const nueva = page.getByTestId('mesero-nueva')
+    if (!(await nueva.isVisible())) await page.getByTestId('mesero-boton-cuentas').click()
+    await nueva.click()
+    await page.getByTestId('nueva-cuenta-etiqueta').fill(etiqueta)
+    await page.getByTestId('nueva-cuenta-crear').click()
+    await expect(page.getByTestId('mesero-cuenta-titulo')).toHaveText(etiqueta)
+    await page.getByTestId('caja-buscar').fill('smash')
+    await page.getByTestId('caja-producto').filter({ hasText: 'Smash Burger' }).first().click()
+    await page.getByTestId('caja-buscar').fill('')
+    await expect.poll(() => one(`SELECT COUNT(*) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.business_id=${t.businessId} AND s.draft_label='${etiqueta}'`), { timeout: 15_000 }).toBe('1')
+    await page.getByTestId('mesero-marchar').click()
+    await expect(page.getByTestId('mesero-marchado')).toContainText('Marchado 1 vez', { timeout: 15_000 })
+    await page.getByTestId('mesero-pedir-cuenta').click()
+    await expect(page.getByTestId('mesero-pedir-cuenta')).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 })
+    await expect(tarjeta(page)).toHaveCount(0)
+    sinErrores(escenario)
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('N5d Pedidos · motor roto: «Enviar a cocina» envía el pedido cobrado', async ({ browser }) => {
+  limpiar()
+  settings(false)
+  const escenario = 'motor-pedidos'
+  const numero = `ZZMOTOR-${Date.now() % 100000}`
+  sql(`INSERT INTO orders (business_id, order_number, status, origin, client_name, client_phone, payment_kind, total_usd, total_bs, rate_used, send_to_kds, created_at, updated_at)
+       VALUES (${t.businessId}, '${numero}', 'received', 'catalog', 'ZZ Cliente Motor', '04145550010', 'bs', 8.00, 320.00, 40.0000, 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`)
+  const oid = Number(one(`SELECT id FROM orders WHERE order_number='${numero}' AND business_id=${t.businessId}`))
+  sql(`INSERT INTO order_items (order_id, product_id, product_name, quantity, price_per_unit_usd, subtotal_usd, course) VALUES (${oid}, ${menu.smash}, 'Smash Burger', 1, 8, 8, 1)`)
+  const api = await apiCaja(t)
+  const abri = await openOwnCashRegister(api)
+  const pago = Number(one(`SELECT id FROM payment_methods WHERE business_id=${t.businessId} AND name='Pago Móvil'`))
+  const { ctx, page } = await contexto(browser, t.adminId, 'admin', 'ZZ Caja Admin', { width: 1440, height: 900 }, escenario)
+  try {
+    await romperMotor(page)
+    const cobro = await api.post(`/api/orders/${oid}/cobrar`, { data: { payment_method_id: pago } })
+    expect(cobro.status(), await cobro.text()).toBe(200)
+    await page.goto('/pedidos')
+    const enviar = page.getByRole('button', { name: `Enviar a cocina el pedido ${numero}` })
+    await expect(enviar).toBeEnabled({ timeout: 30_000 })
+    await enviar.click()
+    await expect.poll(() => one(`SELECT send_to_kds FROM orders WHERE id=${oid} AND business_id=${t.businessId}`), { timeout: 15_000 }).toBe('1')
+    await expect(tarjeta(page)).toHaveCount(0)
+    sinErrores(escenario)
+  } finally {
+    if (abri) await closeOwnCashRegister(api)
+    await api.dispose()
+    await ctx.close()
+  }
+})

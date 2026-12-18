@@ -27,6 +27,7 @@ import { HelpButton } from '@/components/help/HelpButton'
 import { firmaCuenta } from '@/hooks/useDraftTabs'
 import type { CuentaServicio } from '@/lib/servicio/motor'
 import { AsistenteTarjeta } from '@/components/pos/servicio/AsistenteTarjeta'
+import { AsistenteSeguro } from '@/components/pos/servicio/AsistenteSeguro'
 import { ChecklistServicio } from '@/components/pos/servicio/ChecklistServicio'
 import { useServicio } from '@/components/pos/servicio/useServicio'
 import s from './ModoCaja.module.css'
@@ -581,21 +582,23 @@ export function ModoCaja(props: ModoCajaProps) {
           soloPartes={ticket.items.reduce((a, i) => a + (i.sale_mode === 'weight' ? 1 : i.quantity), 0) < 2}
         />
       )}
-      <AsistenteTarjeta
-        tip={servicio.tip}
-        asistente={servicio.asistente}
-        rate={rate}
-        mode={mode}
-        donde="caja"
-        onHecho={servicio.hecho}
-        onAhoraNo={servicio.ahoraNo}
-        onApagar={() => { void servicio.preferencia(false) }}
-        onAgregar={(p, tip) => {
-          if (tip.cuentaId !== drafts.activeId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
-          onProducto(p)
-          servicio.agregado(tip)
-        }}
-      />
+      <AsistenteSeguro>
+        <AsistenteTarjeta
+          tip={servicio.tip}
+          asistente={servicio.asistente}
+          rate={rate}
+          mode={mode}
+          donde="caja"
+          onHecho={servicio.hecho}
+          onAhoraNo={servicio.ahoraNo}
+          onApagar={() => { void servicio.preferencia(false) }}
+          onAgregar={(p, tip) => {
+            if (tip.cuentaId !== drafts.activeId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
+            onProducto(p)
+            servicio.agregado(tip)
+          }}
+        />
+      </AsistenteSeguro>
       {(ocupado || preparandoSeparar) && <div className={s.bloqueo} aria-hidden="true" />}
       {aviso && vista === 'productos' && <div className={s.avisoAgregado} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
       {props.children}

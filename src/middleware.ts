@@ -56,7 +56,7 @@ const PUBLIC_EXACT = new Set([
 const PROTECTED_PREFIXES = [
   '/analytics', '/ayuda', '/caja', '/catalogo-digital', '/clientes', '/configuracion',
   '/cotizaciones', '/devoluciones', '/escritorio', '/finanzas', '/inventario', '/kds',
-  '/mesero', '/metricas', '/onboarding', '/pedidos', '/pos', '/productos', '/proveedores', '/reportes',
+  '/mesero', '/metricas', '/mi-turno', '/onboarding', '/pedidos', '/pos', '/productos', '/proveedores', '/reportes',
   '/reservas', '/restaurante', '/tu-dia', '/usuarios', '/ventas',
   '/admin', '/blog-admin', '/businesses', '/invoices', '/settings', '/stats', '/tickets',
   '/api/',

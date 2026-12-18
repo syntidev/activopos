@@ -116,12 +116,15 @@ export function VentaSugeridaPanel() {
                 <h2 id="vs-franja" className={s.h2}>Por tipo y franja</h2>
                 <ul className={s.lista}>
                   {datos.porTipo.map(t => (
-                    <li key={t.tipo} className={s.fila}>
+                    <li key={t.tipo} className={s.fila} data-testid={`vs-tipo-${t.tipo}`}>
                       <div className={s.filaCuerpo}>
                         <p className={s.par}>{TIPO_TEXTO[t.tipo]}</p>
                         <p className={s.meta}>{t.agregadas} de {t.mostradas} ({pct(t.mostradas ? t.agregadas / t.mostradas : null)})</p>
                       </div>
-                      <span className={s.monto}><span>{formatUsd(t.usd)}</span></span>
+                      <span className={s.monto}>
+                        <span>{formatUsd(t.usd)}</span>
+                        <span className={s.bs}>{formatBs(t.bs)}</span>
+                      </span>
                     </li>
                   ))}
                 </ul>

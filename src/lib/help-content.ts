@@ -1331,7 +1331,7 @@ export const helpContent = {
     steps: [
       {
         title: 'Qué es el asistente',
-        body:  'Un asistente que, en el Modo mesero y en el Modo Caja, te recuerda con una tarjeta pequeña lo que toca en cada mesa: saludar, llevar agua y servilletas, las salsas al marchar, preguntar cómo está todo, ofrecer el postre, limpiar la mesa y despedir. También sale en el POS de siempre (tienda) y en Pedidos (pedidos web). Sale una tarjeta a la vez y nunca tapa Cobrar ni Marchar.',
+        body:  'Un asistente que, en el Modo mesero y en el Modo Caja, te recuerda con una tarjeta pequeña lo que toca en cada mesa: al abrir la cuenta (ya estuviste con el cliente) ofrecer algo de tomar y llevar agua y servilletas, las salsas al marchar, preguntar cómo está todo, ofrecer el postre, limpiar la mesa y despedir. También sale en el POS de siempre (tienda) y en Pedidos (pedidos web). Sale una tarjeta a la vez y nunca tapa Cobrar ni Marchar.',
       },
       {
         title: 'Encenderlo',
@@ -1343,7 +1343,7 @@ export const helpContent = {
       },
       {
         title: 'En la tienda (POS de siempre)',
-        body:  'Con la plantilla de tienda, el asistente acompaña cada ticket: al primer producto te recuerda saludar y preguntar para qué uso lo necesita; si el cliente lleva algo que en tus ventas casi siempre va con otro producto, te sugiere ese accesorio («Ofrece un accesorio compatible») y lo agregas con un toque; al cobrar, explicar la garantía y los cuidados e invitarlo a volver. El accesorio sale de tus tickets reales y nunca está agotado.',
+        body:  'Con la plantilla de tienda, el asistente acompaña cada ticket: al abrir el ticket te recuerda preguntar para qué uso lo necesita y, al primer producto, confirmar modelo, talla o compatibilidad; si el cliente lleva algo que en tus ventas casi siempre va con otro producto, te sugiere ese accesorio («Ofrece un accesorio compatible») y lo agregas con un toque; al cobrar, explicar la garantía y los cuidados e invitarlo a volver. El accesorio sale de tus tickets reales y nunca está agotado.',
       },
       {
         title: 'En Pedidos (pedidos web)',
@@ -1351,7 +1351,7 @@ export const helpContent = {
       },
       {
         title: 'El asistente para ti (el dueño)',
-        body:  'En tu Escritorio y en Tu Día, hasta 3 avisos del día sacados de tus datos: lo más vendido que se está acabando, opiniones de 1 o 2 estrellas, un ritual que el equipo casi no cumple, venta sugerida poco aceptada y cuentas abiertas hace más de 3 horas. Cada uno lleva a su pantalla y se descarta por hoy. De vez en cuando, un consejo para usar mejor ActivoPOS. Se apagan en Configuración › Servicio, en la sección de avisos para ti.',
+        body:  'En tu Escritorio y en Tu Día, hasta 3 avisos del día sacados de tus datos: lo más vendido que se está acabando, opiniones de 1 o 2 estrellas, un ritual que los clientes dicen no notar, venta sugerida que casi no se cobra y cuentas abiertas hace más de 3 horas. Cada uno lleva a su pantalla y se descarta por hoy. De vez en cuando, un consejo para usar mejor ActivoPOS. Se apagan en Configuración › Servicio, en la sección de avisos para ti.',
       },
       {
         title: 'Responder una tarjeta',
@@ -1412,11 +1412,11 @@ export const helpContent = {
       },
       {
         title: 'Qué mide',
-        body:  'Rituales cumplidos (los que marcaste «Hecho» en el checklist de tus mesas), sugerencias del asistente que agregaste y lo cobrado por ellas en $ y Bs, la opinión privada de tus mesas, tu ticket promedio y las mesas que atendiste.',
+        body:  'Dos bloques. «Verificado» (lo único que cuenta para el ranking y los reconocimientos): la opinión privada de tus mesas, los rituales que tus clientes confirmaron al opinar, las sugerencias del asistente cuyo producto está en la venta cobrada (y lo cobrado en $ y Bs), las mesas con postre vendido, tu ticket promedio y tus mesas perfectas. «Marcado por ti»: lo que marcaste «Hecho» en el checklist; es tu lista personal, te ayuda a recordar y no suma.',
       },
       {
         title: 'Reconocimientos de la semana',
-        body:  'Cada semana (lunes a domingo) salen solos: «Mejor servicio» (mejor opinión privada, con un mínimo de opiniones), «Más postres ofrecidos» y «Mesa perfecta» (todos los rituales hechos y opinión de 4 o más). El equipo ve el nombre de quien lo ganó, no sus números.',
+        body:  'Cada semana (lunes a domingo) salen solos: «Mejor servicio» (mejor opinión privada, con un mínimo de opiniones), «Más postres vendidos» (mesas con postre en la venta cobrada) y «Mesa perfecta» (opinión de 4 o más y algo verificado: un ritual que el cliente confirmó o una sugerencia cobrada, sin ningún «no» del cliente). Salen solo de lo verificado, nunca de lo marcado. El equipo ve el nombre de quien lo ganó, no sus números.',
       },
       {
         title: 'Para el dueño',
@@ -1426,7 +1426,7 @@ export const helpContent = {
     faqs: [
       {
         q: '¿Cuenta lo que el cliente escribe en Google?',
-        a: 'No. Nada de «Mi turno» ni de los reconocimientos usa reseñas de Google ni pide al cliente nombrar a quien lo atendió (Google lo prohíbe). Todo sale de datos internos: checklist, venta sugerida, opinión privada y ventas.',
+        a: 'No. Nada de «Mi turno» ni de los reconocimientos usa reseñas de Google ni pide al cliente nombrar a quien lo atendió (Google lo prohíbe). Todo sale de datos internos: la opinión privada y las confirmaciones del cliente, la venta sugerida cobrada y las ventas.',
       },
       {
         q: '¿Un compañero ve mis números?',
@@ -1434,7 +1434,11 @@ export const helpContent = {
       },
       {
         q: '¿Qué es «Ahora no» en los rituales?',
-        a: 'Las tarjetas que apartaste para después. No restan nada: el porcentaje dice cuántos de los rituales que el asistente te recordó marcaste hechos. Si el dueño eligió la versión formal, «Mi turno» te trata de usted.',
+        a: 'Las tarjetas que apartaste para después. No restan nada: el porcentaje de «Marcado por ti» dice cuántos de los rituales que el asistente te recordó marcaste hechos. Es informativo: lo que suma es lo que tu cliente confirma al opinar. Si el dueño eligió la versión formal, «Mi turno» te trata de usted.',
+      },
+      {
+        q: '¿Por qué marcar «Hecho» no suma?',
+        a: 'Porque cualquiera puede marcarlo y no hay forma de comprobarlo. Cuando el cliente opina con el QR del ticket, se le hacen una o dos preguntas de sí o no sobre lo que marcaste (por ejemplo «¿Te ofrecieron postre o café?»); si dice que sí, ese ritual queda verificado. Las preguntas son opcionales, no nombran a nadie y no cambian la invitación a Google.',
       },
       {
         q: '¿Cómo se calcula el ticket promedio?',
@@ -1454,6 +1458,10 @@ export const helpContent = {
       {
         title: 'El cliente opina con un toque',
         body:  'Escanea el QR del ticket (o del comprobante en imagen) o, tras cobrar, toca «Pásale la tableta» (el cajero y el mesero lo ven solo en las cuentas que atendieron o cobraron, hasta 15 minutos después del cobro). Elige una cara, marca qué estuvo mejor (atención, rapidez, sabor, limpieza, precio) y, si quiere, deja un comentario. No necesita cuenta.',
+      },
+      {
+        title: 'Una o dos preguntas sobre su mesa (opcionales)',
+        body:  'Con el QR del ticket, si en esa mesa se marcó «Hecho» algún ritual que el cliente puede notar, se le pregunta sí o no (por ejemplo «¿Te ofrecieron postre o café?», «¿Pasaron a preguntarte cómo estaba todo?»). Máximo dos, se pueden saltar y no nombran a nadie; Google se ofrece igual a todos. Un «sí» vuelve verificado ese ritual en «Mi turno» y en Desempeño del servicio. En «Pásale la tableta» no se pregunta: el dispositivo es del local.',
       },
       {
         title: 'Pásale la tableta',

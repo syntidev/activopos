@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getClientIp, opinionIpLimiter } from '@/lib/rate-limit'
 import { guardarOpinion } from '@/lib/opinion-server'
 import { OPINION_CHIPS } from '@/types/opinion'
+import { PREGUNTAS_MAX } from '@/lib/servicio/verificado'
 
 /**
  * POST /api/public/opinion/<token> — opinión privada del cliente, sin sesión (página /opina/<token>).
@@ -13,6 +14,8 @@ const schema = z.strictObject({
   rating:     z.number().int().min(1).max(5),
   comentario: z.string().trim().max(500).optional(),
   chips:      z.array(z.enum(OPINION_CHIPS)).max(OPINION_CHIPS.length).optional(),
+  // Servicio verificable: respuestas sí/no a las preguntas de su mesa (opcionales; ids fuera de la venta se ignoran).
+  confirmaciones: z.array(z.strictObject({ id: z.number().int().positive(), si: z.boolean() })).max(PREGUNTAS_MAX).optional(),
 })
 
 const MENSAJE = {
@@ -36,6 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
     rating:     parsed.data.rating,
     comentario: parsed.data.comentario || null,
     chips:      Array.from(new Set(parsed.data.chips ?? [])),
+    confirmaciones: parsed.data.confirmaciones ?? [],
   })
   if (!r.ok) {
     const m = MENSAJE[r.estado]

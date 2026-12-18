@@ -129,7 +129,7 @@ export async function contextoServicio(businessId: number, userId: number): Prom
 
   const [rituales, categorias, pares] = await Promise.all([
     // Un ritual tal cual salió de una plantilla se dice en el trato del asistente; los escritos por el dueño no se tocan.
-    leerRituales(businessId, true).then(rs => rs.map(r => ({ ...r, texto: textoEnTrato(r.texto, base.asistente.trato) }))),
+    leerRituales(businessId, true).then(rs => rs.map(r => ({ ...r, texto: textoEnTrato(r.texto, base.asistente.trato, r.momento) }))),
     tiposDeCategoria(businessId, ajustes),
     ajustes.combina_activo ? paresDelNegocio(businessId, ajustes) : Promise.resolve(null),
   ])

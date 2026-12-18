@@ -46,26 +46,34 @@ export const MOMENTO_PRIORIDAD: Record<Momento, number> = {
 export const TEXTO_MAX = 120
 export const RITUALES_MAX = 30
 
-/** Ritual de plantilla: `texto` tutea, `usted` es el mismo ritual en trato formal (versión "Asistente"). */
-export interface RitualPlantilla { texto: string; usted: string; momento: Momento }
+/**
+ * Ritual de plantilla: `texto` tutea, `usted` es el mismo ritual en trato formal (versión "Asistente"). Los rituales le hablan al
+ * equipo en imperativo, así que no cambian con el género del asistente (Antonio, Sofía o el neutro).
+ * `pregunta`: cómo se le confirma al CLIENTE en /opina (sí/no, sin nombres del personal). Sin pregunta, el ritual no se puede
+ * verificar y nunca suma en la medición (queda solo como recordatorio del mesero).
+ *
+ * Regla (Carlos, 2026-12-17): ningún ritual pide algo que necesariamente ocurrió ANTES de su momento. Al abrir la cuenta el
+ * mesero ya estuvo con el cliente: nada de "saluda"; el primer ritual es lo que sigue de verdad.
+ */
+export interface RitualPlantilla { texto: string; usted: string; momento: Momento; pregunta?: string }
 
 /** Plantilla de un negocio de comida (Café): se aplica con un botón y queda editable. */
 export const PLANTILLA_COMIDA: ReadonlyArray<RitualPlantilla> = [
-  { texto: 'Saluda y preséntate', usted: 'Salude y preséntese', momento: 'abrir' },
-  { texto: 'Lleva agua y servilletas', usted: 'Lleve agua y servilletas', momento: 'abrir' },
-  { texto: 'Lleva salsas y cubiertos', usted: 'Lleve salsas y cubiertos', momento: 'marchar' },
-  { texto: 'Pasa a preguntar cómo está todo', usted: 'Pase a preguntar cómo está todo', momento: 'chequeo' },
-  { texto: 'Ofrece postre o café', usted: 'Ofrezca postre o café', momento: 'plato_fuerte' },
-  { texto: 'Limpia la mesa', usted: 'Limpie la mesa', momento: 'pedir_cuenta' },
+  { texto: 'Ofrece algo de tomar mientras deciden', usted: 'Ofrezca algo de tomar mientras deciden', momento: 'abrir', pregunta: '¿Te ofrecieron algo de tomar mientras decidías?' },
+  { texto: 'Lleva agua y servilletas', usted: 'Lleve agua y servilletas', momento: 'abrir', pregunta: '¿Te llevaron agua y servilletas?' },
+  { texto: 'Lleva salsas y cubiertos', usted: 'Lleve salsas y cubiertos', momento: 'marchar', pregunta: '¿Tuviste salsas y cubiertos a tiempo?' },
+  { texto: 'Pasa a preguntar cómo está todo', usted: 'Pase a preguntar cómo está todo', momento: 'chequeo', pregunta: '¿Pasaron a preguntarte cómo estaba todo?' },
+  { texto: 'Ofrece postre o café', usted: 'Ofrezca postre o café', momento: 'plato_fuerte', pregunta: '¿Te ofrecieron postre o café?' },
+  { texto: 'Limpia la mesa', usted: 'Limpie la mesa', momento: 'pedir_cuenta', pregunta: '¿Te limpiaron la mesa?' },
   { texto: 'Despídete e invítalos a volver', usted: 'Despídase e invítelos a volver', momento: 'cobrada' },
 ]
 
-/** Plantilla de una tienda (POS clásico): saludar, para qué lo necesita, accesorio compatible, garantía y cuidados, volver. */
+/** Plantilla de una tienda (POS clásico): para qué lo necesita, confirmar modelo, accesorio compatible, garantía y cuidados, volver. */
 export const PLANTILLA_RETAIL: ReadonlyArray<RitualPlantilla> = [
-  { texto: 'Saluda y pregunta qué busca', usted: 'Salude y pregunte qué busca', momento: 'abrir' },
-  { texto: 'Pregunta para qué uso lo necesita', usted: 'Pregunte para qué uso lo necesita', momento: 'primer_plato' },
-  { texto: 'Ofrece un accesorio compatible', usted: 'Ofrezca un accesorio compatible', momento: 'combina' },
-  { texto: 'Explica la garantía y los cuidados', usted: 'Explique la garantía y los cuidados', momento: 'cobrada' },
+  { texto: 'Pregunta para qué uso lo necesita', usted: 'Pregunte para qué uso lo necesita', momento: 'abrir', pregunta: '¿Te preguntaron para qué lo necesitabas?' },
+  { texto: 'Confirma modelo, talla o compatibilidad', usted: 'Confirme modelo, talla o compatibilidad', momento: 'primer_plato', pregunta: '¿Te ayudaron a confirmar el modelo o la talla?' },
+  { texto: 'Ofrece un accesorio compatible', usted: 'Ofrezca un accesorio compatible', momento: 'combina', pregunta: '¿Te recomendaron algún accesorio?' },
+  { texto: 'Explica la garantía y los cuidados', usted: 'Explique la garantía y los cuidados', momento: 'cobrada', pregunta: '¿Te explicaron la garantía y los cuidados?' },
   { texto: 'Invítalo a volver', usted: 'Invítelo a volver', momento: 'cobrada' },
 ]
 
@@ -74,6 +82,17 @@ export const PLANTILLA_CATALOGO: ReadonlyArray<RitualPlantilla> = [
   { texto: 'Confirma el pedido al cliente', usted: 'Confirme el pedido al cliente', momento: 'pedido_nuevo' },
   { texto: 'Avísale al cliente que su pedido está listo', usted: 'Avísele al cliente que su pedido está listo', momento: 'pedido_listo' },
   { texto: 'Pídele su opinión sobre el pedido', usted: 'Pídale su opinión sobre el pedido', momento: 'pedido_despachado' },
+]
+
+/**
+ * Textos de plantillas VIEJAS que ya quedaron guardados en negocios que las aplicaron. Se muestran con el ritual nuevo (sin SQL:
+ * se resuelve al leer; al guardar Configuración la fila queda con el texto nuevo). `momento` acota el reemplazo cuando el
+ * texto viejo sigue siendo un ritual vigente en otro momento (tienda: "para qué uso" pasó de primer producto a abrir).
+ */
+const LEGADO: ReadonlyArray<{ texto: string; usted: string; momento?: Momento; ahora: RitualPlantilla }> = [
+  { texto: 'Saluda y preséntate', usted: 'Salude y preséntese', ahora: PLANTILLA_COMIDA[0] },
+  { texto: 'Saluda y pregunta qué busca', usted: 'Salude y pregunte qué busca', ahora: PLANTILLA_RETAIL[0] },
+  { texto: 'Pregunta para qué uso lo necesita', usted: 'Pregunte para qué uso lo necesita', momento: 'primer_plato', ahora: PLANTILLA_RETAIL[1] },
 ]
 
 export type ClavePlantilla = 'comida' | 'retail' | 'catalogo'
@@ -87,13 +106,40 @@ export const PLANTILLAS: ReadonlyArray<{ clave: ClavePlantilla; nombre: string; 
 /** El texto de un ritual de plantilla según el trato. */
 export const textoPlantilla = (r: RitualPlantilla, trato: Trato): string => (trato === 'usted' ? r.usted : r.texto)
 
+/** El ritual de plantilla (vigente) que corresponde a un texto guardado; null = lo escribió el dueño. */
+export function ritualDePlantilla(texto: string, momento?: string): RitualPlantilla | null {
+  for (const l of LEGADO) {
+    if ((l.texto === texto || l.usted === texto) && (!l.momento || l.momento === momento)) return l.ahora
+  }
+  for (const p of PLANTILLAS) for (const r of p.rituales) if (r.texto === texto || r.usted === texto) return r
+  return null
+}
+
 /**
- * Un ritual guardado tal cual salió de una plantilla (en cualquiera de los dos tratos) se dice en el trato del asistente
- * elegido; cualquier otro texto lo escribió el dueño y se respeta letra por letra.
+ * Un ritual guardado tal cual salió de una plantilla (en cualquiera de los dos tratos, o de una plantilla vieja) se dice en el
+ * trato del asistente elegido y con el texto vigente; cualquier otro texto lo escribió el dueño y se respeta letra por letra.
+ * `momento` (el de la fila) desambigua los textos viejos que cambiaron de momento.
  */
-export function textoEnTrato(texto: string, trato: Trato): string {
-  for (const p of PLANTILLAS) for (const r of p.rituales) if (r.texto === texto || r.usted === texto) return textoPlantilla(r, trato)
-  return texto
+export function textoEnTrato(texto: string, trato: Trato, momento?: string): string {
+  const r = ritualDePlantilla(texto, momento)
+  return r ? textoPlantilla(r, trato) : texto
+}
+
+/**
+ * Pregunta sí/no para el cliente cuando el dueño escribió su propio ritual: solo en momentos cuyo resultado el cliente nota.
+ * En los demás momentos un ritual escrito a mano no se puede verificar (queda como recordatorio).
+ */
+const PREGUNTA_MOMENTO: Partial<Record<Momento, string>> = {
+  plato_fuerte: '¿Te ofrecieron postre o algo de tomar?',
+  combina:      '¿Te recomendaron algo para acompañar?',
+  chequeo:      '¿Pasaron a preguntarte cómo estaba todo?',
+}
+
+/** La pregunta al cliente de un ritual (texto como se guardó + su momento); null = no verificable por el cliente. */
+export function preguntaDeRitual(texto: string, momento: string): string | null {
+  const r = ritualDePlantilla(texto, momento)
+  if (r) return r.pregunta ?? null
+  return PREGUNTA_MOMENTO[momento as Momento] ?? null
 }
 
 /** Tipo de una categoría para el motor: decide "plato fuerte sin postre/bebida" y qué se sugiere. */

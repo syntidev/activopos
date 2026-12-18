@@ -27,11 +27,22 @@ export const TURNO_TEXTO: Record<Turno, string> = { manana: 'Mañana', tarde: 'T
 
 export type Turno = 'manana' | 'tarde' | 'noche'
 
+/**
+ * Pregunta sí/no al cliente sobre un ritual de su mesa (servicio verificable). `id` = el ritual marcado (servicio_checks.id):
+ * el servidor solo acepta los ids que esa venta pregunta. El texto sale de una lista cerrada (momentos.ts): nunca nombra a nadie.
+ */
+export interface PreguntaCliente { id: number; texto: string }
+
+/** Respuesta del cliente a una pregunta (opcional: lo que no responde no cuenta). */
+export interface ConfirmacionCliente { id: number; si: boolean }
+
 /** Lo que la página pública necesita para pintar el formulario (nada interno: ni mesero ni cajero). */
 export interface OpinionPublica {
   negocio:    string
   logo_url:   string | null
   google_url: string | null
+  /** Solo en el QR del cliente (/opina): 0 a 2 preguntas sí/no. Ausente en "Pásale la tableta". */
+  preguntas?: PreguntaCliente[]
 }
 
 export interface OpinionFila {

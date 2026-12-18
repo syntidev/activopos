@@ -5,17 +5,20 @@
  * Correr: TEST_DB=activopos_cloud_tmp E2E_BASE_URL=http://localhost:3001 npx playwright test tests/servicio-equipo.spec.ts
  *
  * Semana sembrada = la última semana cerrada (lunes a domingo, hora de Caracas), miércoles 20:00. Rituales activos:
- * R1 abrir, R2 plato_fuerte (ofrecer postre), R3 cobrada.
- *  ZZ Mesero Leo  A1 990101 $20 · R1 R2 R3 hechos · opinión 5 · postre sugerido AGREGADO (Papas $3.50)   → mesa perfecta
+ * R1 abrir, R2 plato_fuerte (ofrecer postre), R3 cobrada. Papas = categoría tipo postre; Coca = bebida.
+ * Servicio verificable (fix/servicio-verificable): lo marcado «Hecho» se ve pero no suma; cuenta lo que el cliente confirma
+ * en /opina (servicio_checks.cliente_confirma), la sugerencia cobrada y el postre vendido.
+ *  ZZ Mesero Leo  A1 990101 $20 · R1 R2 R3 hechos · opinión 5 · postre sugerido AGREGADO y cobrado (Papas $3.50) → mesa perfecta
  *                 A2 990102 $10 · R1 hecho, R2 "Ahora no" · opinión 4 · devolución aprobada $4 · combina Coca MOSTRADA
- *                 A3 990103 $12 · R1 R2 hechos (falta R3) · opinión 5 · bebida Coca AGREGADA ($2)
+ *                 A3 990103 $12 · R1 R2 hechos · el cliente dijo que NO a R2 · opinión 5 · bebida Coca AGREGADA ($2) → NO perfecta
  *                 + aviso del sistema "quieta" hecho (no es ritual: no cuenta) + venta ANULADA $52 (no cuenta)
- *                 → rituales 6 hechos / 1 ahora no · sugerencias 2 de 3, $5.50 · opinión 4.67 (3) · mesas 3 · neto $38
- *                   · ticket $12.67 · postres 2 (A1, A3) · mesas perfectas 1
- *  ZZ Mesera Ana  B1 990201 $15 · R1 R2 R3 · opinión 5 → mesa perfecta · B2 990202 $9 · R1 · opinión 5 · B3 990203 $9 · opinión 5
- *                 → opinión 5.0 (3) · postres 1 · mesas perfectas 1
+ *                 → marcados 6 hechos / 1 ahora no · verificado 0 sí / 1 no · sugerencias 2 de 3, 2 cobradas, $5.50
+ *                   · opinión 4.67 (3) · mesas 3 · neto $38 · postres vendidos 1 (A1) · bebidas 2 · mesas perfectas 1
+ *  ZZ Mesera Ana  B1 990201 $15 · R1 R2 R3 · el cliente confirmó R2 · opinión 5 → mesa perfecta
+ *                 B2 990202 $9 · R1 · opinión 5 (solo marcado: no es perfecta) · B3 990203 $9 · opinión 5
+ *                 → opinión 5.0 (3) · verificado 1 sí · postres 0 · mesas perfectas 1
  *  ZZ Cajera Ivi  C1 990301 $30 · R1 · C2 990302 $5 · opinión 2 (1 sola: no llega al mínimo de 3)
- * Reconocimientos esperados: Mejor servicio = Ana · Más postres ofrecidos = Leo · Mesa perfecta = Leo y Ana.
+ * Reconocimientos esperados: Mejor servicio = Ana · Más postres vendidos = Leo · Mesa perfecta = Leo y Ana.
  * Hoy: Leo C 990111 $8 · R1 hecho · opinión 3. Ana: un ritual hoy (Leo no debe verlo).
  */
 import { test, expect, type APIRequestContext } from '@playwright/test'
@@ -45,6 +48,7 @@ let menu: Menu
 let r1 = 0
 let r2 = 0
 let r3 = 0
+let tiposCategoria: Record<string, string> = {}
 
 const one = (q: string): string => sql(q).split('\n')[0] ?? ''
 const DIA_MS = 86_400_000
@@ -97,7 +101,7 @@ function settings(equipo: Record<string, unknown> = {}): void {
   assertCajaTenant(t.businessId)
   const s = {
     pos_modo_cuentas: true, pos_modo_mesero: true,
-    servicio_tips: { activo: true, chequeo_min: 5, quieta_min: 25, max_por_cuenta: 10, usuarios_off: [], tipos_categoria: {}, combina_activo: true, soporte_min: 3, confianza_min: 25, equipo_min_opiniones: 3, ...equipo },
+    servicio_tips: { activo: true, chequeo_min: 5, quieta_min: 25, max_por_cuenta: 10, usuarios_off: [], tipos_categoria: tiposCategoria, combina_activo: true, soporte_min: 3, confianza_min: 25, equipo_min_opiniones: 3, ...equipo },
   }
   sql(`UPDATE businesses SET settings='${JSON.stringify(s)}' WHERE id=${t.businessId}`)
 }
@@ -138,6 +142,8 @@ test.beforeAll(async () => {
   ;[leo, ana, ivi] = USUARIOS.map(u => idDe(u.email))
   menu = await seedMenu(await apiCaja(t), t.businessId)
   Object.assign(PRECIO, { [menu.smash]: 8, [menu.beef]: 9, [menu.coca]: 2, [menu.papas]: 3.5 })
+  tiposCategoria = { [one(`SELECT category_id FROM products WHERE id=${menu.papas}`)]: 'postre' }
+  settings()
 
   for (const [texto, momento, orden] of [['ZZ Saluda', 'abrir', 0], ['ZZ Ofrece postre', 'plato_fuerte', 1], ['ZZ Despídete', 'cobrada', 2]] as const) {
     sql(`INSERT INTO servicio_rituales (business_id, texto, momento, activo, orden, created_at, updated_at) VALUES (${t.businessId}, '${texto}', '${momento}', 1, ${orden}, '${ANTES}', '${ANTES}')`)
@@ -164,18 +170,21 @@ test.beforeAll(async () => {
   rituales(leo, 990103, [[r1, 'hecho'], [r2, 'hecho']], W); opinion(a3, 5, leo, W)
   sugerencia(leo, 990103, 'bebida', coca, 'agregada', W)
   check(leo, 990103, null, 'quieta', 'hecho', W) // aviso del sistema: no es un ritual del dueño
+  // El cliente de A3 respondió en /opina que NO le ofrecieron postre (aunque Leo lo marcó «Hecho»).
+  sql(`UPDATE servicio_checks SET cliente_confirma=0 WHERE business_id=${t.businessId} AND cuenta_id=990103 AND ritual_id=${r2}`)
   venta(W, leo, 990104, [beef, beef, beef, beef, smash, smash], 'cancelled') // anulada: no cuenta
   // Ana
   const b1 = venta(W, ana, 990201, [smash, smash, coca, beef]) // 27 → total fijo 15
   sql(`UPDATE sales SET total_usd=15, total_bs=600 WHERE id=${b1}`)
   rituales(ana, 990201, [[r1, 'hecho'], [r2, 'hecho'], [r3, 'hecho']], W); opinion(b1, 5, ana, W)
+  sql(`UPDATE servicio_checks SET cliente_confirma=1 WHERE business_id=${t.businessId} AND cuenta_id=990201 AND ritual_id=${r2}`)
   const b2 = venta(W, ana, 990202, [beef]); rituales(ana, 990202, [[r1, 'hecho']], W); opinion(b2, 5, ana, W)
   const b3 = venta(W, ana, 990203, [beef]); opinion(b3, 5, ana, W)
   // Ivi (cajera)
   venta(W, ivi, 990301, [beef, beef, smash, smash, coca, coca, coca, coca, coca, coca]) // 9+9+8+8+12 = 46 → total fijo 30
   sql(`UPDATE sales SET total_usd=30, total_bs=1200 WHERE business_id=${t.businessId} AND atencion_draft_id=990301`)
   rituales(ivi, 990301, [[r1, 'hecho']], W)
-  const c2 = venta(W, ivi, 990302, [coca, coca, papas]) // 7.5 → total 5
+  const c2 = venta(W, ivi, 990302, [coca, coca, coca]) // 6 → total 5
   sql(`UPDATE sales SET total_usd=5, total_bs=200 WHERE id=${c2}`)
   opinion(c2, 2, ivi, W)
 
@@ -204,22 +213,26 @@ test('E01 · el dueño ve a todo el equipo y los números cuadran con la semana 
   expect(L.rituales).toEqual({ hechos: 6, ahora_no: 1 })
   expect(L.sugerencias.mostradas).toBe(3)
   expect(L.sugerencias.agregadas).toBe(2)
+  expect(L.sugerencias.cobradas).toBe(2)
+  expect(L.verificado).toEqual({ confirmados: 0, negados: 1 })
   // Papas 3.50 (prorrateado 20.5/20.5) + Coca 2 → 5.50; Bs al 40.
   expect(L.sugerencias.generado).toEqual({ usd: 5.5, bs: 220 })
   expect(L.opinion).toEqual({ promedio: 4.67, cantidad: 3 })
   expect(L.mesas).toBe(3)
   expect(L.vendido).toEqual({ usd: 38.5, bs: 1540 }) // 20.5 + 10 + 12 − 4 devuelto; la anulada no cuenta
   expect(L.ticket).toEqual({ usd: 12.83, bs: 513.33 })
-  expect(L.postres).toBe(2)
-  expect(L.mesas_perfectas).toBe(1)
+  expect(L.postres).toBe(1) // vendidos: solo A1 lleva papas (postre)
+  expect(L.bebidas).toBe(2)
+  expect(L.mesas_perfectas).toBe(1) // A1 (sugerencia cobrada); A3 no: el cliente dijo que no
 
   const A = persona(d, ana)
   expect(A.rituales).toEqual({ hechos: 4, ahora_no: 0 })
   expect(A.opinion).toEqual({ promedio: 5, cantidad: 3 })
   expect(A.mesas).toBe(3)
   expect(A.ticket).toEqual({ usd: 11, bs: 440 })
-  expect(A.postres).toBe(1)
-  expect(A.mesas_perfectas).toBe(1)
+  expect(A.postres).toBe(0)
+  expect(A.verificado).toEqual({ confirmados: 1, negados: 0 })
+  expect(A.mesas_perfectas).toBe(1) // B1 (el cliente confirmó); B2 tiene todo marcado y opinión 5, pero nada verificable
 
   const I = persona(d, ivi)
   expect(I.rituales).toEqual({ hechos: 1, ahora_no: 0 })
@@ -259,7 +272,7 @@ test('E03 · "Mi turno" del mesero cuadra con la DB (hoy) y solo trae sus númer
   expect(d.yo.opinion).toEqual({ promedio: 3, cantidad: 1 })
   expect(d.yo.mesas).toBe(1)
   expect(d.yo.ticket).toEqual({ usd: 8, bs: 320 })
-  expect(d.yo.sugerencias).toEqual({ mostradas: 0, agregadas: 0, generado: { usd: 0, bs: 0 } })
+  expect(d.yo.sugerencias).toEqual({ mostradas: 0, agregadas: 0, cobradas: 0, generado: { usd: 0, bs: 0 } })
   const hoy = utc(hoyKey(), '00:00')
   expect(Number(one(`SELECT COUNT(*) FROM servicio_checks WHERE business_id=${t.businessId} AND user_id=${leo} AND estado='hecho' AND momento NOT IN ('quieta','combina') AND created_at>='${hoy}'`))).toBe(d.yo.rituales.hechos)
 
@@ -298,9 +311,14 @@ test('E04 · el mesero y el cajero no entran al panel del dueño; el CSV exporta
   expect(csv.headers()['content-type']).toContain('text/csv')
   const lineas = (await csv.text()).replace(/^\uFEFF/, '').trim().split(/\r\n/)
   expect(lineas).toHaveLength(4)
+  const cab = lineas[0].split(';')
   const leoFila = lineas.find(l => l.includes('ZZ Mesero Leo')) ?? ''
-  expect(leoFila.split(';').slice(3, 8)).toEqual(['6', '1', '3', '2', '5.50'])
-  expect(leoFila).toContain('Más postres ofrecidos / Mesa perfecta')
+  const col = (c: string): string => leoFila.split(';')[cab.indexOf(c)] ?? ''
+  expect(['Sugerencias cobradas', 'Generado por sugerencias USD', 'Mesas con postre vendido', 'Mesas perfectas'].map(col)).toEqual(['2', '5.50', '1', '1'])
+  // Lo marcado va al final, rotulado informativo.
+  expect(['Rituales marcados Hecho (informativo)', 'Rituales marcados Ahora no (informativo)', 'Sugerencias mostradas (informativo)'].map(col)).toEqual(['6', '1', '3'])
+  expect(cab.indexOf('Reconocimientos')).toBeLessThan(cab.indexOf('Rituales marcados Hecho (informativo)'))
+  expect(leoFila).toContain('Más postres vendidos / Mesa perfecta')
 })
 
 test('E05 · nada usa datos de Google ni que el cliente nombre al mesero', () => {

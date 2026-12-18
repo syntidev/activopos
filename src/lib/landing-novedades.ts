@@ -57,7 +57,7 @@ export const COBRO_PUNTOS: PuntoNovedad[] = [
 
 export const RESTAURANTE_CAPTURAS = {
   caja:    captura('modo-caja', 'Modo Caja de ActivoPOS en un café: cuentas abiertas por mesa a la izquierda, productos al centro y la cuenta de la Mesa 4 a la derecha'),
-  mesero:  captura('mesero', 'Modo mesero en tableta: el mesero arma la cuenta de la mesa y Antonio le recuerda saludar a los clientes'),
+  mesero:  captura('mesero', 'Modo mesero en tableta: el mesero arma la cuenta de la mesa y Antonio le recuerda lo que toca en cada mesa'),
   opinion: captura('opinion', 'Página de opinión del cliente que abre el QR del ticket, con el enlace para reseñar en Google'),
 } satisfies Record<string, CapturaApp>
 
@@ -79,7 +79,7 @@ export const RESTAURANTE_PUNTOS: PuntoNovedad[] = [
   },
   {
     icono: 'antonio', titulo: 'Un asistente de servicio para tu equipo',
-    texto: 'Le recuerda al mesero los rituales que tú defines (saludar, pasar a preguntar, ofrecer postre) y sugiere lo que tus clientes suelen pedir junto, sacado de tus ventas reales. Lo llamas como quieras: Antonio, Sofía o el nombre de tu casa.',
+    texto: 'Le recuerda al mesero los rituales que tú defines (ofrecer algo de tomar, pasar a preguntar, ofrecer postre) y sugiere lo que tus clientes suelen pedir junto, sacado de tus ventas reales. Lo llamas como quieras: Antonio, Sofía o el nombre de tu casa.',
     prueba: 'src/lib/servicio/asistente.ts',
   },
   {

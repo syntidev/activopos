@@ -23,7 +23,7 @@ test.describe.configure({ mode: 'serial', timeout: 180_000 })
 const CAPTURAS = path.join(__dirname, '__capturas__')
 const MESERO_EMAIL = 'zzcaja-mesero-asistente@example.test'
 /** Plantilla de comida (momento "abrir") en tú y en usted. */
-const SALUDO = { tu: 'Saluda y preséntate', usted: 'Salude y preséntese' }
+const SALUDO = { tu: 'Ofrece algo de tomar mientras deciden', usted: 'Ofrezca algo de tomar mientras deciden' }
 const AGUA = { tu: 'Lleva agua y servilletas', usted: 'Lleve agua y servilletas' }
 /** Ritual escrito a mano por el dueño (tutea): ninguna versión lo cambia. */
 const A_MANO = 'Ofrece el pan de la casa ZZ'

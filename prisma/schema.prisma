@@ -2362,6 +2362,9 @@ model ServicioCheck {
   momento         String   @db.VarChar(20)
   estado          String   @db.VarChar(10)
   user_id         Int
+  // Confirmación del CLIENTE en /opina (sí/no). null = no se le preguntó o no respondió. Solo esto vuelve "verificado" un
+  // ritual: el "Hecho" del mesero es su lista personal y no suma en la medición (regla de Carlos, 2026-12-17).
+  cliente_confirma Boolean?
   created_at      DateTime @default(now())
   updated_at      DateTime @updatedAt
 

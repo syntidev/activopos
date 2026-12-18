@@ -28,7 +28,7 @@ export default function RestaurantesSection() {
           </figure>
           <figure className={styles.mesero}>
             <CapturaApp captura={mesero} modo="escritorio" className={styles.captura} sizes="(min-width: 1200px) 700px, 60vw" />
-            <figcaption className={styles.pie}>Modo mesero en tableta, con Antonio recordando el saludo.</figcaption>
+            <figcaption className={styles.pie}>Modo mesero en tableta, con Antonio recordando lo que toca en la mesa.</figcaption>
           </figure>
           <figure className={styles.opinion}>
             <CapturaApp captura={opinion} modo="telefono" className={`${styles.captura} ${styles.capturaTelefono}`} sizes="(min-width: 1200px) 350px, 30vw" />

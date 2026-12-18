@@ -4,6 +4,7 @@ import { esOpinionBaja } from '@/lib/opinion'
 import { ASISTENTE_DEFECTO, deQuien, v } from './asistente'
 import type { Asistente } from './asistente'
 import { textoEnTrato } from './momentos'
+import { cobradoDeSugerencias } from './generado'
 
 /**
  * El asistente para el dueño (F5): hasta 3 avisos accionables del día, sacados SOLO de datos reales del negocio. Sin datos que lo
@@ -17,8 +18,10 @@ import { textoEnTrato } from './momentos'
  *  - stock:     de los 10 productos más vendidos en 30 días, los que quedan en su umbral de alerta o por debajo
  *               (stock_alert_threshold, el mismo de la alerta del cobro; neto = entradas − merma, como el POS). Sin servicios
  *               ni combos (no llevan existencia propia).
- *  - ritual:    un ritual del dueño con 5 o más marcas en 7 días y "Hecho" en menos de la mitad (servicio_checks).
- *  - sugerida:  10 o más sugerencias con producto en 7 días y menos del 10 % agregadas (servicio_sugerencias).
+ *  - ritual:    un ritual del dueño que los CLIENTES no notan: 5 o más respuestas en /opina en 7 días y "sí" en menos de la mitad
+ *               (servicio_checks.cliente_confirma). El «Hecho» del mesero no cuenta: es su lista personal, no se puede verificar.
+ *  - sugerida:  10 o más sugerencias con producto en 7 días y menos del 10 % COBRADAS (el producto está en la venta pagada;
+ *               servicio_sugerencias + lib/servicio/generado.ts). El toque "agregar" solo no cuenta.
  */
 
 export type TipoAviso = 'opiniones' | 'cuentas' | 'stock' | 'ritual' | 'sugerida'
@@ -40,7 +43,7 @@ export const UMBRALES = {
   cuentaHoras: 3,
   stockTop: 10,
   stockDias: 30,
-  ritualDias: 7, ritualMinMarcas: 5, ritualTasaMax: 0.5,
+  ritualDias: 7, ritualMinRespuestas: 5, ritualTasaMax: 0.5,
   sugeridaDias: 7, sugeridaMinMostradas: 10, sugeridaTasaMax: 0.1,
 } as const
 
@@ -118,47 +121,50 @@ async function avisoStock(businessId: number, ahora: number, a: Asistente): Prom
 }
 
 async function avisoRitual(businessId: number, ahora: number, a: Asistente): Promise<AvisoDueno | null> {
-  const marcas = await prisma.servicioCheck.groupBy({
-    by:    ['ritual_id', 'estado'],
-    where: { business_id: businessId, ritual_id: { not: null }, created_at: { gte: new Date(ahora - UMBRALES.ritualDias * DIA_MS) } },
+  const respuestas = await prisma.servicioCheck.groupBy({
+    by:    ['ritual_id', 'cliente_confirma'],
+    where: { business_id: businessId, ritual_id: { not: null }, cliente_confirma: { not: null }, created_at: { gte: new Date(ahora - UMBRALES.ritualDias * DIA_MS) } },
     _count: { _all: true },
   })
-  const porRitual = new Map<number, { hechos: number; total: number }>()
-  for (const m of marcas) {
+  const porRitual = new Map<number, { si: number; total: number }>()
+  for (const m of respuestas) {
     if (m.ritual_id === null) continue
-    const x = porRitual.get(m.ritual_id) ?? { hechos: 0, total: 0 }
+    const x = porRitual.get(m.ritual_id) ?? { si: 0, total: 0 }
     x.total += m._count._all
-    if (m.estado === 'hecho') x.hechos += m._count._all
+    if (m.cliente_confirma === true) x.si += m._count._all
     porRitual.set(m.ritual_id, x)
   }
   const flojos = Array.from(porRitual.entries())
-    .filter(([, x]) => x.total >= UMBRALES.ritualMinMarcas && x.hechos / x.total < UMBRALES.ritualTasaMax)
-    .sort((a, b) => a[1].hechos / a[1].total - b[1].hechos / b[1].total || b[1].total - a[1].total)
+    .filter(([, x]) => x.total >= UMBRALES.ritualMinRespuestas && x.si / x.total < UMBRALES.ritualTasaMax)
+    .sort((a, b) => a[1].si / a[1].total - b[1].si / b[1].total || b[1].total - a[1].total)
   if (flojos.length === 0) return null
   const [ritualId, x] = flojos[0]
-  const ritual = await prisma.servicioRitual.findFirst({ where: { id: ritualId, business_id: businessId }, select: { texto: true } })
+  const ritual = await prisma.servicioRitual.findFirst({ where: { id: ritualId, business_id: businessId }, select: { texto: true, momento: true } })
   if (!ritual) return null
   return {
     id: `ritual:${ritualId}`, tipo: 'ritual',
-    titulo: 'Un ritual que el equipo casi no cumple',
-    detalle: `«${textoEnTrato(ritual.texto, a.trato)}» se marcó hecho en ${x.hechos} de ${x.total} veces esta semana. ${v(a, 'Revisa', 'Revise')} si sigue teniendo sentido o ${v(a, 'recuérdalo', 'recuérdelo')} en el turno.`,
+    titulo: 'Un ritual que los clientes no notan',
+    detalle: `Sobre «${textoEnTrato(ritual.texto, a.trato, ritual.momento)}», los clientes dijeron que sí en ${x.si} de ${x.total} respuestas esta semana. ${v(a, 'Recuérdalo', 'Recuérdelo')} en el turno o ${v(a, 'revisa', 'revise')} si sigue teniendo sentido.`,
     href: '/reportes/equipo', accion: 'Ver desempeño',
   }
 }
 
 async function avisoSugerida(businessId: number, ahora: number, a: Asistente): Promise<AvisoDueno | null> {
-  const filas = await prisma.servicioSugerencia.groupBy({
-    by:    ['resultado'],
-    where: { business_id: businessId, created_at: { gte: new Date(ahora - UMBRALES.sugeridaDias * DIA_MS) } },
-    _count: { _all: true },
+  const filas = await prisma.servicioSugerencia.findMany({
+    where:  { business_id: businessId, created_at: { gte: new Date(ahora - UMBRALES.sugeridaDias * DIA_MS) } },
+    select: { cuenta_id: true, producto_id: true, resultado: true },
+    take:   20_000,
   })
-  const mostradas = filas.reduce((a, f) => a + f._count._all, 0)
-  const agregadas = filas.find(f => f.resultado === 'agregada')?._count._all ?? 0
-  if (mostradas < UMBRALES.sugeridaMinMostradas || agregadas / mostradas >= UMBRALES.sugeridaTasaMax) return null
+  const mostradas = filas.length
+  if (mostradas < UMBRALES.sugeridaMinMostradas) return null
+  const agregadas = filas.filter(f => f.resultado === 'agregada')
+  const cobrado = await cobradoDeSugerencias(businessId, agregadas.map(f => f.cuenta_id))
+  const cobradas = agregadas.filter(f => cobrado.has(`${f.cuenta_id}:${f.producto_id}`)).length
+  if (cobradas / mostradas >= UMBRALES.sugeridaTasaMax) return null
   return {
     id: 'sugerida', tipo: 'sugerida',
-    titulo: 'La venta sugerida casi no se acepta',
-    detalle: `De ${mostradas} sugerencias ${deQuien(a)} esta semana se agregaron ${agregadas}. ${v(a, 'Mira', 'Mire')} qué pares sugiere y ${v(a, 'sube', 'suba')} el mínimo de confianza si no convencen.`,
+    titulo: 'La venta sugerida casi no se cobra',
+    detalle: `De ${mostradas} sugerencias ${deQuien(a)} esta semana, ${cobradas} terminaron en la venta cobrada. ${v(a, 'Mira', 'Mire')} qué pares sugiere y ${v(a, 'sube', 'suba')} el mínimo de confianza si no convencen.`,
     href: '/reportes/venta-sugerida', accion: 'Ver venta sugerida',
   }
 }

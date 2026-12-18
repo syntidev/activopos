@@ -156,7 +156,7 @@ test('C00 — capturas de /mesero en 1194×834, 820×1180 y 390×844 (sin cuenta
 
 /* ── Configuración › Servicio y motor de tips ── */
 
-const PLANTILLA = ['Saluda y preséntate', 'Lleva agua y servilletas', 'Lleva salsas y cubiertos', 'Pasa a preguntar cómo está todo', 'Ofrece postre o café', 'Limpia la mesa', 'Despídete e invítalos a volver']
+const PLANTILLA = ['Ofrece algo de tomar mientras deciden', 'Lleva agua y servilletas', 'Lleva salsas y cubiertos', 'Pasa a preguntar cómo está todo', 'Ofrece postre o café', 'Limpia la mesa', 'Despídete e invítalos a volver']
 
 const MOMENTOS_PLANTILLA = ['abrir', 'abrir', 'marchar', 'chequeo', 'plato_fuerte', 'pedir_cuenta', 'cobrada']
 
@@ -247,12 +247,12 @@ test('S02 — la mesa completa en la tableta: abrir, marchar, +5 min, postre rea
     await abrirMesero(page)
     await nuevaCuenta(page, 'ZZ Mesa 3')
     // Abrir → saludar (y la tarjeta no tapa nada).
-    await esperaTarjeta(page, 'Saluda y preséntate')
+    await esperaTarjeta(page, 'Ofrece algo de tomar mientras deciden')
     await expect(page.getByTestId('antonio-contexto')).toHaveText('ZZ Mesa 3 acaba de abrir.')
     await page.waitForTimeout(450) // la tarjeta termina de entrar
     await page.screenshot({ path: path.join(CAPTURAS, `servicio-${ETAPA}-antonio-1194.png`) })
     await page.getByTestId('antonio-hecho').click()
-    await expect.poll(() => check('ZZ Mesa 3', 'Saluda y preséntate')).toBe(`hecho|${meseroId}|1`)
+    await expect.poll(() => check('ZZ Mesa 3', 'Ofrece algo de tomar mientras deciden')).toBe(`hecho|${meseroId}|1`)
     // Siguiente ritual del mismo momento: agua y servilletas. "Ahora no" queda como omitido.
     await esperaTarjeta(page, 'Lleva agua y servilletas')
     await page.getByTestId('antonio-ahora-no').click()
@@ -322,7 +322,7 @@ test('S03 — tope por cuenta y cooldown por regla: con tope 2 la mesa A no da m
     await page.clock.install()
     await abrirMesero(page)
     await nuevaCuenta(page, 'ZZ Mesa A')
-    await esperaTarjeta(page, 'Saluda y preséntate')
+    await esperaTarjeta(page, 'Ofrece algo de tomar mientras deciden')
     await page.getByTestId('antonio-ahora-no').click()
     await esperaTarjeta(page, 'Lleva agua y servilletas')
     await page.getByTestId('antonio-ahora-no').click()
@@ -332,7 +332,7 @@ test('S03 — tope por cuenta y cooldown por regla: con tope 2 la mesa A no da m
     await expect(tarjeta(page)).toHaveCount(0)
     // Pasado el cooldown (45 s), el saludo sale para la mesa B; la A sigue sin tarjetas (tope).
     await page.clock.fastForward('00:40')
-    await esperaTarjeta(page, 'Saluda y preséntate')
+    await esperaTarjeta(page, 'Ofrece algo de tomar mientras deciden')
     await expect(page.getByTestId('antonio-contexto')).toHaveText('ZZ Mesa B acaba de abrir.')
     await page.getByTestId('antonio-hecho').click()
     await esperaTarjeta(page, 'Lleva agua y servilletas')
@@ -369,7 +369,7 @@ test('S04 — apagado: por negocio no sale nada; por usuario tampoco, y el meser
     await expect(tarjeta(page)).toHaveCount(0)
     // El propio mesero lo enciende desde la barra → sale el saludo de la mesa recién abierta.
     await page.getByTestId('antonio-encender').click()
-    await esperaTarjeta(page, 'Saluda y preséntate')
+    await esperaTarjeta(page, 'Ofrece algo de tomar mientras deciden')
     await expect.poll(() => one(`SELECT JSON_LENGTH(settings, '$.servicio_tips.usuarios_off') FROM businesses WHERE id=${t.businessId}`)).toBe('0')
     // Y lo apaga desde la tarjeta.
     await page.getByTestId('antonio-apagar').click()
@@ -393,7 +393,7 @@ test('S05 — Modo Caja: Antonio sale en la caja sobre la columna de productos y
     await page.goto('/pos')
     await expect(page.getByTestId('modo-caja')).toBeVisible({ timeout: 30_000 })
     await page.getByTestId('cuenta-fila').filter({ hasText: 'ZZ Barra 1' }).click()
-    await esperaTarjeta(page, 'Saluda y preséntate')
+    await esperaTarjeta(page, 'Ofrece algo de tomar mientras deciden')
     await expect(page.getByTestId('servicio-checklist')).toBeVisible()
     await nadaTapado(page, ['cuenta-cobrar'])
     await page.waitForTimeout(450)

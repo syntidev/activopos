@@ -200,8 +200,8 @@ test('S01 — Configuración › Servicio: plantillas de tienda y de pedidos web
 
   const enDb = sql(`SELECT CONCAT(orden,'|',momento,'|',texto) FROM servicio_rituales WHERE business_id=${t.businessId} ORDER BY orden`).split('\n')
   expect(enDb).toEqual([
-    '0|abrir|Saluda y pregunta qué busca',
-    '1|primer_plato|Pregunta para qué uso lo necesita',
+    '0|abrir|Pregunta para qué uso lo necesita',
+    '1|primer_plato|Confirma modelo, talla o compatibilidad',
     '2|combina|Ofrece un accesorio compatible',
     '3|cobrada|Explica la garantía y los cuidados',
     '4|cobrada|Invítalo a volver por su revisión gratis',

@@ -97,24 +97,36 @@ export interface ServicioConfigDTO {
 
 export interface MonedaDTO { usd: number; bs: number }
 
-/** Métricas de una persona en un rango (todas de tablas internas: servicio_checks, servicio_sugerencias, customer_feedback, sales). */
+/**
+ * Métricas de una persona en un rango (todas de tablas internas: servicio_checks, servicio_sugerencias, customer_feedback, sales).
+ * Servicio verificable (Carlos, 2026-12-17): el ranking, los reconocimientos, los avisos y el CSV de incentivos usan SOLO lo
+ * verificable (`verificado`, `sugerencias.cobradas`, `postres`/`bebidas` vendidos, `opinion`, `mesas_perfectas`). `rituales`
+ * es lo MARCADO por la persona: informativo, su lista personal, nunca suma.
+ */
 export interface MetricasPersona {
   user_id:   number
   nombre:    string
   rol:       string
-  /** Rituales del dueño marcados en sus mesas: "Hecho" y "Ahora no" (servicio_checks; sin los avisos del sistema). */
+  /** Marcado por la persona (informativo, sin ranking): "Hecho" y "Ahora no" del checklist (sin los avisos del sistema). */
   rituales:  { hechos: number; ahora_no: number }
-  /** Tarjetas con producto (venta sugerida) que le salieron y las que agregó; lo cobrado por ellas. */
-  sugerencias: { mostradas: number; agregadas: number; generado: MonedaDTO }
+  /** Rituales que el CLIENTE confirmó (sí) o negó (no) en /opina. Lo único que vuelve verificado un ritual. */
+  verificado: { confirmados: number; negados: number }
+  /**
+   * Tarjetas con producto (venta sugerida) que le salieron y las que agregó con el toque (marca); `cobradas` = el producto
+   * sugerido está en la venta cobrada (lo verificable); `generado` = lo cobrado por ellas.
+   */
+  sugerencias: { mostradas: number; agregadas: number; cobradas: number; generado: MonedaDTO }
   /** Opinión privada del cliente de SUS cuentas (customer_feedback.atendio_id). null sin opiniones. */
   opinion:   { promedio: number | null; cantidad: number }
   /** Cuentas cobradas que atendió (sales.atendio_id) y su ticket promedio neto. */
   mesas:     number
   vendido:   MonedaDTO
   ticket:    MonedaDTO | null
-  /** Mesas en que ofreció postre (ritual de plato fuerte hecho o postre sugerido agregado). */
+  /** Mesas cobradas con al menos un postre VENDIDO (sale_items de categorías tipo postre, sin lo devuelto). */
   postres:   number
-  /** Mesas con todos los rituales hechos y opinión ≥ 4. */
+  /** Mesas cobradas con al menos una bebida VENDIDA. */
+  bebidas:   number
+  /** Mesas con opinión ≥ 4, sin ningún "no" del cliente y con algo verificado (ritual confirmado o sugerencia cobrada). */
   mesas_perfectas: number
 }
 

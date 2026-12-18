@@ -4,13 +4,14 @@ import { BASE, BUSINESS_ID, apiAs, cleanupTestProducts, login } from './p0-helpe
 
 /**
  * POS: el cliente elegido viaja en la sincronización del borrador (PATCH /api/pos/drafts/{id}) y, al cobrar con
- * Cashea aprobado por el borrador, la venta conserva su client_id. Negocio 87, servidor local.
+ * Cashea aprobado por el borrador, la venta conserva su client_id. Negocio de pruebas 267 (p0-helpers), servidor local.
  */
 const FIN_NAME = 'ZZ CasheaCli Pago'
 const CLIENT = `ZZ CasheaCli Cliente ${Date.now() % 100000}`
 let api: APIRequestContext
 let productId = 0
 let clientId = 0
+let abriCaja = false
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
 test.describe.configure({ timeout: 180_000 })
@@ -35,6 +36,12 @@ function cleanup(): void {
 test.beforeAll(async () => {
   cleanup()
   api = await apiAs()
+  // Con la caja cerrada el POS solo muestra "Caja Cerrada": la prueba abre la suya y la cierra al final.
+  if (sql(`SELECT COUNT(*) FROM cash_registers WHERE business_id=${BUSINESS_ID} AND closed_at IS NULL`) === '0') {
+    const open = await api.post('/api/cash/open', { data: { opening_amount_usd: 0, opening_amount_bs: 0, close_notes: 'ZZ CasheaCli' } })
+    expect(open.status(), await open.text()).toBe(201)
+    abriCaja = true
+  }
   expect((await api.patch('/api/config/catalog', { data: { financing: { enabled: true, mode: 'cashea' } } })).status()).toBe(200)
   const p = await api.post('/api/products', { data: { name: 'ZZ CasheaCli A', cost_per_unit_usd: 40, price_per_unit_usd: 100, stock_quantity: 20 } })
   expect(p.status(), await p.text()).toBe(201)
@@ -49,6 +56,7 @@ test.afterAll(async () => {
   await api.patch('/api/config/catalog', { data: { financing: { enabled: false, mode: 'cashea' } } }).catch(() => undefined)
   sql(`UPDATE businesses SET settings = JSON_REMOVE(JSON_REMOVE(IFNULL(settings, JSON_OBJECT()), '$.financing'), '$.catalog_financing_badge') WHERE id = ${BUSINESS_ID}`)
   cleanup()
+  if (abriCaja) await api.post('/api/cash/close', { data: { closing_amount_usd: 0, closing_amount_bs: 0, close_notes: 'ZZ CasheaCli' } })
   await api.dispose()
 })
 

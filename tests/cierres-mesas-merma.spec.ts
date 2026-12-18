@@ -111,7 +111,7 @@ test.beforeAll(async () => {
   pm.movil = Number(one(`SELECT id FROM payment_methods WHERE business_id=${BID} AND type='transfer'`))
   pm.zelle = Number(one(`SELECT id FROM payment_methods WHERE business_id=${BID} AND type='zelle'`))
   setSettings({ activo: true, pct: 50 })
-  sql(`INSERT INTO dollar_rates (business_id, rate, source, is_active, fetched_at, created_at) VALUES (NULL, ${BCV}, 'bcv', 1, NOW(3) + INTERVAL 1 SECOND, NOW(3))`)
+  sql(`INSERT INTO dollar_rates (business_id, rate, source, is_active, fetched_at, created_at) VALUES (NULL, ${BCV}, 'bcv', 1, UTC_TIMESTAMP(3) + INTERVAL 1 SECOND, UTC_TIMESTAMP(3))`) // UTC: Prisma lee las fechas en UTC; con la hora local la tasa nace vencida y /pay sale a buscar la real
   bcvRowId = Number(one(`SELECT MAX(id) FROM dollar_rates WHERE source='bcv' AND rate=${BCV}`))
   sql(`INSERT INTO categories (business_id, name, requires_preparation) VALUES (${BID}, 'ZZ Platos', 1)`)
   prod.catId = Number(one(`SELECT id FROM categories WHERE business_id=${BID} AND name='ZZ Platos'`))
@@ -127,7 +127,7 @@ test.beforeAll(async () => {
 
   const c = await api('admin')
   area = (await (await c.post('/api/restaurante/areas', { data: { name: 'Salón' } })).json() as { area: { id: number } }).area.id
-  for (const label of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7', 'Z8']) {
+  for (const label of ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7', 'Z8', 'Z9']) {
     const r = await c.post('/api/restaurante/mesas', { data: { area_id: area, label, capacity: 4 } })
     expect(r.status(), await r.text()).toBeLessThan(300)
     mesas.push((await r.json() as { tables: Array<{ id: number }> }).tables[0].id)
@@ -254,7 +254,7 @@ for (const [ancho, alto] of [[1440, 900], [390, 844]] as const) {
 
 /* ── 2. Cuenta impresa antes de cobrar ────────────────────────────────────────────────────────────────────────────── */
 
-test('2a — ESC/POS simulado: la cuenta lleva "Pagando en divisa: $22.50 (-50 %)" al pie y el TOTAL sigue en $45', () => {
+test('2a — ESC/POS simulado: la cuenta lleva "En divisa (-50%): $22.50" al pie y el TOTAL sigue en $45', () => {
   expect(lineaPagandoEnDivisa(45, 50)).toEqual({ texto: 'Pagando en divisa: $22.50 (−50 %)', total_usd: 22.5 })
   expect(lineaPagandoEnDivisa(45, null)).toBeNull()
   const cuenta: CuentaImpresion = {
@@ -264,13 +264,13 @@ test('2a — ESC/POS simulado: la cuenta lleva "Pagando en divisa: $22.50 (-50 %
   }
   const buf = trabajoCuenta(cuenta, 'ZZ Cierres', '', '80mm', 'cp858', false)
   const texto = Buffer.from(buf).toString('latin1')
-  expect(texto).toContain('Pagando en divisa: $22.50 (-50 %)')
+  expect(texto).toMatch(/En divisa \(-50%\):\s+\$22\.50/)
   expect(texto).toMatch(/TOTAL \$:\s+\$45\.00/)
   // Sin el ajuste, la línea no aparece.
   const sin = Buffer.from(trabajoCuenta({ ...cuenta, divisa: null }, 'ZZ Cierres', '', '80mm', 'cp858', false)).toString('latin1')
-  expect(sin).not.toContain('Pagando en divisa')
+  expect(sin).not.toContain('En divisa')
   // 58 mm: entra en el ancho (envuelve si hace falta).
-  expect(layoutCuenta(cuenta, 'ZZ', '', '58mm').some(l => l.kind === 'text' && l.text.includes('Pagando en divisa'))).toBe(true)
+  expect(layoutCuenta(cuenta, 'ZZ', '', '58mm').some(l => l.kind === 'text' && l.text.includes('En divisa'))).toBe(true)
 })
 
 for (const [ancho, alto] of [[1440, 900], [390, 844]] as const) {
@@ -388,7 +388,7 @@ for (const [ancho, alto] of [[1440, 900], [390, 844]] as const) {
     await login(page, 'admin')
     // Mesas: cancelar con platos en preparación → la opción viene encendida y la merma se registra.
     const c = await api('admin')
-    const acc = await cuentaMesa(c, mesas[ancho === 1440 ? 0 : 1], [[prod.arepa, 1]], true)
+    const acc = await cuentaMesa(c, mesas[ancho === 1440 ? 0 : 8], [[prod.arepa, 1]], true)
     await page.goto(`/restaurante/cuenta/${acc}`)
     await page.getByRole('button', { name: 'Cancelar mesa' }).click()
     const modal = page.getByRole('dialog', { name: 'Cancelar esta mesa' })
@@ -418,7 +418,10 @@ for (const [ancho, alto] of [[1440, 900], [390, 844]] as const) {
     await expect(page.getByTestId('cuenta-titulo')).toHaveText(etiqueta)
     await page.getByTestId('cuenta-marchar').click()
     await expect(page.getByTestId('cuenta-marchado')).toContainText('Marchado', { timeout: 10_000 })
-    const draftId = one(`SELECT id FROM sales WHERE business_id=${BID} AND status='draft' AND draft_label='${etiqueta}'`)
+    // El nombre de la cuenta se guarda aparte (autoguardado): puede llegar a la base después de "Marchado".
+    const borrador = (): string => one(`SELECT id FROM sales WHERE business_id=${BID} AND status='draft' AND draft_label='${etiqueta}'`)
+    await expect.poll(borrador, { timeout: 15_000 }).not.toBe('')
+    const draftId = borrador()
     const antes = neto(prod.arepa)
     // Vaciar la única cuenta reutiliza el mismo borrador (id): se cuenta lo que agrega esta anulación.
     const logsAntes = Number(one(`SELECT COUNT(*) FROM activity_logs WHERE business_id=${BID} AND action='merma_anulacion' AND model_id=${draftId}`))

@@ -132,7 +132,7 @@ test('PATCH /cargo: el cajero fija el cargo en su venta pendiente; valida, aísl
   expect(totalDb(v.id)).toBe(12)
   expect(cargoDb(v.id)).toBe(20)
 
-  const pago = await cajero.patch(`/api/sales/${v.id}/pay`, { data: { payments: [{ payment_method_id: metodo, amount_usd: 12, amount_bs: v.total_bs * 1.2 + 1 }] } })
+  const pago = await cajero.patch(`/api/sales/${v.id}/pay`, { data: { payments: [{ payment_method_id: metodo, amount_usd: 12, amount_bs: Number(sql(`SELECT total_bs FROM sales WHERE id=${v.id}`)) }] } })
   expect(pago.status(), await pago.text()).toBe(200)
   expect(totalDb(v.id)).toBe(12)
 

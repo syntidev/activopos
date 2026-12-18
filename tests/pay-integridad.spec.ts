@@ -14,6 +14,7 @@ const OTRO_CAJERO_ID = 79001
 const TAG = String(Date.now()).slice(-6)
 const NAME = `ZZ Int ${TAG}`
 const CREADOR = 'ZZ Int Creador'
+const AJENO = 'ZZ Int Ajeno'
 
 test.use({ baseURL: BASE, storageState: { cookies: [], origins: [] } })
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
@@ -51,6 +52,18 @@ function limpiar(): void {
     sql(`DELETE FROM products WHERE business_id=${BID} AND id IN (${ids})`)
   }
   sql(`DELETE FROM users WHERE business_id=${BID} AND name='${CREADOR}'`)
+  sql(`DELETE s FROM sales s JOIN businesses b ON b.id=s.business_id WHERE b.name='${AJENO}'`)
+  sql(`DELETE u FROM users u JOIN businesses b ON b.id=u.business_id WHERE b.name='${AJENO}'`)
+  sql(`DELETE FROM businesses WHERE name='${AJENO}'`)
+}
+
+/** Venta pendiente de un negocio ZZ propio: la prueba no depende de que existan (ni toca) ventas de otros negocios. */
+function crearVentaForanea(): number {
+  sql(`INSERT INTO businesses (name,updated_at) VALUES ('${AJENO}',NOW(3))`)
+  const negocio = Number(sql(`SELECT id FROM businesses WHERE name='${AJENO}'`))
+  sql(`INSERT INTO users (business_id,name,email,password,role,is_active,updated_at) VALUES (${negocio},'${AJENO}','zz-int-ajeno@example.invalid','x','admin',1,NOW(3))`)
+  sql(`INSERT INTO sales (business_id,cashier_id,status,total_usd,total_bs) SELECT business_id,id,'pending',10,10 FROM users WHERE business_id=${negocio}`)
+  return Number(sql(`SELECT id FROM sales WHERE business_id=${negocio}`))
 }
 
 async function crearPendiente(who: APIRequestContext): Promise<{ id: number; total_bs: number; rate: number }> {
@@ -117,7 +130,7 @@ test('1) propiedad: el cajero cobra lo suyo o lo de su caja abierta; lo ajeno da
   expect(adm.status(), await adm.text()).toBe(200)
 
   // Otro negocio: el aislamiento de tenant la oculta (404, sin revelar que existe) y no cambia nada.
-  const foranea = Number(sql(`SELECT id FROM sales WHERE business_id<>${BID} AND status='paid' LIMIT 1`))
+  const foranea = crearVentaForanea()
   expect(foranea).toBeGreaterThan(0)
   const antes = sql(`SELECT CONCAT(status,'|',total_usd) FROM sales WHERE id=${foranea}`)
   const x = await duenoCaja.patch(`/api/sales/${foranea}/pay`, { data: { payments: pagoExacto(10, 1) } })

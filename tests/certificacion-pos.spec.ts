@@ -491,6 +491,23 @@ test('P0-3 — PATCH /api/sales/[id]/pay no devuelve cost_per_unit_usd al cajero
   await caj.dispose()
 })
 
+test('P0-5 — PATCH /api/sales/[id]/pay rechaza ventas a crédito y devueltas: ni pago, ni cambio de estado, ni segundo descuento de stock', async () => {
+  const adm = await api('admin')
+  for (const status of ['credit', 'returned', 'partial_return'] as const) {
+    const v = await vender('cashier', { items: [{ product_id: prod.unidad, quantity: 1, sale_mode: 'unit' }], status: 'credit', origin: 'credit', client_id: cliente })
+    expect(v.status, JSON.stringify(v.body)).toBe(201)
+    const id = v.body.sale.id
+    if (status !== 'credit') sql(`UPDATE sales SET status='${status}' WHERE id=${id} AND business_id=${BID}`)
+    const s0 = stock(prod.unidad)
+    const r = await adm.patch(`/api/sales/${id}/pay`, { data: { payments: [efectivo(12.5)] } })
+    expect(r.status(), `${status}: ${await r.text()}`).toBe(409)
+    expect(one(`SELECT status FROM sales WHERE id=${id}`)).toBe(status)
+    expect(num(`SELECT COUNT(*) FROM sale_payments WHERE sale_id=${id}`)).toBe(0)
+    expect(stock(prod.unidad)).toBe(s0)
+  }
+  await adm.dispose()
+})
+
 /* ── P0: regresiones de lo corregido en esta rama ──────────────────────────────────────────────────────────── */
 
 test('P0-1 — descuento de línea: el cajero no puede mandar discount_usd sin autorización ni dejar la línea en negativo', async () => {

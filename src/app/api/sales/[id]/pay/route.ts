@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import type { SaleStatus } from '@prisma/client'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
@@ -16,6 +17,20 @@ import { aplicarDescuentoDivisa, autorizarDescuentoDivisa, pctEfectivo, registra
 class InsufficientStockError extends Error {}
 class SaleStateError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
+}
+
+/**
+ * Solo se cobra una venta abierta. Una a crédito ya descontó su stock al crearse y se salda con abonos; una devuelta ya movió
+ * stock y dinero: cobrarlas aquí descontaba el stock otra vez y borraba la deuda o la devolución.
+ */
+const ESTADOS_COBRABLES: SaleStatus[] = ['draft', 'quote', 'pending']
+
+function motivoNoCobrable(status: SaleStatus): string | null {
+  if (ESTADOS_COBRABLES.includes(status)) return null
+  if (status === 'cancelled') return 'La venta está anulada'
+  if (status === 'credit') return 'La venta está a crédito: se cobra registrando un abono'
+  if (status === 'returned' || status === 'partial_return') return 'La venta tiene una devolución: ya no se puede cobrar'
+  return 'La venta ya fue cobrada'
 }
 
 const r2 = (x: number): number => Math.round(x * 100) / 100
@@ -83,12 +98,8 @@ export async function PATCH(
     if (!sale) {
       return NextResponse.json({ error: 'Venta no encontrada' }, { status: 404 })
     }
-    if (sale.status === 'paid') {
-      return NextResponse.json({ error: 'La venta ya fue cobrada' }, { status: 409 })
-    }
-    if (sale.status === 'cancelled') {
-      return NextResponse.json({ error: 'La venta está anulada' }, { status: 409 })
-    }
+    const noCobrable = motivoNoCobrable(sale.status)
+    if (noCobrable) return NextResponse.json({ error: noCobrable }, { status: 409 })
 
     // Propiedad: el admin cobra cualquier venta de su negocio (el tenant layer ya excluyó otros negocios: 404). El cajero
     // solo cobra las suyas o las de la caja que él abrió (ventas creadas después de la apertura).
@@ -169,8 +180,8 @@ export async function PATCH(
         },
       })
       if (!current) throw new SaleStateError(404, 'Venta no encontrada')
-      if (current.status === 'paid') throw new SaleStateError(409, 'La venta ya fue cobrada')
-      if (current.status === 'cancelled') throw new SaleStateError(409, 'La venta está anulada')
+      const motivo = motivoNoCobrable(current.status)
+      if (motivo) throw new SaleStateError(409, motivo)
 
       // Financiamiento (Cashea): con el estado ya bloqueado, solo 'aprobado' se cobra con el método financiador (todo o nada).
       await assertPaymentMatchesFinancing(tx, session.businessId, current.financing_status, body.payments.map(p => p.payment_method_id),
@@ -214,7 +225,7 @@ export async function PATCH(
 
       // Guarda de estado al marcar pagada: solo pasa si sigue abierta (nunca doble cobro).
       const claimed = await tx.sale.updateMany({
-        where: { id: saleId, business_id: session.businessId, status: { notIn: ['paid', 'cancelled'] } },
+        where: { id: saleId, business_id: session.businessId, status: { in: ESTADOS_COBRABLES } },
         data: {
           status:             'paid',
           sold_at:            new Date(),

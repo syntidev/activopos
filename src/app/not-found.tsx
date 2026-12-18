@@ -1,15 +1,16 @@
 import type { Metadata } from 'next'
 import { currentCustomDomain } from '@/lib/catalog-links-server'
-import { cargarTienda404 } from '@/lib/tienda-404'
+import { cargarTienda404, metaNoEncontrada } from '@/lib/tienda-404'
 import { TiendaNoEncontrada } from './catalogo-premium/[slug]/TiendaNoEncontrada'
 import styles from './not-found.module.css'
 
 // Next usa nuestro componente en vez del not-found interno (que sí traía
 // noindex solo) -> hay que declararlo explícito o esta página queda indexable
 // por defecto (root layout.tsx pone robots index:true, follow:true global).
-export const metadata: Metadata = {
-  title:  'Página no encontrada',
-  robots: 'noindex, follow',
+// En dominio propio de una tienda el título termina en el negocio, no en "| ActivoPOS". En activopos.com, igual que siempre.
+export async function generateMetadata(): Promise<Metadata> {
+  const dominio = currentCustomDomain()
+  return dominio?.kind === 'premium' ? metaNoEncontrada('Página no encontrada', dominio.slug) : { title: 'Página no encontrada', robots: 'noindex, follow' }
 }
 
 const GHOST_KPIS = [

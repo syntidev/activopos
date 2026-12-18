@@ -1,10 +1,12 @@
 import { notFound } from 'next/navigation'
+import type { Metadata } from 'next'
+import { currentCustomDomain } from '@/lib/catalog-links-server'
+import { metaNoEncontrada } from '@/lib/tienda-404'
 
-/**
- * Destino de la reescritura del middleware para una ruta que no existe en un dominio propio (custom-domains-middleware.ts).
- * Antes caía en el catch-all del marketing y salía la 404 de ActivoPOS con su menú; aquí solo se responde 404 y el not-found raíz
- * decide: la de la tienda en el dominio de una tienda premium, la de ActivoPOS en cualquier otro caso.
- */
-export default function DominioNoEncontrado(): never {
-  notFound()
+// El título va aquí (no en el not-found raíz): en el cliente el not-found raíz pierde su metadata y vuelve a "ActivoPOS".
+export const generateMetadata = (): Promise<Metadata> => {
+  const dominio = currentCustomDomain()
+  return metaNoEncontrada('Página no encontrada', dominio?.kind === 'premium' ? dominio.slug : null)
 }
+
+export default function DominioNoEncontrado(): never { notFound() }

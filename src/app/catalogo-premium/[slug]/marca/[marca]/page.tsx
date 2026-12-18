@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { sinPrecio } from '@/lib/catalog-sin-precio'
 import { prisma } from '@/lib/prisma'
+import { metaNoEncontrada } from '@/lib/tienda-404'
 import { getSession } from '@/lib/auth'
 import { getActiveRate } from '@/lib/bcv'
 import { brandSlug, resolveVitrinaBrand } from '@/lib/vitrina'
@@ -33,9 +34,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     where:  { catalog_slug: params.slug, catalog_active: true, active: true, catalog_template: 'premium' },
     select: { id: true, name: true, catalog_title: true },
   })
-  if (!biz) return { title: 'Catálogo no encontrado' }
+  if (!biz) return metaNoEncontrada('Página no encontrada', null)
   const brand = await resolveVitrinaBrand(biz.id, params.marca)
-  if (!brand) return { title: 'Marca no encontrada' }
+  if (!brand) return metaNoEncontrada('Marca no encontrada', params.slug)
   return { title: `${brand.name} — ${biz.catalog_title ?? biz.name}`, description: `Productos ${brand.name} de ${biz.catalog_title ?? biz.name}` }
 }
 

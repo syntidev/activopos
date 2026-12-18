@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import type { Metadata } from 'next'
 import { prisma } from '@/lib/prisma'
 import { getActiveRate } from '@/lib/bcv'
 import { isCatalogLive, isOutOfStock, CATALOG_WHERE_FILTER } from '@/lib/catalog'
@@ -28,6 +29,21 @@ export async function recordarCategoria(businessId: number, productId: number): 
 
 const imagenDe = (raw: string | null): string | null => {
   try { return (JSON.parse(raw ?? '[]') as string[])[0] ?? null } catch { return null }
+}
+
+/** Nombre del negocio para el título de la pestaña. null = no es una tienda premium viva. */
+export async function nombreTienda404(slug: string): Promise<string | null> {
+  if (!SLUG_RE.test(slug)) return null
+  const b = await prisma.business.findFirst({
+    where: { catalog_slug: slug, catalog_active: true, active: true, catalog_template: 'premium' }, select: { name: true },
+  })
+  return b?.name ?? null
+}
+
+/** Metadata de una 404 de la tienda: "<frase> | <negocio>" (absolute: sin "| ActivoPOS"). Sin tienda viva, la frase sola. */
+export async function metaNoEncontrada(frase: string, slug: string | null): Promise<Metadata> {
+  const nombre = slug ? await nombreTienda404(slug) : null
+  return { title: nombre ? { absolute: `${frase} | ${nombre}` } : frase, robots: 'noindex, follow' }
 }
 
 /** Datos de la 404 con marca de la tienda. null = no es una tienda premium viva → queda la 404 de ActivoPOS. */

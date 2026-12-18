@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { prisma } from '@/lib/prisma'
+import { metaNoEncontrada } from '@/lib/tienda-404'
 import { getActiveRate } from '@/lib/bcv'
 import { divisaPriceOf } from '@/lib/catalog-divisa'
 import { readCobroEffective } from '@/lib/cobro-precios'
@@ -41,7 +42,7 @@ async function loadGuideBusiness(slug: string) {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const business = await loadGuideBusiness(params.slug)
-  if (!business) return { title: 'Guía no encontrada' }
+  if (!business) return metaNoEncontrada('Guía no encontrada', params.slug)
   return {
     title:       `Configura tu Garmin paso a paso — ${business.name}`,
     description: 'Elige tu equipo Garmin y sigue una guía hecha para él: carga, emparejamiento, primera actividad y más.',

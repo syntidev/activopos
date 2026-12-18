@@ -1445,7 +1445,7 @@ export const helpContent = {
       },
       {
         title: 'El cliente opina con un toque',
-        body:  'Escanea el QR del ticket (o del comprobante en imagen) o, tras cobrar, toca «Pásale la tableta». Elige una cara, marca qué estuvo mejor (atención, rapidez, sabor, limpieza, precio) y, si quiere, deja un comentario. No necesita cuenta.',
+        body:  'Escanea el QR del ticket (o del comprobante en imagen) o, tras cobrar, toca «Pásale la tableta» (el cajero y el mesero lo ven solo en las cuentas que atendieron o cobraron, hasta 15 minutos después del cobro). Elige una cara, marca qué estuvo mejor (atención, rapidez, sabor, limpieza, precio) y, si quiere, deja un comentario. No necesita cuenta.',
       },
       {
         title: 'Pásale la tableta',

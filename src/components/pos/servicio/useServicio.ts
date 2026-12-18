@@ -50,10 +50,30 @@ const horaCorta = (iso: string): string => new Date(iso).toLocaleTimeString('es-
 /** Pantallas sin mesas (POS clásico, Pedidos): sin "mesa quieta" del sistema; en Pedidos tampoco "Combina con…". */
 export interface OpcionesServicio { quieta?: boolean; combina?: boolean }
 
+/**
+ * El hook vive DENTRO de la pantalla (Modo Caja, /mesero): un error del motor aquí no lo ataja ningún límite de errores y
+ * desmontaría la pantalla entera. Por eso cada paso del motor corre protegido: si lanza (p. ej. un contexto mal formado),
+ * el asistente se apaga en esta pantalla hasta recargar y Cobrar / Marchar siguen funcionando.
+ */
+function protegido<T>(paso: () => T, siFalla: T, apagar: () => void): T {
+  try {
+    return paso()
+  } catch (e) {
+    console.warn('[asistente] se apagó por un error; el servicio sigue', e)
+    apagar()
+    return siFalla
+  }
+}
+
 export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null, opciones: OpcionesServicio = {}): ServicioUi {
   const conQuieta = opciones.quieta !== false
   const conCombina = opciones.combina !== false
-  const [ctx, setCtx] = useState<ServicioContexto | null>(null)
+  const [roto, setRoto] = useState(false)
+  // Un fallo puede ocurrir al pintar (useMemo): ahí no se cambia estado; se anota y el efecto del final apaga al asistente.
+  const fallo = useRef(false)
+  const apagar = useCallback((): void => { fallo.current = true }, [])
+  const [ctxCargado, setCtx] = useState<ServicioContexto | null>(null)
+  const ctx = roto ? null : ctxCargado
   const [tip, setTip] = useState<Tip | null>(null)
   const [checks, setChecks] = useState<CheckDTO[]>([])
   const [ahora, setAhora] = useState(() => Date.now())
@@ -75,7 +95,10 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null,
     return () => { clearInterval(t); clearInterval(reloj) }
   }, [cargarContexto])
 
-  const reglas = useMemo(() => reglasDe(ctx?.rituales ?? [], conCombina && ctx?.combina.activo === true, conQuieta, ctx?.asistente.trato), [ctx, conCombina, conQuieta])
+  const reglas = useMemo(
+    () => protegido(() => reglasDe(ctx?.rituales ?? [], conCombina && ctx?.combina.activo === true, conQuieta, ctx?.asistente.trato), [], apagar),
+    [ctx, conCombina, conQuieta, apagar],
+  )
   const activo = ctx?.activo === true
 
   // Checklist del servidor de las cuentas a la vista (otra tableta pudo marcar algo): se relee al cambiar el conjunto.
@@ -113,14 +136,17 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null,
   useEffect(() => {
     if (!ctx) return
     const t = Date.now()
-    observar(mem.current, cuentas, t)
-    if (tip || !ctx.activo) return
-    const siguiente = siguienteTip(ctx, reglas, cuentas, mem.current, t, abiertaId)
+    const siguiente = protegido(() => {
+      observar(mem.current, cuentas, t)
+      if (tip || !ctx.activo) return null
+      const nuevo = siguienteTip(ctx, reglas, cuentas, mem.current, t, abiertaId)
+      if (nuevo) anotarMostrado(mem.current, nuevo, t)
+      return nuevo
+    }, null, apagar)
     if (!siguiente) return
-    anotarMostrado(mem.current, siguiente, t)
     setTip(siguiente)
     medir(siguiente, 'mostrada')
-  }, [ctx, reglas, cuentas, abiertaId, ahora, tip, medir])
+  }, [ctx, reglas, cuentas, abiertaId, ahora, tip, medir, apagar])
 
   useEffect(() => {
     if (!tip) return
@@ -167,20 +193,22 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null,
     if (!encender) setTip(null)
     setCtx(prev => (prev ? { ...prev, activo: encender && (prev.activo || prev.apagadoPorMi), apagadoPorMi: !encender } : prev))
     try {
+      // Sin red: la preferencia queda solo en esta pantalla (nunca una promesa rechazada sin manejar).
       await fetch('/api/servicio/preferencia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activo: encender }) })
+        .catch(() => undefined)
     } finally {
       void cargarContexto()
     }
   }
 
   const cobrada = useCallback((id: string, etiqueta: string): void => {
-    registrarCobrada(mem.current, id, etiqueta, Date.now())
+    protegido(() => registrarCobrada(mem.current, id, etiqueta, Date.now()), undefined, apagar)
     setAhora(Date.now())
-  }, [])
+  }, [apagar])
 
   // Checklist de la cuenta abierta: cada ritual con su estado (hecho / ahora no / toca ahora / más adelante).
   const abierta = abiertaId ? cuentas.find(c => c.id === abiertaId) ?? null : null
-  const checklist: ItemChecklist[] = !ctx?.activo || !abierta ? [] : ctx.rituales.map(r => {
+  const checklist: ItemChecklist[] = !ctx?.activo || !abierta ? [] : protegido(() => ctx.rituales.map((r): ItemChecklist => {
     const marca = checks.filter(c => String(c.cuenta_id) === abierta.id && c.ritual_id === r.id)
       .sort((a, b) => (a.estado === 'hecho' ? -1 : 1) - (b.estado === 'hecho' ? -1 : 1))[0]
     if (marca) return { ritual: r, estado: marca.estado, quien: marca.usuario, hora: horaCorta(marca.created_at) }
@@ -188,10 +216,13 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null,
     const m = mem.current.cuentas[abierta.id]
     const ya = !!regla && !!m && aplica(regla, abierta, m, ctx, ahora)
     return { ritual: r, estado: ya ? 'ahora' : 'luego', quien: null, hora: null }
-  })
+  }), [], apagar)
+
+  // Último efecto del hook: corre después de los demás en cada render, así recoge también un fallo del motor en un efecto.
+  useEffect(() => { if (fallo.current && !roto) setRoto(true) })
 
   return {
-    activo, apagadoPorMi: ctx?.apagadoPorMi === true, asistente: ctx?.asistente ?? ASISTENTE_DEFECTO, tip, checklist,
+    activo, apagadoPorMi: ctx?.apagadoPorMi === true, asistente: ctx?.asistente ?? ASISTENTE_DEFECTO, tip: roto ? null : tip, checklist,
     hecho: t => cerrar(t, 'hecho'), ahoraNo: t => cerrar(t, 'omitido'), agregado: t => cerrar(t, 'hecho', 'agregada'), marcar, preferencia, cobrada,
   }
 }

@@ -44,7 +44,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const cobrado = await cobradoDeSugerencias(businessId, agregadas.map(f => f.cuenta_id))
 
   const generado = { usd: 0, bs: 0, cobradas: 0 }
-  const porTipo = new Map<TipoSugerencia, { mostradas: number; agregadas: number; usd: number }>()
+  const porTipo = new Map<TipoSugerencia, { mostradas: number; agregadas: number; usd: number; bs: number }>()
   const porFranja = new Map<Franja, { mostradas: number; agregadas: number }>(FRANJAS.map(f => [f, { mostradas: 0, agregadas: 0 }]))
   const top = new Map<string, VentaSugeridaResumen['top'][number]>()
   for (const f of filas) {
@@ -52,8 +52,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const ok = f.resultado === 'agregada'
     const dinero = ok ? cobrado.get(`${f.cuenta_id}:${f.producto_id}`) : undefined
     if (dinero) { generado.usd += dinero.usd; generado.bs += dinero.bs; generado.cobradas += 1 }
-    const t = porTipo.get(tipo) ?? { mostradas: 0, agregadas: 0, usd: 0 }
-    t.mostradas += 1; t.agregadas += ok ? 1 : 0; t.usd += dinero?.usd ?? 0
+    const t = porTipo.get(tipo) ?? { mostradas: 0, agregadas: 0, usd: 0, bs: 0 }
+    t.mostradas += 1; t.agregadas += ok ? 1 : 0; t.usd += dinero?.usd ?? 0; t.bs += dinero?.bs ?? 0
     porTipo.set(tipo, t)
     const fr = porFranja.get(f.franja as Franja)
     if (fr) { fr.mostradas += 1; fr.agregadas += ok ? 1 : 0 }
@@ -78,7 +78,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     desde, hasta, mostradas, agregadas: agregadas.length,
     tasa: mostradas > 0 ? Math.round((agregadas.length / mostradas) * 1000) / 1000 : null,
     generado: { usd: r2(generado.usd), bs: r2(generado.bs), cobradas: generado.cobradas },
-    porTipo: Array.from(porTipo, ([tipo, v]) => ({ tipo, ...v, usd: r2(v.usd) })),
+    porTipo: Array.from(porTipo, ([tipo, v]) => ({ tipo, ...v, usd: r2(v.usd), bs: r2(v.bs) })),
     porFranja: Array.from(porFranja, ([franja, v]) => ({ franja, ...v })),
     top: Array.from(top.values()).map(x => ({ ...x, usd: r2(x.usd), bs: r2(x.bs) }))
       .sort((x, y) => y.agregadas - x.agregadas || y.usd - x.usd || y.mostradas - x.mostradas).slice(0, TOP),

@@ -36,6 +36,7 @@ import { useHardwareScanner } from '@/hooks/useHardwareScanner'
 import type { PaymentInput, ProductForPOS, SaleResult } from '@/lib/pos'
 import { ModoCaja, recordarEtiquetaCobrada } from '@/components/pos/cuentas/ModoCaja'
 import { AsistentePOS, type CobroPOS } from '@/components/pos/servicio/AsistentePOS'
+import { AsistenteSeguro } from '@/components/pos/servicio/AsistenteSeguro'
 import { MODO_CUENTAS_MAX_TICKETS } from '@/lib/pos-modo-cuentas'
 import styles from './pos.module.css'
 
@@ -517,15 +518,17 @@ function POSView() {
           puedeFijar={userRole !== 'cashier'}
         />
         {!drafts.loading && (
-          <AsistentePOS
-            tabs={drafts.tabs}
-            activeId={drafts.activeId}
-            ticket={pos.ticket}
-            rate={pos.rate}
-            mode={pos.ticket.price_mode}
-            cobro={cobroPOS}
-            onAgregar={handleProductClick}
-          />
+          <AsistenteSeguro>
+            <AsistentePOS
+              tabs={drafts.tabs}
+              activeId={drafts.activeId}
+              ticket={pos.ticket}
+              rate={pos.rate}
+              mode={pos.ticket.price_mode}
+              cobro={cobroPOS}
+              onAgregar={handleProductClick}
+            />
+          </AsistenteSeguro>
         )}
       </div>
 

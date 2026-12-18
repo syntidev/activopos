@@ -11,6 +11,7 @@ import { formatBs, formatUsd } from '@/lib/restaurante'
 import { firmaCuenta } from '@/hooks/useDraftTabs'
 import type { CuentaServicio } from '@/lib/servicio/motor'
 import { AsistenteTarjeta } from '@/components/pos/servicio/AsistenteTarjeta'
+import { AsistenteSeguro } from '@/components/pos/servicio/AsistenteSeguro'
 import { aQuien, nombreVisible } from '@/lib/servicio/asistente'
 import { ChecklistServicio } from '@/components/pos/servicio/ChecklistServicio'
 import { useServicio } from '@/components/pos/servicio/useServicio'
@@ -362,22 +363,24 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
         rate={rate}
         onSelect={onVariante}
       />
-      <AsistenteTarjeta
-        tip={servicio.tip}
-        asistente={servicio.asistente}
-        rate={rate}
-        mode={ticket.price_mode}
-        donde="mesero"
-        onHecho={servicio.hecho}
-        onAhoraNo={servicio.ahoraNo}
-        onApagar={() => { void servicio.preferencia(false) }}
-        onAgregar={(p, tip) => {
-          // Solo en la cuenta de la tarjeta: si el mesero está en otra, primero se abre aquella.
-          if (tip.cuentaId !== selId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
-          onProducto(p)
-          servicio.agregado(tip)
-        }}
-      />
+      <AsistenteSeguro>
+        <AsistenteTarjeta
+          tip={servicio.tip}
+          asistente={servicio.asistente}
+          rate={rate}
+          mode={ticket.price_mode}
+          donde="mesero"
+          onHecho={servicio.hecho}
+          onAhoraNo={servicio.ahoraNo}
+          onApagar={() => { void servicio.preferencia(false) }}
+          onAgregar={(p, tip) => {
+            // Solo en la cuenta de la tarjeta: si el mesero está en otra, primero se abre aquella.
+            if (tip.cuentaId !== selId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
+            onProducto(p)
+            servicio.agregado(tip)
+          }}
+        />
+      </AsistenteSeguro>
       {aviso && <div className={m.aviso} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
       {cobrada && !tableta && (
         <div className={m.opinion} role="status" data-testid="mesero-opinion">

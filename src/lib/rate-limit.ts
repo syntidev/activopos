@@ -169,3 +169,10 @@ export const opinionIpLimiter = new RateLimiterMemory({
   points:   20,   // 20 envíos por IP
   duration: 600,  // en 10 minutos
 })
+
+// Token de "Pásale la tableta" (GET /api/opinion/token): cajero y mesero. Llave = negocio:usuario. 30 por hora sobran para
+// un turno normal (un token por cuenta cobrada) y frenan a quien recorra cuentas buscando tokens. El admin no pasa por aquí.
+export const opinionTokenUserLimiter = new RateLimiterMemory({
+  points:   30,   // 30 pedidos de token por usuario
+  duration: 3600, // por hora
+})

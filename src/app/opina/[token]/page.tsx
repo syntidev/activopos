@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { estadoOpinion } from '@/lib/opinion-server'
+import type { EstadoOpinion } from '@/lib/opinion-server'
 import { OpinionForm } from '@/components/opinion/OpinionForm'
 import { TEXTO_GOOGLE } from '@/types/opinion'
 import s from './opina.module.css'
@@ -19,13 +20,23 @@ const AVISO = {
   apagado:  { titulo: 'Opiniones en pausa', texto: 'Este negocio no está recibiendo opiniones ahora.' },
 } as const
 
+/** Un enlace con %-escapes rotos (p. ej. /opina/%E0%A4%A) es un enlace inválido, no un error 500. */
+function decodificar(token: string): string | null {
+  try {
+    return decodeURIComponent(token)
+  } catch {
+    return null
+  }
+}
+
 export default async function OpinaPage({ params }: { params: { token: string } }) {
-  const est = await estadoOpinion(decodeURIComponent(params.token))
+  const token = decodificar(params.token)
+  const est: EstadoOpinion = token === null ? { estado: 'invalido', publica: null } : await estadoOpinion(token)
 
   return (
     <main className={s.pagina} data-theme="light">
       {est.estado === 'lista' ? (
-        <OpinionForm token={decodeURIComponent(params.token)} publica={est.publica} modo="qr" />
+        <OpinionForm token={token ?? ''} publica={est.publica} modo="qr" />
       ) : (
         <section className={s.aviso} data-testid="opinion-aviso" data-estado={est.estado}>
           {est.publica && <p className={s.negocio}>{est.publica.negocio}</p>}

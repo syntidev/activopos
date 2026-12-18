@@ -1463,6 +1463,12 @@
   --telon-piso:        #1A1210;
   --telon-piso-fondo:  #0A0706;
   --telon-luz-rgb:     255 232 180;
+  /* Enlace del kit en el menú del catálogo (píldora del telón). */
+  --nav-kit-fondo:        linear-gradient(135deg, var(--telon-tela-luz), var(--telon-tela) 55%, var(--telon-tela-sombra));
+  --nav-kit-brillo:       linear-gradient(105deg, transparent 35%, rgb(var(--telon-luz-rgb) / 0.45) 50%, transparent 65%);
+  --nav-kit-sombra:       0 2px 10px rgb(var(--v200-vino-rgb) / 0.35);
+  --nav-kit-sombra-hover: 0 4px 16px rgb(var(--v200-vino-rgb) / 0.45);
+  --nav-kit-hover-fondo:  rgb(var(--v200-vino-rgb) / 0.08);
   --telon-polvo:       #FFE9C2;
   --telon-sombra-rgb:  0 0 0;
 }

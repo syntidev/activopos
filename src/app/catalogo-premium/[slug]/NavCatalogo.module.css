@@ -67,10 +67,60 @@
 .menuGrupo { margin: 0; padding: var(--space-2) var(--space-4) 0; color: var(--color-text-secondary); font-size: var(--cat-meta); }
 .menuSub { padding-left: var(--space-6); }
 
+/* Íconos de las entradas: discretos, toman el color del negocio al pasar el cursor. */
+.icono { flex-shrink: 0; opacity: 0.75; transition: opacity var(--transition-fast), color var(--transition-fast); }
+.link:hover .icono,
+.link[aria-current='page'] .icono,
+.menuItem:hover .icono { opacity: 1; color: var(--biz-color, var(--onbike-blue)); }
+.menuItem .icono { margin-right: var(--space-2); }
+
+/* Kit 200K: píldora vinotinto del telón con brillo dorado. */
+.kitLink[aria-current='page']::after { display: none; }
+.kitPildora {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--nav-kit-fondo);
+  color: var(--telon-texto);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--nav-kit-sombra);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+.kitPildora::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--nav-kit-brillo);
+  transform: translateX(-120%);
+  animation: brillo 4.5s var(--ease-hero) infinite;
+  pointer-events: none;
+}
+.kitIcono { color: var(--telon-oro); flex-shrink: 0; }
+.kitLink:hover { color: var(--telon-texto); }
+.kitLink:hover .kitPildora { transform: translateY(-1px); box-shadow: var(--nav-kit-sombra-hover); }
+.kitLink:focus-visible { outline-color: var(--telon-tela); }
+
+/* Dentro del menú del teléfono: fila con acento vinotinto. */
+.kitMenu { color: var(--telon-tela); font-weight: var(--weight-semibold); }
+.kitMenu:hover { background: var(--nav-kit-hover-fondo); }
+.kitFila { display: inline-flex; align-items: center; gap: var(--space-2); }
+.kitMenu .kitIcono { color: var(--telon-tela); }
+
+@keyframes brillo {
+  0%, 70% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
 @keyframes abrir {
   from { opacity: 0; transform: scale(0.97); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .panel { animation: none; }
+  .kitPildora::after { animation: none; display: none; }
+  .kitLink:hover .kitPildora { transform: none; }
 }

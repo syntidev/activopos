@@ -887,6 +887,8 @@ model Sale {
   // Modo mesero: el mesero pulsó "Pedir la cuenta" (solo en borradores). La caja lo ve como badge y la sube en la lista.
   // Muere con el borrador al cobrar. Null = no la han pedido.
   pide_cuenta_at     DateTime?
+  // Modo mesero: el mesero pidió la cuenta "en N partes iguales" (2–10). La caja abre Partes iguales con ese N. Null = sin partes.
+  pide_cuenta_partes Int?       @db.TinyInt
   accounting_date    DateTime?  @db.Date
   sold_at            DateTime?
   discount_pct       Float      @default(0)

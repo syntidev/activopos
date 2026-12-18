@@ -145,6 +145,9 @@ const MESERO_ALLOWED: readonly OperadorRule[] = [
   // Marchar y estado de la comanda; "Pedir la cuenta".
   { path: '', pattern: /^\/api\/pos\/cuentas\/\d+\/comanda$/, methods: ['GET', 'POST'] },
   { path: '', pattern: /^\/api\/pos\/cuentas\/\d+\/pedir-cuenta$/, methods: ['POST'] },
+  // Armar la cuenta (separar / mover platos a otra cuenta): el MISMO endpoint del Modo Caja. Sin cobro: el endpoint solo
+  // reparte líneas, y responde 403 al mesero si el dueño apagó «El mesero puede dividir y mover cuentas».
+  { path: '', pattern: /^\/api\/pos\/cuentas\/\d+\/separar$/, methods: ['POST'] },
   // Productos para tomar el pedido (sin costo: lib/redact.ts) y Favoritos.
   { path: '/api/products', exact: true, methods: ['GET'] },
   { path: '/api/products/search', exact: true, methods: ['GET'] },

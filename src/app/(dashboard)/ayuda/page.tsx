@@ -77,8 +77,8 @@ const HELP_CARDS: HelpCard[] = [
   {
     icon: Tablet,
     title: 'Modo mesero',
-    description: 'Tabletas que toman pedidos y marchan a cocina; la caja cobra.',
-    keywords: ['mesero', 'modo mesero', 'tableta', 'tomar pedido', 'marchar', 'pedir la cuenta'],
+    description: 'Tabletas que toman pedidos, marchan a cocina y arman la cuenta (separar, partes, mover); la caja cobra.',
+    keywords: ['mesero', 'modo mesero', 'tableta', 'tomar pedido', 'marchar', 'pedir la cuenta', 'dividir cuenta', 'partes iguales', 'mover platos', 'renombrar cuenta'],
   },
   {
     icon: KeyRound,
@@ -261,6 +261,7 @@ const BOT_RULES: BotRule[] = [
 
   // 0b. Modos y roles — se responden con el MISMO texto de help-content/roles-info (sin copia a mano).
   { keywords: ['modo mesero','activo el modo mesero','activar modo mesero','mesero','meseros','tableta de mesero'], response: `${helpContent.mesero.faqs[0].a} ${MODO_MESERO_INFO.cambia}` },
+  { keywords: ['mesero divide','mesero puede dividir','mesero mover','mesero separa','mesero partes iguales','mesero renombra','dividir cuenta en la tableta','mover platos'], response: helpContent.mesero.faqs.find(f => f.q.startsWith('¿El mesero puede dividir'))?.a ?? '' },
   { keywords: ['donde entra el mesero','entra el mesero','que hace el mesero','mesero puede cobrar'], response: `${helpContent.mesero.faqs[1].a} Puede: ${ROLES_INFO.mesero.puede}. No puede: ${ROLES_INFO.mesero.noPuede}.` },
   { keywords: ['modo caja','cuentas en lista','cuenta por mesa','marchar','comanda','separar cuenta','dividir cuenta'], response: `${helpContent.pos.faqs[0].a} ${MODO_CAJA_INFO.cambia}` },
   { keywords: ['que ve el cajero','que puede el cajero','permisos del cajero','que ve un cajero'], response: helpContent.accesos.faqs[0].a },

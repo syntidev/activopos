@@ -10,7 +10,7 @@ import { resolveLinePrice, VARIANT_PRICING_SELECT } from '@/lib/pricing'
 import { priceModeSchema } from '@/lib/price-mode'
 import { FinancingError, reconcileFinancingAfterItemsChangeTx } from '@/lib/ticket-financing'
 import { ACCION_PRECIO_MANUAL, overridesYaAutorizados } from '@/lib/precio-manual'
-import { alcanceCuentas, readModoMesero } from '@/lib/pos-modo-mesero'
+import { SIN_PERMISO_ACCIONES, alcanceCuentas, permiteAccionesCuenta, readModoMesero } from '@/lib/pos-modo-mesero'
 import { ACCIONES_MARCHADO, claveLinea, parseMarchado } from '@/lib/comanda'
 
 const patchItemSchema = draftItemSchema.extend({
@@ -59,6 +59,10 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       if (body.label !== undefined && !body.label) return NextResponse.json({ error: 'Ponle mesa o nombre a la cuenta' }, { status: 400 })
     }
     const compartidas = await cuentasCompartidas(session.businessId)
+    // Renombrar la cuenta (mesa o nombre) es una de las acciones de la cuenta: el mesero la tiene si el dueño no la apagó.
+    const meseroRenombra = session.role === 'mesero' && body.label !== undefined
+    const puedeRenombrar = !meseroRenombra || permiteAccionesCuenta(session.role,
+      (await prisma.business.findUnique({ where: { id: session.businessId }, select: { settings: true } }))?.settings)
 
     // Validate price override authorization before the transaction.
     // Un precio manual que ya estaba autorizado en este borrador (misma línea, mismo precio) no vuelve a pedir PIN, y con
@@ -107,6 +111,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
         where: { id: draftId, business_id: session.businessId, status: 'draft', ...alcanceCuentas(session.userId, compartidas) },
       })
       if (!existing) throw new Error('NOT_FOUND')
+      if (!puedeRenombrar && body.label !== existing.draft_label) throw new Error('SIN_ACCIONES')
 
       // Mesero: no baja una línea por debajo de lo ya marchado a cocina (anular lo marchado es de la caja, con merma).
       if (session.role === 'mesero') {
@@ -254,6 +259,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     if (err instanceof Error) {
       if (err.message === 'CLIENT_NOT_FOUND')  return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 400 })
       if (err.message === 'NOT_FOUND')         return NextResponse.json({ error: 'Ticket no encontrado' }, { status: 404 })
+      if (err.message === 'SIN_ACCIONES')      return NextResponse.json({ error: SIN_PERMISO_ACCIONES }, { status: 403 })
       if (err.message === 'MARCHADO')          return NextResponse.json({ error: 'Ese plato ya se marchó: anularlo lo hace la caja' }, { status: 403 })
       if (err.message === 'PRODUCT_NOT_FOUND') return NextResponse.json({ error: 'Producto no encontrado' }, { status: 400 })
       if (err.message === 'PRICE_MISSING')     return NextResponse.json({ error: 'Precio no configurado' }, { status: 400 })

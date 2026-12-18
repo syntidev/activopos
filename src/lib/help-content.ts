@@ -1089,6 +1089,10 @@ export const helpContent = {
         body:  '«Pedir la cuenta» avisa a la caja: la cuenta sale marcada para cobrar. La caja cobra; la cuenta cobrada desaparece de la tableta.',
       },
       {
+        title: 'Arma la cuenta (menú «Cuenta»)',
+        body:  '«Cuenta», arriba a la derecha de la cuenta abierta:\n1. «Separar cuenta»: eliges qué platos salen y los pasas a una cuenta nueva (Mesa 4 · Ana).\n2. «Partes iguales»: eliges en cuántas partes y ves cuánto paga cada una en $ y Bs; la caja recibe la cuenta pedida en esas partes y cobra.\n3. «Mover platos»: pasa platos a otra cuenta abierta (lo ya marchado viaja con ellos, cocina no lo repite).\n4. «Renombrar»: cambia la mesa o el nombre.\nNada de eso cobra. El dueño lo apaga en Configuración › Vender y cobrar › Punto de venta › «El mesero puede dividir y mover cuentas».',
+      },
+      {
         title: 'Qué NO puede hacer el mesero',
         body:  `${ROLES_INFO.mesero.noPuede.charAt(0).toUpperCase()}${ROLES_INFO.mesero.noPuede.slice(1)}. Todo eso es de la caja.`,
       },
@@ -1105,6 +1109,10 @@ export const helpContent = {
       {
         q: '¿El mesero puede cobrar?',
         a: 'No. El mesero toma pedidos, marcha y pide la cuenta. Cobrar, descontar, cambiar precios y anular lo marchado es de la caja.',
+      },
+      {
+        q: '¿El mesero puede dividir o mover una cuenta?',
+        a: 'Sí, si el dueño lo deja encendido (viene encendido): en la tableta, menú «Cuenta» › Separar cuenta, Partes iguales, Mover platos o Renombrar. Partes iguales no cobra: pide la cuenta en esas partes y la caja cobra. Se apaga en Configuración › Vender y cobrar › Punto de venta › «El mesero puede dividir y mover cuentas».',
       },
       {
         q: '¿Dónde salgo o cambio de usuario en la tableta?',

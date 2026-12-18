@@ -118,6 +118,9 @@ export function TabGeneral({ businessId: _businessId, partes = TODAS }: Props) {
   // Modo mesero en tableta (settings.pos_modo_mesero): vive sobre el Modo Caja; apagado por defecto.
   const [modoMesero, setModoMesero]           = useState(false)
   const [savingModoMesero, setSavingModoMesero] = useState(false)
+  // «El mesero puede dividir y mover cuentas» (settings.pos_mesero_acciones_cuenta): encendido por defecto.
+  const [meseroAcciones, setMeseroAcciones]   = useState(true)
+  const [savingMeseroAcciones, setSavingMeseroAcciones] = useState(false)
   const [savingMaxTickets, setSavingMaxTickets] = useState(false)
   const [favModo, setFavModo]                 = useState<FavoritosModo>(FAVORITOS_MODO_DEFAULT)
   const [fijados, setFijados]                 = useState<FijadoConfig[]>([])
@@ -149,6 +152,7 @@ export function TabGeneral({ businessId: _businessId, partes = TODAS }: Props) {
       setMaxDiscountPct(String(body.business.max_discount_pct ?? 0))
       setModoCuentas(body.business.pos_modo_cuentas === true)
       setModoMesero(body.business.pos_modo_mesero === true)
+      setMeseroAcciones(body.business.pos_mesero_acciones_cuenta !== false)
       setFavModo(body.business.pos_favoritos_modo ?? FAVORITOS_MODO_DEFAULT)
       setBase({
         maxOpenTickets: String(body.business.max_open_tickets ?? 5),
@@ -433,6 +437,24 @@ export function TabGeneral({ businessId: _businessId, partes = TODAS }: Props) {
     }
   }
 
+  const handleMeseroAcciones = async (activo: boolean) => {
+    setSavingMeseroAcciones(true)
+    try {
+      const res = await fetch('/api/config/business', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ pos_mesero_acciones_cuenta: activo }),
+      })
+      if (!res.ok) throw new Error()
+      setMeseroAcciones(activo)
+      toast(activo ? 'Listo: el mesero puede dividir, mover y renombrar cuentas desde la tableta.' : 'Listo: dividir, mover y renombrar cuentas queda solo en la caja.', 'success')
+    } catch {
+      toast('Error al guardar la configuración.', 'error')
+    } finally {
+      setSavingMeseroAcciones(false)
+    }
+  }
+
   const guardarFavoritos = async (cambio: { pos_favoritos_modo?: FavoritosModo; pos_favoritos_orden?: number[] }): Promise<boolean> => {
     setSavingFav(true)
     try {
@@ -531,6 +553,18 @@ export function TabGeneral({ businessId: _businessId, partes = TODAS }: Props) {
           disabled={savingModoMesero || (!modoCuentas && !modoMesero)}
         />
         <span data-ajuste="modo-mesero" />
+        <FilaSwitch
+          etiqueta="El mesero puede dividir y mover cuentas"
+          ayuda={!modoMesero
+            ? 'Necesita el Modo mesero activo.'
+            : meseroAcciones
+              ? 'Activo: desde la tableta el mesero separa la cuenta, la pide en partes iguales, pasa platos a otra cuenta y la renombra. Nunca cobra, descuenta ni anula lo marchado.'
+              : 'Apagado: separar, partes iguales, mover platos y renombrar quedan solo en la caja.'}
+          activo={meseroAcciones}
+          onChange={(v) => { void handleMeseroAcciones(v) }}
+          disabled={savingMeseroAcciones || !modoMesero}
+        />
+        <span data-ajuste="mesero-acciones-cuenta" />
         <p className={styles.formCardHint} data-testid="explica-modo-mesero">
           {MODO_MESERO_INFO.cambia} <VerAyuda module="mesero" />
         </p>

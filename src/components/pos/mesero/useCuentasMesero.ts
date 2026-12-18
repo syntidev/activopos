@@ -24,6 +24,8 @@ export interface CuentaSalon {
   creada:      string | null
   abiertaPor:  { id: number; nombre: string; rol: string } | null
   pideCuenta:  string | null
+  /** Pidió la cuenta en N partes iguales (la caja las cobra). null = cuenta entera o sin pedir. */
+  pidePartes:  number | null
   ticket:      TicketState
 }
 
@@ -33,6 +35,7 @@ const aCuenta = (d: ApiDraft, rate: number): CuentaSalon => ({
   creada:     d.created_at ?? null,
   abiertaPor: d.abierta_por ?? null,
   pideCuenta: d.pide_cuenta_at ?? null,
+  pidePartes: d.pide_cuenta_partes ?? null,
   ticket:     draftToTicketState(d, rate, 0),
 })
 
@@ -54,7 +57,13 @@ export interface CuentasMesero {
   mutar:        (fn: (t: TicketState) => TicketState) => void
   /** Guarda YA lo pendiente de la cuenta abierta (antes de marchar o pedir la cuenta). false = no se pudo. */
   guardarYa:    () => Promise<boolean>
-  pedirCuenta:  (pide: boolean) => Promise<boolean>
+  pedirCuenta:  (pide: boolean, partes?: number) => Promise<boolean>
+  /** Antes de separar / mover: guarda y relee la cuenta abierta del servidor; devuelve los ids de sus líneas (clave → id). */
+  prepararSeparar: () => Promise<Map<string, number> | null>
+  /** El servidor separó (POST /api/pos/cuentas/[id]/separar): la abierta queda con lo que se quedó y la otra entra en la lista. */
+  aplicarSeparacion: (origen: ApiDraft, destino: ApiDraft) => void
+  /** Renombra la cuenta abierta (mesa o nombre) por el mismo PATCH de la caja. false = no se pudo. */
+  renombrar:    (etiqueta: string) => Promise<boolean>
   recargar:     () => Promise<void>
   /** Sube con cada lectura del salón: la pantalla relee entonces el estado de la comanda (la caja también marcha). */
   version:      number
@@ -202,19 +211,82 @@ export function useCuentasMesero({ rate, onCerrada, onError }: Args): CuentasMes
     timer.current = setTimeout(() => { timer.current = null; void guardarYa() }, GUARDADO_MS)
   }, [guardarYa])
 
-  const pedirCuenta = useCallback(async (pide: boolean): Promise<boolean> => {
+  const pedirCuenta = useCallback(async (pide: boolean, partes?: number): Promise<boolean> => {
     const id = vivo.current.selId
     if (!id || !(await guardarYa())) return false
     try {
       const res = await fetch(`/api/pos/cuentas/${id}/pedir-cuenta`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pide }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pide, ...(partes ? { partes } : {}) }),
       })
-      const body = await res.json().catch(() => ({})) as { pide_cuenta_at?: string | null; error?: string }
+      const body = await res.json().catch(() => ({})) as { pide_cuenta_at?: string | null; pide_cuenta_partes?: number | null; error?: string }
       if (!res.ok) { avisos.current.onError(body.error ?? 'No se pudo pedir la cuenta'); return false }
-      setLista(prev => prev.map(c => (c.id === id ? { ...c, pideCuenta: body.pide_cuenta_at ?? null } : c)))
+      setLista(prev => prev.map(c => (c.id === id ? { ...c, pideCuenta: body.pide_cuenta_at ?? null, pidePartes: body.pide_cuenta_partes ?? null } : c)))
       return true
     } catch {
       avisos.current.onError('Sin conexión: no se pudo pedir la cuenta')
+      return false
+    }
+  }, [guardarYa])
+
+  const prepararSeparar = useCallback(async (): Promise<Map<string, number> | null> => {
+    const id = vivo.current.selId
+    if (!id || !(await guardarYa())) return null
+    try {
+      const res = await fetch('/api/pos/drafts', { cache: 'no-store' })
+      if (!res.ok) { avisos.current.onError('No se pudo leer la cuenta'); return null }
+      const d = (((await res.json()) as { drafts?: ApiDraft[] }).drafts ?? []).find(x => String(x.id) === id)
+      if (!d) { avisos.current.onError('La cuenta ya no está abierta'); void recargarRef.current(); return null }
+      // Se separa sobre lo que tiene el servidor (los ids de línea cambian con cada guardado): la pantalla toma eso mismo.
+      const c = aCuenta(d, vivo.current.rate)
+      setLista(prev => prev.map(x => (x.id === id ? c : x)))
+      guardada.current = firmaCuenta(c.ticket)
+      setTicket(c.ticket)
+      return new Map(d.items.flatMap((i): Array<[string, number]> => (typeof i.id === 'number' ? [[`${i.product_id}-${i.variant_id ?? 'x'}`, i.id]] : [])))
+    } catch {
+      avisos.current.onError('Sin conexión: no se pudo leer la cuenta')
+      return null
+    }
+  }, [guardarYa])
+
+  const aplicarSeparacion = useCallback((origen: ApiDraft, destino: ApiDraft): void => {
+    const r = vivo.current.rate
+    // Lo que devuelve separar no trae quién la abrió ni la marca de "pide la cuenta": se conservan de la lista.
+    setLista(prev => {
+      const previa = (id: string): CuentaSalon | undefined => prev.find(x => x.id === id)
+      const fusion = (d: ApiDraft): CuentaSalon => {
+        const nueva = aCuenta(d, r)
+        const ant = previa(nueva.id)
+        return ant ? { ...nueva, abiertaPor: ant.abiertaPor, pideCuenta: ant.pideCuenta, pidePartes: ant.pidePartes, creada: ant.creada } : nueva
+      }
+      const o = fusion(origen)
+      const d = fusion(destino)
+      return [...prev.filter(x => x.id !== o.id && x.id !== d.id), o, d]
+    })
+    if (vivo.current.selId === String(origen.id)) {
+      const t = draftToTicketState(origen, r, 0)
+      guardada.current = firmaCuenta(t)
+      setTicket(t)
+    }
+    setTimeout(() => { void recargarRef.current() }, 0)
+  }, [])
+
+  const renombrar = useCallback(async (etiqueta: string): Promise<boolean> => {
+    const id = vivo.current.selId
+    if (!id || !(await guardarYa())) return false
+    const t = vivo.current.ticket
+    if (!t) return false
+    try {
+      const res = await fetch(`/api/pos/drafts/${id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: ticketToApiItems(t), label: etiqueta, ...(t.notes ? { notes: t.notes } : {}) }),
+      })
+      const body = await res.json().catch(() => ({})) as { draft?: ApiDraft; error?: string }
+      if (!res.ok || !body.draft) { avisos.current.onError(body.error ?? 'No se pudo renombrar la cuenta'); return false }
+      const nueva = body.draft.draft_label ?? etiqueta
+      setLista(prev => prev.map(c => (c.id === id ? { ...c, etiqueta: nueva } : c)))
+      return true
+    } catch {
+      avisos.current.onError('Sin conexión: la cuenta no se renombró')
       return false
     }
   }, [guardarYa])
@@ -227,6 +299,6 @@ export function useCuentasMesero({ rate, onCerrada, onError }: Args): CuentasMes
 
   return {
     cuentas, cargando, selId, ticket: ticket ? conTasa(ticket, rate) : null, guardando,
-    seleccionar, crear, mutar, guardarYa, pedirCuenta, recargar, version,
+    seleccionar, crear, mutar, guardarYa, pedirCuenta, recargar, version, prepararSeparar, aplicarSeparacion, renombrar,
   }
 }

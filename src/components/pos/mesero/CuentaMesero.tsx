@@ -41,8 +41,6 @@ interface CuentaMeseroProps {
   ocupado:      boolean
   /** Checklist de rituales del negocio (el asistente); null/undefined = apagado. */
   servicio?:    ReactNode
-  /** La tarjeta del asistente, arriba del total (en la tableta nunca flota sobre productos ni categorías). */
-  asistente?:   ReactNode
   /** «El mesero puede dividir y mover cuentas» (Configuración): sin él no hay menú «Cuenta». */
   accionesCuenta: boolean
   /** Hay otra cuenta abierta en el salón a la que pasar platos. */
@@ -260,8 +258,6 @@ export function CuentaMesero(props: CuentaMeseroProps) {
           </ul>
         )}
       </div>
-
-      {props.asistente}
 
       <div className={`${s.pie} ${m.pie}`}>
         <div className={`${s.totales} ${m.totales}`}>

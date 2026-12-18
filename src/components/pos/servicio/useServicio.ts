@@ -106,13 +106,17 @@ export function useServicio(cuentas: CuentaServicio[], abiertaId: string | null,
   useEffect(() => {
     if (!activo || !ids) return
     let vigente = true
+    const pedido = new Date().toISOString()
     fetch(`/api/servicio/checks?cuenta=${ids}`, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() as Promise<{ checks: CheckDTO[] }> : null))
       .then(d => {
         if (!d || !vigente) return
         const t = Date.now()
         for (const c of d.checks) { const r = reglaDeCheck(c); if (r) resolver(mem.current, String(c.cuenta_id), [r], t) }
-        setChecks(d.checks)
+        // Una marca hecha aquí mientras la lectura iba en camino (el aviso se responde apenas sale) aún no viene del
+        // servidor: se conserva, para que el checklist no la pierda.
+        const mismo = (a: CheckDTO, b: CheckDTO): boolean => a.cuenta_id === b.cuenta_id && a.ritual_id === b.ritual_id && a.momento === b.momento
+        setChecks(prev => [...d.checks, ...prev.filter(c => c.created_at >= pedido && !d.checks.some(x => mismo(x, c)))])
       })
       .catch(() => { /* sin red: se queda lo local */ })
     return () => { vigente = false }

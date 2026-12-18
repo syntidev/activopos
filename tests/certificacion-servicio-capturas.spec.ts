@@ -170,6 +170,10 @@ test('capturas — /mesero con tarjeta y /mi-turno (mesera)', async ({ browser }
     await nueva.click()
     await page.getByTestId('nueva-cuenta-etiqueta').fill(`ZZ Mesa ${vista}`)
     await page.getByTestId('nueva-cuenta-crear').click()
+    // El aviso de otra mesa pudo recogerse en la píldora (12 s sin tocarlo): la píldora lo vuelve a abrir.
+    const pildora = page.getByTestId('antonio-pildora')
+    await expect(page.getByTestId('antonio').or(pildora)).toBeVisible({ timeout: 20_000 })
+    if (await pildora.isVisible()) await pildora.click()
     await expect(page.getByTestId('antonio')).toHaveCount(1, { timeout: 20_000 })
   })
   await foto(browser, 'mi-turno', 'mesero', async page => {

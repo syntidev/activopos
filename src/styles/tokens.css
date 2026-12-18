@@ -1719,13 +1719,27 @@
   --pos-cat-fade:        var(--bg-card);
 }
 
-/* Servicio inteligente (2026-12-17): la tarjeta del asistente (tips) y el checklist de rituales de la cuenta. La tarjeta flota
-   sobre la columna de productos (nunca sobre Cobrar ni Marchar) y se aparta con un toque. */
+/* Servicio inteligente (2026-12-17): el aviso del asistente (tips) y el checklist de rituales de la cuenta. El aviso flota arriba
+   a la derecha (2026-12-18), nunca sobre Cobrar ni Marchar, y se recoge solo en una píldora. */
 :root {
-  --antonio-w:           360px;                       /* ancho máximo de la tarjeta */
+  --antonio-w:           340px;                       /* ancho del aviso en tableta y escritorio */
   --antonio-avatar:      40px;
-  --pos-barra-movil-h:   72px;                        /* barra inferior de Cobrar del POS en el teléfono (el asistente queda encima) */
-  --antonio-sep:         72px;                        /* separación del borde inferior de la columna (deja ver el aviso "Agregado") */
+  --antonio-margen:      12px;                        /* separación del aviso con el borde y con la barra de arriba */
+  --antonio-acento:      #EA580C;                     /* color propio del asistente (≠ azul de acción): 3.6:1 sobre blanco */
+  --antonio-acento-rgb:  234, 88, 12;
+  --antonio-acento-texto: #C2410C;                    /* el acento como texto sobre blanco: 5.2:1 */
+  --antonio-brillo:      #FFEDD5;                     /* el destello que recorre el borde al entrar */
+  --antonio-borde:       2px;                         /* borde de acento del aviso */
+  --antonio-giro-ms:     900ms;                       /* una vuelta del brillo del borde (corre 2 veces al entrar) */
+  --antonio-latido-ms:   700ms;                       /* un latido del punto / la píldora */
+  --antonio-latido-radio: 10px;                       /* hasta dónde se expande el halo del latido */
+  --antonio-pildora-h:   var(--touch-min);
+  --antonio-entra-ms:    350ms;                       /* el aviso entra desde el borde derecho */
+  --antonio-sale-ms:     220ms;
+  --antonio-recoge-ms:   280ms;                       /* el aviso se encoge hacia la píldora */
+  --antonio-pildora-retraso: 80ms;                    /* la píldora aparece cuando el aviso ya se está encogiendo */
+  --antonio-desliza:     96px;                        /* recorrido horizontal al entrar y al salir */
+  --antonio-resorte:     cubic-bezier(0.34, 1.22, 0.64, 1); /* resorte suave: se pasa apenas y vuelve, sin rebote */
   --antonio-shadow:      0 12px 32px rgba(15, 23, 42, 0.18), 0 0 1px rgba(15, 23, 42, 0.12);
   --antonio-ring:        rgba(var(--pos-navy-rgb), 0.12);
   --antonio-sugerencia-bg: #F0FDF4;                   /* producto sugerido: el verde suave de "suma a la cuenta" */
@@ -1738,6 +1752,10 @@
   --servicio-medidor:    8px;                         /* alto de la barra de rituales cumplidos */
 }
 [data-theme="dark"] {
+  --antonio-acento:      #FB923C;
+  --antonio-acento-rgb:  251, 146, 60;
+  --antonio-acento-texto: #FDBA74;
+  --antonio-brillo:      #FFF7ED;
   --antonio-shadow:      0 12px 32px rgba(0, 0, 0, 0.55), 0 0 1px rgba(255, 255, 255, 0.10);
   --antonio-ring:        rgba(255, 255, 255, 0.10);
   --antonio-sugerencia-bg: rgba(74, 222, 128, 0.10);

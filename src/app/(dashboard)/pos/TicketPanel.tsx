@@ -156,7 +156,7 @@ export function TicketPanel({
   )
 
   const totalNode = (
-    <div className={styles.totalMain}>
+    <div className={styles.totalMain} data-aviso-protegido>
       <div className={styles.totalMainRow}>
         <span className={styles.totalUsdLabel}>TOTAL USD</span>
         <span className={styles.totalUsdValue}>${totals.total_usd.toFixed(2)}</span>

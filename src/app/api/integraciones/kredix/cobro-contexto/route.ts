@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
     const ctx: KredixCobroContexto = {
       configurado: kredixEnv() !== null,
       puede_credito: puedeVenderCredito(a.session.role, a.settings),
+      mora_sugerida: a.settings.mora_sugerida,
       productos_serial: serial.map(p => p.id),
       cliente,
       ...(lineas ? { lineas } : {}),

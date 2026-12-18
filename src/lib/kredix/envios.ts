@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { urlKredix } from './outbox'
+import { cuotasDeRespuesta, planDelPayload } from './plan'
 import { KREDIX_ESTADOS, type KredixEnvioFila, type KredixEstadoEnvio } from '@/types/kredix'
 
 const SELECT = {
@@ -16,6 +17,13 @@ function subtipo(r: Row): string {
   return typeof p.tipo === 'string' ? p.tipo : r.tipo
 }
 
+/** Plan de cuotas de la venta (adenda v1.2): lo pedido en el payload y, si Kredix ya respondió, sus cuotas. */
+function planFila(r: Row): KredixEnvioFila['plan'] {
+  if (r.tipo !== 'venta') return null
+  const p = planDelPayload(r.payload)
+  return p ? { ...p, cuotas: cuotasDeRespuesta(r.respuesta) } : null
+}
+
 function fila(r: Row): KredixEnvioFila {
   return {
     id: r.id, sale_id: r.sale_id, ticket_number: r.sale.ticket_number, tipo: r.tipo === 'evento' ? 'evento' : 'venta', subtipo: subtipo(r),
@@ -25,6 +33,7 @@ function fila(r: Row): KredixEnvioFila {
     intentos: r.intentos, proximo_intento: r.proximo_intento?.toISOString() ?? null, ultimo_error: r.ultimo_error,
     cliente: r.sale.client?.name ?? r.sale.client_name ?? null, total_usd: Number(r.sale.total_usd),
     url: urlKredix(r.respuesta), created_at: r.created_at.toISOString(),
+    plan: planFila(r),
   }
 }
 

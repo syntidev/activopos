@@ -16,6 +16,8 @@ const ESTADO_BADGE: Record<KredixEnvioFila['estado'], { v: 'success' | 'warning'
   enviado: { v: 'success', t: 'Enviado' }, pendiente: { v: 'neutral', t: 'Pendiente' }, error: { v: 'warning', t: 'Error: reintenta' }, rechazado: { v: 'danger', t: 'Rechazado' },
 }
 const SUBTIPO: Record<string, string> = { credito: 'Crédito', contado: 'Contado con serial', devolucion: 'Devolución', anulacion: 'Anulación' }
+const subtipoTexto = (e: KredixEnvioFila): string =>
+  e.subtipo === 'credito' && e.plan ? `Crédito · plan de ${e.plan.numero_cuotas} cuota${e.plan.numero_cuotas === 1 ? '' : 's'}` : SUBTIPO[e.subtipo] ?? e.subtipo
 const FILTROS = [
   { id: '', label: 'Todos' }, { id: 'pendiente', label: 'Pendientes' }, { id: 'error', label: 'Con error' },
   { id: 'rechazado', label: 'Rechazados' }, { id: 'enviado', label: 'Enviados' },
@@ -23,6 +25,11 @@ const FILTROS = [
 /** Lo que sugiere el tipo del método (igual que el servidor cuando no hay mapeo). */
 const sugerido = (type: string): KredixMetodo =>
   type === 'cash' ? 'efectivo' : type === 'zelle' ? 'zelle' : type === 'binance' ? 'binance' : type === 'card' ? 'punto_venta' : 'transferencia'
+
+const moraValida = (t: string): boolean => {
+  const v = Number(t.replace(',', '.'))
+  return t.trim() !== '' && Number.isFinite(v) && v >= 0 && v <= 100
+}
 
 /** Configuración › Integraciones › Kredix. Solo existe con Business.kredix_enabled (page.tsx) y solo para el admin. */
 export function TabKredix() {
@@ -39,6 +46,8 @@ export function TabKredix() {
   const [reintentando, setReintentando] = useState<number | null>(null)
   // Métodos con los que Kredix acepta la inicial (GET /reglas-credito → metodos_inicial). Sin conexión: los del contrato.
   const [metodosKredix, setMetodosKredix] = useState<KredixMetodo[]>([...KREDIX_METODOS])
+  // % de mora sugerido (texto mientras se edita; se guarda al salir del campo).
+  const [moraTxt, setMoraTxt] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/integraciones/kredix/config').then(r => r.ok ? r.json() as Promise<{ configurado: boolean; settings: KredixSettings; metodos: MetodoPago[] }> : null)
@@ -137,6 +146,25 @@ export function TabKredix() {
         </Seccion>
       </div>
 
+      <div data-ajuste="kredix-plan">
+        <Seccion titulo="Ventas financiadas con plan"
+          descripcion="En el cobro a Crédito Kredix, «Financiar con plan» crea cuotas con fecha y mora en Kredix. Viene apagado: el crédito simple es el de los clientes de la casa.">
+          <Campo label="% de mora sugerido para planes" type="number" inputMode="decimal" min={0} max={100} step="0.01"
+            value={moraTxt ?? String(settings?.mora_sugerida ?? 0)} disabled={!settings || guardando}
+            data-testid="kredix-mora-sugerida"
+            hint="Se precarga al encender el plan; el cajero lo puede cambiar en cada venta. De 0 a 100."
+            error={moraTxt !== null && !moraValida(moraTxt) ? 'Escribe un número de 0 a 100.' : undefined}
+            onChange={e => setMoraTxt(e.target.value)}
+            onBlur={() => {
+              if (moraTxt === null || !settings) return
+              if (!moraValida(moraTxt)) return
+              const v = Number(moraTxt.replace(',', '.'))
+              setMoraTxt(null)
+              if (v !== settings.mora_sugerida) void guardar({ mora_sugerida: v })
+            }} />
+        </Seccion>
+      </div>
+
       <div data-ajuste="kredix-envios">
         <Seccion titulo="Bandeja de envíos a Kredix" icono={<Link2 size={18} aria-hidden="true" />}
           descripcion="Cada venta o devolución que va a Kredix. «Error» se reintenta solo; «Rechazado» necesita que alguien lo revise.">
@@ -147,7 +175,7 @@ export function TabKredix() {
               {envios.map(e => (
                 <li key={e.id} className={styles.envio} data-testid={`kredix-envio-${e.id}`}>
                   <div className={styles.resultadoDatos}>
-                    <span className={styles.resultadoNombre}>{e.ticket_number} · {SUBTIPO[e.subtipo] ?? e.subtipo}</span>
+                    <span className={styles.resultadoNombre}>{e.ticket_number} · {subtipoTexto(e)}</span>
                     <span className={styles.resultadoMeta}>{e.cliente ?? 'Sin cliente'} · {new Date(e.created_at).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })}{e.intentos > 0 ? ` · ${e.intentos} intento${e.intentos === 1 ? '' : 's'}` : ''}</span>
                     {e.ultimo_error && e.estado !== 'enviado' && <span className={styles.resultadoMeta}>{e.ultimo_error}</span>}
                     <span className={styles.badges}><Badge variant={ESTADO_BADGE[e.estado].v} size="sm">{ESTADO_BADGE[e.estado].t}</Badge></span>

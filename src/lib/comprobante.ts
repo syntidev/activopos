@@ -2,6 +2,7 @@
 // Historial (imprimir, WhatsApp, imagen). Solo cliente (usa fetch/canvas).
 
 import { PIE_ACTIVOPOS } from '@/lib/print-settings'
+import { fechaCorta, textoFinanciado } from '@/lib/kredix/plan'
 import { printSaleThermal } from '@/lib/thermal-print'
 import { buildWhatsAppMessage, isValidWaPhone, whatsappUrl } from '@/lib/whatsapp-message'
 import type { ThermalTicketData } from '@/types/thermal'
@@ -150,7 +151,15 @@ export async function renderComprobanteImage(t: ComprobanteTicket): Promise<Blob
   rows.push({ left: `Tasa BCV ${s.rate.toFixed(2)}`, right: bs(s.total_bs), muted: true })
   for (const p of s.payments) {
     rows.push({ left: `Pagó con ${p.method}`, right: `$${p.amount_usd.toFixed(2)}`, muted: true })
-    if (p.kredix) rows.push({ left: 'Financiado por Kredix', muted: true })
+    if (p.kredix) rows.push({ left: textoFinanciado(s.kredix_plan?.numero_cuotas), muted: true })
+  }
+  // Plan de cuotas de Kredix (adenda v1.2): cada cuota con su fecha, en $ y Bs.
+  if (s.kredix_plan) {
+    rows.push({ left: textoFinanciado(s.kredix_plan.numero_cuotas), bold: true, gap: 4 })
+    for (const c of s.kredix_plan.cuotas ?? []) {
+      rows.push({ left: `Cuota ${c.numero} · ${fechaCorta(c.vence)}`, right: `$${c.monto_usd.toFixed(2)}`, muted: true })
+      rows.push({ left: '', right: bs(c.monto_usd * s.rate), muted: true })
+    }
   }
   if (s.tips && s.tips.length > 0) {
     const usd = s.tips.reduce((a, t) => a + t.amount_usd, 0)

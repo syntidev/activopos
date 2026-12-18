@@ -6,6 +6,10 @@
  * seriales tolerantes (vacíos/repetidos → pendientes + avisos). Y VERIFICA la firma HMAC igual que FirmaActivoPos:
  *   X-AP-Signature = hex(HMAC_SHA256(secret, ts + "\n" + METHOD + "\n" + path_con_query + "\n" + sha256_hex(body))), ventana ±300 s,
  *   comparación en tiempo constante y solo los business_id permitidos.
+ * Adenda v1.2 (venta financiada con plan): `plan: { numero_cuotas 1–36, porcentaje_mora 0–100 }` solo con tipo=credito (con contado →
+ * 422 `plan_invalido`); responde `plan: { plan_id, cuotas: [{ numero, monto_usd, vence }] }` con el reparto de
+ * PlanFinanciamiento::repartirCuotas (piso a centavos, la última absorbe) y vence = fecha + DIAS_POR_FRECUENCIA × número.
+ * `GET /reglas-credito` agrega `plan: { cuotas_max: 36 }`. Copia escrita aparte (no importa src/) para no probar el código contra sí mismo.
  * Control desde la spec: `caido` (corta la conexión), y el registro de lo recibido (ventas, eventos, firmas verificadas).
  */
 import http from 'http'
@@ -24,7 +28,7 @@ export interface KredixSimulado {
   firmasOk: number
   firmasMal: number
   /** GET /reglas-credito (forma real de Kredix). La spec puede cambiar los tramos. */
-  reglas: { frecuencias: string[]; modalidades: string[]; metodos_inicial: string[]; plazos_por_monto: { monto_min: number; monto_max: number; plazo_min_meses: number; plazo_max_meses: number; requiere_abono: boolean }[] }
+  reglas: { frecuencias: string[]; modalidades: string[]; metodos_inicial: string[]; plazos_por_monto: { monto_min: number; monto_max: number; plazo_min_meses: number; plazo_max_meses: number; requiere_abono: boolean }[]; plan?: { cuotas_max: number } }
   /** Seriales ya vigentes en Kredix (para los avisos de repetido). */
   serialesVigentes: Set<string>
   cerrar(): Promise<void>
@@ -36,6 +40,24 @@ export function deudaKredix(body: Record<string, unknown>): { total: number; ini
   const total = Math.round(productos.reduce((s, p) => s + Math.round(Number(p.cantidad) * Number(p.precio_unitario_usd) * 100) / 100, 0) * 100) / 100
   const inicial = body.tipo === 'credito' ? Math.round(Number((body.inicial as Record<string, unknown> | undefined)?.monto_usd ?? 0) * 100) / 100 : total
   return { total, inicial, deuda: Math.round((total - inicial) * 100) / 100 }
+}
+
+/** Kredix PlanFinanciamiento::repartirCuotas (PHP floor/round con los mismos flotantes IEEE). */
+function repartirCuotasKredix(monto: number, n: number): number[] {
+  const base = Math.floor((monto / n) * 100) / 100
+  let acumulado = 0
+  const out: number[] = []
+  for (let i = 1; i <= n; i++) {
+    const m = i === n ? Math.round((monto - acumulado) * 100) / 100 : base
+    acumulado += m
+    out.push(m)
+  }
+  return out
+}
+const DIAS_KREDIX: Record<string, number> = { semanal: 7, quincenal: 15, mensual: 30 }
+const masDias = (fecha: string, dias: number): string => {
+  const [y, m, d] = fecha.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10)
 }
 
 const soloDigitos = (s: string | null | undefined): string => (s ?? '').replace(/\D/g, '')
@@ -54,6 +76,7 @@ export async function iniciarKredixSimulado(opts: { port: number; secret: string
         { monto_min: 0, monto_max: 299.99, plazo_min_meses: 1, plazo_max_meses: 2, requiere_abono: false },
         { monto_min: 300, monto_max: 999999, plazo_min_meses: 2, plazo_max_meses: 4, requiere_abono: false },
       ],
+      plan: { cuotas_max: 36 },
     },
     serialesVigentes: new Set(),
     cerrar: async () => { await new Promise<void>(r => server.close(() => r())) },
@@ -149,6 +172,15 @@ export async function iniciarKredixSimulado(opts: { port: number; secret: string
           if (!(Number(p.cantidad) >= 0.01)) { invalido('Cantidad inválida.', { [`productos.${i}.cantidad`]: ['min 0.01'] }); return }
           if (!(Number(p.precio_unitario_usd) >= 0.01)) { invalido('Precio inválido.', { [`productos.${i}.precio_unitario_usd`]: ['min 0.01'] }); return }
         }
+        // Adenda v1.2: plan solo con crédito y con las reglas del formulario web.
+        const plan = body.plan as Record<string, unknown> | undefined
+        if (plan !== undefined && plan !== null) {
+          if (!esCredito) { error(422, 'plan_invalido', 'Solo una venta a crédito puede llevar plan de financiamiento.'); return }
+          const nc = Number(plan.numero_cuotas), pm = Number(plan.porcentaje_mora)
+          const max = sim.reglas.plan?.cuotas_max ?? 36
+          if (!Number.isInteger(nc) || nc < 1 || nc > max) { const m = `El número de cuotas debe ser un entero entre 1 y ${max}.`; send(422, { error: 'plan_invalido', mensaje: m, campos: { 'plan.numero_cuotas': [m] } }); return }
+          if (!Number.isFinite(pm) || pm < 0 || pm > 100) { const m = 'El porcentaje de mora debe estar entre 0 y 100.'; send(422, { error: 'plan_invalido', mensaje: m, campos: { 'plan.porcentaje_mora': [m] } }); return }
+        }
         if (esCredito && (!body.plazo_meses || !body.frecuencia_pago)) { invalido(!body.plazo_meses ? 'Falta el plazo del crédito.' : 'Falta la frecuencia de pago del crédito.', { plazo_meses: ['required'] }); return }
         const ini = body.inicial as Record<string, unknown> | undefined
         if (esCredito && ini && Number(ini.monto_usd ?? 0) > 0 && !sim.reglas.metodos_inicial.includes(String(ini.metodo ?? ''))) { invalido('Falta el método de pago de la inicial.', { 'inicial.metodo': ['required'] }); return }
@@ -180,7 +212,14 @@ export async function iniciarKredixSimulado(opts: { port: number; secret: string
         }
         for (const s of Array.from(vistos)) sim.serialesVigentes.add(s)
         if (pendientes > 0) avisos.push(`${pendientes} unidad(es) quedaron pendientes de serial en Kredix.`)
-        const respuesta = { compra_id: siguienteCompra++, movimiento_ids: [siguienteCompra * 10], cliente_id: cli.id, seriales_pendientes: pendientes, avisos, url: `https://kredix.example.test/clientes/${cli.id}` }
+        const respuesta: Record<string, unknown> = { compra_id: siguienteCompra++, movimiento_ids: [siguienteCompra * 10], cliente_id: cli.id, seriales_pendientes: pendientes, avisos, url: `https://kredix.example.test/clientes/${cli.id}` }
+        if (esCredito && plan) {
+          const dias = DIAS_KREDIX[String(body.frecuencia_pago)] ?? 30
+          respuesta.plan = {
+            plan_id: siguienteCompra + 70000,
+            cuotas: repartirCuotasKredix(deuda, Number(plan.numero_cuotas)).map((m, i) => ({ numero: i + 1, monto_usd: m, vence: masDias(String(body.fecha), dias * (i + 1)) })),
+          }
+        }
         sim.ventas.set(ref, { body, respuesta, veces: 1 })
         if (esCredito) { cli.creditos_activos++; cli.saldo_usd = Math.round((cli.saldo_usd + deuda) * 100) / 100 }
         send(201, { ...respuesta, ya_recibida: false }); return

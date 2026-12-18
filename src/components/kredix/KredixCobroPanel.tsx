@@ -1,12 +1,14 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { BadgeCheck, ScanLine } from 'lucide-react'
+import { BadgeCheck, CalendarClock, ScanLine } from 'lucide-react'
 import { Badge, Button, Campo, CampoConAccion, FilaSwitch } from '@/components/ui'
 import { SelectorClienteKredix } from './SelectorClienteKredix'
 import { EscanerSerial } from './EscanerSerial'
+import { businessDateKey } from '@/lib/business-day'
+import { cuotasPlan, fechaCorta } from '@/lib/kredix/plan'
 import {
-  KREDIX_FRECUENCIAS, type KredixCliente, type KredixClienteLocal, type KredixCobroContexto, type KredixCobroInput,
+  KREDIX_CUOTAS_MAX, KREDIX_FRECUENCIAS, type KredixCliente, type KredixClienteLocal, type KredixCobroContexto, type KredixCobroInput,
   type KredixFrecuencia, type KredixReglaPlazo, type KredixReglas,
 } from '@/types/kredix'
 import styles from './Kredix.module.css'
@@ -43,6 +45,8 @@ const fmtBs = (n: number): string => `Bs. ${n.toLocaleString('es-VE', { minimumF
 const fmtQty = (n: number): string => Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000)
 const meses = (m: number): string => `${m} ${m === 1 ? 'mes' : 'meses'}`
 const MSG_CANTIDAD = 'Indica la cantidad (unidades enteras) para ingresar los seriales.'
+/** Cuotas con que nace el plan al encenderlo (mismo valor por defecto que «Nueva compra» de Kredix). */
+const CUOTAS_INICIALES = 3
 
 /** Tramo de Kredix (plazos_por_monto) para el monto financiado; null = sin regla. Mismo criterio que lib/kredix/clientes. */
 function tramoPara(reglas: KredixReglas | null, monto: number): KredixReglaPlazo | null {
@@ -55,6 +59,8 @@ function tramoPara(reglas: KredixReglas | null, monto: number): KredixReglaPlazo
  *    tilda en cualquier línea. Tildada → cantidad entera y un campo por unidad (escáner). Vacío = «lo cargo después en Kredix».
  *    Tildar enseña al producto para la próxima venta; destildar no lo desmarca (eso, desde el editor del producto).
  *  - Cliente de Kredix obligatorio con Crédito Kredix o alguna línea tildada. Frecuencia y plazo dentro del tramo de Kredix.
+ *  - «Financiar con plan» (adenda v1.2), apagado por defecto (clientes de la casa = crédito simple). Encendido: cuotas (1–cuotas_max
+ *    de Kredix) y % de mora (precargado con el sugerido de Configuración). Vista previa con el mismo reparto y fechas que Kredix.
  * Si el negocio no tiene el puente (404 del contexto), no aparece.
  */
 export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, totalUsd, rate, items, documento, clientId, onCliente, onChange }: Props) {
@@ -70,6 +76,9 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, totalUsd, 
   const [seriales, setSeriales] = useState<Record<string, string>>({})
   const [mostrarLineas, setMostrarLineas] = useState(false)
   const [escaneando, setEscaneando] = useState<string | null>(null)
+  const [financiar, setFinanciar] = useState(false)
+  const [cuotas, setCuotas] = useState(String(CUOTAS_INICIALES))
+  const [mora, setMora] = useState<string | null>(null)
 
   const docKey = documento ? ('sale_id' in documento ? `sale_id=${documento.sale_id}` : `order_id=${documento.order_id}`) : ''
   const productIds = (items ?? []).map(i => i.product_id).join(',')
@@ -133,10 +142,24 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, totalUsd, 
   const plazoOk = Number(plazo) >= plazoMin && Number(plazo) <= plazoMax
   const terminosListos = !usaCredito || (frecuencia !== '' && plazoOk)
   const abonoOk = !usaCredito || !tramo?.requiere_abono || inicialUsd > 0
+  // Plan de cuotas: solo con Crédito Kredix y el interruptor encendido.
+  const cuotasMax = reglas?.plan.cuotas_max ?? KREDIX_CUOTAS_MAX
+  const moraTxt = mora ?? String(ctx?.mora_sugerida ?? 0)
+  const nCuotas = Number(cuotas)
+  const pctMora = Number(moraTxt.replace(',', '.'))
+  const conPlan = usaCredito && financiar
+  const cuotasOk = Number.isInteger(nCuotas) && nCuotas >= 1 && nCuotas <= cuotasMax
+  const moraOk = moraTxt.trim() !== '' && Number.isFinite(pctMora) && pctMora >= 0 && pctMora <= 100
+  const planOk = !conPlan || (cuotasOk && moraOk)
+  const vistaPrevia = useMemo(
+    () => conPlan && cuotasOk && montoCreditoUsd > 0 && frecuencia !== '' ? cuotasPlan(montoCreditoUsd, nCuotas, frecuencia, businessDateKey()) : [],
+    [conPlan, cuotasOk, montoCreditoUsd, nCuotas, frecuencia],
+  )
   const motivo = noEnteras.length > 0 ? MSG_CANTIDAD
     : !clienteListo ? 'Elige el cliente de Kredix.'
     : !terminosListos ? 'Elige la frecuencia y el plazo del crédito.'
     : !abonoOk ? 'Para este monto Kredix exige una inicial: cobra una parte aquí con otro método (pago mixto).'
+    : !planOk ? (cuotasOk ? 'El % de mora va de 0 a 100.' : `El plan va de 1 a ${cuotasMax} cuotas.`)
     : ''
 
   const estadoTxt = JSON.stringify([marcas, seriales])
@@ -144,7 +167,10 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, totalUsd, 
     if (!requerido) { onChange({ requerido: false, listo: true, input: null, motivo: '' }); return }
     const input: KredixCobroInput = {
       ...(local ? { client_id: local.id } : {}),
-      ...(usaCredito && frecuencia ? { credito: { plazo_meses: Number(plazo), frecuencia_pago: frecuencia } } : {}),
+      ...(usaCredito && frecuencia ? { credito: {
+        plazo_meses: Number(plazo), frecuencia_pago: frecuencia,
+        ...(conPlan && planOk ? { plan: { numero_cuotas: nCuotas, porcentaje_mora: pctMora } } : {}),
+      } } : {}),
       lineas: lineas.map((l, i) => {
         const n = lleva(i) && Number.isInteger(l.qty) ? l.qty : 0
         return { indice: i, product_id: l.product_id, lleva_serial: lleva(i), seriales: Array.from({ length: n }, (_, k) => (seriales[`${i}:${k}`] ?? '').trim().toUpperCase()) }
@@ -152,7 +178,7 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, totalUsd, 
     }
     onChange({ requerido: true, listo: motivo === '', input, motivo })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requerido, local?.id, motivo, usaCredito, frecuencia, plazo, estadoTxt, firma])
+  }, [requerido, local?.id, motivo, usaCredito, frecuencia, plazo, estadoTxt, firma, conPlan, nCuotas, pctMora])
 
   if (ctx === null || lineas.length === 0) return null
 
@@ -250,6 +276,49 @@ export function KredixCobroPanel({ open, usaCredito, montoCreditoUsd, totalUsd, 
             <option value="">Elegir…</option>
             {Array.from({ length: plazoMax - plazoMin + 1 }, (_, i) => plazoMin + i).map(m => <option key={m} value={m}>{meses(m)}</option>)}
           </Campo>
+        </div>
+      )}
+      {usaCredito && (
+        <div className={styles.plan} data-testid="kredix-plan">
+          <FilaSwitch
+            etiqueta="Financiar con plan (cuotas con fecha y mora)"
+            ayuda={financiar ? 'Kredix crea las cuotas con su fecha y cobra la mora si se atrasa.' : 'Apagado: crédito simple, como a los clientes de la casa.'}
+            activo={financiar}
+            onChange={setFinanciar}
+          />
+          {financiar && (
+            <>
+              <div className={styles.dosCol}>
+                <Campo label="Número de cuotas" type="number" inputMode="numeric" min={1} max={cuotasMax} step={1}
+                  value={cuotas} onChange={e => setCuotas(e.target.value)} data-testid="kredix-plan-cuotas"
+                  hint={`De 1 a ${cuotasMax}.`} error={cuotasOk ? undefined : `De 1 a ${cuotasMax} cuotas.`} />
+                <Campo label="% de mora" type="number" inputMode="decimal" min={0} max={100} step="0.01"
+                  value={moraTxt} onChange={e => setMora(e.target.value)} data-testid="kredix-plan-mora"
+                  hint="Sugerido en Configuración; puedes cambiarlo." error={moraOk ? undefined : 'De 0 a 100.'} />
+              </div>
+              {frecuencia === '' ? (
+                <p className={styles.muted}>Elige la frecuencia de pago para ver las fechas de las cuotas.</p>
+              ) : vistaPrevia.length > 0 && (
+                <ol className={styles.cuotas} data-testid="kredix-plan-preview" aria-label="Vista previa de las cuotas">
+                  {vistaPrevia.map(c => (
+                    <li key={c.numero} className={styles.cuota} data-testid={`kredix-cuota-${c.numero}`}>
+                      <span className={styles.cuotaNumero}>Cuota {c.numero}</span>
+                      <span className={styles.cuotaFecha}><CalendarClock size={14} aria-hidden="true" /> {fechaCorta(c.vence)}</span>
+                      <span className={styles.cuotaMonto}>
+                        <span data-testid={`kredix-cuota-${c.numero}-usd`}>{fmtUsd(c.monto_usd)}</span>
+                        <span className={styles.resultadoMeta}>{fmtBs(c.monto_usd * rate)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {vistaPrevia.length > 0 && (
+                <p className={styles.muted} data-testid="kredix-plan-total">
+                  {vistaPrevia.length} cuota{vistaPrevia.length === 1 ? '' : 's'} · total financiado {fmtUsd(montoCreditoUsd)} · {fmtBs(montoCreditoUsd * rate)}. Vista previa: Kredix confirma las cuotas al registrar la venta.
+                </p>
+              )}
+            </>
+          )}
         </div>
       )}
       {usaCredito && montoCreditoUsd > 0 && (

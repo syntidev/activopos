@@ -21,7 +21,18 @@ export interface KredixSettings {
   /** payment_method_id (string) → método de Kredix con el que se registra la inicial/contado. */
   mapeo_metodos: Record<string, KredixMetodo>
   modalidad: KredixModalidad
+  /** % de mora que se precarga al encender «Financiar con plan» en el cobro (0–100, por defecto 0). El cajero lo puede cambiar. */
+  mora_sugerida: number
 }
+
+/** Plan de cuotas de una venta a Crédito Kredix (adenda v1.2). Ausente = crédito simple (clientes de la casa). */
+export interface KredixPlanCobro { numero_cuotas: number; porcentaje_mora: number }
+
+/** Cuota del plan: la que calcula la vista previa del cobro o la que devuelve Kredix en `plan.cuotas`. `vence` = YYYY-MM-DD. */
+export interface KredixCuota { numero: number; monto_usd: number; vence: string }
+
+/** Cuotas por defecto como máximo si Kredix no dice `plan.cuotas_max` (mismo tope que su formulario web). */
+export const KREDIX_CUOTAS_MAX = 36
 
 /** Cliente tal como lo devuelve Kredix (GET /clientes/buscar, GET /clientes/{id}, POST /clientes). */
 export interface KredixCliente {
@@ -48,13 +59,16 @@ export interface KredixReglas {
   /** Métodos con los que Kredix acepta la inicial: valida el mapeo de Configuración. */
   metodos_inicial: KredixMetodo[]
   plazos_por_monto: KredixReglaPlazo[]
+  /** Adenda v1.2: tope de cuotas del plan (1–36). */
+  plan: { cuotas_max: number }
 }
 
 /** Lo que el cobro manda al servidor de ActivoPOS (POST /api/sales y PATCH /api/sales/[id]/pay). */
 export interface KredixCobroInput {
   /** Cliente LOCAL de ActivoPOS (vinculado a Kredix, o con cédula/teléfono si Kredix no respondía). Obligatorio con una línea tildada o Crédito Kredix. */
   client_id?: number
-  credito?: { plazo_meses: number; frecuencia_pago: KredixFrecuencia; modalidad?: KredixModalidad }
+  /** `plan` (adenda v1.2): «Financiar con plan». Solo existe dentro de `credito`: nunca viaja con una venta de contado. */
+  credito?: { plazo_meses: number; frecuencia_pago: KredixFrecuencia; modalidad?: KredixModalidad; plan?: KredixPlanCobro }
   /**
    * Casilla «Lleva serial (garantía)» POR LÍNEA (contrato v1.1). `indice` = posición de la línea en la venta (orden de creación);
    * `product_id` la confirma. Un serial por unidad, en orden; '' = «lo cargo después en Kredix». Línea ausente = default del producto.
@@ -75,6 +89,8 @@ export interface KredixResultadoCobro {
 export interface KredixCobroContexto {
   configurado: boolean
   puede_credito: boolean
+  /** % de mora sugerido (Configuración › Integraciones › Kredix): se precarga al encender «Financiar con plan». */
+  mora_sugerida: number
   /** Productos del cobro cuyo default es «lleva serial» (Product.lleva_serial): su casilla nace tildada. */
   productos_serial: number[]
   cliente: KredixClienteLocal | null
@@ -108,4 +124,6 @@ export interface KredixEnvioFila {
   total_usd: number
   url: string | null
   created_at: string
+  /** Venta financiada con plan: cuotas pedidas y, si Kredix ya respondió, sus cuotas con fecha. null = crédito simple o contado. */
+  plan: { numero_cuotas: number; porcentaje_mora: number; cuotas: KredixCuota[] | null } | null
 }

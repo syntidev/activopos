@@ -6,7 +6,7 @@ import { businessDateKey } from '@/lib/business-day'
 import { kredixActivo } from './acceso'
 import { metodoKredix, puedeVenderCredito, referenciaVenta } from './config'
 import { reglasCredito, tramoPara } from './clientes'
-import { KREDIX_FRECUENCIAS, KREDIX_MODALIDADES, type KredixFrecuencia, type KredixModalidad, type KredixReglas, type KredixSettings } from '@/types/kredix'
+import { KREDIX_CUOTAS_MAX, KREDIX_FRECUENCIAS, KREDIX_MODALIDADES, type KredixFrecuencia, type KredixModalidad, type KredixPlanCobro, type KredixReglas, type KredixSettings } from '@/types/kredix'
 
 /**
  * Cobro con el puente Kredix (POST /api/sales status=paid, PATCH /api/sales/[id]/pay, POST /api/orders/[id]/cobrar).
@@ -19,6 +19,9 @@ import { KREDIX_FRECUENCIAS, KREDIX_MODALIDADES, type KredixFrecuencia, type Kre
  *  - Se envía a Kredix: Crédito Kredix, o alguna línea tildada, o alguna línea de un producto con default (aunque se destilde).
  *    Cliente obligatorio solo con Crédito Kredix o alguna línea tildada. Si solo hay líneas con default destildadas y el cobro no
  *    trae cliente, no se envía (Kredix exige cliente_id): queda declarado en el reporte del fix.
+ *  - «Financiar con plan» (adenda v1.2): `credito.plan = { numero_cuotas, porcentaje_mora }` → Kredix crea la compra FINANCIADA
+ *    (cuotas con fecha y mora). Apagado por defecto: sin plan = crédito simple, igual que v1.1. Solo existe dentro de `credito`
+ *    y solo con el método Crédito Kredix (con contado → 422 kredix_plan).
  *  - Nunca bloquea por Kredix caído: aquí solo se valida y se encola (outbox, misma transacción). El envío va fuera.
  */
 
@@ -28,6 +31,11 @@ export const kredixCobroSchema = z.strictObject({
     plazo_meses: z.number().int().min(1).max(60),
     frecuencia_pago: z.enum(KREDIX_FRECUENCIAS),
     modalidad: z.enum(KREDIX_MODALIDADES).optional(),
+    // Mismas reglas que el formulario web de Kredix (numero_cuotas_financiamiento 1–36, porcentaje_mora 0–100).
+    plan: z.strictObject({
+      numero_cuotas: z.number().int().min(1).max(KREDIX_CUOTAS_MAX),
+      porcentaje_mora: z.number().min(0).max(100),
+    }).optional(),
   }).optional(),
   lineas: z.array(z.strictObject({
     indice: z.number().int().min(0).max(499),
@@ -52,7 +60,7 @@ export interface KredixPlan {
   usaCredito: boolean
   kredixMethodIds: Set<number>
   client: { id: number; name: string; phone: string | null; cedula: string | null; kredix_cliente_id: number | null }
-  credito: { plazo_meses: number; frecuencia_pago: KredixFrecuencia; modalidad: KredixModalidad } | null
+  credito: { plazo_meses: number; frecuencia_pago: KredixFrecuencia; modalidad: KredixModalidad; plan?: KredixPlanCobro } | null
   /** Por línea (mismo orden que LineaCobro): casilla y seriales tal como los dejó el cajero (en mayúsculas). */
   lineas: { lleva: boolean; seriales: string[] }[]
   /** Productos que se tildaron sin tener el default: aprenden «lleva serial» en la transacción del cobro. */
@@ -110,6 +118,10 @@ export async function validarCobroKredix(
   })
 
   const usaCredito = metodosKredix.length > 0
+  // El plan de cuotas es del Crédito Kredix: con una venta de contado no existe (Kredix respondería 422 plan_invalido).
+  if (input?.credito?.plan && !usaCredito) {
+    throw new KredixCobroError(422, 'El plan de cuotas solo aplica a Crédito Kredix.', 'kredix_plan')
+  }
   const hayTildada = planLineas.some(l => l.lleva)
   const hayDefault = lineas.some(l => conDefault.has(l.product_id))
   if (!usaCredito && !hayTildada && !hayDefault) return null
@@ -142,12 +154,17 @@ export async function validarCobroKredix(
   }
 
   const reglas = usaCredito ? await reglasCredito(session.businessId).then(r => r.conectado || r.reglas.plazos_por_monto.length > 0 ? r.reglas : null) : null
+  const plan = usaCredito ? input?.credito?.plan : undefined
+  const tope = reglas?.plan.cuotas_max ?? KREDIX_CUOTAS_MAX
+  if (plan && plan.numero_cuotas > tope) {
+    throw new KredixCobroError(422, `Kredix permite hasta ${tope} cuotas.`, 'kredix_plan')
+  }
 
   return {
     settings, usaCredito,
     kredixMethodIds: new Set(metodosKredix.map(m => m.id)),
     client,
-    credito: usaCredito && input?.credito ? { ...input.credito, modalidad: input.credito.modalidad ?? settings.modalidad } : null,
+    credito: usaCredito && input?.credito ? { ...input.credito, modalidad: input.credito.modalidad ?? settings.modalidad, ...(plan ? { plan } : {}) } : null,
     lineas: planLineas,
     aprender: Array.from(new Set(lineas.filter((l, i) => planLineas[i].lleva && !conDefault.has(l.product_id)).map(l => l.product_id))),
     reglas,
@@ -243,7 +260,11 @@ export async function encolarVentaKredixTx(tx: Prisma.TransactionClient, busines
     tasa_cambio: v.rate,
     productos,
     ...(plan.usaCredito && plan.credito
-      ? { ...(inicial ? { inicial } : {}), plazo_meses: plan.credito.plazo_meses, frecuencia_pago: plan.credito.frecuencia_pago }
+      ? {
+          ...(inicial ? { inicial } : {}), plazo_meses: plan.credito.plazo_meses, frecuencia_pago: plan.credito.frecuencia_pago,
+          // Adenda v1.2: venta financiada. Kredix arma las cuotas desde `fecha` con frecuencia_pago; la inicial puede ser 0.
+          ...(plan.credito.plan ? { plan: { numero_cuotas: plan.credito.plan.numero_cuotas, porcentaje_mora: plan.credito.plan.porcentaje_mora } } : {}),
+        }
       : {}),
   }
 

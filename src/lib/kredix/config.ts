@@ -25,7 +25,7 @@ export function kredixCronSecret(): string | null {
   return s.length >= 16 ? s : null
 }
 
-const DEFAULTS: KredixSettings = { cajeros_credito: false, mapeo_metodos: {}, modalidad: 'divisa' }
+const DEFAULTS: KredixSettings = { cajeros_credito: false, mapeo_metodos: {}, modalidad: 'divisa', mora_sugerida: 0 }
 
 function esObjeto(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -42,7 +42,8 @@ export function readKredixSettings(settings: Prisma.JsonValue | null | undefined
   }
   const modalidad = typeof raw.modalidad === 'string' && (KREDIX_MODALIDADES as readonly string[]).includes(raw.modalidad)
     ? raw.modalidad as KredixSettings['modalidad'] : DEFAULTS.modalidad
-  return { cajeros_credito: raw.cajeros_credito === true, mapeo_metodos: mapeo, modalidad }
+  const mora = typeof raw.mora_sugerida === 'number' && Number.isFinite(raw.mora_sugerida) ? Math.min(100, Math.max(0, raw.mora_sugerida)) : DEFAULTS.mora_sugerida
+  return { cajeros_credito: raw.cajeros_credito === true, mapeo_metodos: mapeo, modalidad, mora_sugerida: mora }
 }
 
 /** Método de Kredix de un método de pago de ActivoPOS: el mapeo del dueño, si no, el que sugiere su tipo. */

@@ -6,7 +6,7 @@ import { readDescuentoDivisaVenta } from '@/lib/descuento-divisa-venta'
 import { marcaTicket } from '@/lib/marca-ticket'
 import { ticketQtyUnit } from '@/lib/printing/qty-unit'
 import { readOpinionSettings, rutaOpinionTicket } from '@/lib/opinion'
-import { serialesDelTicket } from '@/lib/kredix/ticket'
+import { planDelTicket, serialesDelTicket } from '@/lib/kredix/ticket'
 
 type RouteContext = { params: { id: string } }
 
@@ -81,6 +81,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     const dd = await readDescuentoDivisaVenta(session.businessId, sale.id)
     // Puente Kredix: estado del serial por línea (mismo dato que el ticket HTML; ActivoPOS no guarda el serial).
     const kredixSerial = await serialesDelTicket(session.businessId, sale.id)
+    const kredixPlan = await planDelTicket(session.businessId, sale.id)
     // Marca del negocio (lib/marca-ticket): la misma para la térmica, la imagen PNG y el ticket HTML.
     const marca = marcaTicket(business, session.businessId)
     const ticket: ThermalTicketData = {
@@ -140,6 +141,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
           }
         }),
         payments: sale.payments.map(p => ({ method: p.payment_method.name, amount_usd: Number(p.amount_usd), ...(p.payment_method.is_kredix ? { kredix: true } : {}) })),
+        ...(kredixPlan ? { kredix_plan: kredixPlan } : {}),
         table: sale.table_order ? { label: sale.table_order.table?.label ?? '', waiter_name: sale.table_order.waiter?.name ?? null } : null,
         tips:  sale.tips.map(t => ({ method: methodName.get(t.payment_method_id) ?? '', amount_usd: Number(t.amount_usd), amount_bs: Number(t.amount_bs) })),
         // QR de opinión (opcional por ajuste): la misma ruta para la térmica y el comprobante imagen.

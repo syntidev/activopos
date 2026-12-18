@@ -560,6 +560,93 @@ test('(k) crédito local de ActivoPOS con un Garmin y el puente encendido → bl
   await a.dispose()
 })
 
+/* ── Adenda v1.2: «Financiar con plan» (cuotas con fecha y mora) ── */
+
+const sumaCents = (xs: number[]): number => xs.reduce((a, x) => a + Math.round(x * 100), 0)
+const masDias = (fecha: string, dias: number): string => {
+  const [y, m, d] = fecha.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10)
+}
+
+test('(l) plan: crédito 6 cuotas mora 5 % → payload con plan y cuotas exactas; sin plan no viaja; con contado imposible; tope 36', async () => {
+  const a = await api()
+  // Con plan: 2 bicis ($600), inicial $50 en efectivo, $550 a Crédito Kredix en 6 cuotas quincenales con 5 % de mora.
+  const r = await a.post('/api/sales', { data: {
+    items: [{ product_id: biciId, quantity: 2, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', client_id: anaLocalId,
+    payments: [pago(efectivoId, 50), pago(kredixPmId, 550)],
+    kredix: { client_id: anaLocalId, credito: { plazo_meses: 3, frecuencia_pago: 'quincenal', plan: { numero_cuotas: 6, porcentaje_mora: 5 } } },
+  } })
+  expect(r.status(), await r.text()).toBe(201)
+  const j = await r.json() as { sale: { id: number }; kredix: { estado: string } }
+  expect(j.kredix.estado).toBe('enviado')
+  const ref = `ap:${bid}:sale:${j.sale.id}`
+  const v = sim.ventas.get(ref)!
+  expect(v.body).toMatchObject({ tipo: 'credito', plazo_meses: 3, frecuencia_pago: 'quincenal', plan: { numero_cuotas: 6, porcentaje_mora: 5 }, inicial: { monto_usd: 50 } })
+  // Kredix: 6 cuotas que suman EXACTO lo financiado (550), piso a centavos y la última absorbe; vence cada 15 días desde la fecha.
+  const cuotas = (v.respuesta.plan as { cuotas: { numero: number; monto_usd: number; vence: string }[] }).cuotas
+  expect(cuotas.map(c => c.monto_usd)).toEqual([91.66, 91.66, 91.66, 91.66, 91.66, 91.7])
+  expect(sumaCents(cuotas.map(c => c.monto_usd))).toBe(deudaKredix(v.body).deuda * 100)
+  expect(cuotas.map(c => c.vence)).toEqual([1, 2, 3, 4, 5, 6].map(n => masDias(String(v.body.fecha), 15 * n)))
+  // Recibo: térmico (ticket-data) y HTML con «Financiado por Kredix · 6 cuotas» y sus cuotas; ficha de la venta (Historial).
+  const t = await (await a.get(`/api/sales/${j.sale.id}/ticket-data`)).json() as { ticket: { sale: { kredix_plan?: { numero_cuotas: number; cuotas: { monto_usd: number }[] | null } } } }
+  expect(t.ticket.sale.kredix_plan?.numero_cuotas).toBe(6)
+  expect(t.ticket.sale.kredix_plan?.cuotas?.length).toBe(6)
+  const html = await (await a.get(`/api/sales/${j.sale.id}/ticket`)).text()
+  expect(html).toContain('Financiado por Kredix · 6 cuotas')
+  expect((html.match(/data-ticket-kredix-cuota/g) ?? []).length).toBe(6)
+  const ficha = await (await a.get(`/api/integraciones/kredix/ventas/${j.sale.id}`)).json() as { envios: { plan: { numero_cuotas: number; porcentaje_mora: number; cuotas: unknown[] | null } | null }[] }
+  expect(ficha.envios[0].plan).toMatchObject({ numero_cuotas: 6, porcentaje_mora: 5 })
+  expect(ficha.envios[0].plan?.cuotas).toHaveLength(6)
+
+  // Interruptor apagado → crédito simple: el payload NO lleva `plan` y el recibo no habla de cuotas.
+  const s = await a.post('/api/sales', { data: {
+    items: [{ product_id: biciId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', client_id: anaLocalId,
+    payments: [pago(kredixPmId, 300)], kredix: { client_id: anaLocalId, credito: { plazo_meses: 2, frecuencia_pago: 'mensual' } },
+  } })
+  expect(s.status(), await s.text()).toBe(201)
+  const simple = (await s.json() as { sale: { id: number } }).sale.id
+  expect('plan' in sim.ventas.get(`ap:${bid}:sale:${simple}`)!.body).toBe(false)
+  const ts = await (await a.get(`/api/sales/${simple}/ticket-data`)).json() as { ticket: { sale: { kredix_plan?: unknown } } }
+  expect(ts.ticket.sale.kredix_plan ?? null).toBeNull()
+
+  // Plan con una venta de contado (Garmin con serial, sin Crédito Kredix) → 422 y nada se cobra.
+  const ventasAntes = Number(one(`SELECT COUNT(*) FROM sales WHERE business_id=${bid}`))
+  const c = await a.post('/api/sales', { data: {
+    items: [{ product_id: garminId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv',
+    payments: [pago(zelleId, 449, 'ZZK-PLAN-CONTADO')],
+    kredix: { client_id: anaLocalId, credito: { plazo_meses: 2, frecuencia_pago: 'mensual', plan: { numero_cuotas: 3, porcentaje_mora: 5 } }, lineas: [{ indice: 0, product_id: garminId, lleva_serial: true, seriales: [''] }] },
+  } })
+  expect(c.status()).toBe(422)
+  expect((await c.json() as { code: string }).code).toBe('kredix_plan')
+  expect(Number(one(`SELECT COUNT(*) FROM sales WHERE business_id=${bid}`))).toBe(ventasAntes)
+
+  // Tope: 37 cuotas o mora > 100 → no pasa la validación (mismas reglas que el formulario de Kredix).
+  for (const plan of [{ numero_cuotas: 37, porcentaje_mora: 5 }, { numero_cuotas: 6, porcentaje_mora: 101 }, { numero_cuotas: 0, porcentaje_mora: 5 }]) {
+    const x = await a.post('/api/sales', { data: {
+      items: [{ product_id: biciId, quantity: 1, sale_mode: 'unit' }], status: 'paid', origin: 'pos', price_mode: 'bcv', client_id: anaLocalId,
+      payments: [pago(kredixPmId, 300)], kredix: { client_id: anaLocalId, credito: { plazo_meses: 2, frecuencia_pago: 'mensual', plan } },
+    } })
+    expect(x.status(), JSON.stringify(plan)).toBeGreaterThanOrEqual(400)
+    expect(x.status(), JSON.stringify(plan)).toBeLessThan(500)
+  }
+  expect(Number(one(`SELECT COUNT(*) FROM sales WHERE business_id=${bid}`))).toBe(ventasAntes)
+  await a.dispose()
+})
+
+test('(m) % de mora sugerido: se guarda en Configuración (0–100) y el cobro lo recibe', async () => {
+  const a = await api()
+  expect((await (await a.get(`/api/integraciones/kredix/cobro-contexto?product_ids=${biciId}`)).json() as { mora_sugerida: number }).mora_sugerida).toBe(0)
+  expect((await a.patch('/api/integraciones/kredix/config', { data: { mora_sugerida: 101 } })).status()).toBe(400)
+  expect((await a.patch('/api/integraciones/kredix/config', { data: { mora_sugerida: 7.5 } })).status()).toBe(200)
+  expect(sql(`SELECT JSON_EXTRACT(settings,'$.kredix.mora_sugerida') FROM businesses WHERE id=${bid}`)).toBe('7.5')
+  const c = await api('cashier')
+  expect((await (await c.get(`/api/integraciones/kredix/cobro-contexto?product_ids=${biciId}`)).json() as { mora_sugerida: number }).mora_sugerida).toBe(7.5)
+  // Reglas: cuotas_max de Kredix llega al cobro.
+  expect((await (await c.get('/api/integraciones/kredix/reglas')).json() as { reglas: { plan: { cuotas_max: number } } }).reglas.plan.cuotas_max).toBe(36)
+  expect((await a.patch('/api/integraciones/kredix/config', { data: { mora_sugerida: 0 } })).status()).toBe(200)
+  await c.dispose(); await a.dispose()
+})
+
 /* ── UI: cobro con Kredix (POS), seriales y bandeja. Capturas 1280 y 390 en tests/__capturas__/puente-kredix ── */
 
 async function abrirPos(browser: Browser, width: number, height: number): Promise<Page> {
@@ -708,5 +795,57 @@ for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
     await page.goto('/escritorio')
     await expect(page.getByTestId('kredix-aviso-escritorio')).toBeVisible({ timeout: 30_000 })
     await ctx.close()
+  })
+}
+
+for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
+  test(`UI ${vp.w}: «Financiar con plan» — mora sugerida de Configuración, vista previa exacta y recibo con 6 cuotas`, async ({ browser }) => {
+    // % de mora sugerido desde el control de Configuración (regla «nada solo por SQL»).
+    const page = await abrirPos(browser, vp.w, vp.h)
+    await page.goto('/configuracion?tab=kredix')
+    const mora = page.getByTestId('kredix-mora-sugerida')
+    await expect(mora).toBeVisible({ timeout: 30_000 })
+    await mora.fill('5')
+    await mora.blur()
+    await expect.poll(() => sql(`SELECT JSON_EXTRACT(settings,'$.kredix.mora_sugerida') FROM businesses WHERE id=${bid}`), { timeout: 10_000 }).toBe('5')
+
+    await page.goto('/pos')
+    await expect(page.getByPlaceholder('Buscar producto o código...').first()).toBeVisible({ timeout: 30_000 })
+    await agregar(page, 'ZZK Bicicleta Urbana')
+    await agregar(page, 'ZZK Bicicleta Urbana')
+    const dlg = await abrirCobro(page)
+    await dlg.getByRole('button', { name: 'Pago mixto' }).click()
+    await dlg.getByRole('button', { name: /Efectivo USD/ }).click()
+    await dlg.getByTestId(`mixto-monto-${efectivoId}`).fill('50')
+    await dlg.getByRole('button', { name: /Crédito Kredix/ }).click()
+    await dlg.getByTestId(`mixto-monto-${kredixPmId}`).fill('550')
+    await dlg.getByTestId('kredix-buscar').fill('Ana')
+    await dlg.getByTestId('kredix-elegir-500').click()
+    await expect(dlg.getByTestId('kredix-cliente-vinculado')).toContainText('Ana Pérez')
+    await dlg.getByTestId('kredix-frecuencia').selectOption('quincenal')
+    // Apagado por defecto (crédito simple).
+    const sw = dlg.getByTestId('kredix-plan').getByRole('button', { name: 'Financiar con plan (cuotas con fecha y mora)' })
+    await expect(sw).toHaveAttribute('aria-pressed', 'false')
+    await expect(dlg.getByTestId('kredix-plan-cuotas')).toHaveCount(0)
+    await sw.click()
+    await expect(dlg.getByTestId('kredix-plan-mora')).toHaveValue('5')
+    await dlg.getByTestId('kredix-plan-cuotas').fill('6')
+    const preview = dlg.getByTestId('kredix-plan-preview')
+    await expect(preview.locator('li')).toHaveCount(6)
+    const montos = await preview.locator('[data-testid$="-usd"]').allInnerTexts()
+    const cents = montos.reduce((acc, t) => acc + Math.round(Number(t.replace(/[^\d,]/g, '').replace(',', '.')) * 100), 0)
+    expect(cents).toBe(55000)
+    await expect(dlg.getByTestId('kredix-cuota-6-usd')).toHaveText('$91,70')
+    await dlg.getByTestId('kredix-plan').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: path.join(CAPTURAS, `cobro-plan-${vp.w}.png`), fullPage: false })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+    await dlg.getByRole('button', { name: 'Confirmar Venta' }).click()
+    await expect(page.getByTestId('success-kredix')).toContainText('Registrado en Kredix', { timeout: 20_000 })
+    const id = one(`SELECT e.sale_id FROM kredix_envios e JOIN sales s ON s.id=e.sale_id WHERE s.business_id=${bid} AND e.tipo='venta' ORDER BY e.id DESC LIMIT 1`)
+    expect(sim.ventas.get(`ap:${bid}:sale:${id}`)!.body).toMatchObject({ tipo: 'credito', frecuencia_pago: 'quincenal', plan: { numero_cuotas: 6, porcentaje_mora: 5 }, inicial: { monto_usd: 50 } })
+    const html = await (await page.request.get(`/api/sales/${id}/ticket`)).text()
+    expect(html).toContain('Financiado por Kredix · 6 cuotas')
+    await page.context().close()
+    sql(`UPDATE businesses SET settings=JSON_SET(settings,'$.kredix.mora_sugerida',0) WHERE id=${bid}`)
   })
 }

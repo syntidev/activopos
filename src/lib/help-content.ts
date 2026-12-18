@@ -1107,6 +1107,14 @@ export const helpContent = {
         a: 'No. El mesero toma pedidos, marcha y pide la cuenta. Cobrar, descontar, cambiar precios y anular lo marchado es de la caja.',
       },
       {
+        q: '¿Dónde salgo o cambio de usuario en la tableta?',
+        a: 'Arriba a la derecha, en la barra azul: «Salir» (en la tableta del local dice «Cambiar de usuario»). En la tableta vertical es el ícono de la puerta.',
+      },
+      {
+        q: '¿Dónde están todas las categorías?',
+        a: 'Van en una sola fila: deslízala con el dedo o toca la flecha del borde. «Favoritos» y «Todo» siempre están al inicio. Mientras escribes en el buscador con el teclado abierto, la fila se esconde para dejarle espacio a los resultados.',
+      },
+      {
         q: '¿Es lo mismo que el Mesonero del módulo Restaurante?',
         a: `No. El Mesonero trabaja el Salón con plano de mesas del módulo Restaurante (${ROLES_INFO.waiter.entra}). El Mesero (tableta) trabaja sobre las cuentas del Modo Caja en /mesero, sin módulo aparte.`,
       },

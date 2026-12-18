@@ -1,8 +1,9 @@
 /* ============================================================
    Servicio inteligente: la tarjeta del asistente (tips) y checklist de rituales de la cuenta.
-   La tarjeta flota en la esquina inferior izquierda de la COLUMNA DE PRODUCTOS (las coordenadas repiten el armazón de
-   Mesero.module.css y ModoCaja.module.css): nunca cae sobre Cobrar, Marchar ni la cuenta. En el teléfono va arriba, bajo la
-   barra navy (abajo están Marchar y la barra de pestañas). El ancla no captura toques: solo la tarjeta.
+   Modo Caja y POS: flota en la esquina inferior izquierda de la COLUMNA DE PRODUCTOS (las coordenadas repiten el armazón de
+   ModoCaja.module.css): nunca cae sobre Cobrar. En el teléfono del Modo Caja va arriba, bajo la barra navy. Modo mesero: NO
+   flota; es una franja en el flujo (.enMeseroPanel): en la tableta, en la columna de la cuenta arriba del total; en el
+   teléfono, en la vista abierta (en la tableta real tapaba categorías y productos). El ancla flotante no captura toques.
    Todo valor visual sale de tokens.css (--antonio-*, --servicio-*, --pos-*).
    ============================================================ */
 
@@ -14,12 +15,6 @@
   max-width: var(--antonio-w);
 }
 
-/* Modo mesero ≥1024: Cuentas · Productos · Cuenta. */
-.enMesero {
-  left: calc(var(--space-3) * 3 + var(--mesero-col-lista));
-  bottom: calc(var(--space-3) + var(--antonio-sep));
-  width: min(var(--antonio-w), calc(100% - var(--mesero-col-lista) - var(--mesero-col-cuenta) - var(--space-3) * 6));
-}
 /* Modo Caja ≥1280: Cuentas de hoy · Productos · Cuenta (misma clamp que la columna de cuentas). */
 .enCaja {
   left: calc(var(--space-4) * 2 + var(--space-3) + clamp(var(--pos-col-cuentas-min), 20vw, var(--pos-col-cuentas)));
@@ -29,9 +24,6 @@
 /* Tableta: Productos · Cuenta (la lista desliza). */
 @media (max-width: 1279px) {
   .enCaja { left: calc(var(--space-3) * 2); bottom: calc(var(--space-3) + var(--antonio-sep)); width: min(var(--antonio-w), calc(100% - var(--pos-col-cuenta-tab) - var(--space-3) * 5)); }
-}
-@media (max-width: 1023px) {
-  .enMesero { left: calc(var(--space-3) * 2); width: min(var(--antonio-w), calc(100% - var(--pos-col-cuenta-tab) - var(--space-3) * 5)); }
 }
 /* POS clásico (tienda): esquina inferior de la columna de productos (.leftArea es relativa). El ticket con Cobrar es otra
    columna; en el teléfono la tarjeta queda POR ENCIMA de la barra inferior de Cobrar, nunca encima de ella. */
@@ -59,9 +51,52 @@
 .enVista { position: static; width: 100%; }
 .enVista .tarjeta { animation: none; }
 
+/* Modo mesero en la tableta: franja en el flujo de la columna de la cuenta (arriba del total) o, en vertical sin cuenta
+   abierta, al pie de la columna de productos. Nunca encima de nada: lo que ocupa lo cede la lista. Sin tip no ocupa nada. */
+.enMeseroPanel {
+  position: static;
+  flex: 0 0 auto;
+  max-width: none;
+  width: 100%;
+  pointer-events: auto;
+}
+.enMeseroPanel:empty { display: none; }
+/* Una franja tintada, no una tarjeta dentro de la tarjeta de la columna. Avatar a la izquierda de nombre y acción. */
+.enMeseroPanel .tarjeta {
+  grid-template-columns: var(--antonio-avatar) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-3) var(--space-4);
+  border-radius: 0;
+  border-top: var(--border-width-thin) solid var(--pos-col-head-line);
+  background: var(--pos-navy-soft);
+  box-shadow: none;
+}
+.enMeseroPanel .cabeza { display: contents; }
+.enMeseroPanel .avatar { grid-row: 1 / span 2; align-self: start; margin-top: var(--space-1); }
+.enMeseroPanel .contexto { display: none; }
+.enMeseroPanel .accion { grid-column: 2 / -1; font-size: var(--text-base); }
+.enMeseroPanel .sugerencia,
+.enMeseroPanel .acciones { grid-column: 1 / -1; }
+.enMeseroPanel .acciones { margin-top: var(--space-1); }
+/* Columna ancha (la cuenta en horizontal, ≥ 360 px): dos filas como una tabla. Arriba quién y para qué mesa con Apagar y
+   Cerrar; abajo la acción con Hecho y Ahora no. Sin avatar: la franja cede ~40 px más a la lista de platos. */
+@container (min-width: 360px) {
+  .enMeseroPanel .tarjeta { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 var(--space-2); padding: var(--space-1) var(--space-2) var(--space-2) var(--space-4); }
+  .enMeseroPanel .avatar { display: none; }
+  .enMeseroPanel .cabeza .icono { justify-self: end; }
+  .enMeseroPanel .accion { grid-column: 1; grid-row: 2; align-self: center; }
+  .enMeseroPanel .acciones { display: contents; }
+  .enMeseroPanel .sugerencia { grid-row: 3; margin-top: var(--space-2); }
+}
+/* Teclado abierto (poca altura) y escribiendo en el buscador: la franja se aparta y vuelve sola al cerrar el teclado. */
+@media (max-height: 520px) {
+  :global(body:has(input[type='search']:focus)) .enMeseroPanel { display: none; }
+}
+
 /* Teléfono: arriba, bajo la barra navy, a lo ancho. */
 @media (max-width: 767px) {
-  .enMesero, .enCaja {
+  .enCaja {
     left: var(--space-2);
     right: var(--space-2);
     top: calc(var(--pos-topbar-h) + var(--space-2));
@@ -162,8 +197,8 @@
   cursor: pointer;
 }
 .checkCabeza:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-navy-ring); outline-offset: calc(var(--ctl-focus-width) * -1); }
-.checkCuenta { margin-left: auto; color: var(--text-secondary); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
-.checkToca { color: var(--servicio-ahora); font-weight: var(--weight-bold); }
+.checkCuenta { margin-left: auto; color: var(--text-secondary); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.checkToca { color: var(--servicio-ahora); font-weight: var(--weight-bold); white-space: nowrap; }
 .chevron { transition: transform var(--duration-normal) var(--pos-ease-out); color: var(--text-secondary); }
 .checkCabeza[aria-expanded='true'] .chevron { transform: rotate(180deg); }
 

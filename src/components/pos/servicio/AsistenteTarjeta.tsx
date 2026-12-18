@@ -18,9 +18,10 @@ interface AsistenteTarjetaProps {
   rate:      number
   /** Modo de precio de la cuenta (BCV / Divisa): el precio sugerido es el mismo que tendrá la línea. */
   mode:      PriceMode
-  /** Dónde flota: sobre la columna de productos del Modo mesero, del Modo Caja o del POS clásico, o en la esquina de Pedidos
-   *  (nunca sobre Cobrar ni Marchar). 'vista' = la muestra de Configuración: en su lugar, sin animación y sin acciones. */
-  donde:     'mesero' | 'caja' | 'pos' | 'pedidos' | 'vista'
+  /** Dónde va: sobre la columna de productos del Modo Caja o del POS clásico, o en la esquina de Pedidos (nunca sobre Cobrar
+   *  ni Marchar). 'mesero-panel' = Modo mesero: franja en el flujo (en la tableta, columna de la cuenta arriba del total;
+   *  en el teléfono, la vista abierta), nunca encima de productos ni categorías. 'vista' = la muestra de Configuración: en su lugar, sin animación y sin acciones. */
+  donde:     'mesero-panel' | 'caja' | 'pos' | 'pedidos' | 'vista'
   onHecho:   (tip: Tip) => void
   onAhoraNo: (tip: Tip) => void
   /** Suma el producto sugerido a la cuenta (la misma acción que tocar su tarjeta). Sin él no hay botón "Agregar". */
@@ -32,7 +33,9 @@ interface AsistenteTarjetaProps {
 /** `inert` (aún sin tipo en React 18): la muestra no recibe foco ni toques. */
 const inerte = (el: HTMLDivElement | null): void => { el?.setAttribute('inert', '') }
 
-const ANCLA: Record<AsistenteTarjetaProps['donde'], string> = { mesero: a.enMesero, caja: a.enCaja, pos: a.enPos, pedidos: a.enPedidos, vista: a.enVista }
+const ANCLA: Record<AsistenteTarjetaProps['donde'], string> = {
+  'mesero-panel': a.enMeseroPanel, caja: a.enCaja, pos: a.enPos, pedidos: a.enPedidos, vista: a.enVista,
+}
 
 /**
  * La tarjeta del asistente (tips de servicio). Discreta, en la esquina inferior de la columna de productos (en el teléfono,

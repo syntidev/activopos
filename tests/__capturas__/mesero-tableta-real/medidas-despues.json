@@ -1,0 +1,90 @@
+{
+  "mesero": [
+    {
+      "viewport": "1280x630",
+      "desborde": 0,
+      "filasProductos": 3,
+      "filasCategorias": 1,
+      "marcharLibre": true,
+      "asistenteTapa": false,
+      "barrasArriba": 68
+    },
+    {
+      "viewport": "1280x300",
+      "desborde": 0,
+      "filasProductos": 1,
+      "filasCategorias": -1,
+      "marcharLibre": true,
+      "asistenteTapa": false,
+      "barrasArriba": 56
+    },
+    {
+      "viewport": "800x1150",
+      "desborde": 0,
+      "filasProductos": 7,
+      "filasCategorias": 1,
+      "marcharLibre": true,
+      "asistenteTapa": false,
+      "barrasArriba": 68
+    },
+    {
+      "viewport": "800x700",
+      "desborde": 0,
+      "filasProductos": 4,
+      "filasCategorias": -1,
+      "marcharLibre": true,
+      "asistenteTapa": false,
+      "barrasArriba": 68
+    },
+    {
+      "viewport": "1194x834",
+      "desborde": 0,
+      "filasProductos": 4,
+      "filasCategorias": 1,
+      "marcharLibre": true,
+      "asistenteTapa": false,
+      "barrasArriba": 68
+    },
+    {
+      "viewport": "390x844",
+      "desborde": 0,
+      "filasProductos": 4,
+      "filasCategorias": 1,
+      "marcharLibre": true,
+      "asistenteTapa": false,
+      "barrasArriba": 64
+    }
+  ],
+  "login": [
+    {
+      "viewport": "1280x630",
+      "correoEntrar": true,
+      "tabletaEntrar": true,
+      "desborde": 0
+    },
+    {
+      "viewport": "800x1150",
+      "correoEntrar": true,
+      "tabletaEntrar": true,
+      "desborde": 0
+    },
+    {
+      "viewport": "800x700",
+      "correoEntrar": true,
+      "tabletaEntrar": true,
+      "desborde": 0
+    },
+    {
+      "viewport": "1194x834",
+      "correoEntrar": true,
+      "tabletaEntrar": true,
+      "desborde": 0
+    },
+    {
+      "viewport": "390x844",
+      "correoEntrar": true,
+      "tabletaEntrar": true,
+      "desborde": 0
+    }
+  ]
+}

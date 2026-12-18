@@ -477,8 +477,47 @@
 .extraBoton:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-navy-ring); outline-offset: var(--ctl-focus-offset); }
 .extraPrecio { font-weight: var(--weight-extrabold); color: var(--pos-cobro-text); font-variant-numeric: tabular-nums; }
 
-.categorias { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.categorias .chip { white-space: nowrap; }
+/* Categorías: UNA fila deslizable en TODOS los anchos (tableta real ≥ 1280: 18 categorías en 7 filas tapaban la grilla).
+   El marco sangra hasta los bordes de la columna; las flechas (degradado + círculo) avisan que hay más y deslizan. */
+.categoriasMarco { position: relative; margin: 0 calc(var(--space-5) * -1); }
+.categorias {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--space-5);
+  scrollbar-width: none;
+  padding: 0 var(--space-5);
+}
+.categorias::-webkit-scrollbar { display: none; }
+.categorias .chip { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+.categoriasFlecha {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--pos-cat-flecha-w);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border: 0;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.categoriasFlechaDer { right: 0; justify-content: flex-end; background: linear-gradient(to right, transparent, var(--pos-cat-fade) 55%); }
+.categoriasFlechaIzq { left: 0; justify-content: flex-start; background: linear-gradient(to left, transparent, var(--pos-cat-fade) 55%); }
+.categoriasFlechaIcono {
+  display: grid;
+  place-items: center;
+  width: var(--pos-cat-flecha-icono);
+  height: var(--pos-cat-flecha-icono);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  box-shadow: var(--pos-fila-shadow);
+  transition: transform var(--duration-fast) var(--pos-ease-out);
+}
+.categoriasFlecha:active .categoriasFlechaIcono { transform: scale(0.92); }
 
 .grilla {
   display: grid;
@@ -811,23 +850,22 @@
 @media (max-width: 1279px) {
   .negocio, .tecla { display: none; }
 }
-/* Tableta y teléfono: las categorías van en UNA fila deslizable. Envueltas en varias filas se comían la columna y la grilla
-   de productos quedaba sin alto (Café, 18 categorías: /mesero inoperable en 390 y 820). */
-@media (max-width: 1279px) {
-  .categorias {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-    margin: 0 calc(var(--space-5) * -1);
-    padding: 0 var(--space-5);
-  }
-  .categorias::-webkit-scrollbar { display: none; }
-  .categorias .chip { flex: 0 0 auto; scroll-snap-align: start; }
-}
 @media (max-width: 767px) {
-  .categorias { margin: 0 calc(var(--space-4) * -1); padding: 0 var(--space-4); }
+  .categoriasMarco { margin: 0 calc(var(--space-4) * -1); }
+  .categorias { padding: 0 var(--space-4); scroll-padding-inline: var(--space-4); }
+}
+/* Poca altura (teclado abierto en la tableta): el buscador manda. Sin título, sin pista, y mientras se escribe sin categorías:
+   los resultados se quedan con todo el alto que queda. */
+@media (max-height: 520px) {
+  .productosCabecera { padding-top: var(--space-2); padding-bottom: var(--space-2); gap: var(--space-2); }
+  .productosCabecera .columnaTitulo { display: none; }
+  .buscadorGrande:focus-within ~ .categoriasMarco { display: none; }
+  .pista { display: none; }
+}
+/* Altura media (tableta horizontal con las barras de Chrome ~630 px, o vertical con el teclado ~700 px): la pista cede su
+   franja a la grilla. */
+@media (max-height: 760px) {
+  .pista { display: none; }
 }
 @media (max-width: 1023px) {
   .ocultableMovil { display: none; }
@@ -896,7 +934,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fila, .tarjeta, .chip, .modo, .extraBoton, .cuentas { transition: none; }
+  .fila, .tarjeta, .chip, .modo, .extraBoton, .cuentas, .categoriasFlechaIcono { transition: none; }
   .lineaEntra, .menu, .avisoAgregado, .nuevaForm { animation: none; }
   .fila[data-nueva='1'] { animation: none; box-shadow: 0 0 0 var(--ctl-focus-width) var(--pos-navy-ring); }
   .spinner { animation-duration: 2s; }

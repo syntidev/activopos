@@ -1,8 +1,8 @@
 'use client'
 
-import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Search, Star } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, Star } from 'lucide-react'
 import { Input } from '@/components/ui'
 import { plano } from '@/lib/catalog-deportes'
 import { esExtra } from '@/lib/pos-modo-cuentas'
@@ -31,6 +31,10 @@ interface ProductosCajaProps {
 }
 
 const FAVORITOS = '__favoritos__'
+/** Margen (px) para decidir que la fila de categorías ya llegó a un borde (redondeo del scroll en tabletas). */
+const BORDE_PX = 4
+/** Cuánto avanza la flecha: casi una fila completa, dejando ver el último chip para no perder el hilo. */
+const PASO_FILA = 0.8
 const DEBOUNCE_MS = 160
 /** Palabra de la búsqueda que nombra un extra: 3 letras o más ("huevo", "queso"). */
 const MIN_PALABRA_EXTRA = 3
@@ -58,6 +62,10 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
   const [buscando, setBuscando] = useState(false)
   const [categoria, setCategoria] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Categorías en UNA fila deslizable (todos los anchos): las flechas con degradado dicen que hay más a un lado.
+  const filaRef = useRef<HTMLDivElement | null>(null)
+  const [masIzq, setMasIzq] = useState(false)
+  const [masDer, setMasDer] = useState(false)
   const favoritos = usePosFavoritos()
   const fijar = useFijarFavorito(puedeFijar)
 
@@ -99,6 +107,28 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
     todos.forEach(p => { if (p.category_name) set.add(p.category_name) })
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'))
   }, [todos])
+
+  const medirFila = useCallback((): void => {
+    const el = filaRef.current
+    if (!el) { setMasIzq(false); setMasDer(false); return }
+    setMasIzq(el.scrollLeft > BORDE_PX)
+    setMasDer(el.scrollLeft + el.clientWidth < el.scrollWidth - BORDE_PX)
+  }, [])
+  const hayFila = !q.trim()
+  useEffect(() => {
+    const el = filaRef.current
+    medirFila()
+    if (!el) return
+    const ro = new ResizeObserver(medirFila)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [medirFila, hayFila, categorias.length])
+  const deslizar = (sentido: 1 | -1): void => {
+    const el = filaRef.current
+    if (!el) return
+    const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollBy({ left: sentido * el.clientWidth * PASO_FILA, behavior: suave ? 'smooth' : 'auto' })
+  }
 
   // Chip inicial: "Favoritos" si tiene productos; si no, todo el menú.
   const categoriaEfectiva = categoria ?? (favoritosLista.length > 0 ? FAVORITOS : '')
@@ -174,18 +204,32 @@ export const ProductosCaja = forwardRef<HTMLInputElement, ProductosCajaProps>(fu
             </div>
           </div>
         )}
-        {!q.trim() && (
-          <div className={s.categorias} role="group" aria-label="Categorías">
-            {/* ui-ok: chip de categoría conmutable */}
-            <button type="button" className={s.chip} aria-pressed={categoriaEfectiva === FAVORITOS} onClick={() => setCategoria(FAVORITOS)} data-testid="chip-favoritos">
-              <Star size={16} aria-hidden="true" />Favoritos
-            </button>
-            {/* ui-ok: chip de categoría conmutable */}
-            <button type="button" className={s.chip} aria-pressed={categoriaEfectiva === ''} onClick={() => setCategoria('')}>Todo</button>
-            {categorias.map(c => (
-              // ui-ok: chip de categoría conmutable
-              <button key={c} type="button" className={s.chip} aria-pressed={categoriaEfectiva === c} onClick={() => setCategoria(c)}>{c}</button>
-            ))}
+        {hayFila && (
+          <div className={s.categoriasMarco}>
+            <div className={s.categorias} role="group" aria-label="Categorías" ref={filaRef} onScroll={medirFila}>
+              {/* ui-ok: chip de categoría conmutable */}
+              <button type="button" className={s.chip} aria-pressed={categoriaEfectiva === FAVORITOS} onClick={() => setCategoria(FAVORITOS)} data-testid="chip-favoritos">
+                <Star size={16} aria-hidden="true" />Favoritos
+              </button>
+              {/* ui-ok: chip de categoría conmutable */}
+              <button type="button" className={s.chip} aria-pressed={categoriaEfectiva === ''} onClick={() => setCategoria('')}>Todo</button>
+              {categorias.map(c => (
+                // ui-ok: chip de categoría conmutable
+                <button key={c} type="button" className={s.chip} aria-pressed={categoriaEfectiva === c} onClick={() => setCategoria(c)}>{c}</button>
+              ))}
+            </div>
+            {masIzq && (
+              // ui-ok: flecha de la fila de categorías (degradado + círculo), zona táctil de 56 × 44
+              <button type="button" className={`${s.categoriasFlecha} ${s.categoriasFlechaIzq}`} onClick={() => deslizar(-1)} aria-label="Ver categorías anteriores" tabIndex={-1} data-testid="categorias-menos">
+                <span className={s.categoriasFlechaIcono}><ChevronLeft size={18} aria-hidden="true" /></span>
+              </button>
+            )}
+            {masDer && (
+              // ui-ok: flecha de la fila de categorías (degradado + círculo), zona táctil de 56 × 44
+              <button type="button" className={`${s.categoriasFlecha} ${s.categoriasFlechaDer}`} onClick={() => deslizar(1)} aria-label="Ver más categorías" tabIndex={-1} data-testid="categorias-mas">
+                <span className={s.categoriasFlechaIcono}><ChevronRight size={18} aria-hidden="true" /></span>
+              </button>
+            )}
           </div>
         )}
       </div>

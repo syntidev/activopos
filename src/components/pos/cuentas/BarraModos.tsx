@@ -87,7 +87,7 @@ export function BarraModos({ kdsActivo, rate, onCaja, inicio, fin, suelta }: Bar
   )
 
   return (
-    <header className={`${s.barra}${suelta ? ` ${s.barraSuelta}` : ''}`} data-testid="barra-modos">
+    <header className={`${s.barra}${suelta ? ` ${s.barraSuelta}` : ''}`} data-testid="barra-modos" data-aviso-barra>
       {inicio}
       <nav className={s.modos} aria-label="Modos">
         {pestana('caja', '/pos', <Wallet size={16} aria-hidden="true" />, 'Caja', 'F1')}

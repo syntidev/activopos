@@ -302,8 +302,10 @@ for (const v of VIEWPORTS) {
         if (!v.teclado) expect(m.filasCategorias, 'categorías en una sola fila').toBe(1)
         else expect(await page.locator('[role="group"][aria-label="Categorías"]').isVisible(), 'con el teclado abierto las categorías se esconden').toBe(false)
         expect(m.marcharLibre, 'Marchar visible y tocable').toBe(true)
-        expect(m.asistenteTapa, 'el asistente no tapa productos ni categorías').not.toBe(true)
-        if (v.width >= 768) expect(m.asistenteTapa, 'el asistente se ve en la tableta').toBe(false)
+        // Desde 2026-12-18 (aviso animado) el asistente flota arriba a la derecha y su regla es no tapar Marchar, Pedir la
+        // cuenta, el total ni el buscador (tests/asistente-aviso.spec.ts); con el teclado abierto queda solo la píldora.
+        if (v.height <= 520) await expect(page.getByTestId('antonio-pildora'), 'con poca altura, solo la píldora').toBeVisible()
+        else if (v.width >= 768) await expect(page.getByTestId('antonio').or(page.getByTestId('antonio-pildora')), 'el asistente se ve en la tableta').toBeVisible()
       }
     } finally {
       await ctx.close()

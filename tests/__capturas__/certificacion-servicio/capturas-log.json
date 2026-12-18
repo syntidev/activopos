@@ -1,5 +1,140 @@
 [
   {
+    "pantalla": "config-servicio",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "config-servicio",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "config-servicio",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "config-opinion",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "config-opinion",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "config-opinion",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "escritorio-avisos",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "escritorio-avisos",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "escritorio-avisos",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-equipo",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-equipo",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-equipo",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-venta-sugerida",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-venta-sugerida",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-venta-sugerida",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-opiniones",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-opiniones",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "reportes-opiniones",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "opina-token",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "opina-token",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "opina-token",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "mesero-tarjeta",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "mesero-tarjeta",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "mesero-tarjeta",
+    "vista": "390",
+    "ok": true
+  },
+  {
+    "pantalla": "mi-turno",
+    "vista": "1440",
+    "ok": true
+  },
+  {
+    "pantalla": "mi-turno",
+    "vista": "1280",
+    "ok": true
+  },
+  {
+    "pantalla": "mi-turno",
+    "vista": "390",
+    "ok": true
+  },
+  {
     "pantalla": "modo-caja-tarjeta",
     "vista": "1440",
     "ok": true

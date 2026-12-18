@@ -1331,7 +1331,7 @@ export const helpContent = {
     steps: [
       {
         title: 'Qué es el asistente',
-        body:  'Un asistente que, en el Modo mesero y en el Modo Caja, te recuerda con una tarjeta pequeña lo que toca en cada mesa: saludar, llevar agua y servilletas, las salsas al marchar, preguntar cómo está todo, ofrecer el postre, limpiar la mesa y despedir. También sale en el POS de siempre (tienda) y en Pedidos (pedidos web). Sale una tarjeta a la vez y nunca tapa Cobrar ni Marchar.',
+        body:  'Un asistente que, en el Modo mesero y en el Modo Caja, te recuerda con un aviso lo que toca en cada mesa: saludar, llevar agua y servilletas, las salsas al marchar, preguntar cómo está todo, ofrecer el postre, limpiar la mesa y despedir. También sale en el POS de siempre (tienda) y en Pedidos (pedidos web). El aviso entra arriba a la derecha con un borde naranja que brilla al llegar; sale uno a la vez y nunca tapa Cobrar, Marchar, Pedir la cuenta, el buscador ni el total. Si no lo tocas en unos 12 segundos se recoge en una pastilla naranja con la campana: tócala y vuelve a abrirse. Con el teclado abierto solo se ve la pastilla.',
       },
       {
         title: 'Encenderlo',

@@ -220,12 +220,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
     if (ok) toast(pide ? `${actual?.etiqueta ?? 'La cuenta'}: la caja ya la ve para cobrar` : 'Listo: ya no pide la cuenta', 'success')
   }
 
-  /** Dónde va el asistente, siempre en el flujo (nunca flota encima de productos ni categorías): en la tableta, en la columna
-   *  de la cuenta, arriba del total (o al pie de los productos en vertical sin cuenta abierta, porque esa columna no se
-   *  muestra); en el teléfono, en la vista que esté a la vista. Un solo lugar a la vez: nunca dos tarjetas. */
-  const lugarAsistente: 'lista' | 'cuenta' | 'productos' = telefono
-    ? (vista === 'cuentas' ? 'lista' : vista)
-    : actual || !vertical ? 'cuenta' : 'productos'
+  /** El aviso del asistente: uno solo, flotante arriba a la derecha (nunca tapa Marchar, Pedir la cuenta, el buscador ni el total). */
   const asistente = (
     <AsistenteSeguro>
       <AsistenteTarjeta
@@ -233,7 +228,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
         asistente={servicio.asistente}
         rate={rate}
         mode={ticket.price_mode}
-        donde="mesero-panel"
+        donde="mesero"
         onHecho={servicio.hecho}
         onAhoraNo={servicio.ahoraNo}
         onApagar={() => { void servicio.preferencia(false) }}
@@ -261,7 +256,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
       aria-busy={ocupado}
     >
       {/* Rol mesero: es la ÚNICA barra de la pantalla (el shell no pinta la suya), así que es el banner de la página. */}
-      <header className={m.barra} role={salida ? 'banner' : undefined}>
+      <header className={m.barra} role={salida ? 'banner' : undefined} data-aviso-barra>
         {/* ui-ok: abre el panel de cuentas en tableta vertical (contador) */}
         <button type="button" className={m.botonCuentas} onClick={() => setDrawer(d => !d)} aria-expanded={drawer} aria-controls="mesero-cuentas" data-testid="mesero-boton-cuentas">
           <LayoutList size={18} aria-hidden="true" /> Cuentas
@@ -332,12 +327,10 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               />
             ) : null}
           />
-          {lugarAsistente === 'lista' && asistente}
         </section>
 
         <section className={`${s.columna} ${m.productos}`} aria-label="Productos">
           <ProductosCaja ref={buscarRef} rate={rate} mode={ticket.price_mode} puedeFijar={false} onProducto={onProducto} onExtra={onExtra} grillaClassName={m.grilla} />
-          {lugarAsistente === 'productos' && asistente}
         </section>
 
         <section className={`${s.columna} ${m.cuentaCol}`} aria-label="Cuenta abierta" data-testid="mesero-panel-cuenta">
@@ -359,7 +352,6 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               onPedirCuenta={pide => { void pedirCuenta(pide) }}
               ocupado={ocupado}
               servicio={<ChecklistServicio items={servicio.checklist} onMarcar={i => servicio.marcar(i.ritual)} />}
-              asistente={lugarAsistente === 'cuenta' ? asistente : null}
             />
           ) : (
             <div className={m.sinCuenta}>
@@ -368,9 +360,10 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               <span>Las cuentas que abras aquí aparecen solas en la caja. La cajera cobra.</span>
             </div>
           )}
-          {!(actual && cuentasApi.ticket) && lugarAsistente === 'cuenta' && asistente}
         </section>
       </div>
+
+      {asistente}
 
       {/* ui-ok: cortina que cierra el panel deslizable (tableta vertical) */}
       <button type="button" className={m.cortina} aria-label="Cerrar cuentas" tabIndex={-1} onClick={() => { setDrawer(false); setCreando(false) }} />

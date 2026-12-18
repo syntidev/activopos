@@ -5,6 +5,7 @@ import { formatBs, formatUsd } from '@/lib/restaurante'
 import { netSalesByAttendant, REALIZED_SALE_STATUSES } from '@/lib/sales-returns'
 import { cobradoDeSugerencias } from './generado'
 import { readServicioAjustes } from './momentos'
+import { leerAjustes, tiposDeCategoria } from './server'
 import type { ServicioAjustes } from './momentos'
 import { diasDeSemana, etiquetaSemana, lunesSemanaPasada } from './semana'
 import type { MetricasPersona, ReconocimientoDTO } from '@/types/servicio'
@@ -12,13 +13,18 @@ import type { MetricasPersona, ReconocimientoDTO } from '@/types/servicio'
 /**
  * Estímulo al equipo (servicio F4) — lado servidor. TODO sale de datos internos del negocio:
  *   servicio_checks (rituales), servicio_sugerencias (venta sugerida), customer_feedback (opinión PRIVADA, por atendio_id
- *   copiado de la venta: el cliente nunca nombra a nadie) y sales (mesas y ticket, vía sales-returns.ts).
+ *   copiado de la venta: el cliente nunca nombra a nadie) y sales (mesas, ticket y lo vendido, vía sales-returns.ts).
  * PROHIBIDO aquí: reseñas de Google, enlaces o clics a Google, o cualquier dato en que el cliente nombre al mesero
  * (política de reseñas de Google: sin cuotas ni premios por reseñas). tests/servicio-equipo.spec.ts lo revisa.
+ *
+ * Servicio verificable (Carlos, 2026-12-17): "si todos dan a la acción de que lo hicieron, no hay forma de validarlo". El
+ * «Hecho» del mesero es su lista personal (rituales.hechos, informativo) y NO suma en reconocimientos, mesa perfecta, avisos ni
+ * CSV. Suma solo lo comprobable: el ritual que el cliente confirma en /opina (servicio_checks.cliente_confirma), la sugerencia
+ * cuyo producto está en la venta cobrada, los postres y bebidas VENDIDOS (sale_items) y la opinión del cliente.
  * business_id siempre lo pasa quien llama desde getSession().
  */
 
-/** Momentos de los avisos del sistema (no son rituales del dueño): no cuentan como "rituales cumplidos". */
+/** Momentos de los avisos del sistema (no son rituales del dueño): no cuentan ni como marcados. */
 const MOMENTOS_SISTEMA = ['quieta', 'combina']
 /** Opinión mínima para "Mesa perfecta". */
 export const OPINION_MESA_PERFECTA = 4
@@ -27,7 +33,7 @@ const r2 = (x: number): number => Math.round(x * 100) / 100
 
 export const TITULO_RECONOCIMIENTO: Record<ReconocimientoDTO['tipo'], string> = {
   mejor_servicio: 'Mejor servicio',
-  postres:        'Más postres ofrecidos',
+  postres:        'Más postres vendidos',
   mesa_perfecta:  'Mesa perfecta',
 }
 
@@ -35,11 +41,16 @@ function vacia(userId: number, nombre: string, rol: string): MetricasPersona {
   return {
     user_id: userId, nombre, rol,
     rituales: { hechos: 0, ahora_no: 0 },
-    sugerencias: { mostradas: 0, agregadas: 0, generado: { usd: 0, bs: 0 } },
+    verificado: { confirmados: 0, negados: 0 },
+    sugerencias: { mostradas: 0, agregadas: 0, cobradas: 0, generado: { usd: 0, bs: 0 } },
     opinion: { promedio: null, cantidad: 0 },
-    mesas: 0, vendido: { usd: 0, bs: 0 }, ticket: null, postres: 0, mesas_perfectas: 0,
+    mesas: 0, vendido: { usd: 0, bs: 0 }, ticket: null, postres: 0, bebidas: 0, mesas_perfectas: 0,
   }
 }
+
+/** ¿La línea sigue vendida (no se devolvió entera)? */
+const vendida = (i: { quantity: unknown; return_items: Array<{ qty: unknown }> }): boolean =>
+  Number(i.quantity) - i.return_items.reduce((a, r) => a + Number(r.qty), 0) > 0
 
 /**
  * Métricas del servicio por persona entre dos días de negocio (inclusivos). Con `soloUserId`, solo esa persona (y siempre
@@ -50,11 +61,12 @@ export async function metricasEquipo(businessId: number, desde: string, hasta: s
   const lt = toBoundExclusive(hasta)
   const quien = soloUserId !== undefined ? { user_id: soloUserId } : {}
   const atendio = soloUserId !== undefined ? { atendio_id: soloUserId } : { atendio_id: { not: null } }
+  const cobradas = { business_id: businessId, status: { in: [...REALIZED_SALE_STATUSES] }, sold_at: { gte, lt }, ...atendio }
 
-  const [checks, sugerencias, opiniones, ventas, perfectasCand, rituales] = await Promise.all([
+  const [checks, sugerencias, opiniones, ventas, perfectasCand, vendidas, categorias] = await Promise.all([
     prisma.servicioCheck.findMany({
       where:  { business_id: businessId, created_at: { gte, lt }, ...quien },
-      select: { user_id: true, cuenta_id: true, momento: true, estado: true },
+      select: { user_id: true, ritual_id: true, momento: true, estado: true, cliente_confirma: true },
     }),
     prisma.servicioSugerencia.findMany({
       where:  { business_id: businessId, created_at: { gte, lt }, ...quien },
@@ -69,29 +81,42 @@ export async function metricasEquipo(businessId: number, desde: string, hasta: s
     netSalesByAttendant(businessId, gte, lt, soloUserId),
     // Candidatas a "Mesa perfecta": cuentas cobradas en el rango con opinión privada ≥ 4.
     prisma.sale.findMany({
-      where: {
-        business_id: businessId, status: { in: [...REALIZED_SALE_STATUSES] }, sold_at: { gte, lt }, ...atendio,
-        atencion_draft_id: { not: null }, opinion: { rating: { gte: OPINION_MESA_PERFECTA } },
-      },
-      select: { atendio_id: true, atencion_draft_id: true, sold_at: true },
+      where:  { ...cobradas, atencion_draft_id: { not: null }, opinion: { rating: { gte: OPINION_MESA_PERFECTA } } },
+      select: { atendio_id: true, atencion_draft_id: true },
     }),
-    prisma.servicioRitual.findMany({ where: { business_id: businessId, activo: true }, select: { id: true, created_at: true } }),
+    // Postres y bebidas VENDIDOS: líneas de las mesas cobradas que atendió (lo devuelto entero no cuenta).
+    prisma.sale.findMany({
+      where:  cobradas,
+      select: {
+        id: true, atendio_id: true,
+        items: { select: { quantity: true, product: { select: { category_id: true } }, return_items: { where: { return: { status: 'approved' } }, select: { qty: true } } } },
+      },
+    }),
+    leerAjustes(businessId).then(a => tiposDeCategoria(businessId, a)),
   ])
 
-  // Checks de las cuentas candidatas (los rituales pudieron marcarse antes del rango: una mesa que abrió el domingo a la noche).
+  // Lo verificable de las cuentas candidatas (las marcas pudieron ser antes del rango: una mesa que abrió el domingo a la noche).
   const cuentasCand = perfectasCand.flatMap(v => (v.atencion_draft_id === null ? [] : [v.atencion_draft_id]))
-  const checksCand = cuentasCand.length === 0 ? [] : await prisma.servicioCheck.findMany({
-    where:  { business_id: businessId, cuenta_id: { in: cuentasCand } },
-    select: { cuenta_id: true, ritual_id: true, momento: true, estado: true },
-  })
-  const cobrado = await cobradoDeSugerencias(businessId, sugerencias.filter(s => s.resultado === 'agregada').map(s => s.cuenta_id))
+  const [checksCand, sugerenciasCand] = cuentasCand.length === 0 ? [[], []] : await Promise.all([
+    prisma.servicioCheck.findMany({
+      where:  { business_id: businessId, cuenta_id: { in: cuentasCand }, ritual_id: { not: null }, cliente_confirma: { not: null } },
+      select: { cuenta_id: true, cliente_confirma: true },
+    }),
+    prisma.servicioSugerencia.findMany({
+      where:  { business_id: businessId, cuenta_id: { in: cuentasCand }, resultado: 'agregada' },
+      select: { cuenta_id: true, producto_id: true },
+    }),
+  ])
+  const cobrado = await cobradoDeSugerencias(businessId, [
+    ...sugerencias.filter(s => s.resultado === 'agregada').map(s => s.cuenta_id),
+    ...sugerenciasCand.map(s => s.cuenta_id),
+  ])
 
   const ids = new Set<number>()
   checks.forEach(c => ids.add(c.user_id))
   sugerencias.forEach(s => ids.add(s.user_id))
   opiniones.forEach(o => { if (o.atendio_id !== null) ids.add(o.atendio_id) })
   ventas.forEach((_, id) => ids.add(id))
-  perfectasCand.forEach(v => { if (v.atendio_id !== null) ids.add(v.atendio_id) })
   if (soloUserId !== undefined) { ids.clear(); ids.add(soloUserId) }
 
   const usuarios = ids.size === 0 ? [] : await prisma.user.findMany({
@@ -102,18 +127,15 @@ export async function metricasEquipo(businessId: number, desde: string, hasta: s
   if (soloUserId !== undefined && !porId.has(soloUserId)) porId.set(soloUserId, vacia(soloUserId, '', ''))
   const de = (id: number | null): MetricasPersona | undefined => (id === null ? undefined : porId.get(id))
 
-  // Rituales y postres ofrecidos (mesas distintas).
-  const postres = new Map<number, Set<number>>()
-  const ofrecioPostre = (uid: number, cuenta: number): void => {
-    const s = postres.get(uid) ?? new Set<number>()
-    s.add(cuenta); postres.set(uid, s)
-  }
+  // Rituales: lo marcado (informativo) y lo que el cliente confirmó o negó (verificado).
   for (const c of checks) {
     const p = de(c.user_id)
     if (!p || MOMENTOS_SISTEMA.includes(c.momento)) continue
     if (c.estado === 'hecho') p.rituales.hechos += 1
     else if (c.estado === 'omitido') p.rituales.ahora_no += 1
-    if (c.estado === 'hecho' && c.momento === 'plato_fuerte') ofrecioPostre(c.user_id, c.cuenta_id)
+    if (c.ritual_id === null || c.cliente_confirma === null) continue
+    if (c.cliente_confirma) p.verificado.confirmados += 1
+    else p.verificado.negados += 1
   }
   for (const s of sugerencias) {
     const p = de(s.user_id)
@@ -122,10 +144,19 @@ export async function metricasEquipo(businessId: number, desde: string, hasta: s
     if (s.resultado !== 'agregada') continue
     p.sugerencias.agregadas += 1
     const dinero = cobrado.get(`${s.cuenta_id}:${s.producto_id}`)
-    if (dinero) { p.sugerencias.generado.usd += dinero.usd; p.sugerencias.generado.bs += dinero.bs }
-    if (s.tipo === 'postre') ofrecioPostre(s.user_id, s.cuenta_id)
+    if (!dinero) continue
+    p.sugerencias.cobradas += 1
+    p.sugerencias.generado.usd += dinero.usd; p.sugerencias.generado.bs += dinero.bs
   }
-  postres.forEach((cuentas, uid) => { const p = porId.get(uid); if (p) p.postres = cuentas.size })
+
+  const tipoDeCat = new Map(categorias.map(c => [c.id, c.tipo]))
+  for (const v of vendidas) {
+    const p = de(v.atendio_id)
+    if (!p) continue
+    const tipos = new Set(v.items.filter(vendida).map(i => (i.product.category_id === null ? 'otro' : tipoDeCat.get(i.product.category_id) ?? 'otro')))
+    if (tipos.has('postre')) p.postres += 1
+    if (tipos.has('bebida')) p.bebidas += 1
+  }
 
   for (const o of opiniones) {
     const p = de(o.atendio_id)
@@ -140,19 +171,17 @@ export async function metricasEquipo(businessId: number, desde: string, hasta: s
     p.ticket = v.count > 0 ? { usd: r2(v.net.usd / v.count), bs: r2(v.net.bs / v.count) } : null
   })
 
-  // Mesa perfecta: ningún "Ahora no" y todos los rituales que estaban activos al cobrar, hechos. Sin rituales, no hay mesa perfecta.
-  const porCuenta = new Map<number, typeof checksCand>()
-  for (const c of checksCand) porCuenta.set(c.cuenta_id, [...(porCuenta.get(c.cuenta_id) ?? []), c])
+  // Mesa perfecta: opinión ≥ 4, ningún "no" del cliente y al menos una prueba (ritual confirmado por el cliente o sugerencia
+  // cobrada). Nunca la marca sola: una mesa con todo «Hecho» y nada comprobable no es perfecta.
+  const confirma = new Map<number, boolean[]>()
+  for (const c of checksCand) if (c.cliente_confirma !== null) confirma.set(c.cuenta_id, [...(confirma.get(c.cuenta_id) ?? []), c.cliente_confirma])
+  const sugCobrada = new Set(sugerenciasCand.filter(x => cobrado.has(`${x.cuenta_id}:${x.producto_id}`)).map(x => x.cuenta_id))
   for (const v of perfectasCand) {
     const p = de(v.atendio_id)
-    if (!p || v.atencion_draft_id === null || v.sold_at === null) continue
-    const soldAt = v.sold_at
-    const requeridos = rituales.filter(r => r.created_at <= soldAt).map(r => r.id)
-    if (requeridos.length === 0) continue
-    const marcas = (porCuenta.get(v.atencion_draft_id) ?? []).filter(c => !MOMENTOS_SISTEMA.includes(c.momento))
-    if (marcas.some(c => c.estado === 'omitido')) continue
-    const hechos = new Set(marcas.flatMap(c => (c.estado === 'hecho' && c.ritual_id !== null ? [c.ritual_id] : [])))
-    if (requeridos.every(id => hechos.has(id))) p.mesas_perfectas += 1
+    if (!p || v.atencion_draft_id === null) continue
+    const respuestas = confirma.get(v.atencion_draft_id) ?? []
+    if (respuestas.includes(false)) continue
+    if (respuestas.includes(true) || sugCobrada.has(v.atencion_draft_id)) p.mesas_perfectas += 1
   }
 
   return Array.from(porId.values())
@@ -165,8 +194,9 @@ const coma = (x: number): string => x.toLocaleString('es-VE', { maximumFractionD
 /**
  * Reconocimientos de una semana, calculados de las métricas (sin tabla propia: se recalculan igual cada vez).
  *  - Mejor servicio: mayor opinión interna promedio con al menos `equipo_min_opiniones` opiniones (empate: más opiniones).
- *  - Más postres ofrecidos: más mesas con postre ofrecido (al menos 1).
- *  - Mesa perfecta: cada persona con al menos una mesa con todos los rituales y opinión ≥ 4.
+ *  - Más postres vendidos: más mesas cobradas con postre en la venta (al menos 1).
+ *  - Mesa perfecta: cada persona con al menos una mesa perfecta (opinión ≥ 4 y algo verificado, sin un "no" del cliente).
+ * Nada de esto usa lo marcado por el equipo («Hecho»): solo lo verificable.
  * Un empate exacto reconoce a todos los empatados.
  */
 export function calcularReconocimientos(personas: MetricasPersona[], ajustes: Pick<ServicioAjustes, 'equipo_min_opiniones'>): ReconocimientoDTO[] {
@@ -186,7 +216,7 @@ export function calcularReconocimientos(personas: MetricasPersona[], ajustes: Pi
   const maxPostres = Math.max(0, ...personas.map(p => p.postres))
   if (maxPostres > 0) {
     personas.filter(p => p.postres === maxPostres)
-      .forEach(p => out.push(r('postres', p, `Postre ofrecido en ${p.postres} ${p.postres === 1 ? 'mesa' : 'mesas'}`)))
+      .forEach(p => out.push(r('postres', p, `Postre vendido en ${p.postres} ${p.postres === 1 ? 'mesa' : 'mesas'}`)))
   }
   personas.filter(p => p.mesas_perfectas > 0)
     .forEach(p => out.push(r('mesa_perfecta', p, `${p.mesas_perfectas} ${p.mesas_perfectas === 1 ? 'mesa perfecta' : 'mesas perfectas'}`)))
@@ -215,22 +245,31 @@ const revisadas: Map<string, number> = ((globalThis as { __servicioSemana?: Map<
 const SIN_ACTIVIDAD_MS = 60 * 60_000
 const EN_CURSO = Number.POSITIVE_INFINITY
 
-/** Texto del resumen (positivo, sin ranking): totales del equipo y quién se ganó un reconocimiento. */
+/**
+ * Texto del resumen (positivo, sin ranking): primero lo VERIFICADO (opinión del cliente, rituales que el cliente confirmó,
+ * venta sugerida cobrada, postres vendidos) y los reconocimientos; al final lo marcado por el equipo, como dato informativo.
+ */
 export function textoResumen(lunes: string, personas: MetricasPersona[], reconocimientos: ReconocimientoDTO[]): { titulo: string; cuerpo: string } {
-  const hechos = personas.reduce((a, p) => a + p.rituales.hechos, 0)
-  const total = hechos + personas.reduce((a, p) => a + p.rituales.ahora_no, 0)
-  const opiniones = personas.reduce((a, p) => a + p.opinion.cantidad, 0)
-  const sumaOp = personas.reduce((a, p) => a + (p.opinion.promedio ?? 0) * p.opinion.cantidad, 0)
-  const agregadas = personas.reduce((a, p) => a + p.sugerencias.agregadas, 0)
-  const usd = personas.reduce((a, p) => a + p.sugerencias.generado.usd, 0)
-  const bs = personas.reduce((a, p) => a + p.sugerencias.generado.bs, 0)
+  const suma = (f: (p: MetricasPersona) => number): number => personas.reduce((a, p) => a + f(p), 0)
+  const hechos = suma(p => p.rituales.hechos)
+  const marcados = hechos + suma(p => p.rituales.ahora_no)
+  const opiniones = suma(p => p.opinion.cantidad)
+  const sumaOp = suma(p => (p.opinion.promedio ?? 0) * p.opinion.cantidad)
+  const si = suma(p => p.verificado.confirmados)
+  const respondidas = si + suma(p => p.verificado.negados)
+  const cobradas = suma(p => p.sugerencias.cobradas)
+  const usd = suma(p => p.sugerencias.generado.usd)
+  const bs = suma(p => p.sugerencias.generado.bs)
+  const postres = suma(p => p.postres)
   const partes: string[] = []
-  if (total > 0) partes.push(`Rituales cumplidos: ${Math.round((hechos / total) * 100)} % (${hechos} de ${total}).`)
-  if (opiniones > 0) partes.push(`Opinión interna: ${coma(sumaOp / opiniones)} de 5 (${opiniones} ${opiniones === 1 ? 'opinión' : 'opiniones'}).`)
-  if (agregadas > 0) partes.push(`Venta sugerida: ${agregadas} aceptadas, ${formatUsd(r2(usd))} / ${formatBs(r2(bs))} cobrados.`)
+  if (opiniones > 0) partes.push(`Opinión de los clientes: ${coma(sumaOp / opiniones)} de 5 (${opiniones} ${opiniones === 1 ? 'opinión' : 'opiniones'}).`)
+  if (respondidas > 0) partes.push(`Rituales confirmados por los clientes: ${si} de ${respondidas} respuestas.`)
+  if (cobradas > 0) partes.push(`Venta sugerida cobrada: ${cobradas}, ${formatUsd(r2(usd))} / ${formatBs(r2(bs))}.`)
+  if (postres > 0) partes.push(`Mesas con postre vendido: ${postres}.`)
   const porTitulo = new Map<string, string[]>()
   for (const x of reconocimientos) porTitulo.set(x.titulo, [...(porTitulo.get(x.titulo) ?? []), x.nombre])
-  if (porTitulo.size > 0) partes.push(`Reconocimientos: ${Array.from(porTitulo, ([t, n]) => `${t}: ${n.join(', ')}`).join('; ')}.`)
+  if (porTitulo.size > 0) partes.push(`Reconocimientos (solo con lo verificado): ${Array.from(porTitulo, ([t, n]) => `${t}: ${n.join(', ')}`).join('; ')}.`)
+  if (marcados > 0) partes.push(`Marcado por el equipo (informativo, no suma): ${hechos} de ${marcados} rituales «Hecho».`)
   return { titulo: `Tu equipo, semana del ${etiquetaSemana(lunes)}`, cuerpo: partes.join(' ') }
 }
 

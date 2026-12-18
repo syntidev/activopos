@@ -16,6 +16,8 @@ import s from './OpinionForm.module.css'
  * REGLA LEGAL (política de reseñas de Google): el bloque de Google se pinta SIEMPRE que el negocio lo configuró, antes de
  * elegir, con cualquier cara elegida y después de enviar. Nunca depende de la nota. Sin premios y sin pedir nombres.
  * En la tableta Google sale como QR: el cliente reseña desde SU teléfono, no con la cuenta de Google del local.
+ * Servicio verificable: con `publica.preguntas` (solo QR) se piden 0 a 2 confirmaciones sí/no de los rituales de su mesa.
+ * Opcionales: no bloquean el envío ni cambian el bloque de Google.
  */
 interface Props {
   token:     string
@@ -68,12 +70,20 @@ export function OpinionForm({ token, publica, modo, onEnviada, onActividad }: Pr
   const reducir = useReducedMotion()
   const [rating, setRating] = useState<number | null>(null)
   const [chips, setChips] = useState<OpinionChip[]>([])
+  /** Respuestas sí/no a las preguntas de su mesa (id → sí). Opcionales: sin responder no se envían. */
+  const [respuestas, setRespuestas] = useState<Record<number, boolean>>({})
+  const preguntas = publica.preguntas ?? []
   const [comentario, setComentario] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [enviada, setEnviada] = useState(false)
 
   const toggle = (c: OpinionChip): void => setChips(cs => (cs.includes(c) ? cs.filter(x => x !== c) : [...cs, c]))
+  /** Un segundo toque en la misma respuesta la quita (vuelve a "sin responder"). */
+  const responder = (id: number, si: boolean): void => setRespuestas(r => {
+    const { [id]: previa, ...resto } = r
+    return previa === si ? resto : { ...resto, [id]: si }
+  })
 
   const enviar = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
@@ -82,7 +92,10 @@ export function OpinionForm({ token, publica, modo, onEnviada, onActividad }: Pr
     try {
       const res = await fetch(`/api/public/opinion/${encodeURIComponent(token)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rating, chips, ...(comentario.trim() ? { comentario: comentario.trim() } : {}) }),
+        body: JSON.stringify({
+          rating, chips, ...(comentario.trim() ? { comentario: comentario.trim() } : {}),
+          ...(preguntas.length > 0 ? { confirmaciones: preguntas.flatMap(p => (p.id in respuestas ? [{ id: p.id, si: respuestas[p.id] }] : [])) } : {}),
+        }),
       })
       if (res.ok) { setEnviada(true); onEnviada?.(); return }
       const j = await res.json().catch(() => null) as { error?: string } | null
@@ -149,6 +162,21 @@ export function OpinionForm({ token, publica, modo, onEnviada, onActividad }: Pr
                       ))}
                     </div>
                   </fieldset>
+                  {preguntas.map(p => (
+                    <fieldset key={p.id} className={s.grupo} data-testid={`opinion-pregunta-${p.id}`}>
+                      <legend className={s.leyenda}>{p.texto} <span>(opcional)</span></legend>
+                      <div className={s.chips}>
+                        {([['si', true, 'Sí'], ['no', false, 'No']] as const).map(([k, valor, texto]) => (
+                          <button
+                            key={k} type="button" className={s.chip} aria-pressed={respuestas[p.id] === valor}
+                            onClick={() => responder(p.id, valor)} data-testid={`opinion-pregunta-${p.id}-${k}`}
+                          >
+                            {respuestas[p.id] === valor && <Check size={14} aria-hidden="true" />}{texto}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
                   <label className={s.grupo}>
                     <span className={s.leyenda}>¿Algo más que quieras decirnos? <span>(opcional)</span></span>
                     <textarea className={s.texto} value={comentario} maxLength={500} rows={3} onChange={e => setComentario(e.target.value)} data-testid="opinion-comentario" />

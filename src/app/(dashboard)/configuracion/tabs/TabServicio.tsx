@@ -335,19 +335,19 @@ export function TabServicio() {
 
       <Seccion
         titulo="Estímulo al equipo"
-        descripcion="«Mi turno» le muestra a cada mesero y cajero solo sus números: rituales cumplidos, sugerencias aceptadas, la opinión privada de sus mesas y su ticket promedio. Cada lunes salen los reconocimientos de la semana. Nada de esto usa reseñas de Google."
+        descripcion="«Mi turno» le muestra a cada mesero y cajero solo sus números: lo verificado (opinión privada de sus mesas, rituales que el cliente confirmó al opinar, sugerencias cobradas, postres vendidos, ticket promedio) y, aparte, lo que marcó «Hecho», que es informativo y no suma. Cada lunes salen los reconocimientos de la semana, solo con lo verificado. Nada de esto usa reseñas de Google."
         icono={<Award size={18} aria-hidden="true" />}
       >
         <div data-ajuste="equipo">
           <FilaSwitch
             etiqueta="Mostrar los reconocimientos al equipo"
-            ayuda="Mejor servicio, Más postres ofrecidos y Mesa perfecta, con el nombre de quien lo ganó (sin sus números). Apagado, solo los ves tú."
+            ayuda="Mejor servicio, Más postres vendidos y Mesa perfecta, con el nombre de quien lo ganó (sin sus números). Salen solo de lo verificado (opinión y confirmaciones del cliente, lo cobrado), nunca de lo marcado «Hecho». Apagado, solo los ves tú."
             activo={ajustes.equipo_reconocimientos}
             onChange={v => cambiar(a => ({ ...a, equipo_reconocimientos: v }))}
           />
           <FilaSwitch
             etiqueta="Resumen semanal en Notificaciones"
-            ayuda="Cada semana cerrada (lunes a domingo), un aviso con los rituales cumplidos, la opinión interna, la venta sugerida y los reconocimientos."
+            ayuda="Cada semana cerrada (lunes a domingo), un aviso con lo verificado (opinión, rituales que confirmaron los clientes, venta sugerida cobrada, postres vendidos) y los reconocimientos; lo marcado por el equipo, aparte e informativo."
             activo={ajustes.equipo_resumen}
             onChange={v => cambiar(a => ({ ...a, equipo_resumen: v }))}
           />
@@ -362,7 +362,7 @@ export function TabServicio() {
 
       <Seccion
         titulo={`${Quien} para ti`}
-        descripcion="En tu Escritorio y en Tu Día, hasta 3 avisos del día sacados de tus datos (lo más vendido con poco stock, opiniones bajas, un ritual que el equipo casi no cumple, venta sugerida poco aceptada, cuentas abiertas hace horas) y, de vez en cuando, un consejo para usar mejor ActivoPOS. Solo los ve el dueño; cada uno se descarta por hoy."
+        descripcion="En tu Escritorio y en Tu Día, hasta 3 avisos del día sacados de tus datos (lo más vendido con poco stock, opiniones bajas, un ritual que los clientes dicen no notar, venta sugerida que casi no se cobra, cuentas abiertas hace horas) y, de vez en cuando, un consejo para usar mejor ActivoPOS. Solo los ve el dueño; cada uno se descarta por hoy."
         icono={<Lightbulb size={18} aria-hidden="true" />}
       >
         <div data-ajuste="dueno">

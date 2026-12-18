@@ -66,7 +66,7 @@ async function leer(businessId: number): Promise<ServicioConfigDTO> {
   const ajustes = readServicioAjustes(b?.settings)
   const [rituales, categorias, usuarios] = await Promise.all([
     // Los rituales de plantilla se ven en el trato del asistente elegido (lo mismo que ve el equipo); los escritos a mano, tal cual.
-    leerRituales(businessId, false).then(rs => rs.map(r => ({ ...r, texto: textoEnTrato(r.texto, asistenteDe(ajustes).trato) }))),
+    leerRituales(businessId, false).then(rs => rs.map(r => ({ ...r, texto: textoEnTrato(r.texto, asistenteDe(ajustes).trato, r.momento) }))),
     tiposDeCategoria(businessId, ajustes),
     prisma.user.findMany({
       where:   { business_id: businessId, is_active: true, role: { in: ['admin', 'cashier', 'mesero'] } },

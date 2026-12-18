@@ -6,7 +6,8 @@ import { createNotification } from '@/lib/notifications'
 import { sendPushToBusinessSubscribers } from '@/lib/push-notify'
 import { marcaTicket } from '@/lib/marca-ticket'
 import { esOpinionBaja, readOpinionSettings, verificarOpinion } from '@/lib/opinion'
-import type { OpinionChip, OpinionOrigen, OpinionPublica } from '@/types/opinion'
+import { guardarConfirmaciones, preguntasDeVenta } from '@/lib/servicio/verificado'
+import type { ConfirmacionCliente, OpinionChip, OpinionOrigen, OpinionPublica } from '@/types/opinion'
 
 export type EstadoOpinion =
   | { estado: 'lista'; saleId: number; businessId: number; origen: OpinionOrigen; publica: OpinionPublica }
@@ -36,13 +37,17 @@ export async function estadoOpinion(token: string): Promise<EstadoOpinion> {
   if (!t.ok) return { estado: 'caducado', publica }
   if (!ajustes.activo) return { estado: 'apagado', publica }
   if (venta.opinion) return { estado: 'usado', publica }
-  return { estado: 'lista', saleId: venta.id, businessId: venta.business_id, origen: t.origen, publica }
+  // Servicio verificable: 0 a 2 preguntas sí/no de los rituales de su mesa, solo en el teléfono del cliente (QR).
+  const preguntas = t.origen === 'qr' ? await preguntasDeVenta(venta.business_id, venta.id).catch(() => []) : []
+  return { estado: 'lista', saleId: venta.id, businessId: venta.business_id, origen: t.origen, publica: { ...publica, preguntas } }
 }
 
 export interface OpinionEntrada {
   rating:     number
   comentario: string | null
   chips:      OpinionChip[]
+  /** Respuestas opcionales a las preguntas de su mesa (solo QR). Nunca bloquean el guardado de la opinión. */
+  confirmaciones?: ConfirmacionCliente[]
 }
 
 export type ResultadoGuardar = { ok: true } | { ok: false; estado: 'invalido' | 'caducado' | 'usado' | 'apagado' }
@@ -80,6 +85,10 @@ export async function guardarOpinion(token: string, e: OpinionEntrada): Promise<
       },
       select: { id: true },
     })
+    if (est.origen === 'qr' && e.confirmaciones && e.confirmaciones.length > 0) {
+      // Best-effort: la opinión ya quedó guardada; una falla aquí no la tumba.
+      await guardarConfirmaciones(est.businessId, est.saleId, e.confirmaciones).catch(() => 0)
+    }
     if (esOpinionBaja(e.rating)) await alertarOpinionBaja(est.businessId, fila.id, e.rating, mesa)
     return { ok: true }
   } catch (err) {

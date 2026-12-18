@@ -33,6 +33,7 @@ import { useRate } from '@/context/RateContext'
 import type { CreditTerms } from '@/components/pos/CreditoModal'
 import type { TicketFinancing } from '@/types/financing'
 import type { DescuentoDivisaPedido } from '@/components/pos/CobroModal'
+import type { KredixCobroInput, KredixResultadoCobro } from '@/types/kredix'
 
 export interface PaymentMethod {
   id: number
@@ -42,6 +43,8 @@ export interface PaymentMethod {
   currency?: string
   /** Financiadora: exige cédula (V/E) antes de cobrar. */
   is_financing?: boolean
+  /** «Crédito Kredix» (puente Kredix): no es efectivo; pide cliente de Kredix, frecuencia y plazo. */
+  is_kredix?: boolean
 }
 
 // Sin respaldo fijo: hasta que llega la tasa activa el POS no calcula Bs con un número inventado (rate = 0 => "cargando
@@ -338,7 +341,8 @@ export function usePOS() {
     creditTerms?: CreditTerms,
     clientCedula?: string | null,
     descuentoDivisa?: DescuentoDivisaPedido,
-    draftId?: number
+    draftId?: number,
+    kredix?: KredixCobroInput
   ): Promise<SaleResult> => {
     const totals           = calcularTotales(currentTicket)
     const items            = buildSalePayload(currentTicket, totals)
@@ -367,6 +371,8 @@ export function usePOS() {
         ...(descuentoDivisa ? { descuento_divisa: descuentoDivisa } : {}),
         // Borrador que se cobra: el servidor da por autorizados sus precios manuales ya guardados.
         ...(draftId ? { draft_id: draftId } : {}),
+        // Puente Kredix: cliente de Kredix, términos del Crédito Kredix y seriales (solo al cobrar).
+        ...(kredix && status === 'paid' ? { kredix } : {}),
       }),
     })
 
@@ -380,6 +386,7 @@ export function usePOS() {
       total_usd:     Number(data.sale.total_usd),
       total_bs:      Number(data.sale.total_bs),
       price_mode:    data.sale.price_mode === 'divisa' ? 'divisa' : 'bcv',
+      ...(data.kredix ? { kredix: data.kredix as KredixResultadoCobro } : {}),
     }
   }
 
@@ -409,7 +416,7 @@ export function usePOS() {
   }, [])
 
   // financingSaleId: borrador del ticket cuando tiene Cashea vivo; se cobra con PATCH /pay sobre esa venta (no se crea otra).
-  const procesarPago = async (payments: PaymentInput[], clientCedula?: string | null, financingSaleId?: number, descuentoDivisa?: DescuentoDivisaPedido, draftId?: number): Promise<SaleResult> => {
+  const procesarPago = async (payments: PaymentInput[], clientCedula?: string | null, financingSaleId?: number, descuentoDivisa?: DescuentoDivisaPedido, draftId?: number, kredix?: KredixCobroInput): Promise<SaleResult> => {
     let result: SaleResult
     const payId = pendingSaleId ?? financingSaleId
     // El descuento por pago en divisa se calcula al crear la venta; una venta ya guardada (PIN/Cashea) no lo ofrece.
@@ -430,7 +437,7 @@ export function usePOS() {
       const res  = await fetch(`/api/sales/${payId}/pay`, {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ payments, client_cedula: clientCedula || undefined }),
+        body:    JSON.stringify({ payments, client_cedula: clientCedula || undefined, ...(kredix ? { kredix } : {}) }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Error al procesar el pago')
@@ -441,9 +448,10 @@ export function usePOS() {
         total_usd:     Number(data.sale.total_usd),
         total_bs:      Number(data.sale.total_bs),
         price_mode:    data.sale.price_mode === 'divisa' ? 'divisa' : 'bcv',
+        ...(data.kredix ? { kredix: data.kredix as KredixResultadoCobro } : {}),
       }
     } else {
-      result = await postSale(ticket, 'paid', 'pos', payments, undefined, undefined, clientCedula, descuentoDivisa, draftId)
+      result = await postSale(ticket, 'paid', 'pos', payments, undefined, undefined, clientCedula, descuentoDivisa, draftId, kredix)
     }
     setPendingSaleId(null)
     setTicket(limpiarTicket(rate, ivaPct))

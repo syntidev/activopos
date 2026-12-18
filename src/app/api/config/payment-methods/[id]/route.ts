@@ -65,6 +65,11 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       )
     }
 
+    // «Crédito Kredix» es un método de sistema del puente: no puede ser además financiadora (Cashea tiene su propio flujo).
+    if (data.is_financing === true && existing.is_kredix) {
+      return NextResponse.json({ error: 'Crédito Kredix es un método del puente con Kredix: no puede marcarse como financiadora.' }, { status: 400 })
+    }
+
     const method = await db.paymentMethod.update({
       where: { id }, // business_id inyectado por el tenant layer
       data,

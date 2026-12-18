@@ -109,7 +109,7 @@ export async function GET() {
 
   const business = await prisma.business.findUnique({
     where:  { id: session.businessId },
-    select: { ...ENTITLEMENT_SELECT, reservas_enabled: true, restaurante_enabled: true, settings: true },
+    select: { ...ENTITLEMENT_SELECT, reservas_enabled: true, restaurante_enabled: true, kredix_enabled: true, settings: true },
   })
 
   if (!business) return NextResponse.json({ error: 'Negocio no encontrado' }, { status: 404 })
@@ -134,6 +134,8 @@ export async function GET() {
     reservas_enabled: business.reservas_enabled,
     // Ídem para Restaurante: preferencia del negocio (solo lectura aquí; la escribe POST /api/restaurante/activacion).
     restaurante_enabled: business.restaurante_enabled,
+    // Puente Kredix: flag del equipo (scripts/activar-kredix.ts), solo lectura. La barra lateral muestra «Kredix» al admin.
+    kredix_enabled: business.kredix_enabled,
     // Derechos efectivos (plan vigente + add-ons): Sidebar y TabModulos deciden desde ESTA fuente (candado/mejora), no desde modules_enabled.
     entitlements:     entitlementsOf(business),
     addons:           parseAddons(business.addons),

@@ -37,17 +37,19 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
   // Feature flag por negocio: oculto hasta que el servidor confirme que está activo.
   const [reservasEnabled, setReservasEnabled]       = useState(false)
   const [restauranteEnabled, setRestauranteEnabled] = useState(false)
+  const [kredixEnabled, setKredixEnabled]           = useState(false)
   const [meseroEnabled, setMeseroEnabled]           = useState(false)
 
   /* ── Fetch enabled modules once on mount ── */
   useEffect(() => {
     fetch('/api/config/business/modules')
       .then(r => r.ok ? r.json() : null)
-      .then((j: { modules_enabled?: string[]; catalog_plan_allows?: boolean; reservas_enabled?: boolean; restaurante_enabled?: boolean; pos_modo_cuentas?: boolean; pos_modo_mesero?: boolean; kds_activo?: boolean } | null) => {
+      .then((j: { modules_enabled?: string[]; catalog_plan_allows?: boolean; reservas_enabled?: boolean; restaurante_enabled?: boolean; kredix_enabled?: boolean; pos_modo_cuentas?: boolean; pos_modo_mesero?: boolean; kds_activo?: boolean } | null) => {
         if (Array.isArray(j?.modules_enabled)) setEnabledModules(j!.modules_enabled)
         if (typeof j?.catalog_plan_allows === 'boolean') setCatalogPlanAllowed(j.catalog_plan_allows)
         setReservasEnabled(j?.reservas_enabled === true)
         setRestauranteEnabled(j?.restaurante_enabled === true)
+        setKredixEnabled(j?.kredix_enabled === true)
         setModoCuentas(j?.pos_modo_cuentas === true)
         setMeseroEnabled(j?.pos_modo_mesero === true)
         setKdsActivo(j?.kds_activo === true)
@@ -138,6 +140,7 @@ export function DashboardShell({ session, isImpersonating, children }: Dashboard
           catalogPlanAllowed={catalogPlanAllowed}
           reservasEnabled={reservasEnabled}
           restauranteEnabled={restauranteEnabled}
+          kredixEnabled={kredixEnabled}
           meseroEnabled={meseroEnabled}
         />
 

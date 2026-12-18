@@ -45,6 +45,7 @@ const PUBLIC_EXACT = new Set([
   '/api/reports/monthly/pending',        // n8n: lista pending (x-api-key)
   '/api/reports/monthly/mark-pending',   // n8n: marca todos como pending (x-api-key)
   '/api/reports/monthly/mark-notified',  // n8n: marca notificado + guarda wa_url (x-api-key)
+  '/api/integraciones/kredix/reintentar', // cron del puente Kredix: lo autoriza KREDIX_CRON_SECRET (Bearer), no la sesión
 ])
 
 // Segmentos top-level de rutas protegidas conocidas — (dashboard), (admin) y /api/*.

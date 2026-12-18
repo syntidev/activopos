@@ -1,6 +1,6 @@
 import {
   Building2, RefreshCw, Store, CreditCard, Wallet, ShieldCheck, Printer, LayoutTemplate, Type, UtensilsCrossed, Palette,
-  Layers, Tag, Truck, Globe, BarChart3, Ticket, CalendarDays, Users, Crown, Puzzle, Bell, ConciergeBell, MessageSquareHeart, type LucideIcon,
+  Layers, Tag, Truck, Globe, BarChart3, Ticket, CalendarDays, Users, Crown, Puzzle, Bell, ConciergeBell, MessageSquareHeart, Link2, type LucideIcon,
 } from 'lucide-react'
 import type { HelpModule } from '@/lib/help-content'
 
@@ -15,7 +15,7 @@ import type { HelpModule } from '@/lib/help-content'
  *  con los grupos vecinos).
  */
 
-export type GrupoId = 'negocio' | 'vender' | 'tickets' | 'catalogo' | 'salon' | 'equipo' | 'plan'
+export type GrupoId = 'negocio' | 'vender' | 'tickets' | 'catalogo' | 'salon' | 'equipo' | 'integraciones' | 'plan'
 
 export type SeccionId =
   | 'negocio' | 'tasa'
@@ -24,6 +24,7 @@ export type SeccionId =
   | 'plantilla' | 'vitrina' | 'carta' | 'tema' | 'landing' | 'colecciones' | 'marcas' | 'envios' | 'identidad' | 'seo' | 'kit200k' | 'evento'
   | 'restaurante'
   | 'equipo'
+  | 'kredix'
   | 'plan' | 'modulos' | 'notificaciones'
 
 /** Qué tiene este negocio: decide qué secciones existen (lo resuelve page.tsx en el servidor). */
@@ -34,6 +35,8 @@ export interface FlagsConfig {
   kitEnabled: boolean
   eventoEnabled: boolean
   restauranteEnabled: boolean
+  /** Puente Kredix (Business.kredix_enabled): la sección solo existe con el flag y para el admin. */
+  kredixEnabled: boolean
 }
 
 /** Un ajuste buscable: texto que ve el dueño, palabras extra y el `data-ajuste` del cuadro que se resalta al saltar. */
@@ -60,6 +63,7 @@ export const GRUPOS: readonly Grupo[] = [
   { id: 'catalogo', label: 'Catálogo y carta' },
   { id: 'salon',    label: 'Salón y cocina' },
   { id: 'equipo',   label: 'Equipo y accesos' },
+  { id: 'integraciones', label: 'Integraciones' },
   { id: 'plan',     label: 'Plan y sistema' },
 ]
 
@@ -236,6 +240,16 @@ export const SECCIONES: readonly Seccion[] = [
       { texto: 'Tabletas del local', claves: 'tableta pin registrar', ancla: 'tabletas' },
       { texto: 'PIN de seguridad del negocio', claves: 'pin anulaciones cierre', ancla: 'pin' },
       { texto: 'Mi contraseña', claves: 'clave password cambiar', ancla: 'contrasena' },
+    ],
+  },
+  {
+    id: 'kredix', grupo: 'integraciones', label: 'Kredix', Icon: Link2, ayuda: 'kredix', visible: f => f.kredixEnabled,
+    descripcion: 'Crédito Kredix en el cobro, productos con serial y la bandeja de envíos a Kredix.',
+    ajustes: [
+      { texto: 'Conexión con Kredix (probar)', claves: 'kredix credito conectar', ancla: 'kredix-conexion' },
+      { texto: 'Cajeros pueden vender a Crédito Kredix', claves: 'kredix cajero permiso credito', ancla: 'kredix-permisos' },
+      { texto: 'Métodos de pago de la inicial en Kredix', claves: 'kredix inicial efectivo zelle pago movil', ancla: 'kredix-metodos' },
+      { texto: 'Bandeja de envíos a Kredix', claves: 'kredix error rechazado reintentar pendiente', ancla: 'kredix-envios' },
     ],
   },
   {

@@ -35,6 +35,7 @@ import { TabCarta }           from './tabs/TabCarta'
 import { TabIdentidadWeb }    from './tabs/TabIdentidadWeb'
 import { TabSeoAnalitica }    from './tabs/TabSeoAnalitica'
 import { TabRestaurante }     from './tabs/TabRestaurante'
+import { TabKredix }          from './tabs/TabKredix'
 import type { ConfigSection } from '../restaurante/GuiaPrimerosPasos'
 import type { SalonSnapshot } from '@/types/restaurante'
 
@@ -66,7 +67,7 @@ export function ConfiguracionView({ session, salon, restauranteFontClass, initia
   const { guardNavigation } = useUnsavedChanges()
 
   const f: FlagsConfig = flags
-  const visibles = useMemo(() => seccionesVisibles(f), [f.isCarta, f.landingSectionsEnabled, f.identidadEnabled, f.kitEnabled, f.eventoEnabled, f.restauranteEnabled]) // eslint-disable-line react-hooks/exhaustive-deps
+  const visibles = useMemo(() => seccionesVisibles(f), [f.isCarta, f.landingSectionsEnabled, f.identidadEnabled, f.kitEnabled, f.eventoEnabled, f.restauranteEnabled, f.kredixEnabled]) // eslint-disable-line react-hooks/exhaustive-deps
   // ?tab= manda. Además de useSearchParams se escucha popstate: tras recargar, "atrás" hacia una entrada creada antes de la
   // recarga cambia la URL sin que el router vuelva a pintar (comprobado en configuracion-orden.spec.ts).
   const [tabUrl, setTabUrl] = useState<string | null>(params.get('tab'))
@@ -240,6 +241,7 @@ export function ConfiguracionView({ session, salon, restauranteFontClass, initia
             {seccion.id === 'evento'         && <TabEvento />}
             {seccion.id === 'restaurante'    && salon && <TabRestaurante initial={salon} fontClass={restauranteFontClass} initialSection={initialSection} />}
             {seccion.id === 'equipo'         && <TabEquipo businessId={session.businessId} currentUserId={session.userId} restauranteEnabled={f.restauranteEnabled} restauranteFontClass={restauranteFontClass} />}
+            {seccion.id === 'kredix'         && <TabKredix />}
             {seccion.id === 'plan'           && <TabPlan businessId={session.businessId} />}
             {seccion.id === 'modulos'        && <TabModulos businessId={session.businessId} canManageRestaurante={esAdmin} restauranteEnabled={f.restauranteEnabled} />}
             {seccion.id === 'notificaciones' && <TabNotificaciones businessId={session.businessId} />}

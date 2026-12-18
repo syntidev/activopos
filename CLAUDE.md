@@ -547,6 +547,24 @@ pm2 save
 rm -f /var/lock/activopos-deploy.lock   # SIEMPRE, también si el build falló
 curl -s http://localhost:3003/api/rates/bcv   # Verificar que BCV responde
 
+# PUENTE KREDIX (rama feat/puente-kredix, 2026-12-18) — schema nuevo: patrón del RUNBOOK (.doc/RUNBOOK_deploy_sin_caida.md).
+# 1) Respaldo + db push del schema nuevo y marcar la migración (aditiva: columnas con default y la tabla kredix_envios):
+#    mysqldump --single-transaction --routines activopos > /root/activopos-pre-kredix-$(date +%Y%m%d-%H%M).sql
+#    git fetch origin && git show origin/main:prisma/schema.prisma > /root/schema.nuevo.prisma
+#    npx prisma db push --schema /root/schema.nuevo.prisma      # si anuncia pérdida de datos: PARAR
+#    npx prisma migrate resolve --applied 20261218000003_puente_kredix
+#    SCHEMA_APPLIED=1 bash scripts/deploy.sh
+# 2) Variables (solo .env.production del VPS, nunca NEXT_PUBLIC_): KREDIX_BASE_URL=https://kredix.synti.cloud,
+#    KREDIX_HMAC_SECRET=<mismo valor que ACTIVOPOS_HMAC_SECRET de Kredix, openssl rand -hex 32>, KREDIX_CRON_SECRET=<openssl rand -hex 24>;
+#    luego pm2 restart activopos --update-env. Sin ellas el módulo se ve «sin conectar» y las ventas se encolan.
+# 3) Activar el negocio (dry-run primero):
+#    TS_NODE_PROJECT=scripts/tsconfig.kredix.json npx ts-node -r tsconfig-paths/register scripts/activar-kredix.ts --business=33
+#    TS_NODE_PROJECT=scripts/tsconfig.kredix.json npx ts-node -r tsconfig-paths/register scripts/activar-kredix.ts --business=33 --ejecutar
+# 4) Cron de reintentos (crontab de root):
+#    */5 * * * * /var/www/activopos/scripts/kredix-reintentos.sh >> /var/log/activopos-kredix.log 2>&1
+# 5) Opcional, backfill de ventas con serial ya hechas (dry-run, luego --ejecutar):
+#    TS_NODE_PROJECT=scripts/tsconfig.kredix.json npx ts-node -r tsconfig-paths/register scripts/kredix-backfill.ts --business=33 --desde=2026-12-01
+
 # PENDIENTE DE DEPLOY (2026-07-19, commit a1de809) — requiere autorizacion de Carlos
 # Los 26 presets de escena se modernizaron a vocabulario de producto actual (el
 # modelo de difusion generaba estetica 80-90: TVs de tubo, ferreteria rustica).

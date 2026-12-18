@@ -39,6 +39,7 @@ import { fijarFavorito } from '@/hooks/usePosFavoritos'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { BarraBusqueda, FilaScroll, ResumenContraible } from '@/components/ui'
+import { KredixSerialMasivo } from '@/components/kredix/KredixSerialMasivo'
 import { ProductModal } from '@/components/products/ProductModal'
 import { CategoryModal } from '@/components/products/CategoryModal'
 import { CategoryManagerModal } from '@/components/products/CategoryManagerModal'
@@ -736,6 +737,9 @@ export default function ProductosPage() {
         </div>
         </ResumenContraible>
       )}
+
+      {/* Puente Kredix: marcar por marca los productos que llevan serial (solo con el módulo; sin él no se pinta nada). */}
+      <KredixSerialMasivo />
 
       {/* ── Filter row: search + status tabs + count ── */}
       <BarraBusqueda

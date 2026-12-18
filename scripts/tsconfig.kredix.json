@@ -1,0 +1,5 @@
+{
+  "//": "Scripts del puente Kredix (activar-kredix, kredix-backfill): CommonJS para ts-node y baseUrl para que tsconfig-paths resuelva @/…",
+  "extends": "../tests/tsconfig.json",
+  "compilerOptions": { "baseUrl": "..", "paths": { "@/*": ["src/*"] } }
+}

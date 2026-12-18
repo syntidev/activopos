@@ -10,6 +10,9 @@ import {
 import { prisma } from '@/lib/prisma'
 import { stockRestoreTargets } from '@/lib/stock-restore'
 import { financingDebtOfSale } from '@/lib/financing-debt'
+import { KREDIX_AVISO_EVENTO, encolarEventoKredixTx } from '@/lib/kredix/cobro'
+import { referenciaDevolucion } from '@/lib/kredix/config'
+import { enviarEnvio } from '@/lib/kredix/outbox'
 
 const ItemSchema = z.object({
   product_id: z.number().int().positive(),
@@ -243,7 +246,7 @@ export async function POST(req: NextRequest) {
     const totalUsd = r2(resolved.reduce((s, r) => s + r.qty * r.price_usd, 0))
 
     // $transaction en prisma base: business_id manual adentro
-    const result = await prisma.$transaction(async tx => {
+    const txResult = await prisma.$transaction(async tx => {
       // Bloquea la VENTA: serializa dos devoluciones simultáneas sobre la misma
       // venta. Sin esto, ambas leerían el mismo "devolvible" y sobredevolverían.
       const locked = await tx.$queryRaw<{ id: number; status: string }[]>`
@@ -363,12 +366,21 @@ export async function POST(req: NextRequest) {
         data:  { status: newSaleStatus },
       })
 
-      return ret
+      // Puente Kredix: si la venta se envió a Kredix, la devolución viaja como evento pendiente (Kredix no mueve dinero solo).
+      const kredixEnvioId = await encolarEventoKredixTx(tx, bid, {
+        saleId: body.sale_id, eventoId: referenciaDevolucion(bid, ret.id), tipo: 'devolucion',
+        lineas: resolved.map(r => ({ linea_ap: r.sale_item_id, cantidad: r.qty })), motivo: body.reason, cajero: session.name,
+      })
+
+      return { ret, kredixEnvioId }
     })
+    const result = txResult.ret
+    if (txResult.kredixEnvioId !== null) await enviarEnvio(txResult.kredixEnvioId)
 
     return NextResponse.json({
       ok: true,
       sale: { id: sale.id, ticket_number: sale.ticket_number },
+      ...(txResult.kredixEnvioId !== null ? { kredix_aviso: KREDIX_AVISO_EVENTO } : {}),
       return: {
         ...result,
         total_usd: Number(result.total_usd),

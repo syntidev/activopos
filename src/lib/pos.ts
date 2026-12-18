@@ -1,6 +1,7 @@
 import type { SaleMode } from '@/types/products'
 import type { TicketFinancing } from '@/types/financing'
 import { priceForMode, variantBases, type PricingVariant } from '@/lib/pricing'
+import type { KredixResultadoCobro } from '@/types/kredix'
 
 // ── Shared types ──────────────────────────────────────────────────────────────
 
@@ -60,6 +61,8 @@ export interface SaleResult {
   total_usd: number
   total_bs: number
   price_mode?: PriceMode
+  /** Puente Kredix: resultado del envío (solo si la venta usó Crédito Kredix o llevaba productos con serial). */
+  kredix?: KredixResultadoCobro
 }
 
 // ── Ticket ────────────────────────────────────────────────────────────────────

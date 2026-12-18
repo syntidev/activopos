@@ -1,0 +1,232 @@
+/* Puente Kredix: panel del cobro, selector de cliente, escáner de serial, bandeja y avisos. Solo tokens (tokens.css). */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 0 0;
+  border-top: var(--border-width-thin) solid var(--color-border-subtle);
+}
+
+.panelTitulo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.muted {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-subtle);
+  color: var(--color-warning-text);
+  font-size: var(--text-sm);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-danger-text);
+}
+
+.selector,
+.crear,
+.candidatos,
+.seriales {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dosCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.resultados {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.resultado,
+.clienteCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  min-height: var(--touch-min);
+}
+
+.resultadoDatos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.resultadoNombre {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.resultadoMeta {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.escaner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.video {
+  width: 100%;
+  min-height: 220px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-3);
+  overflow: hidden;
+}
+
+/* ── Bandeja (Configuración › Integraciones › Kredix) ── */
+
+.raiz {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.estadoLinea {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.mapeo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.envio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+}
+
+.envio:last-child {
+  border-bottom: none;
+}
+
+.envioAcciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-brand);
+  text-decoration: none;
+}
+
+/* ── Aviso del Escritorio y badge de la venta ── */
+
+.avisoEscritorio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-xl);
+  background: var(--color-warning-subtle);
+  color: var(--color-warning-text);
+  box-shadow: var(--shadow-card);
+  margin-bottom: var(--space-4);
+}
+
+.badgeVenta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.masivo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.masivoCampo {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .dosCol,
+  .mapeo,
+  .envio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .envioAcciones {
+    justify-content: flex-start;
+  }
+}

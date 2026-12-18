@@ -35,6 +35,8 @@ export interface SaleSummary {
   price_mode?:    PriceMode
   /** Descuento por pago en divisa aplicado en el cobro (el total ya lo trae descontado). */
   descuento_divisa_usd?: number
+  /** Puente Kredix: «Registrado en Kredix», «Se enviará a Kredix»… (solo si la venta se envió a Kredix). */
+  kredix_mensaje?: string
 }
 
 interface Props {
@@ -161,6 +163,9 @@ export function SuccessTicketPanel({ sale, businessName, onClose }: Props) {
             ) : null}
             {sale.payment_method && (
               <span className={styles.paymentPill}>{sale.payment_method}</span>
+            )}
+            {sale.kredix_mensaje && (
+              <span className={styles.dueDateLine} data-testid="success-kredix">{sale.kredix_mensaje}</span>
             )}
             {isCredit && sale.due_date && (
               <span className={styles.dueDateLine}>

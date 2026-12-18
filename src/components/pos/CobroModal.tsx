@@ -13,6 +13,8 @@ import type { PaymentMethod } from '@/hooks/usePOS'
 import type { SaleResult } from '@/lib/pos'
 import { calcDescuentoDivisa, esMetodoDivisa, DESCUENTO_DIVISA_MAX_PCT } from '@/lib/descuento-divisa'
 import { esMetodoUsd, simboloMoneda } from '@/lib/payment-currency'
+import { KredixCobroPanel, type KredixItemCobro, type KredixPanelEstado } from '@/components/kredix/KredixCobroPanel'
+import type { KredixClienteLocal, KredixCobroInput } from '@/types/kredix'
 import styles from './CobroModal.module.css'
 
 /** Descuento por pago en divisa (Configuración › Cobro y precios). null/ausente = la opción no aparece. */
@@ -33,7 +35,7 @@ interface CobroModalProps {
   onClose: () => void
   totals: TicketTotals
   paymentMethods: PaymentMethod[]
-  onConfirm: (payments: PaymentInput[], clientCedula?: string | null, descuentoDivisa?: DescuentoDivisaPedido) => Promise<SaleResult>
+  onConfirm: (payments: PaymentInput[], clientCedula?: string | null, descuentoDivisa?: DescuentoDivisaPedido, kredix?: KredixCobroInput) => Promise<SaleResult>
   /** Cédula del cliente elegido (precarga); lo corregido aquí es solo snapshot de esta venta. */
   clientCedula?: string | null
   rate: number
@@ -41,6 +43,8 @@ interface CobroModalProps {
   items: SaleItemForPanel[]
   businessName: string
   descuentoDivisa?: DescuentoDivisaOferta | null
+  /** Puente Kredix: líneas del ticket (para seriales) y qué hacer al vincular el cliente de Kredix. Sin esto el panel no existe. */
+  kredix?: { items: KredixItemCobro[]; onCliente: (c: KredixClienteLocal) => void } | null
 }
 
 interface MixedEntry {
@@ -55,7 +59,7 @@ const round2 = (n: number): number => Math.round(n * 100) / 100
 
 export function CobroModal({
   open, onClose, totals, paymentMethods, onConfirm, rate, clientId, clientCedula,
-  items, businessName, descuentoDivisa,
+  items, businessName, descuentoDivisa, kredix,
 }: CobroModalProps) {
   const { toast } = useToast()
 
@@ -158,6 +162,16 @@ export function CobroModal({
   // Opcional con cédula mal escrita: no se envía (nunca frena el ticket).
   const cedulaToSend = cedulaCheck.ok ? cedulaCheck.value : null
 
+  /* ── Puente Kredix: Crédito Kredix (método de sistema) y productos con serial ── */
+  // Sin el panel (p. ej. cobro de mesa) «Crédito Kredix» no se ofrece: no habría cómo elegir cliente ni plazo.
+  const metodos = kredix ? paymentMethods : paymentMethods.filter(m => !m.is_kredix)
+  const [kredixEstado, setKredixEstado] = useState<KredixPanelEstado>({ requerido: false, listo: true, input: null, motivo: '' })
+  const [snapKredix, setSnapKredix] = useState('')
+  const kredixEntry = isMixed ? mixedEntries.find(e => e.method.is_kredix && entryAmt(e) > 0) : undefined
+  const usaKredix = isMixed ? kredixEntry !== undefined : !!selectedMethod?.is_kredix
+  const montoKredixUsd = isMixed ? (kredixEntry ? round2(entryUsd(kredixEntry)) : 0) : (usaKredix ? totalUsd : 0)
+  const kredixOk = !kredix || !kredixEstado.requerido || kredixEstado.listo
+
   const singleRefRequired = !isMixed && selectedMethod != null && REFERENCE_TYPES.has(selectedMethod.type)
   const singleRefOk       = !singleRefRequired || reference.trim() !== ''
 
@@ -165,7 +179,7 @@ export function CobroModal({
   const rateReady = rate > 0
   const canConfirm = rateReady && (!ddNecesitaPin || ddPin.trim() !== '') && (isMixed
     ? mixedOk && mixedRefOk
-    : !!selectedMethod && singleRefOk) && (!financingMethod || cedulaCheck.ok)
+    : !!selectedMethod && singleRefOk) && (!financingMethod || cedulaCheck.ok) && kredixOk
 
   /* ── Handlers ── */
 
@@ -176,7 +190,7 @@ export function CobroModal({
     setShowCreditoModal(false); setCreditTerms(null)
     setSaleResult(null)
     setSnapItems([]); setSnapPaymentMethod(''); setSnapDueDate(null)
-    setDdAplicado(false); setDdPin(''); setSnapDdUsd(0)
+    setDdAplicado(false); setDdPin(''); setSnapDdUsd(0); setSnapKredix('')
     onClose()
   }
 
@@ -259,7 +273,8 @@ export function CobroModal({
 
     setLoading(true)
     try {
-      const result = await onConfirm(payments, cedulaToSend, dd)
+      const result = await onConfirm(payments, cedulaToSend, dd, kredix && kredixEstado.requerido && kredixEstado.input ? kredixEstado.input : undefined)
+      setSnapKredix(result.kredix?.mensaje ?? '')
       setSaleResult(result)
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Error al procesar el pago', 'error')
@@ -326,6 +341,7 @@ export function CobroModal({
             items:          snapItems,
             price_mode:     saleResult.price_mode,
             descuento_divisa_usd: snapDdUsd > 0 ? snapDdUsd : undefined,
+            kredix_mensaje: snapKredix || undefined,
           }}
           businessName={businessName}
           onClose={handleReset}
@@ -431,7 +447,7 @@ export function CobroModal({
             <>
               {/* Methods grid */}
               <div className={styles.methodsGrid}>
-                {paymentMethods.map((m) => (
+                {metodos.map((m) => (
                   <button
                     key={m.id}
                     className={`${styles.methodCard} ${selectedMethod?.id === m.id ? styles.methodActive : ''}`}
@@ -569,7 +585,7 @@ export function CobroModal({
           ) : (
             <>
               <div className={styles.mixedList}>
-                {paymentMethods.map((m) => {
+                {metodos.map((m) => {
                   const entry = mixedEntries.find((e) => e.method.id === m.id)
                   return (
                     <div key={m.id} className={`${styles.mixedRow} ${entry ? styles.mixedRowActive : ''}`}>
@@ -618,6 +634,23 @@ export function CobroModal({
                   : `Cubierto${mixedDiff < -0.01 ? ` · Vuelto $${mixedDiffUsd.toFixed(2)} · Bs. ${Math.abs(mixedDiff).toFixed(2)}` : ''}`}
               </div>
             </>
+          )}
+
+          {/* Puente Kredix: cliente de Kredix, frecuencia y plazo del crédito, y seriales (solo si aplica a este cobro). */}
+          {kredix && (
+            <KredixCobroPanel
+              open={open}
+              usaCredito={usaKredix}
+              montoCreditoUsd={montoKredixUsd}
+              rate={rate}
+              items={kredix.items}
+              clientId={clientId ?? null}
+              onCliente={kredix.onCliente}
+              onChange={setKredixEstado}
+            />
+          )}
+          {kredix && kredixEstado.requerido && !kredixEstado.listo && kredixEstado.motivo && (
+            <p className={styles.cedulaHint} data-testid="kredix-falta">{kredixEstado.motivo}</p>
           )}
 
           {/* Cédula: obligatoria con financiadora; si no, opción discreta que nunca bloquea */}

@@ -16,6 +16,7 @@ import { TicketPanel } from './TicketPanel'
 import { DraftTabs } from '@/components/pos/DraftTabs'
 import { CajaAperturaScreen } from '@/components/pos/CajaAperturaScreen'
 import { MobileCartBar } from '@/components/pos/MobileCartBar'
+import type { KredixCobroInput } from '@/types/kredix'
 import { CobroModal, type DescuentoDivisaPedido } from '@/components/pos/CobroModal'
 import { SuccessTicketPanel, type SaleSummary } from '@/components/pos/SuccessTicketPanel'
 import { printSaleThermal } from '@/lib/thermal-print'
@@ -245,11 +246,11 @@ function POSView() {
   }
 
   /** Cobro de la cuenta activa (CobroModal y "Partes iguales" del Modo Caja): una venta, impresión y siguiente cuenta. */
-  const confirmarCobro = async (payments: PaymentInput[], cedula?: string | null, dd?: DescuentoDivisaPedido): Promise<SaleResult> => {
+  const confirmarCobro = async (payments: PaymentInput[], cedula?: string | null, dd?: DescuentoDivisaPedido, kredix?: KredixCobroInput): Promise<SaleResult> => {
     // Con Cashea vivo se guardan los ítems y se cobra la venta del borrador (PATCH /pay); si dejó de estar aprobado, lanza.
     const financingSaleId = await financing.prepareCobro()
     const activeTab = drafts.tabs.find(t => t.id === drafts.activeId)
-    const result = await pos.procesarPago(payments, cedula, financingSaleId, dd, draftId)
+    const result = await pos.procesarPago(payments, cedula, financingSaleId, dd, draftId, kredix)
     if (modoCuentas && activeTab?.named) recordarEtiquetaCobrada(result.id, activeTab.label)
     if (!modoCuentas && activeTab) setCobroPOS({ id: activeTab.id, etiqueta: activeTab.label, at: Date.now() })
     // Impresión térmica automática (QZ Tray, config por equipo). Sin await
@@ -374,6 +375,12 @@ function POSView() {
           price_usd: i.price_per_unit_usd,
         }))}
         businessName={businessName}
+        // Puente Kredix: el panel se encarga solo (sin el módulo, su contexto da 404 y no aparece).
+        kredix={{
+          items: pos.ticket.items.map(i => ({ product_id: i.product_id, name: i.product_name, qty: i.quantity })),
+          // Kredix es el maestro de la identidad: el ticket queda a nombre del cliente vinculado (nombre/cédula/teléfono de Kredix).
+          onCliente: c => pos.setClient({ id: c.id, name: c.name, phone: c.phone, cedula: c.cedula }),
+        }}
       />
       <ClienteModal
         open={pos.showCliente}

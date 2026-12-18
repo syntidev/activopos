@@ -22,6 +22,9 @@ import {
   aplicarDescuentoDivisa, autorizarDescuentoDivisa, pctEfectivo, registrarDescuentoDivisa,
   type DescuentoDivisaAutorizado, type RegistroDescuentoDivisa,
 } from '@/lib/descuento-divisa-cobro'
+import { KredixCobroError, encolarVentaKredixTx, kredixCobroSchema, validarCobroKredix, type KredixPlan } from '@/lib/kredix/cobro'
+import { enviarEnvio } from '@/lib/kredix/outbox'
+import type { KredixResultadoCobro } from '@/types/kredix'
 
 const saleItemSchema = z.object({
   product_id:          z.number().int().positive(),
@@ -70,6 +73,8 @@ const saleSchema = z.object({
     pct:      z.number().min(0.01).max(DESCUENTO_DIVISA_MAX_PCT),
     auth_pin: z.string().min(1).max(20).optional(),
   }).optional(),
+  // Puente Kredix (lib/kredix/cobro): cliente de Kredix, términos del Crédito Kredix y seriales. Solo se usa al cobrar (status paid).
+  kredix:            kredixCobroSchema,
 })
 
 /** Descuento de línea del cajero por encima de max_discount_pct sin PIN de admin (403). */
@@ -401,6 +406,12 @@ export async function POST(req: NextRequest) {
       descuentoDivisa = a.dd
     }
 
+    // Puente Kredix: Crédito Kredix y/o productos con serial. Se valida antes de la transacción; se encola dentro.
+    let kredixPlan: KredixPlan | null = null
+    if (body.status === 'paid') {
+      kredixPlan = await validarCobroKredix(session, payMethodIds, body.items.map(i => i.product_id), body.kredix)
+    }
+
     const { rate } = await getActiveRate(session.businessId)
 
     // Opinión del cliente (servicio F3): la cuenta del Modo Caja/mesero que se cobra deja en la venta su etiqueta y quién la
@@ -412,7 +423,7 @@ export async function POST(req: NextRequest) {
         })
       : null
 
-    const { sale, componentAlertIds } = await prisma.$transaction(async (tx) => {
+    const { sale, componentAlertIds, kredixEnvioId } = await prisma.$transaction(async (tx) => {
       const productIds = body.items.map(i => i.product_id)
       const products = await tx.product.findMany({
         where: {
@@ -691,6 +702,17 @@ export async function POST(req: NextRequest) {
         })
       }
 
+      // Outbox Kredix en la MISMA transacción: si la venta se cae, no queda envío; si se cierra, el envío existe sí o sí.
+      const kredixEnvioId = kredixPlan
+        ? await encolarVentaKredixTx(tx, session.businessId, kredixPlan, {
+            saleId: newSale.id, ticket: ticket_number, cajero: session.name, rate, totalUsd: total_usd,
+            items: [...newSale.items].sort((a, b) => a.id - b.id).map(i => ({
+              id: i.id, product_id: i.product_id, product_name: i.product_name, quantity: Number(i.quantity), subtotal_usd: Number(i.subtotal_usd),
+            })),
+            payments: (body.payments ?? []).map(p => ({ payment_method_id: p.payment_method_id, amount_usd: p.amount_usd })),
+          })
+        : null
+
       // FIX 7: collect all deducted product IDs (simple + combo components) for stock alerts
       const componentAlertIds: number[] = []
 
@@ -772,7 +794,7 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      return { sale: newSale, componentAlertIds }
+      return { sale: newSale, componentAlertIds, kredixEnvioId }
     })
 
     // Fire-and-forget: check stock_alert_threshold for all deducted products
@@ -786,8 +808,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Envío inmediato a Kredix FUERA de la transacción (timeout 8 s). Si falla, la venta ya está cerrada y el cron reintenta.
+    const kredix: KredixResultadoCobro | null = kredixEnvioId !== null ? await enviarEnvio(kredixEnvioId) : null
+
     // El cajero cierra ventas desde el POS: la respuesta no debe traerle el costo.
-    return NextResponse.json({ ok: true, sale: redactSaleForRole(sale, session.role) }, { status: 201 })
+    return NextResponse.json({ ok: true, sale: redactSaleForRole(sale, session.role), ...(kredix ? { kredix } : {}) }, { status: 201 })
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
@@ -805,6 +830,9 @@ export async function POST(req: NextRequest) {
       }
       if (err.message.startsWith('Variante no encontrada')) return NextResponse.json({ error: err.message, field: 'variant_id' }, { status: 422 })
       if (err.message.startsWith('Descuento mayor que la línea')) return NextResponse.json({ error: err.message, field: 'discount_usd' }, { status: 422 })
+    }
+    if (err instanceof KredixCobroError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
     }
     if (err instanceof DescuentoLineaError) {
       return NextResponse.json({ error: err.message, code: 'pin_requerido' }, { status: 403 })

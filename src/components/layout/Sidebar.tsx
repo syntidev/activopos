@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   ShoppingCart,
   Tablet,
+  Link2,
   ShoppingBag,
   ClipboardList,
   Users,
@@ -87,7 +88,7 @@ interface NavItem {
   /** Además del toggle en modules_enabled, requiere que el plan del tenant lo incluya */
   requiresCatalogPlan?: boolean
   /** Feature flag por negocio (columna propia en Business): oculto salvo confirmación del servidor */
-  featureFlag?: 'reservas' | 'restaurante' | 'mesero'
+  featureFlag?: 'reservas' | 'restaurante' | 'mesero' | 'kredix'
 }
 
 interface NavGroup {
@@ -122,6 +123,8 @@ const NAV_GROUPS: NavGroup[] = [
       // Preventa/inscripción con logística propia (no pasa por Order/Sale). Solo admin Y solo
       // negocios con Business.reservas_enabled (hoy: OnBike). Sin el flag ni el link ni la ruta existen.
       { href: '/reservas', icon: ClipboardList, label: 'Reservas',                             colorKey: 'ventas', adminOnly: true, featureFlag: 'reservas' },
+      // Puente Kredix (Business.kredix_enabled): bandeja de envíos y ajustes en Configuración › Integraciones › Kredix. Solo admin.
+      { href: '/configuracion?tab=kredix', icon: Link2, label: 'Kredix',                        colorKey: 'ventas', adminOnly: true, featureFlag: 'kredix' },
     ],
   },
   {
@@ -230,6 +233,7 @@ interface NavContentProps {
   catalogPlanAllowed?: boolean
   reservasEnabled?: boolean
   restauranteEnabled?: boolean
+  kredixEnabled?: boolean
   meseroEnabled?: boolean
   sidebarCounts?: SidebarCounts
   showMobileInfo?: boolean
@@ -254,6 +258,7 @@ function NavContent({
   catalogPlanAllowed = true,
   reservasEnabled = false,
   restauranteEnabled = false,
+  kredixEnabled = false,
   meseroEnabled = false,
   sidebarCounts,
   showMobileInfo = false,
@@ -311,6 +316,7 @@ function NavContent({
             (!item.adminOnly || isAdmin) &&
             (item.featureFlag !== 'reservas' || reservasEnabled) &&
             (item.featureFlag !== 'restaurante' || restauranteEnabled) &&
+            (item.featureFlag !== 'kredix' || kredixEnabled) &&
             (item.featureFlag !== 'mesero' || meseroEnabled)
           )
           if (visibleItems.length === 0) return null
@@ -521,6 +527,7 @@ interface SidebarProps {
   catalogPlanAllowed?: boolean
   reservasEnabled?: boolean
   restauranteEnabled?: boolean
+  kredixEnabled?: boolean
   meseroEnabled?: boolean
 }
 
@@ -535,6 +542,7 @@ export function Sidebar({
   catalogPlanAllowed,
   reservasEnabled,
   restauranteEnabled,
+  kredixEnabled,
   meseroEnabled,
 }: SidebarProps) {
   useScrollLock(isMobileOpen)
@@ -598,6 +606,7 @@ export function Sidebar({
     catalogPlanAllowed,
     reservasEnabled,
     restauranteEnabled,
+    kredixEnabled,
     meseroEnabled,
     sidebarCounts,
     session,

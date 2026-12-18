@@ -26,6 +26,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { DashboardReportAlert } from '@/components/reports/DashboardReportAlert'
+import { KredixAvisoEscritorio } from '@/components/kredix/KredixAvisoEscritorio'
 import type { PlanTier } from '@/lib/plan-limits'
 import styles from './escritorio.module.css'
 
@@ -317,6 +318,7 @@ export default function EscritorioPage() {
     <div className={`${styles.page} page-container`}>
 
       <DashboardReportAlert />
+      <KredixAvisoEscritorio />
 
       {/* ── Bienvenida (solo tenants nuevos, no descartada) ── */}
       {showWelcome && (

@@ -23,6 +23,8 @@
 .configLayout [data-grupo='catalogo'] { --g: var(--cfg-catalogo); }
 .configLayout [data-grupo='salon']    { --g: var(--cfg-salon); }
 .configLayout [data-grupo='equipo']   { --g: var(--cfg-equipo); }
+/* Integraciones (Kredix): mismo color que Vender y cobrar, de donde nace (el cobro a Crédito Kredix). */
+.configLayout [data-grupo='integraciones'] { --g: var(--cfg-vender); }
 .configLayout [data-grupo='plan']     { --g: var(--cfg-plan); }
 
 .configSidebar {

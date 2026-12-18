@@ -6,6 +6,7 @@ import { marcaTicket } from '@/lib/marca-ticket'
 import { ticketQtyUnit } from '@/lib/printing/qty-unit'
 import QRCode from 'qrcode'
 import { readOpinionSettings, rutaOpinionTicket } from '@/lib/opinion'
+import { serialesDelTicket } from '@/lib/kredix/ticket'
 
 type RouteContext = { params: { id: string } }
 
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
             orderBy: { id: 'asc' },
           },
           payments: {
-            include: { payment_method: { select: { name: true } } },
+            include: { payment_method: { select: { name: true, is_kredix: true } } },
           },
           cashier: { select: { name: true } },
           table_order: { select: { table: { select: { label: true } }, waiter: { select: { name: true } } } },
@@ -125,6 +126,8 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     if (!sale)     return new Response('Venta no encontrada', { status: 404 })
     // Descuento por pago en divisa: una línea aparte; cada producto se imprime sin su parte (no se cuenta dos veces).
     const dd = await readDescuentoDivisaVenta(bid, sale.id)
+    // Puente Kredix: por línea con serial, «Serial registrado en Kredix» o «Serial pendiente en Kredix» (ActivoPOS no guarda el serial).
+    const kredixSerial = await serialesDelTicket(bid, sale.id)
     if (!business) return new Response('Negocio no encontrado', { status: 404 })
 
     const fmt = FORMATS[business.ticket_format as keyof typeof FORMATS] ?? FORMATS['58mm']
@@ -195,12 +198,15 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
       const qtyLabel = unit
         ? `${qty.toLocaleString('es-VE', { maximumFractionDigits: 3 })} ${esc(unit)} &times;`
         : `${qty}&times;`
-      return `<div class="row"><span>${qtyLabel} ${name}</span><span>${amount}</span></div>${descLine}${discLine}`
+      const serial = kredixSerial.get(item.id)
+      const serialLine = serial ? `<div style="font-size:0.85em;margin-left:6px" data-ticket-kredix-serial>${serial}</div>` : ''
+      return `<div class="row"><span>${qtyLabel} ${name}</span><span>${amount}</span></div>${descLine}${discLine}${serialLine}`
     }).join('')
 
     const paymentsHtml = business.ticket_show_payment_method
       ? sale.payments.map(p =>
           `<div class="row"><span>Método: ${esc(p.payment_method.name)}</span><span>${fForeign(Number(p.amount_usd))}</span></div>`
+          + (p.payment_method.is_kredix ? '<div style="font-size:0.85em" data-ticket-kredix>Financiado por Kredix</div>' : '')
         ).join('')
       : ''
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { KredixEnvioBadge } from '@/components/kredix/KredixEnvioBadge'
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import {
   Search, X, ChevronUp, ChevronDown, ArrowUpDown,
@@ -732,6 +733,7 @@ function VentasContent({ isAdmin }: VentasContentProps) {
                         Descargar cotización
                       </Button>
                     )}
+                    <KredixEnvioBadge saleId={selected.id} />
                     <ComprobanteActions saleId={selected.id} reimpresion />
                     <ShippingActions saleId={selected.id} />
 

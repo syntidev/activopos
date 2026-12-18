@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { AnimatePresence } from 'framer-motion'
 import {
   ConciergeBell,
+  Link2,
   Search,
   Package,
   Boxes,
@@ -171,6 +172,12 @@ const HELP_CARDS: HelpCard[] = [
     keywords: ['opinion', 'opinión', 'resena', 'reseña', 'google', 'calificacion', 'estrellas', 'tableta', 'qr', 'comentario', 'satisfaccion'],
   },
   {
+    icon: Link2,
+    title: 'Crédito Kredix y seriales',
+    description: 'Vender a Crédito Kredix, productos con serial (Garmin), qué no sincroniza y qué hacer con un envío en error.',
+    keywords: ['kredix', 'credito kredix', 'crédito kredix', 'serial', 'seriales', 'garmin', 'garantia', 'garantía', 'cuotas', 'financiado', 'envio', 'rechazado', 'sincroniza'],
+  },
+  {
     icon: ConciergeBell,
     title: 'Servicio y asistente',
     description: 'El asistente que recuerda los rituales de cada mesa, del ticket de tienda y de los pedidos web, sugiere lo que combina y le da al dueño los avisos del día. Se le puede cambiar el nombre y el tono (tú o usted).',
@@ -239,6 +246,7 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
   'Pantalla de cocina': 'kds',
   'Servicio y asistente': 'servicio',
   'Opinión del cliente': 'opinion',
+  'Crédito Kredix y seriales': 'kredix',
   'Mi turno y estímulo al equipo': 'mi-turno',
 }
 
@@ -247,6 +255,7 @@ const TITLE_TO_MODULE: Record<string, HelpModule> = {
 // contra estas reglas. El matching vive en @/lib/ayuda-bot.
 
 const BOT_RULES: BotRule[] = [
+  { keywords: ['kredix','credito kredix','crédito kredix','serial','seriales','garmin','envio a kredix','rechazado kredix'], response: 'Crédito Kredix: en el cobro elige «Crédito Kredix» (o en pago mixto con la inicial), vincula al cliente de Kredix (búscalo por nombre, cédula o teléfono; la cédula decide), elige frecuencia y plazo y confirma. La venta queda pagada aquí y la cobranza de cuotas es solo en Kredix; esa parte no entra al efectivo de la caja. Los productos con serial (Garmin) se registran en Kredix aunque sean de contado: el cobro pide el cliente y un serial por unidad (opcional, se puede cargar después en Kredix). Si Kredix no responde la venta se cierra igual y el envío se reintenta solo; los «Rechazados» se revisan en Configuración › Integraciones › Kredix. No sincroniza: cambios del cliente hechos aquí (corrígelos en Kredix), abonos y mora, seriales corregidos en Kredix, ni ventas hechas directo en Kredix (ajusta el stock aquí).' },
   { keywords: ['mi turno','reconocimiento','reconocimientos','mejor servicio','mesa perfecta','desempeño del servicio','incentivo del personal'], response: '«Mi turno» (en la barra del Modo mesero y del Modo Caja) muestra solo tus números en dos bloques. «Verificado»: la opinión privada de tus mesas, los rituales que tus clientes confirmaron al opinar, las sugerencias cobradas y lo cobrado por ellas, las mesas con postre vendido, ticket promedio y mesas perfectas. «Marcado por ti»: lo que marcaste «Hecho»; es tu lista personal y no suma. Cada semana salen los reconocimientos «Mejor servicio», «Más postres vendidos» y «Mesa perfecta», solo con lo verificado. El dueño ve a cada persona en Reportes › Desempeño del servicio (exportable). Nada usa reseñas de Google.' },
   { keywords: ['combina con','venta sugerida','pares','sugerencias','que se vende junto'], response: 'El asistente sugiere «Combina con…» cuando la mesa pide algo que, según tus ventas cobradas de los últimos 60 días, suele ir con otro producto (por franja: mañana, mediodía, tarde y noche). Nunca ofrece lo agotado y se agrega con un toque. Ajustes en Configuración › Servicio › Combina con…; resultados en Reportes › Venta sugerida (solo el dueño).' },
   { keywords: ['avisos del dia','avisos de antonio','consejos','consejo del dia','tips del sistema'], response: 'En tu Escritorio y en Tu Día, el asistente te deja hasta 3 avisos del día sacados de tus datos: lo más vendido con poco stock, opiniones de 1 o 2 estrellas, un ritual que los clientes dicen no notar, venta sugerida que casi no se cobra y cuentas abiertas hace más de 3 horas. Cada uno lleva a su pantalla y se descarta por hoy. También sale un consejo de uso de ActivoPOS al día; se apaga desde el consejo o en Configuración › Servicio, en la sección de avisos para ti. Solo los ve el dueño.' },

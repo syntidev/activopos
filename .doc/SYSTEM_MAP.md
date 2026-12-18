@@ -239,3 +239,22 @@ Dinero: `sales-returns.ts` es la fuente única (`cashTipTotals`, `tableSalesNet`
 
 ### Verificación
 Specs: `restaurante-{plano,activacion,cuenta,guardas,kds,cobro,reportes,flujo-completo}.spec.ts` · `test:consistency` escenario e14 (mesa dividida con propinas) en un tenant propio.
+
+## 10. PUENTE KREDIX (fase 1) — añadido a mano el 2026-12-18 (rama `feat/puente-kredix`)
+
+Contrato: `claude/CONTRATO_Puente_Kredix_ActivoPOS.md` (Project). Kredix = motor del crédito, los seriales y la identidad del cliente de crédito;
+ActivoPOS = inventario y caja. Módulo por negocio: `Business.kredix_enabled` (lo enciende `scripts/activar-kredix.ts`, nunca el tenant).
+
+| Capa | Dónde |
+|---|---|
+| DB | `businesses.kredix_enabled`, `products.lleva_serial`, `clients.kredix_cliente_id` (+índice), `payment_methods.is_kredix`, tabla `kredix_envios` (outbox). Migración `20261218000003_puente_kredix` |
+| Lib | `src/lib/kredix/`: `config` (env + `settings.kredix`), `http` (fetch firmado HMAC, 8 s), `acceso` (`requireKredixAccess`: 404 sin flag), `cobro` (validar + encolar en la transacción), `outbox` (envío, reintentos 1/5/15/60 min y cada 6 h), `clientes` (vínculo, búsqueda, reglas con caché 10 min), `envios`, `ticket` |
+| API | `/api/integraciones/kredix/*`: estado, probar, config, reglas, clientes (buscar, crear, [id]), vincular, cobro-contexto, envios (+reintentar), ventas/[id], resumen, productos/[id], productos-serial, reintentar (cron, `KREDIX_CRON_SECRET`, pública en middleware) |
+| Cobro | `POST /api/sales` y `PATCH /api/sales/[id]/pay` aceptan `kredix` (cliente, términos, seriales). Venta queda `paid`; el método «Crédito Kredix» es `type=other` (no mueve efectivo esperado ni es CxC). Outbox en la MISMA transacción; envío fuera |
+| Eventos | `POST /api/returns` y `PATCH /api/sales/[id]/void` encolan `devolucion`/`anulacion` si la venta tiene envío |
+| UI | `components/kredix/*` (panel del cobro en `CobroModal`, `SelectorClienteKredix`, `EscanerSerial`, badge en Historial, aviso en Escritorio, serial en editor y masivo en Productos), `configuracion/tabs/TabKredix.tsx` (grupo Integraciones), link de la barra lateral (flag `kredix`) |
+| Recibo | ticket HTML: «Financiado por Kredix» bajo el método y «Serial registrado/pendiente en Kredix» por línea |
+| Ayuda | `help-content.ts › kredix`, tarjeta y regla del bot en `/ayuda`, `roles-info.ts` (cajero) |
+| Pruebas | `tests/puente-kredix.spec.ts` con `tests/helpers/kredix-simulado.ts` (verifica la firma) |
+
+No cubierto en fase 1: cobro de Pedidos (catálogo/carta) y cobro de mesa (Restaurante) no envían a Kredix — el backfill (`scripts/kredix-backfill.ts`) recoge las ventas con serial que no se enviaron; el ticket térmico (QZ, `ticket-data`) no imprime las líneas de Kredix.

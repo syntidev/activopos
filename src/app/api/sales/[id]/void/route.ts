@@ -3,6 +3,9 @@ import { z } from 'zod'
 import { getAuthenticatedTenant, TenantError } from '@/lib/tenant'
 import { prisma } from '@/lib/prisma'
 import { stockRestoreTargets } from '@/lib/stock-restore'
+import { KREDIX_AVISO_EVENTO, encolarEventoKredixTx } from '@/lib/kredix/cobro'
+import { referenciaAnulacion } from '@/lib/kredix/config'
+import { enviarEnvio } from '@/lib/kredix/outbox'
 
 const voidSchema = z.object({
   reason: z.string().min(10, 'El motivo debe tener al menos 10 caracteres'),
@@ -45,7 +48,7 @@ export async function PATCH(
     const wasPaid = sale.status === 'paid' || sale.status === 'credit'
 
     // $transaction en prisma base: business_id manual adentro (la extension no se propaga al tx)
-    await prisma.$transaction(async (tx) => {
+    const kredixEnvioId = await prisma.$transaction(async (tx) => {
       await tx.sale.update({
         where: { id: saleId },
         data: { status: 'cancelled' },
@@ -106,9 +109,16 @@ export async function PATCH(
           new_values: { status: 'cancelled' },
         },
       })
-    })
 
-    return NextResponse.json({ ok: true, message: 'Venta anulada correctamente' })
+      // Puente Kredix: anular una venta enviada a Kredix encola el evento (todas sus líneas) para que un admin lo aplique allá.
+      return encolarEventoKredixTx(tx, session.businessId, {
+        saleId, eventoId: referenciaAnulacion(session.businessId, saleId), tipo: 'anulacion',
+        lineas: sale.items.map(i => ({ linea_ap: i.id, cantidad: Number(i.quantity) })), motivo: body.reason, cajero: session.name,
+      })
+    })
+    if (kredixEnvioId !== null) await enviarEnvio(kredixEnvioId)
+
+    return NextResponse.json({ ok: true, message: 'Venta anulada correctamente', ...(kredixEnvioId !== null ? { kredix_aviso: KREDIX_AVISO_EVENTO } : {}) })
   } catch (err) {
     if (err instanceof TenantError) {
       return NextResponse.json({ error: err.message }, { status: err.status })

@@ -13,6 +13,7 @@ import { CategoryModal } from '@/components/products/CategoryModal'
 import { ProductFormLayout } from '@/components/products/ProductFormLayout'
 import { ProductOptionsEditor } from '@/components/products/ProductOptionsEditor'
 import { SaveBar } from '@/components/products/SaveBar'
+import { KredixSerialCard } from '@/components/kredix/KredixSerialCard'
 import type { ProductFormData, ModalCategory, EditableProduct, ProductCollectionOption as CollectionOption } from '@/types/products'
 import { toEditable, type ApiProductDetail } from '@/lib/product-editable'
 import m from '@/components/products/modals.module.css'
@@ -276,6 +277,9 @@ export default function EditarProductoPage({ params }: { params: { id: string } 
           <div className={s.card}>
             <ProductOptionsEditor productId={Number(productId)} />
           </div>
+
+          {/* Puente Kredix: «Lleva serial», con su propio PATCH. Sin el módulo no se pinta. */}
+          <KredixSerialCard productId={Number(productId)} className={s.card} />
         </>
       )}
 

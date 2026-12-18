@@ -233,6 +233,9 @@ model Business {
   // Feature flag por negocio del módulo Restaurante (mismo patrón que reservas_enabled):
   // apagado por defecto, se enciende por SQL del equipo, nunca por una API del tenant.
   restaurante_enabled          Boolean   @default(false)
+  // Puente Kredix (2026-12-18): flag por negocio, apagado por defecto. Lo enciende el equipo con scripts/activar-kredix.ts
+  // (nunca el tenant). Gatea Configuración › Integraciones › Kredix, sus endpoints y el método «Crédito Kredix».
+  kredix_enabled               Boolean   @default(false)
   // Add-ons contratados (CSV tipado por ADDON_KEYS en lib/plan-limits.ts, hoy solo 'kds'). Es un DERECHO: solo lo escribe el super_admin
   // (PATCH /api/admin/tenants/[id]/plan). NO es modules_enabled (preferencia del tenant). Quitarlo no borra datos ni edita modules_enabled.
   addons                       String    @default("") @db.VarChar(200)
@@ -613,6 +616,8 @@ model Product {
   gender                     String?           @db.VarChar(10)
   is_featured                Boolean           @default(false)
   is_fixed_price             Boolean           @default(false)
+  // Puente Kredix: el producto se registra en Kredix con su serial (garantía a nombre del cliente). Hoy: todo Garmin.
+  lleva_serial               Boolean           @default(false)
   sort_order                 Int               @default(0)
   created_at                 DateTime          @default(now())
   updated_at                 DateTime          @updatedAt
@@ -825,6 +830,8 @@ model Client {
   // Crédito del cliente: solo un administrador lo autoriza. Tope NULL = sin límite; se compara contra su saldo por cobrar (CxC + deuda de financiamiento).
   credit_authorized Boolean         @default(false)
   credit_limit_usd  Decimal?        @db.Decimal(10, 2)
+  // Puente Kredix: id del cliente en Kredix (maestro de identidad). Editar el cliente aquí no cambia Kredix.
+  kredix_cliente_id Int?
   created_at        DateTime        @default(now())
   updated_at        DateTime        @updatedAt
 
@@ -836,6 +843,7 @@ model Client {
   // Índice NORMAL (no único): en producción puede haber cédulas repetidas y el db push fallaría.
   // La unicidad se valida en código.
   @@index([business_id, cedula])
+  @@index([business_id, kredix_cliente_id])
   @@map("clients")
 }
 
@@ -849,6 +857,8 @@ model PaymentMethod {
   // Financiadora (ej. Cashea): exige cédula de persona natural al cobrar. Lo
   // marca el admin en Configuración; nunca se infiere del nombre.
   is_financing Boolean @default(false)
+  // Método de sistema «Crédito Kredix» (se crea al activar el flag). No es efectivo: no mueve el efectivo esperado.
+  is_kredix    Boolean @default(false)
   sort_order   Int     @default(0)
 
   business       Business       @relation(fields: [business_id], references: [id])
@@ -925,6 +935,7 @@ model Sale {
   table_order_id Int?
   table_order    Order?        @relation("TableAccountSales", fields: [table_order_id], references: [id])
   tips           SaleTip[]
+  kredix_envios  KredixEnvio[]
   // Cobro adicional (2026-12-15): venta PAGADA aparte que se enlaza a un pedido ya cobrado o a crédito (el cliente pidió un extra).
   // Order.sale_id es 1:1 y queda para la venta original; las adicionales cuelgan de aquí. NULL fuera de ese caso.
   extra_of_order_id Int?
@@ -2413,4 +2424,36 @@ model ServicioSugerencia {
   @@index([business_id, created_at])
   @@index([business_id, user_id, created_at])
   @@map("servicio_sugerencias")
+}
+
+// Outbox del puente Kredix: lo que ActivoPOS debe enviar a Kredix (ventas con Crédito Kredix o con productos con serial,
+// y eventos de devolución/anulación). Se crea en la MISMA transacción que la venta; se envía fuera de ella y se reintenta.
+// estado: pendiente | enviado | error (reintenta) | rechazado (necesita a una persona). Nunca guarda seriales aparte: van en payload.
+model KredixEnvio {
+  id                 Int       @id @default(autoincrement())
+  business_id        Int
+  sale_id            Int
+  // 'venta' | 'evento'
+  tipo               String    @db.VarChar(10)
+  // Venta: ap:<biz>:sale:<id>. Evento: su evento_id (ap:<biz>:return:<id> | ap:<biz>:void:<id>). Única: reenviar no duplica.
+  referencia_externa String    @unique @db.VarChar(80)
+  // Evento: referencia_externa de la venta a la que pertenece (path del endpoint de eventos).
+  venta_referencia   String?   @db.VarChar(80)
+  // Cliente local de la venta: el cliente_id de Kredix se resuelve al enviar (puede vincularse después).
+  client_id          Int?
+  payload            Json
+  estado             String    @default("pendiente") @db.VarChar(12)
+  intentos           Int       @default(0)
+  proximo_intento    DateTime?
+  ultimo_error       String?   @db.VarChar(500)
+  respuesta          Json?
+  kredix_compra_id   Int?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  sale Sale @relation(fields: [sale_id], references: [id])
+
+  @@index([business_id, estado])
+  @@index([sale_id])
+  @@map("kredix_envios")
 }

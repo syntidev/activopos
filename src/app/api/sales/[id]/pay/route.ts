@@ -8,6 +8,9 @@ import { redactSaleForRole } from '@/lib/redact'
 import { marcarReservasPagadas } from '@/lib/reserva-pedido'
 import { FinancingError, assertPaymentMatchesFinancing } from '@/lib/ticket-financing'
 import { DESCUENTO_DIVISA_MAX_PCT } from '@/lib/descuento-divisa'
+import { KredixCobroError, encolarVentaKredixTx, kredixCobroSchema, validarCobroKredix } from '@/lib/kredix/cobro'
+import { enviarEnvio } from '@/lib/kredix/outbox'
+import type { KredixResultadoCobro } from '@/types/kredix'
 import { aplicarDescuentoDivisa, autorizarDescuentoDivisa, pctEfectivo, registrarDescuentoDivisa, type DescuentoDivisaAutorizado } from '@/lib/descuento-divisa-cobro'
 
 class InsufficientStockError extends Error {}
@@ -43,6 +46,8 @@ const paySchema = z.object({
     pct:      z.number().min(0.01).max(DESCUENTO_DIVISA_MAX_PCT),
     auth_pin: z.string().min(1).max(20).optional(),
   }).optional(),
+  // Puente Kredix (lib/kredix/cobro): mismo bloque que POST /api/sales.
+  kredix: kredixCobroSchema,
 })
 
 export async function PATCH(
@@ -128,13 +133,16 @@ export async function PATCH(
       descuentoDivisa = a.dd
     }
 
+    // Puente Kredix: Crédito Kredix y/o productos con serial. Se valida aquí; se encola dentro de la transacción.
+    const kredixPlan = await validarCobroKredix(session, paymentMethodIds, sale.items.map(i => i.product_id), body.kredix)
+
     const { rate: rawRate } = await getActiveRate(session.businessId)
     const rate = Math.round(rawRate * 10000) / 10000 // la columna es Decimal(10,4): total_bs, pagos y rate_used usan la misma tasa
     const payTotalBs   = body.payments.reduce((acc, p) => acc + p.amount_bs,  0)
     const payTotalUsd  = body.payments.reduce((acc, p) => acc + p.amount_usd, 0)
 
     // $transaction en prisma base: business_id manual adentro (la extension no se propaga al tx)
-    const updated = await prisma.$transaction(async (tx) => {
+    const { paidSale: updated, kredixEnvioId } = await prisma.$transaction(async (tx) => {
       // Cerrojo de la fila de la venta (con business_id): serializa el cobro contra un cambio de modo de precio
       // (PATCH /price-mode). Estado y total se REVALIDAN adentro: lo leído arriba puede estar viejo.
       await tx.$queryRaw`SELECT id FROM sales WHERE id = ${saleId} AND business_id = ${session.businessId} FOR UPDATE`
@@ -347,6 +355,17 @@ export async function PATCH(
         })
       }
 
+      // Outbox Kredix en la MISMA transacción del cobro (lib/kredix/cobro).
+      const kredixEnvioId = kredixPlan
+        ? await encolarVentaKredixTx(tx, session.businessId, kredixPlan, {
+            saleId, ticket: current.ticket_number, cajero: session.name, rate: saleRate, totalUsd,
+            items: [...paidSale.items].sort((a, b) => a.id - b.id).map(i => ({
+              id: i.id, product_id: i.product_id, product_name: i.product_name, quantity: Number(i.quantity), subtotal_usd: Number(i.subtotal_usd),
+            })),
+            payments: body.payments.map(p => ({ payment_method_id: p.payment_method_id, amount_usd: p.amount_usd })),
+          })
+        : null
+
       // Reservas cobradas desde "Cobrar en POS" (reservas.sale_id = esta venta): pasan a pagado en la misma transacción.
       await marcarReservasPagadas(tx, session.businessId, saleId, paidSale)
 
@@ -365,11 +384,13 @@ export async function PATCH(
         },
       })
 
-      return paidSale
+      return { paidSale, kredixEnvioId }
     })
 
     // El cajero cobra desde el POS: la respuesta no le trae el costo (mismo helper que POST /api/sales y los borradores).
-    return NextResponse.json({ ok: true, sale: redactSaleForRole(updated, session.role) })
+    // Envío inmediato a Kredix fuera de la transacción (timeout 8 s); si falla, el cron reintenta. La venta ya está cobrada.
+    const kredix: KredixResultadoCobro | null = kredixEnvioId !== null ? await enviarEnvio(kredixEnvioId) : null
+    return NextResponse.json({ ok: true, sale: redactSaleForRole(updated, session.role), ...(kredix ? { kredix } : {}) })
   } catch (err) {
     if (err instanceof TenantError) {
       return NextResponse.json({ error: err.message }, { status: err.status })
@@ -382,6 +403,9 @@ export async function PATCH(
     }
     if (err instanceof FinancingError) {
       return NextResponse.json({ error: err.message }, { status: err.status })
+    }
+    if (err instanceof KredixCobroError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
     }
     if (err instanceof SaleStateError) {
       return NextResponse.json({ error: err.message }, { status: err.status })

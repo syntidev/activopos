@@ -8,7 +8,7 @@ import { SignJWT } from 'jose'
  * Ayudas compartidas de los tests de Alta rápida (servidor local en el puerto 3101).
  * Antes atadas al 87 / 86 (OnBike Margarita, cliente real); ahora al tenant propio 267 (admin 212): ver tests/d-tenant.ts.
  */
-export const BASE = 'http://localhost:3101'
+export const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3101' // nube: el servidor de la corrida
 export const BUSINESS_ID = 267
 export const USER_ID = 212
 

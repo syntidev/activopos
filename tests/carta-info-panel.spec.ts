@@ -34,7 +34,7 @@ function datos(modo: 'completo' | 'texto' | 'vacio'): void {
          settings=JSON_REMOVE(settings,'$.carta_hours') WHERE id=${BIZ}`)
     return
   }
-  const horas = modo === 'completo' ? `JSON_SET(settings,'$.carta_hours',CAST('${SEMANA}' AS JSON))` : `JSON_REMOVE(settings,'$.carta_hours')`
+  const horas = modo === 'completo' ? `JSON_SET(settings,'$.carta_hours',JSON_EXTRACT('${SEMANA}','$'))` : `JSON_REMOVE(settings,'$.carta_hours')`
   sql(`UPDATE businesses SET phone='04145550123', whatsapp='584145550123', city='Porlamar', address='Av. Santiago Mariño, Edif. ZZB', catalog_instagram='@zzb_carta',
        catalog_hours='Lunes a sábado de 11 am a 10 pm', cobro_data='${esc(JSON.stringify(COBRO))}', settings=${horas} WHERE id=${BIZ}`)
 }
@@ -48,7 +48,7 @@ test.beforeAll(() => {
 })
 
 test.afterAll(() => {
-  const horas = respaldo[7] === 'NULL' ? `JSON_REMOVE(settings,'$.carta_hours')` : `JSON_SET(settings,'$.carta_hours',CAST(${respaldo[7]} AS JSON))`
+  const horas = respaldo[7] === 'NULL' ? `JSON_REMOVE(settings,'$.carta_hours')` : `JSON_SET(settings,'$.carta_hours',JSON_EXTRACT(${respaldo[7]},'$'))`
   sql(`UPDATE businesses SET phone=${respaldo[0]}, whatsapp=${respaldo[1]}, city=${respaldo[2]}, address=${respaldo[3]}, catalog_instagram=${respaldo[4]},
        catalog_hours=${respaldo[5]}, cobro_data=${respaldo[6]}, settings=${horas} WHERE id=${BIZ}`)
   for (const m of metodos) sql(`UPDATE payment_methods SET is_active=${m.activo} WHERE id=${m.id}`)

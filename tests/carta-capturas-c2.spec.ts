@@ -82,7 +82,7 @@ for (const { w, h } of VIEWPORTS) {
     ensureOwnBusiness() // horario abierto otra vez
 
     // Agotado del día.
-    q("UPDATE products SET sold_out_date=CURDATE() WHERE id=" + idOf('Smash Burger'))
+    q("UPDATE products SET sold_out_date=DATE(UTC_TIMESTAMP() - INTERVAL 4 HOUR) WHERE id=" + idOf('Smash Burger'))
     await page.goto('/catalogo-carta/' + OWN_SLUG + '/p/' + idOf('Smash Burger'))
     await shot(page, '11-agotado-ficha', w)
     await page.goto('/catalogo-carta/' + OWN_SLUG)

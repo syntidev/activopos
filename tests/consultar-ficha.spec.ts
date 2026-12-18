@@ -12,8 +12,8 @@ import { zzbId } from './helpers/own-business-carta'
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3105'
 const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
 const HOME = '/catalogo-premium/zzb-pruebas'
-const CONSULTA = 6684
-const VISIBLE = 6685
+// Dos productos del negocio propio (antes los ids 6684/6685 fijos de la PC de Carlos): los dos primeros por id.
+const [CONSULTA, VISIBLE] = sql(`SELECT id FROM products WHERE business_id=${BIZ} ORDER BY id LIMIT 2`).split('\n').map(Number)
 const OUT = path.join(__dirname, '..', '.doc', 'consultar-ficha')
 const NOMBRE = 'ZZB Reloj Consulta 42 mm'
 

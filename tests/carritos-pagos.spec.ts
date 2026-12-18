@@ -39,7 +39,7 @@ function limpiar(): void {
 /** collect_in / cashea_enabled del panel "Cobro y precios"; Divisa configurada con los dos métodos Divisa propios. */
 function configurar(collectIn: 'both' | 'usd', casheaEnabled: boolean): void {
   sql(`UPDATE businesses SET settings=JSON_SET(COALESCE(settings,JSON_OBJECT()),
-         '$.catalog_divisa_methods', CAST('[${ids([M_USD, M_ZELLE])}]' AS JSON),
+         '$.catalog_divisa_methods', JSON_EXTRACT('[${ids([M_USD, M_ZELLE])}]','$'),
          '$.cobro_precios', JSON_OBJECT('collect_in','${collectIn}','divisa_enabled',true,'cashea_enabled',${casheaEnabled}),
          '$.financing', JSON_OBJECT('enabled',true,'mode','cashea','provider_name','Cashea','phrase','Paga en cuotas con Cashea')) WHERE id=${BIZ}`)
 }
@@ -65,7 +65,7 @@ test.afterAll(() => {
   for (const k of KEYS) {
     sql(ajustes[k] === 'NULL'
       ? `UPDATE businesses SET settings=JSON_REMOVE(settings,'$.${k}') WHERE id=${BIZ} AND settings IS NOT NULL`
-      : `UPDATE businesses SET settings=JSON_SET(settings,'$.${k}',CAST(${ajustes[k]} AS JSON)) WHERE id=${BIZ}`)
+      : `UPDATE businesses SET settings=JSON_SET(settings,'$.${k}',JSON_EXTRACT(${ajustes[k]},'$')) WHERE id=${BIZ}`)
   }
   for (const m of metodos) sql(`UPDATE payment_methods SET is_active=${m.activo} WHERE id=${m.id}`)
   sql(`UPDATE businesses SET catalog_template='${plantilla}' WHERE id=${BIZ}`)

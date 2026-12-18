@@ -56,7 +56,7 @@ test.fixme('B3 agotado del día: atenuado, "Agotado hoy", sin Agregar, el servid
   sembrarCarta({ slug: SLUG })
   const bid = sql(`SELECT id FROM businesses WHERE catalog_slug='${SLUG}'`)
   const id = sql(`SELECT id FROM products WHERE business_id=${bid} AND name='Smash Burger'`)
-  sql(`UPDATE products SET sold_out_date=CURDATE() WHERE id=${id}`)
+  sql(`UPDATE products SET sold_out_date=DATE(UTC_TIMESTAMP() - INTERVAL 4 HOUR) WHERE id=${id}`)
   await page.goto(urlCarta())
   const smash = page.getByTestId('carta-plato').filter({ hasText: 'Smash Burger' })
   await expect(smash.getByTestId('carta-agotado-hoy')).toHaveText(/Agotado hoy/i)
@@ -67,7 +67,7 @@ test.fixme('B3 agotado del día: atenuado, "Agotado hoy", sin Agregar, el servid
   })
   expect(res.status()).toBe(409)
 
-  sql(`UPDATE products SET sold_out_date=DATE_SUB(CURDATE(), INTERVAL 1 DAY) WHERE id=${id}`)
+  sql(`UPDATE products SET sold_out_date=DATE_SUB(DATE(UTC_TIMESTAMP() - INTERVAL 4 HOUR), INTERVAL 1 DAY) WHERE id=${id}`)
   await page.reload()
   await expect(smash.getByTestId('carta-plato-agregar')).toBeVisible()
 })

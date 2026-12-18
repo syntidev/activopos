@@ -78,7 +78,7 @@ set -a; . ./.env.local; set +a
 npx prisma generate
 npx prisma db push
 # Semilla mínima (negocio 80 / admin 79 / medios de pago / tasa): lo que las specs asumen del tenant base. Sin datos reales.
-mysql -uroot -h127.0.0.1 "${DB_NAME}" < scripts/cloud-seed.sql
+mysql -uroot -h127.0.0.1 --default-character-set=utf8mb4 "${DB_NAME}" < scripts/cloud-seed.sql  # utf8mb4: sin esto "Pago Móvil" queda como "Pago MÃ³vil"
 
 # next-env.d.ts lo genera `next dev`/`next build` y está en .gitignore: sin él `tsc` falla con los imports de imágenes (.jpg).
 if [ ! -f next-env.d.ts ]; then

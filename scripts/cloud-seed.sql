@@ -42,3 +42,21 @@ SELECT 267, v.name, v.type, 1, 0, v.ord FROM (
   UNION ALL SELECT 'Zelle', 'zelle', 3
 ) v
 WHERE NOT EXISTS (SELECT 1 FROM payment_methods WHERE business_id = 267);
+
+-- Un super_admin de prueba (admin-plantillas, admin-publicar-catalogo, pagos-lote lo buscan: "hace falta un super_admin en la DB local").
+-- Contraseña inválida a propósito: los specs firman su propio JWT.
+INSERT INTO users (business_id, name, email, password, role, updated_at)
+SELECT 80, 'ZZ Super Admin', 'zz-superadmin@example.test', '!no-login', 'super_admin', NOW(3)
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = 'super_admin');
+
+-- Una categoría en el 267: Alta rápida (/api/quick-add/context) usa la primera categoría del negocio.
+INSERT INTO categories (business_id, name, sort_order, active)
+SELECT 267, 'ZZ D General', 0, 1 WHERE NOT EXISTS (SELECT 1 FROM categories WHERE business_id = 267);
+
+-- Alta rápida (alta-rapida, alta-rapida-camara) elige la categoría "Accesorios" del 267 por etiqueta.
+INSERT INTO categories (business_id, name, sort_order, active)
+SELECT 267, 'Accesorios', 1, 1 WHERE NOT EXISTS (SELECT 1 FROM categories WHERE business_id = 267 AND name = 'Accesorios');
+
+-- "Efectivo Bs" en el 267: pos-core (T05) cobra con ese medio, como el negocio demo de prisma/seed.ts.
+INSERT INTO payment_methods (business_id, name, type, is_active, is_financing, sort_order)
+SELECT 267, 'Efectivo Bs', 'cash', 1, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM payment_methods WHERE business_id = 267 AND name = 'Efectivo Bs');

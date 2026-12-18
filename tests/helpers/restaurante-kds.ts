@@ -107,8 +107,11 @@ export function seedCarta(bid: number): CartaSeed {
 
 export type TestRole = 'admin' | 'cashier' | 'waiter' | 'kitchen'
 
-/** Inicia sesión como `role` del negocio `bid`. userId 1 existe en activopos_kds (lo exige la FK de activity_logs). */
-export async function login(context: BrowserContext, bid: number, role: TestRole, userId = 1): Promise<void> {
+/**
+ * Inicia sesión como `role` del negocio `bid`. La FK de activity_logs exige un usuario que exista: por defecto el de menor id
+ * de la base (era el 1 fijo, que existe en activopos_kds pero no en una base nueva de la nube).
+ */
+export async function login(context: BrowserContext, bid: number, role: TestRole, userId = Number(sql('SELECT MIN(id) FROM users'))): Promise<void> {
   const token = await new SignJWT({ userId, businessId: bid, role, name: `ZZ ${role}` })
     .setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('1h')
     .sign(new TextEncoder().encode(envValue('JWT_SECRET')))

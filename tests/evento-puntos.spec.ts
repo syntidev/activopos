@@ -51,7 +51,8 @@ const sesiones = async (): Promise<void> => {
 
 const script = (nombre: string, ...args: string[]): string =>
   execFileSync(process.execPath, [path.join('node_modules', 'ts-node', 'dist', 'bin.js'), '-r', './scripts/register-paths.cjs', '--project', 'tests/tsconfig.json', `scripts/${nombre}`, ...args],
-    { env: { ...process.env, DB_NAME: DB }, encoding: 'utf8' })
+    // JWT_SECRET: el script carga solo .env (dotenv/config); en la nube solo existe .env.local y sin él falla al importar src/lib.
+    { env: { ...process.env, DB_NAME: DB, JWT_SECRET: envValue('JWT_SECRET') }, encoding: 'utf8' })
 
 async function json<T = Record<string, unknown>>(res: APIResponse, status = 200): Promise<T> {
   const text = await res.text()

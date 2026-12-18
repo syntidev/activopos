@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 import path from 'path'
+import dotenv from 'dotenv'
+
+// Specs que importan código del servidor (tenant-isolation → getTenantPrisma, `npm run seed:demos`) leen DB_* del entorno del
+// runner: mismo orden que Next (.env.local → .env, sin pisar lo ya definido). Con TEST_DB, esa es la base de la corrida.
+dotenv.config({ path: path.join(__dirname, '.env.local'), quiet: true })
+dotenv.config({ path: path.join(__dirname, '.env'), quiet: true })
+if (process.env.TEST_DB) process.env.DB_NAME = process.env.TEST_DB
 
 const AUTH_FILE = path.join(__dirname, 'tests', '.auth-state.json')
 

@@ -3,7 +3,7 @@ import { SignJWT } from 'jose'
 import fs from 'fs'
 import path from 'path'
 import { envValue, sql } from './alta-helpers'
-import { zzbId } from './helpers/own-business-carta'
+import { zzbAdminId, zzbId } from './helpers/own-business-carta'
 
 /**
  * Pedidos UI: cobro sin bloqueo (Cashea inicial + saldo), insignia de pago, despacho sin cobrar (admin con motivo, cajero sin opción)
@@ -11,7 +11,7 @@ import { zzbId } from './helpers/own-business-carta'
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const BIZ = zzbId() // "ZZ B Pruebas" (zzb-pruebas); era el 217 fijo de la PC de Carlos
-const USER = 162
+const USER = zzbAdminId() // admin de zzb-pruebas (antes el 162 fijo)
 const OUT = path.join(__dirname, '..', '.doc', 'pedidos')
 const P = 'ZZB Ped'
 const PRODUCTO = `${P} Producto`
@@ -66,7 +66,7 @@ test.afterAll(() => {
   limpiar()
   sql(financingOriginal === 'NULL'
     ? `UPDATE businesses SET settings=JSON_REMOVE(settings,'$.financing') WHERE id=${BIZ} AND settings IS NOT NULL`
-    : `UPDATE businesses SET settings=JSON_SET(settings,'$.financing',CAST('${financingOriginal}' AS JSON)) WHERE id=${BIZ}`)
+    : `UPDATE businesses SET settings=JSON_SET(settings,'$.financing',JSON_EXTRACT('${financingOriginal}','$')) WHERE id=${BIZ}`)
   expect(sql(`SELECT COUNT(*) FROM orders WHERE business_id=${BIZ} AND client_name LIKE '${P} %'`)).toBe('0')
 })
 

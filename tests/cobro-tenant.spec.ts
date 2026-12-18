@@ -1,6 +1,7 @@
 import { test, expect, request as pwRequest } from '@playwright/test'
 import { SignJWT } from 'jose'
 import { envValue, sql } from './alta-helpers'
+import { ensureIsolationTenant } from './d-tenant'
 
 /**
  * GET /api/payment-methods/cobro devuelve los datos de cobro del negocio de la SESIÓN, nunca los de otro
@@ -13,7 +14,7 @@ if (!BASE) throw new Error('cobro-tenant.spec: falta E2E_BASE_URL (servidor de E
 
 const TENANTS = [
   { id: 267, phone: '04140000267' },
-  { id: 312, phone: '04140000312' },
+  { id: ensureIsolationTenant().businessId, phone: '04140000312' }, // "ZZ D Aislamiento" (era el 312 fijo de la PC de Carlos)
 ]
 const previous = new Map<number, string>()
 

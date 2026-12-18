@@ -2,8 +2,9 @@
    Modo mesero en tableta (/mesero). Mismas superficies del Modo Caja (ModoCaja.module.css: filas, líneas, chips,
    productos); aquí solo el armazón y lo propio del mesero.
    Tableta horizontal ≥1024: Cuentas · Productos · Cuenta.
-   Tableta vertical 768–1023: Productos · Cuenta; Cuentas desliza desde la izquierda.
+   Tableta vertical 768–1023: Productos · Cuenta (≈ 38 %); Cuentas desliza desde la izquierda.
    Teléfono <768: una vista a la vez + barra inferior.
+   Poca altura (≤ 520 px: el teclado abierto en la tableta): barra más baja, cuenta compacta, el buscador manda.
    Todo valor visual sale de tokens.css (--pos-*, --mesero-*).
    ============================================================ */
 
@@ -33,6 +34,41 @@
   min-width: 0;
 }
 .lema { font-weight: var(--weight-medium); }
+/* El lema ("tomas pedidos, la caja cobra") solo cuando hay ancho de sobra: en la tableta la barra lo cede a la mesa abierta.
+   En vertical tampoco va la pastilla "Modo mesero" (la pantalla ya lo es): el negocio y la cuenta abierta se leen enteros. */
+@media (max-width: 1439px) { .lema { display: none; } }
+@media (max-width: 1023px) { .barra .modo { display: none; } }
+
+/* Quien atiende y Salir (rol mesero: el shell no tiene cinta propia; todo va en esta barra). */
+.usuario {
+  max-width: 20ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pos-on-navy);
+  font-weight: var(--weight-semibold);
+}
+.barraSalir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--pos-navy-pill);
+  color: var(--pos-on-navy);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--pos-ease-out);
+}
+.barraSalir:active { background: var(--pos-navy-pill-on); color: var(--pos-navy-pill-on-text); }
+.barraSalir:focus-visible { outline: var(--ctl-focus-width) solid var(--pos-on-navy); outline-offset: var(--ctl-focus-offset); }
+@media (max-width: 1279px) { .usuario { display: none; } }
+@media (max-width: 1023px) { .salirTexto { display: none; } .barraSalir { padding: 0; } }
 .modo {
   display: inline-flex;
   align-items: center;
@@ -151,7 +187,7 @@
 .lista { background: var(--pos-cuentas-bg); }
 .lista > :first-child { background: var(--bg-card); }
 .productos { container-type: inline-size; }
-.cuentaCol { position: relative; }
+.cuentaCol { position: relative; container-type: inline-size; }
 
 /* Dos segmentos (Mis cuentas · Todas) en vez de los tres de la caja. */
 .segmentos2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -211,11 +247,31 @@
 }
 .sinCuenta strong { color: var(--text-primary); font-size: var(--text-lg); }
 
-/* Grilla de productos de la tableta: filas parejas. Con foto, una franja de alto fijo arriba (no crece con el ancho); sin
-   foto, el nombre arriba y el precio abajo, alineado con el de sus vecinas. Nunca escalones entre tarjetas de una fila. */
-.grilla { grid-auto-rows: minmax(var(--pos-tile-min-h), 1fr); }
-.grilla > button[data-foto] { align-self: stretch; justify-content: flex-start; min-height: var(--pos-tile-min-h); padding: var(--space-3); }
-.grilla > button[data-foto='1'] > img { aspect-ratio: auto; height: var(--mesero-foto); }
+/* Grilla de productos de la tableta. En la tableta real las tarjetas SIN foto salían del alto de las que tienen foto (filas
+   1fr): enormes y vacías, 2 por pantalla. Ahora cada fila mide lo que su contenido: con foto, miniatura cuadrada a la
+   izquierda (proporción fija, no crece con el ancho); sin foto, nombre y precio. Las dos rondan --mesero-tile-h, así que una
+   fila mezclada no deja huecos. Las columnas salen del ancho real (≥ --mesero-tile-min-w), no de la columna del Modo Caja.
+   Doble clase: gana a las reglas @container de ModoCaja.module.css sin depender del orden de carga. */
+.grilla.grilla {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mesero-tile-min-w)), 1fr));
+  grid-auto-rows: auto;
+  align-items: stretch;
+}
+.grilla.grilla > button[data-foto] { align-self: stretch; justify-content: space-between; min-height: var(--mesero-tile-h); padding: var(--space-3); gap: var(--space-1); }
+.grilla.grilla > button[data-foto='1'] {
+  display: grid;
+  grid-template-columns: var(--mesero-foto) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+}
+.grilla.grilla > button[data-foto='1'] > img { grid-row: 1 / -1; align-self: center; width: var(--mesero-foto); height: var(--mesero-foto); aspect-ratio: 1 / 1; }
+.grilla.grilla > button[data-foto='1'] > span:last-child { align-self: end; }
+.grilla.grilla > button[data-foto] > span > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 
 /* Aviso breve al agregar un producto (la cuenta puede estar en otra columna o fuera de vista). */
 .aviso {
@@ -243,9 +299,9 @@
 .cortina { display: none; }
 .barraInferior { display: none; }
 
-/* ── Tableta vertical 768–1023: Productos · Cuenta; Cuentas desliza ── */
+/* ── Tableta vertical 768–1023: Productos · Cuenta (≈ 38 %); Cuentas desliza ── */
 @media (max-width: 1023px) {
-  .cuerpo { grid-template-columns: minmax(0, 1fr) var(--pos-col-cuenta-tab); }
+  .cuerpo { grid-template-columns: minmax(0, 1fr) var(--mesero-col-cuenta-vertical); }
   .botonCuentas { display: inline-flex; }
   .ocultableVertical { display: none; }
   /* Columna de la cuenta más angosta: Marchar arriba a todo el ancho, "Pedir la cuenta" debajo (el texto nunca se corta). */
@@ -309,9 +365,9 @@
   .aviso { bottom: calc(var(--pos-bottom-bar-h) + var(--space-3) + env(safe-area-inset-bottom)); }
 }
 
-/* ── Teléfono: la cuenta compacta. El pie (total + 2 acciones apiladas) se comía ~45 % de la pantalla y solo se veía
-   un plato y medio. Total en una fila, acciones lado a lado, cabecera de una línea. ── */
-@media (max-width: 767px) {
+/* ── Teléfono y poca altura (teclado abierto): la cuenta compacta. El pie (total + 2 acciones apiladas) se comía ~45 % de la
+   pantalla y solo se veía un plato y medio. Total en una fila, acciones lado a lado, cabecera de una línea. ── */
+@media (max-width: 767px), (max-height: 520px) {
   .cabecera.cabecera { padding: var(--space-3) var(--space-4) var(--space-2); gap: var(--space-1); }
   .titulo.titulo { font-size: var(--text-xl); }
   .linea.linea { padding-top: var(--space-2); padding-bottom: var(--space-2); }
@@ -392,4 +448,26 @@
 /* Teléfono: el aviso de cuenta cobrada sube por encima de la barra inferior (va después de .opinion para ganarle). */
 @media (max-width: 767px) {
   .opinion { bottom: calc(var(--pos-bottom-bar-h) + var(--space-3) + var(--ctl-fab) + env(safe-area-inset-bottom)); }
+}
+
+/* ── Poca altura (≤ 520 px): el teclado abierto en la tableta deja ~300 px. Barra más baja, sin el relleno del cuerpo, la
+   cuenta sin metadatos ni checklist (vuelven al cerrar el teclado), y el asistente se aparta mientras se escribe. ── */
+@media (max-height: 520px) {
+  .raiz { --pos-topbar-h: var(--pos-topbar-h-compacta); }
+  .cuerpo { padding: var(--space-2); gap: var(--space-2); }
+  .cabecera.cabecera { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  .cabecera > :not(:first-child) { display: none; }
+  .servicio { display: none; }
+}
+
+/* ── Tableta vertical con altura media (teclado abierto en vertical, ~700 px): el pie de la cuenta en una fila de total y
+   las dos acciones compactas apiladas; la lista de platos conserva su alto. ── */
+@media (min-width: 768px) and (max-width: 1023px) and (max-height: 820px) {
+  .pie.pie { padding: var(--space-2) var(--space-4) var(--space-3); gap: var(--space-2); }
+  .totales.totales { flex-wrap: nowrap; align-items: baseline; }
+  .totalRotulo.totalRotulo { display: none; }
+  .totalUsd.totalUsd { font-size: var(--text-2xl); }
+  .totalBs.totalBs { width: auto; }
+  .acciones .botonPedir,
+  .acciones .botonMarchar { height: var(--pos-accion-compacta-h); font-size: var(--text-base); }
 }

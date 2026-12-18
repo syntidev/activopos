@@ -34,6 +34,8 @@ interface CuentaMeseroProps {
   ocupado:      boolean
   /** Checklist de rituales del negocio (el asistente); null/undefined = apagado. */
   servicio?:    ReactNode
+  /** La tarjeta del asistente, arriba del total (en la tableta nunca flota sobre productos ni categorías). */
+  asistente?:   ReactNode
 }
 
 const horaCorta = (iso: string): string => new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -87,7 +89,7 @@ export function CuentaMesero(props: CuentaMeseroProps) {
         )}
       </div>
 
-      {props.servicio}
+      <div className={m.servicio}>{props.servicio}</div>
 
       <div className={s.scroll}>
         {vacia ? (
@@ -159,6 +161,8 @@ export function CuentaMesero(props: CuentaMeseroProps) {
           </ul>
         )}
       </div>
+
+      {props.asistente}
 
       <div className={`${s.pie} ${m.pie}`}>
         <div className={`${s.totales} ${m.totales}`}>

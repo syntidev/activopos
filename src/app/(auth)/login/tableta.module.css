@@ -111,6 +111,14 @@
 .key:disabled { opacity: 0.5; cursor: default; }
 .keyAux { font-size: var(--text-base); background: transparent; border-style: dashed; }
 
+/* Poca altura (vertical con el teclado del sistema abierto, o teléfono horizontal): menos aire arriba y teclas algo más bajas,
+   así el teclado del PIN entero (Atrás · 0 · Borrar) queda a la vista o a un scroll corto. Táctil sigue ≥ 48 px. */
+@media (max-height: 760px) {
+  .body { padding: var(--space-4) 0 var(--space-4); gap: var(--space-3); }
+  .key { min-height: 60px; }
+  .name { min-height: 88px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .name, .key, .dot { transition: none; }
 }

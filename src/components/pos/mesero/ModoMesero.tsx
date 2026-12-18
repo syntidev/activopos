@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Award, BellRing, LayoutList, Plus, Receipt, ShoppingBasket, Tablet, TabletSmartphone, UtensilsCrossed, X } from 'lucide-react'
+import { Award, BellRing, LayoutList, LogOut, Plus, Receipt, ShoppingBasket, Tablet, TabletSmartphone, UtensilsCrossed, X } from 'lucide-react'
 import { useToast } from '@/components/ui'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useSalidaShell } from '@/components/layout/SalidaShell'
 import { agregarItem, agregarItemConVariante, calcularTotales, limpiarTicket, removeLine, updateLineQty } from '@/lib/pos'
 import type { ProductForPOS, TicketState } from '@/lib/pos'
 import { minutosDesde } from '@/lib/pos-modo-cuentas'
@@ -52,11 +54,17 @@ const RELOJ_MS = 60_000
  * Usa exactamente las mismas cuentas del Modo Caja (borradores del POS, comanda y marcha): lo que abre aquí aparece en
  * "Cuentas de hoy" de la caja en su ciclo de refresco, y al revés. La cajera cobra; la cuenta cobrada sale de la tableta.
  *   Tableta horizontal (≥1024): Cuentas · Productos · Cuenta.
- *   Tableta vertical (768–1023): Productos · Cuenta; Cuentas desliza desde la izquierda.
+ *   Tableta vertical (768–1023): Productos · Cuenta (≈ 38 %); Cuentas desliza desde la izquierda.
  *   Teléfono (<768): una vista a la vez con barra inferior.
+ * Rol `mesero`: una sola barra arriba (la navy); quien atiende y "Salir" vienen del shell (SalidaShellContext).
+ * El asistente nunca flota sobre productos ni categorías en la tableta: va dentro de la columna de la cuenta, arriba del total
+ * (sin cuenta abierta en vertical, al pie de la columna de productos). Solo en el teléfono flota, bajo la barra navy.
  */
 export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoMeseroProps) {
   const { toast } = useToast()
+  const salida = useSalidaShell()
+  const telefono = useMediaQuery('(max-width: 767px)')
+  const vertical = useMediaQuery('(max-width: 1023px)')
   const rate = rateInicial
   const buscarRef = useRef<HTMLInputElement | null>(null)
   const nuevaCampoRef = useRef<HTMLInputElement>(null)
@@ -212,6 +220,33 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
     if (ok) toast(pide ? `${actual?.etiqueta ?? 'La cuenta'}: la caja ya la ve para cobrar` : 'Listo: ya no pide la cuenta', 'success')
   }
 
+  /** Dónde va el asistente, siempre en el flujo (nunca flota encima de productos ni categorías): en la tableta, en la columna
+   *  de la cuenta, arriba del total (o al pie de los productos en vertical sin cuenta abierta, porque esa columna no se
+   *  muestra); en el teléfono, en la vista que esté a la vista. Un solo lugar a la vez: nunca dos tarjetas. */
+  const lugarAsistente: 'lista' | 'cuenta' | 'productos' = telefono
+    ? (vista === 'cuentas' ? 'lista' : vista)
+    : actual || !vertical ? 'cuenta' : 'productos'
+  const asistente = (
+    <AsistenteSeguro>
+      <AsistenteTarjeta
+        tip={servicio.tip}
+        asistente={servicio.asistente}
+        rate={rate}
+        mode={ticket.price_mode}
+        donde="mesero-panel"
+        onHecho={servicio.hecho}
+        onAhoraNo={servicio.ahoraNo}
+        onApagar={() => { void servicio.preferencia(false) }}
+        onAgregar={(p, tip) => {
+          // Solo en la cuenta de la tarjeta: si el mesero está en otra, primero se abre aquella.
+          if (tip.cuentaId !== selId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
+          onProducto(p)
+          servicio.agregado(tip)
+        }}
+      />
+    </AsistenteSeguro>
+  )
+
   const minutosActual = actual?.creada ? minutosDesde(actual.creada, ahora) : null
   const quien = actual?.abiertaPor ? (actual.abiertaPor.id === usuario.id ? 'Tú' : actual.abiertaPor.nombre) : null
 
@@ -225,7 +260,8 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
       data-testid="modo-mesero"
       aria-busy={ocupado}
     >
-      <header className={m.barra}>
+      {/* Rol mesero: es la ÚNICA barra de la pantalla (el shell no pinta la suya), así que es el banner de la página. */}
+      <header className={m.barra} role={salida ? 'banner' : undefined}>
         {/* ui-ok: abre el panel de cuentas en tableta vertical (contador) */}
         <button type="button" className={m.botonCuentas} onClick={() => setDrawer(d => !d)} aria-expanded={drawer} aria-controls="mesero-cuentas" data-testid="mesero-boton-cuentas">
           <LayoutList size={18} aria-hidden="true" /> Cuentas
@@ -233,8 +269,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
         </button>
         <span className={m.modo} data-testid="mesero-encabezado">
           <Tablet size={16} aria-hidden="true" />
-          {/* El rol mesero ya lo lee en la cabecera de su shell (MeseroShell); admin y cajero, aquí. */}
-          <span>{MODO_MESERO_INFO.encabezado}{!shellPropio && <span className={m.lema}>{` — ${MODO_MESERO_INFO.lema}`}</span>}</span>
+          <span>{MODO_MESERO_INFO.encabezado}<span className={m.lema}>{` — ${MODO_MESERO_INFO.lema}`}</span></span>
         </span>
         <p className={m.negocio} title="Modo mesero"><Tablet size={16} aria-hidden="true" className={m.negocioIcono} /><span>{negocio}</span></p>
         <span className={m.barraDerecha}>
@@ -262,6 +297,15 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
           <span className={m.ocultableVertical}>Tasa {rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           <Link href="/mi-turno?desde=mesero" className={s.barraTurno} data-testid="mesero-mi-turno" aria-label="Mi turno"><Award size={16} aria-hidden="true" /><span className={m.ocultableVertical}>Mi turno</span></Link>
           <HelpButton module="mesero" variante="barra" />
+          {salida && (
+            <>
+              <span className={m.usuario} data-testid="mesero-usuario">{salida.usuario}</span>
+              {/* ui-ok: Salir / Cambiar de usuario en la barra navy (el shell del mesero no tiene cinta propia) */}
+              <button type="button" className={m.barraSalir} onClick={salida.salir} aria-label={salida.texto} title={salida.texto} data-testid="mesero-salir">
+                <LogOut size={18} aria-hidden="true" /><span className={m.salirTexto}>{salida.texto}</span>
+              </button>
+            </>
+          )}
         </span>
       </header>
 
@@ -288,10 +332,12 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               />
             ) : null}
           />
+          {lugarAsistente === 'lista' && asistente}
         </section>
 
         <section className={`${s.columna} ${m.productos}`} aria-label="Productos">
           <ProductosCaja ref={buscarRef} rate={rate} mode={ticket.price_mode} puedeFijar={false} onProducto={onProducto} onExtra={onExtra} grillaClassName={m.grilla} />
+          {lugarAsistente === 'productos' && asistente}
         </section>
 
         <section className={`${s.columna} ${m.cuentaCol}`} aria-label="Cuenta abierta" data-testid="mesero-panel-cuenta">
@@ -313,6 +359,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               onPedirCuenta={pide => { void pedirCuenta(pide) }}
               ocupado={ocupado}
               servicio={<ChecklistServicio items={servicio.checklist} onMarcar={i => servicio.marcar(i.ritual)} />}
+              asistente={lugarAsistente === 'cuenta' ? asistente : null}
             />
           ) : (
             <div className={m.sinCuenta}>
@@ -321,6 +368,7 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
               <span>Las cuentas que abras aquí aparecen solas en la caja. La cajera cobra.</span>
             </div>
           )}
+          {!(actual && cuentasApi.ticket) && lugarAsistente === 'cuenta' && asistente}
         </section>
       </div>
 
@@ -363,24 +411,6 @@ export function ModoMesero({ negocio, usuario, rateInicial, shellPropio }: ModoM
         rate={rate}
         onSelect={onVariante}
       />
-      <AsistenteSeguro>
-        <AsistenteTarjeta
-          tip={servicio.tip}
-          asistente={servicio.asistente}
-          rate={rate}
-          mode={ticket.price_mode}
-          donde="mesero"
-          onHecho={servicio.hecho}
-          onAhoraNo={servicio.ahoraNo}
-          onApagar={() => { void servicio.preferencia(false) }}
-          onAgregar={(p, tip) => {
-            // Solo en la cuenta de la tarjeta: si el mesero está en otra, primero se abre aquella.
-            if (tip.cuentaId !== selId) { toast(`Abre ${tip.etiqueta} para agregar ${p.name}`, 'info'); return }
-            onProducto(p)
-            servicio.agregado(tip)
-          }}
-        />
-      </AsistenteSeguro>
       {aviso && <div className={m.aviso} role="status">{aviso} · {formatUsd(totals.total_usd)}</div>}
       {cobrada && !tableta && (
         <div className={m.opinion} role="status" data-testid="mesero-opinion">

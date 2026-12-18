@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChefHat, LogOut, UtensilsCrossed } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -9,14 +9,16 @@ import { ConfirmProvider } from '@/context/ConfirmContext'
 import { TabletaSesion } from './TabletaSesion'
 import tabletaStyles from './TabletaSesion.module.css'
 import type { SessionUser } from '@/types'
-import { MODO_MESERO_INFO } from '@/lib/roles-info'
+import type { SalidaShellMesero } from '@/types/shell-mesero'
+import { SalidaShellContext } from './SalidaShell'
 import styles from './OperadorShell.module.css'
 
 interface MeseroShellProps {
   session: SessionUser
   children: ReactNode
   /** 'kitchen' = cocinero (misma carcasa mínima, título y glifo de cocina). 'mesero' = Modo mesero en tableta (/mesero): el
-   *  contenido va a sangre, sin relleno, porque la pantalla es una app de tres columnas. */
+   *  contenido va a sangre, sin relleno, porque la pantalla es una app de tres columnas, y SIN cinta propia: quien atiende y
+   *  "Salir" pasan a la barra navy del Modo mesero (una sola barra arriba; en la tableta real las dos comían ~110 px). */
   variant?: 'waiter' | 'kitchen' | 'mesero'
   /** Lote 4: minutos de inactividad de la tableta del local. Si viene, "Salir" pasa a "Cambiar de usuario" y la sesión se cierra sola. */
   tabletIdle?: number
@@ -39,6 +41,29 @@ export function MeseroShell({ session, children, variant = 'waiter', tabletIdle 
     }
   }, [router])
 
+  const salida = useMemo<SalidaShellMesero>(() => ({
+    usuario: session.name,
+    texto:   tabletIdle === undefined ? 'Salir' : 'Cambiar de usuario',
+    salir:   () => { void handleLogout() },
+  }), [session.name, tabletIdle, handleLogout])
+
+  if (variant === 'mesero') {
+    return (
+      <ToastProvider>
+        <ConfirmProvider>
+          <SalidaShellContext.Provider value={salida}>
+            <div className={styles.root}>
+              {tabletIdle !== undefined && <TabletaSesion idleMinutes={tabletIdle} />}
+              <main id="main-content" className={`${styles.content} ${styles.contentPlena}`}>
+                {children}
+              </main>
+            </div>
+          </SalidaShellContext.Provider>
+        </ConfirmProvider>
+      </ToastProvider>
+    )
+  }
+
   return (
     <ToastProvider>
       <ConfirmProvider>
@@ -47,7 +72,7 @@ export function MeseroShell({ session, children, variant = 'waiter', tabletIdle 
           <header className={styles.header}>
             <div className={styles.brand}>
               {variant === 'kitchen' ? <ChefHat size={20} aria-hidden="true" /> : <UtensilsCrossed size={20} aria-hidden="true" />}
-              <span className={styles.title}>{variant === 'kitchen' ? 'Cocina' : variant === 'mesero' ? `${MODO_MESERO_INFO.encabezado} — ${MODO_MESERO_INFO.lema}` : 'Salón'}</span>
+              <span className={styles.title}>{variant === 'kitchen' ? 'Cocina' : 'Salón'}</span>
             </div>
             <div className={styles.user}>
               <span className={styles.userName}>{session.name}</span>
@@ -57,7 +82,7 @@ export function MeseroShell({ session, children, variant = 'waiter', tabletIdle 
               </button>
             </div>
           </header>
-          <main id="main-content" className={variant === 'mesero' ? `${styles.content} ${styles.contentPlena}` : styles.content}>
+          <main id="main-content" className={styles.content}>
             {children}
           </main>
         </div>

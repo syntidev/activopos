@@ -375,6 +375,17 @@
   .card { border-radius: 20px; }
 }
 
+/* Poca altura (tableta con el teclado abierto, teléfono horizontal): la card arriba en vez de centrada (si no cabe, nunca se
+   corta por arriba) y espacios más cortos, para que "Ingresar" quede a la vista o a un scroll corto. */
+@media (max-height: 760px) {
+  .page { align-items: flex-start; padding-top: var(--space-4); padding-bottom: var(--space-4); }
+  .panel { padding-top: 24px; padding-bottom: 20px; }
+  .signupRow { margin-bottom: 12px; }
+  .brand { margin-bottom: 12px; }
+  .subtitle { margin-bottom: 16px; }
+  .footer { margin-top: 16px; }
+}
+
 /* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
   .card, .cell, .panel {

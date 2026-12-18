@@ -286,6 +286,7 @@ export const helpContent = {
       },
     ],
     faqs: [
+      { q: 'Cambié el anuncio emergente (popup). ¿Lo verán quienes ya vieron el anterior?', a: 'Sí. Cada visitante lo ve una vez por anuncio: si cambias la imagen, el encabezado o el botón, es un anuncio nuevo y vuelve a salir una vez. Si solo cambias el retraso, no se repite.' },
       {
         q: '¿El catálogo tiene costo extra?',
         a: 'No. Está incluido en el plan Negocio Activo sin costo adicional. En el plan Gratis el catálogo digital no está disponible.',

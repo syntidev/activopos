@@ -14,25 +14,34 @@ interface Props {
   sectionId:  number
 }
 
-// Una sola vez por navegador -- localStorage por tenant+sección, nunca marca
-// visto antes de que el visitante realmente lo cierre (X/backdrop/CTA).
+/** Huella del anuncio: si el dueño cambia imagen, encabezado o botón, es un anuncio nuevo y vuelve a salir. */
+export function huellaAnuncio(c: AnnouncementPopupConfig): string {
+  const texto = [c.image_url, c.heading, c.cta_text ?? '', c.cta_link ?? ''].join('|')
+  let h = 5381
+  for (let i = 0; i < texto.length; i++) h = ((h << 5) + h + texto.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+
+// Una sola vez por navegador Y por versión del anuncio: localStorage por tenant+sección guarda la huella del
+// anuncio que el visitante cerró (X/backdrop/CTA). Un anuncio con otra imagen o texto tiene otra huella y sale de nuevo.
 export function AnnouncementPopup({ config, businessId, sectionId }: Props) {
   const [open, setOpen]   = useState(false)
   const reducedMotion     = useReducedMotion()
   const stored            = useStoredHref()
   const storageKey        = `popup_seen_${businessId}_${sectionId}`
+  const huella            = huellaAnuncio(config)
 
   useEffect(() => {
     let alreadySeen = false
-    try { alreadySeen = localStorage.getItem(storageKey) === '1' } catch { /* private mode / storage bloqueado */ }
+    try { alreadySeen = localStorage.getItem(storageKey) === huella } catch { /* private mode / storage bloqueado */ }
     if (alreadySeen) return
     const timer = setTimeout(() => setOpen(true), config.delay_ms)
     return () => clearTimeout(timer)
-  }, [storageKey, config.delay_ms])
+  }, [storageKey, huella, config.delay_ms])
 
   const dismiss = () => {
     setOpen(false)
-    try { localStorage.setItem(storageKey, '1') } catch { /* ignore */ }
+    try { localStorage.setItem(storageKey, huella) } catch { /* ignore */ }
   }
 
   return (

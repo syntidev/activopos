@@ -697,6 +697,7 @@ function AnnouncementPopupForm({ config, onChange }: { config: AnnouncementPopup
         onChange={e => onChange({ ...config, delay_ms: Math.round(Number(e.target.value) * 1000) })}
         hint="0 a 15 segundos"
       />
+      <p className={styles.toggleHint}>Cada visitante lo ve una vez. Si cambias la imagen, el encabezado o el botón, es un anuncio nuevo y vuelve a salir una vez a todos.</p>
     </div>
   )
 }
